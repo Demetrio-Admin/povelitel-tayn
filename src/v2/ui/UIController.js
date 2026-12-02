@@ -1,0 +1,1818 @@
+/**
+ * src/v2/ui/UIController.js — полный HTML/CSS контроллер HUD и всех окон «Колдовство v2.0» (Спринты 2–5).
+ *
+ * Реализует:
+ *   - HUD мира (верхняя панель, валюты, звук, триггер-акция 2ч, уведомление Арены, Взгляд, 4 медальона, цель 1:00–3:00);
+ *   - HUD боя (стабильный DOM без мигания, Волна X/Y, таймер, Авто, ×2, фамильяры, 0..4 Искры, заклинания, зелья);
+ *   - Котёл (Возвышение 6 слотов + Сила магии 1–30 + Очередь варки зелий 1–3 слота и Ночной цвет);
+ *   - Отряд и Амулеты (Ведьма/Колдун, привязка аккаунта, 2 стихии, боевой пояс зелий, Звёзды 1★–6★, 6 Амулетов 1–20);
+ *   - Алтарь Призыва (Лунный ×1/×10, Звёздный ×1/×10 + Пробник Пепельного Волка 30/50, Лавка Звёздной пыли);
+ *   - Арена и Гонка первой недели (отсчёт до 20:00 МСК, 3 соперника, выплата 20:00, 4 рейтинга Арена/Башня/Мощь/Алтарь);
+ *   - Магазин, Статус Архимага 1–12 и Заезжий торговец (14 SKU, лимит 3/нед, ×2 первый раз, VIP 1–12, обмен трав 2→1);
+ *   - Карта Лунного края и Башня 1–25 (Поляны 1–4, 12-ч урожай, VIP 1 «Собрать все», Рейды 6⚡/12⚡, будущие главы);
+ *   - Гримуар (Чужая печать + нить в Ведьмин городок, 4 дела Доски поручений, Коллекция);
+ *   - Моральная развилка Старой мельницы (Изгнать vs Уговор) и модалка 2-часовых триггер-акций.
+ */
+
+import balanceConfig from '../../../config/balance.config.json';
+import contentConfig from '../../../config/content.config.json';
+import manifest from '../../../config/assets.manifest.json';
+import { getRankDef, calcHeroAtk, calcTowerTargetPower } from '../../../engine/combatSim.js';
+import { gameState } from '../state/GameState.js';
+import { platformSDK } from '../platform/PlatformSDK.js';
+import { audioAnchors } from '../audio/AudioAnchors.js';
+
+const ITEM_NAMES = {
+  coins: 'Монеты',
+  sapphires: 'Сапфиры',
+  lunar_herb: 'Лунная трава',
+  rune_dust: 'Руническая пыль',
+  glow_mushroom: 'Светящийся гриб',
+  amber_resin: 'Янтарная смола',
+  silver_dew: 'Серебряная роса',
+  lunar_shard: 'Лунный осколок',
+  mill_pollen: 'Мельничная пыльца',
+  night_bloom: 'Ночной цвет',
+  lunar_token: 'Лунный жетон',
+  star_token: 'Звёздный жетон',
+  fam_ash_wolf_shards: 'Осколки Пепельного Волка',
+  pot_smoke: 'Дымовая склянка',
+  pot_fury_spark: 'Искра Ярости',
+  pot_lunar_water: 'Лунная вода',
+  pot_frost_vial: 'Флакон Стужи',
+  pot_fire_nectar: 'Горючий нектар',
+  pot_second_breath: 'Второе Дыхание',
+  det_insight: 'Настой Прозрения',
+  det_truth: 'Капли Правды',
+  det_sleep_mist: 'Сонный туман',
+  det_cleanse: 'Очищающий отвар',
+};
+
+const RARITY_LABELS = {
+  common: 'Обычный',
+  rare: 'Редкий',
+  epic: 'Эпический',
+  legendary: 'Легендарный',
+};
+
+const SPELL_ICONS = {
+  spell_fire: 'icon_gift_fire',
+  spell_ice: 'icon_gift_ice',
+  spell_astral: 'icon_gift_astral',
+  spell_whirlwind: 'icon_gift_whirlwind',
+};
+
+const SLOT_LABELS = {
+  hp: '+HP',
+  atk: '+ATK',
+  def: '+DEF',
+  crit_spd: '+CRIT/SPD',
+  reaction_heal: '+Реакции',
+  elixir_all: 'Эликсир всё',
+};
+
+const TRIGGER_SKU_MAP = {
+  revenge: { sku: 'sku_trig_revenge', headline: 'До победы не хватило пары ударов!' },
+  boost: { sku: 'sku_trig_boost', headline: 'Новый спутник готов к звёздному взлёту!' },
+  pity: { sku: 'sku_trig_pity', headline: 'До гарантированного Мифического ≤ 5 бросков!' },
+};
+
+const HERB_LIST = ['lunar_herb', 'glow_mushroom', 'amber_resin', 'silver_dew', 'lunar_shard', 'mill_pollen'];
+
+function assetUrl(key) {
+  const a = manifest.assets[key];
+  return a ? `./${a.path}` : '';
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+function fmtDur(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  if (h > 0) return `${h}ч ${String(m).padStart(2, '0')}м`;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+export class UIController {
+  constructor(rootEl) {
+    this.root = rootEl;
+    this.mode = 'none';
+    this.worldCtx = null;
+    this.combatCtx = null;
+    this.combatState = null;
+    this.dialogue = null;
+    this.modal = null;
+    this.toast = null;
+    this.lastSummonDrops = null;
+
+    this.cauldronTab = 'ascend';
+    this.cauldronUnitId = 'hero';
+    this.squadTab = 'squad';
+    this.altarTab = 'lunar';
+    this.arenaTab = 'arena';
+    this.raceKind = 'arena';
+    this.shopTab = 'shop';
+    this.mapTab = 'map';
+    this.grimoireTab = 'seals';
+    this.exchangeFrom = 'lunar_herb';
+    this.exchangeTo = 'glow_mushroom';
+
+    gameState.subscribe(() => {
+      if (this.mode === 'world') this.render();
+    });
+
+    // Живое обновление таймеров (очередь варки, отсчёт 20:00 МСК, акции 2ч) без лишних перерисовок
+    setInterval(() => {
+      if (this.mode !== 'world' || !this.modal) return;
+      const needTick = (this.modal.name === 'cauldron' && this.cauldronTab === 'potions' && gameState.data.cauldronQueue.length > 0)
+        || (this.modal.name === 'arena' && this.arenaTab === 'arena')
+        || this.modal.name === 'trigger_offers';
+      if (needTick) this.render();
+    }, 1000);
+  }
+
+  setMode(mode, ctx = {}) {
+    this.mode = mode;
+    if (mode === 'world') {
+      this.worldCtx = ctx;
+      this.combatCtx = null;
+      this.modal = null;
+    } else if (mode === 'combat') {
+      this.combatCtx = ctx;
+      this.dialogue = null;
+      this.modal = null;
+    }
+    this.render();
+  }
+
+  setSightHighlight(on) {
+    if (this.worldCtx) {
+      this.worldCtx.highlightSight = !!on;
+      this.render();
+    }
+  }
+
+  showToast(text) {
+    this.toast = text;
+    this.render();
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => {
+      this.toast = null;
+      if (this.mode === 'world') this.render();
+    }, 2600);
+  }
+
+  showDialogue(dlg) {
+    this.dialogue = dlg;
+    this.render();
+  }
+
+  hideDialogue() {
+    this.dialogue = null;
+    this.render();
+  }
+
+  openModal(name, opts = {}) {
+    this.dialogue = null;
+    audioAnchors.playUiClick();
+    if (opts.tab) {
+      if (name === 'cauldron') this.cauldronTab = opts.tab;
+      if (name === 'squad') this.squadTab = opts.tab;
+      if (name === 'altar') this.altarTab = opts.tab;
+      if (name === 'arena') this.arenaTab = opts.tab;
+      if (name === 'shop') this.shopTab = opts.tab;
+      if (name === 'map_tower') this.mapTab = opts.tab;
+      if (name === 'grimoire') this.grimoireTab = opts.tab;
+    }
+    this.modal = { name, opts };
+    this.render();
+  }
+
+  closeModal() {
+    this.modal = null;
+    this.render();
+  }
+
+  openPreBattle({ title, enemyTip, rewards, onFight }) {
+    this.modal = { name: 'prebattle', opts: { title, enemyTip, rewards, onFight } };
+    this.render();
+  }
+
+  updateCombatHud(state) {
+    this.combatState = state;
+    if (this.mode === 'combat' && !this.modal) {
+      this._renderCombatHudOnly();
+    }
+  }
+
+  showCombatResult(payload) {
+    this.modal = { name: 'combat_result', opts: payload };
+    this.render();
+  }
+
+  // -------------------------------------------------------------------------
+  // Основной рендер
+  // -------------------------------------------------------------------------
+
+  render() {
+    if (this.mode === 'world') {
+      this.root.innerHTML = this._worldHtml() + this._dialogueHtml() + this._modalHtml();
+      this._bindWorldEvents();
+      this._bindDialogueEvents();
+      this._bindModalEvents();
+    } else if (this.mode === 'combat') {
+      this.root.innerHTML = `<div id="v2-combat-hud" style="display:flex;flex-direction:column;justify-content:space-between;height:100%;"></div>` + this._modalHtml();
+      this._renderCombatHudOnly();
+      this._bindModalEvents();
+    } else {
+      this.root.innerHTML = '';
+    }
+  }
+
+  _worldHtml() {
+    gameState.tickClock();
+    const s = gameState.data;
+    const isOnboarding = s.onboardingStep < 4;
+    const portraitKey = s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait';
+    const hc = s.habitChecklist;
+    const nextHabit = !isOnboarding
+      ? (!hc.firstSummon
+          ? 'Цель: зайди в Алтарь Призыва — там ждёт бесплатный Спорик!'
+          : !hc.firstCauldron
+            ? 'Цель: свари 1-й постоянный отвар в Котле Возвышения!'
+            : !hc.firstHeroAtk
+              ? 'Цель: усиль базовую атаку героя в Котле (вкладка «Сила магии»)!'
+              : null)
+      : null;
+
+    const activeOffers = gameState.getActiveTriggerOffers();
+    const anyHarvestReady = s.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
+    const notice = s.arena.pendingNotice;
+
+    return `
+      <div class="v2-top-bar">
+        <div class="v2-top-row">
+          <button class="v2-hero-chip v2-interactive" data-act="open-squad" title="Отряд и профиль">
+            <img class="v2-hero-avatar" src="${assetUrl(portraitKey)}" alt="" />
+            <div class="v2-hero-meta">
+              <span class="v2-hero-name">${esc(s.nickname)}</span>
+              <span class="v2-power-badge">⚔ Мощь ${gameState.squadPower} • VIP ${s.archmageLevel}</span>
+            </div>
+          </button>
+          <div class="v2-currencies v2-interactive">
+            <span class="v2-pill"><img src="${assetUrl('icon_cur_coins')}" alt="" />${s.coins}</span>
+            <span class="v2-pill"><img src="${assetUrl('icon_cur_sapphires')}" alt="" />${s.sapphires}</span>
+            <span class="v2-pill"><img src="${assetUrl('icon_cur_moon_energy')}" alt="" />${s.moonEnergy}/${gameState.maxMoonEnergy}</span>
+          </div>
+        </div>
+        <div class="v2-quick-row">
+          <span class="v2-loc-pill">${esc(this.worldCtx?.locationTitle || 'Лунный край')}</span>
+          <div class="v2-quick-btns v2-interactive">
+            ${!isOnboarding && activeOffers.length ? `<button class="v2-mini-btn offer-pulse" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
+            ${!isOnboarding ? `
+              <button class="v2-mini-btn accent" data-act="open-arena">Арена</button>
+              <button class="v2-mini-btn" data-act="open-shop">Магазин</button>` : ''}
+            <button class="v2-mini-btn" style="min-width:38px;padding:4px 6px;" data-act="toggle-mute" title="Звук">${audioAnchors.muted ? '🔇' : '🔊'}</button>
+          </div>
+        </div>
+        ${nextHabit ? `<div class="v2-goal-strip v2-interactive"><span><b>1–3 мин:</b> ${esc(nextHabit)}</span></div>` : ''}
+        ${!isOnboarding && notice ? `
+          <div class="v2-alert-banner v2-interactive">
+            <span>⚔ ${esc(notice.by)} обогнал вас на Арене (#${notice.oldRank}→#${notice.newRank})!</span>
+            <div style="display:flex;gap:4px;">
+              <button class="v2-mini-btn accent" style="min-height:30px" data-act="open-arena">Отбить</button>
+              <button class="v2-mini-btn" style="min-width:30px;min-height:30px" data-act="dismiss-arena-notice">✕</button>
+            </div>
+          </div>` : ''}
+        ${this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : ''}
+      </div>
+
+      <button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
+        <img src="${assetUrl('icon_sight_sense')}" alt="" />
+        <span>Взгляд</span>
+      </button>
+
+      ${!isOnboarding ? `
+        <div class="v2-bottom-dock v2-interactive">
+          <button class="v2-medallion" data-act="open-squad">
+            <img src="${assetUrl('ui_icon_squad')}" alt="" />
+            <span>Отряд</span>
+          </button>
+          <button class="v2-medallion" data-act="open-cauldron">
+            ${!hc.firstCauldron || !hc.firstHeroAtk || s.cauldronQueue.some((j) => j.completesAt <= Date.now()) ? '<span class="v2-dot"></span>' : ''}
+            <img src="${assetUrl('ui_icon_cauldron')}" alt="" />
+            <span>Котёл</span>
+          </button>
+          <button class="v2-medallion" data-act="open-grimoire">
+            <img src="${assetUrl('ui_icon_grimoire')}" alt="" />
+            <span>Гримуар</span>
+          </button>
+          <button class="v2-medallion" data-act="open-map">
+            ${anyHarvestReady ? '<span class="v2-dot"></span>' : ''}
+            <img src="${assetUrl('ui_icon_map')}" alt="" />
+            <span>Карта</span>
+          </button>
+        </div>` : '<div style="height:16px"></div>'}
+    `;
+  }
+
+  _dialogueHtml() {
+    if (!this.dialogue) return '';
+    const d = this.dialogue;
+    return `
+      <div class="v2-dialogue v2-interactive">
+        <img src="${assetUrl(d.portrait || 'portrait_cat_keeper')}" alt="" />
+        <div class="v2-dialogue-body">
+          <div class="v2-dialogue-name">${esc(d.speaker)}</div>
+          <div class="v2-dialogue-text">${esc(d.text)}</div>
+          ${d.hint ? `<div class="v2-dialogue-hint">${esc(d.hint)}</div>` : ''}
+        </div>
+        ${d.ctaLabel
+          ? `<button class="v2-btn emerald" data-act="dlg-cta">${esc(d.ctaLabel)}</button>`
+          : `<button class="v2-close-btn" data-act="dlg-close">✕</button>`}
+      </div>
+    `;
+  }
+
+  _mountCombatHud(host) {
+    const ctx = this.combatCtx;
+    if (!host || !ctx) return;
+
+    const spellsHtml = (ctx.spells || []).map((sid) => {
+      const sp = balanceConfig.spells[sid];
+      return `
+        <button class="v2-cast-btn v2-interactive" data-spell="${sid}">
+          <span class="rx-tag" style="display:none"></span>
+          <span class="cost">✦${sp.sparkCost}</span>
+          <img src="${assetUrl(SPELL_ICONS[sid])}" alt="" />
+          <span>${esc(sp.name)}</span>
+        </button>
+      `;
+    }).join('');
+
+    const potionIds = Object.keys(ctx.potions || {}).filter((pid) => (ctx.potions[pid] || 0) > 0).slice(0, 2);
+    const potionsHtml = potionIds.map((pid) => {
+      const p = balanceConfig.potions[pid];
+      return `
+        <button class="v2-cast-btn v2-interactive" data-potion="${pid}">
+          <span class="cost">×${ctx.potions[pid]}</span>
+          <img src="${assetUrl(`icon_${pid}`)}" alt="" />
+          <span style="font-size:11px">${esc(p.name.split(' ')[0])}</span>
+        </button>
+      `;
+    }).join('');
+
+    const sparksHtml = Array.from({ length: balanceConfig.combat.maxSparks }, (_, i) =>
+      `<img class="v2-spark" data-spark-idx="${i}" src="${assetUrl('ui_spark_empty')}" alt="" />`,
+    ).join('');
+
+    host.innerHTML = `
+      <div class="v2-combat-top">
+        <div class="v2-combat-info">
+          <span class="v2-combat-wave" data-ref="wave">${esc(ctx.title)}</span>
+          <span class="v2-combat-timer" data-ref="timer">⏱ -- с</span>
+        </div>
+        <div class="v2-combat-controls v2-interactive">
+          ${!ctx.isTutorial ? `<button class="v2-toggle-btn" data-act="toggle-auto">Авто</button>` : ''}
+          <button class="v2-toggle-btn" data-act="toggle-speed">×1</button>
+        </div>
+      </div>
+
+      <div class="v2-combat-bottom">
+        <div class="v2-fam-strip" data-ref="fam-strip"></div>
+        <div class="v2-sparks-row">
+          ${sparksHtml}
+          <div class="v2-spark-meter"><span data-ref="spark-fill" style="width:0%"></span></div>
+        </div>
+        <div class="v2-action-deck">
+          ${spellsHtml}
+          ${potionsHtml}
+        </div>
+      </div>
+    `;
+
+    host.dataset.mounted = '1';
+    host.querySelectorAll('[data-spell]').forEach((btn) => {
+      btn.addEventListener('click', () => this.combatCtx?.onCastSpell(btn.dataset.spell));
+    });
+    host.querySelectorAll('[data-potion]').forEach((btn) => {
+      btn.addEventListener('click', () => this.combatCtx?.onUsePotion(btn.dataset.potion));
+    });
+    host.querySelector('[data-act="toggle-auto"]')?.addEventListener('click', () => {
+      this.combatCtx?.onToggleAuto();
+      this._renderCombatHudOnly();
+    });
+    host.querySelector('[data-act="toggle-speed"]')?.addEventListener('click', () => {
+      this.combatCtx?.onToggleSpeed();
+      this._renderCombatHudOnly();
+    });
+  }
+
+  _renderCombatHudOnly() {
+    const host = this.root.querySelector('#v2-combat-hud');
+    const st = this.combatState;
+    const ctx = this.combatCtx;
+    if (!host || !st || !ctx) return;
+
+    if (!host.dataset.mounted) this._mountCombatHud(host);
+
+    const rem = Math.max(0, Math.ceil(st.maxTimeSec - st.timeSec));
+    const waveEl = host.querySelector('[data-ref="wave"]');
+    if (waveEl) waveEl.textContent = `${ctx.title} • Волна ${st.wave}/${st.totalWaves}`;
+    const timerEl = host.querySelector('[data-ref="timer"]');
+    if (timerEl) timerEl.textContent = `⏱ ${rem} с • Искр: ${st.sparks}/${st.maxSparks}`;
+
+    const autoBtn = host.querySelector('[data-act="toggle-auto"]');
+    if (autoBtn) autoBtn.classList.toggle('active', !!st.autoEnabled);
+    const spdBtn = host.querySelector('[data-act="toggle-speed"]');
+    if (spdBtn) {
+      spdBtn.classList.toggle('active', st.speedMult === 2);
+      spdBtn.textContent = `×${st.speedMult}`;
+    }
+
+    const fullSrc = assetUrl('ui_spark_full');
+    const emptySrc = assetUrl('ui_spark_empty');
+    host.querySelectorAll('[data-spark-idx]').forEach((img) => {
+      const idx = Number(img.dataset.sparkIdx);
+      const isFull = idx < st.sparks;
+      img.classList.toggle('full', isFull);
+      const targetSrc = isFull ? fullSrc : emptySrc;
+      if (img.getAttribute('src') !== targetSrc) img.setAttribute('src', targetSrc);
+    });
+    const sparkFill = host.querySelector('[data-ref="spark-fill"]');
+    if (sparkFill) sparkFill.style.width = `${Math.round(st.sparkProgress * 100)}%`;
+
+    const famStrip = host.querySelector('[data-ref="fam-strip"]');
+    if (famStrip) {
+      if (famStrip.children.length !== st.familiars.length) {
+        famStrip.innerHTML = st.familiars.map((f) => `
+          <div class="v2-fam-mini" data-fam-card="${f.id}">
+            <img src="${assetUrl(`${f.id}_icon`)}" alt="" />
+            <div class="v2-fam-bars">
+              <div class="v2-mini-bar hp"><span data-bar="hp" style="width:${f.hpPct}%"></span></div>
+              <div class="v2-mini-bar pass"><span data-bar="pass" style="width:${f.passPct}%"></span></div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        for (const f of st.familiars) {
+          const card = famStrip.querySelector(`[data-fam-card="${f.id}"]`);
+          if (!card) continue;
+          card.classList.toggle('dead', !f.alive);
+          const hp = card.querySelector('[data-bar="hp"]');
+          const ps = card.querySelector('[data-bar="pass"]');
+          if (hp) hp.style.width = `${f.hpPct}%`;
+          if (ps) ps.style.width = `${f.passPct}%`;
+        }
+      }
+    }
+
+    host.querySelectorAll('[data-spell]').forEach((btn) => {
+      const sid = btn.dataset.spell;
+      const sp = balanceConfig.spells[sid];
+      const can = st.sparks >= sp.sparkCost;
+      const rxName = st.readyReactions[sid];
+      btn.disabled = !can;
+      btn.classList.toggle('ready-rx', !!(can && rxName));
+      const rxTag = btn.querySelector('.rx-tag');
+      if (rxTag) {
+        if (rxName) {
+          rxTag.textContent = `${rxName}!`;
+          rxTag.style.display = '';
+        } else {
+          rxTag.style.display = 'none';
+        }
+      }
+    });
+
+    host.querySelectorAll('[data-potion]').forEach((btn) => {
+      const pid = btn.dataset.potion;
+      const p = balanceConfig.potions[pid];
+      const qty = st.potions[pid] || 0;
+      const used = st.potionsUsed[pid] || 0;
+      btn.disabled = !(qty > 0 && used < p.limitPerBattle);
+      const costEl = btn.querySelector('.cost');
+      if (costEl) costEl.textContent = `×${qty}`;
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Модальные окна
+  // -------------------------------------------------------------------------
+
+  _modalHtml() {
+    if (!this.modal) return '';
+    const { name, opts } = this.modal;
+    let title = '';
+    let tabsHtml = '';
+    let bodyHtml = '';
+
+    if (name === 'cauldron') {
+      title = 'Котёл Возвышения и зелий';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.cauldronTab === 'ascend' ? 'active' : ''}" data-tab="ascend">Возвышение</button>
+          <button class="v2-tab ${this.cauldronTab === 'power' ? 'active' : ''}" data-tab="power">Сила магии</button>
+          <button class="v2-tab ${this.cauldronTab === 'potions' ? 'active' : ''}" data-tab="potions">Зелья</button>
+        </div>`;
+      bodyHtml = this._cauldronBodyHtml();
+    } else if (name === 'altar') {
+      title = 'Алтарь Призыва';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.altarTab === 'lunar' ? 'active' : ''}" data-tab="lunar">Лунный</button>
+          <button class="v2-tab ${this.altarTab === 'star' ? 'active' : ''}" data-tab="star">Звёздный</button>
+          <button class="v2-tab ${this.altarTab === 'dust' ? 'active' : ''}" data-tab="dust">Пыль (${gameState.data.starDust})</button>
+        </div>`;
+      bodyHtml = this._altarBodyHtml();
+    } else if (name === 'squad') {
+      title = 'Отряд и Амулеты';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.squadTab === 'squad' ? 'active' : ''}" data-tab="squad">Отряд и Звёзды</button>
+          <button class="v2-tab ${this.squadTab === 'amulets' ? 'active' : ''}" data-tab="amulets">Амулеты (${gameState.data.amulets.length}/6)</button>
+        </div>`;
+      bodyHtml = this._squadBodyHtml();
+    } else if (name === 'map_tower') {
+      title = 'Лунный край и Башня';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.mapTab === 'map' ? 'active' : ''}" data-tab="map">Поляны 1–4</button>
+          <button class="v2-tab ${this.mapTab === 'tower' ? 'active' : ''}" data-tab="tower">Башня 1–25</button>
+        </div>`;
+      bodyHtml = this._mapTowerBodyHtml();
+    } else if (name === 'grimoire') {
+      title = 'Гримуар и Доска дел';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.grimoireTab === 'seals' ? 'active' : ''}" data-tab="seals">Печать</button>
+          <button class="v2-tab ${this.grimoireTab === 'cases' ? 'active' : ''}" data-tab="cases">Доска дел</button>
+          <button class="v2-tab ${this.grimoireTab === 'collection' ? 'active' : ''}" data-tab="collection">Коллекция</button>
+        </div>`;
+      bodyHtml = this._grimoireBodyHtml();
+    } else if (name === 'arena') {
+      title = 'Арена и Гонка недели';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.arenaTab === 'arena' ? 'active' : ''}" data-tab="arena">Арена #${gameState.data.arena.rankPos}</button>
+          <button class="v2-tab ${this.arenaTab === 'race' ? 'active' : ''}" data-tab="race">Гонка (4 топа)</button>
+        </div>`;
+      bodyHtml = this._arenaBodyHtml();
+    } else if (name === 'shop') {
+      title = 'Магазин, Архимаг и Торговец';
+      tabsHtml = `
+        <div class="v2-tabs">
+          <button class="v2-tab ${this.shopTab === 'shop' ? 'active' : ''}" data-tab="shop">Магазин</button>
+          <button class="v2-tab ${this.shopTab === 'vip' ? 'active' : ''}" data-tab="vip">Архимаг ${gameState.data.archmageLevel}</button>
+          <button class="v2-tab ${this.shopTab === 'trader' ? 'active' : ''}" data-tab="trader">Торговец</button>
+        </div>`;
+      bodyHtml = this._shopBodyHtml();
+    } else if (name === 'mill_choice') {
+      title = contentConfig.millMoralChoice.title;
+      bodyHtml = this._millChoiceBodyHtml();
+    } else if (name === 'trigger_offers') {
+      title = 'Срочные предложения (2 ч)';
+      bodyHtml = this._triggerOffersBodyHtml();
+    } else if (name === 'prebattle') {
+      title = `Перед боем: ${opts.title}`;
+      bodyHtml = `
+        <div class="v2-card">
+          <div><b>Тактика:</b> ${esc(opts.enemyTip)}</div>
+          <div class="v2-muted">Награда: ${Object.entries(opts.rewards || {}).map(([k, v]) => `${ITEM_NAMES[k] || k} ×${v}`).join(', ')}</div>
+        </div>
+        <button class="v2-btn emerald" data-act="start-prebattle">В бой! (Мощь ${gameState.squadPower})</button>
+      `;
+    } else if (name === 'combat_result') {
+      const { meta, result, rewards, replayMatched } = opts;
+      title = result.victory ? 'Победа!' : 'Поражение';
+      const hint = result.triggerRevengeOffer
+        ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или усильте амулет.`
+        : contentConfig.defeatSmartHints[3].text;
+
+      let rewardLine = '';
+      if (meta?.mode === 'arena') {
+        rewardLine = result.victory
+          ? `Ранг Арены: #${rewards?.oldRank ?? gameState.data.arena.rankPos} → <b>#${rewards?.newRank ?? gameState.data.arena.rankPos}</b> (+120 монет)`
+          : 'Позиция на Арене сохранена.';
+      } else if (result.victory) {
+        const parts = Object.entries(rewards || {}).map(([k, v]) => `${ITEM_NAMES[k] || k} +${v}`);
+        rewardLine = parts.length ? `<b>Добыча:</b> ${parts.join(', ')}` : 'Этап уже пройден ранее.';
+      }
+
+      bodyHtml = `
+        <div class="v2-card">
+          <div class="v2-row">
+            <span>Время боя: <b>${result.elapsedSec} с</b></span>
+            <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
+          </div>
+          <div class="v2-muted">
+            Верификация реплея (digest ${result.digest}): <b style="color:${replayMatched ? '#5ec46a' : '#ff3b4e'}">${replayMatched ? 'ПОДТВЕРЖДЕНО ✓' : 'ОШИБКА'}</b>
+          </div>
+          ${result.victory
+            ? `<div>${rewardLine}</div>
+               <div class="v2-muted">Здоровье всего отряда полностью восстановлено бесплатно.</div>`
+            : `<div style="color:#ffbe55">${esc(hint)}</div>`}
+        </div>
+        <div class="v2-row">
+          ${!result.victory ? '<button class="v2-btn" style="flex:1" data-act="combat-retry">Реванш</button>' : ''}
+          <button class="v2-btn emerald" style="flex:1" data-act="combat-continue">Продолжить</button>
+        </div>
+      `;
+    }
+
+    const hideClose = name === 'combat_result' || name === 'mill_choice';
+    return `
+      <div class="v2-modal-backdrop v2-interactive">
+        <div class="v2-modal">
+          <div class="v2-modal-header">
+            <span class="v2-modal-title">${esc(title)}</span>
+            ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal">✕</button>' : ''}
+          </div>
+          ${tabsHtml}
+          <div class="v2-modal-body">${bodyHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // --- Котёл ---
+  _cauldronBodyHtml() {
+    const s = gameState.data;
+    if (this.cauldronTab === 'ascend') {
+      const unlockedUnits = Object.values(s.units).filter((u) => u.unlocked);
+      if (!s.units[this.cauldronUnitId]?.unlocked) this.cauldronUnitId = 'hero';
+      const u = s.units[this.cauldronUnitId];
+      const rankDef = getRankDef(balanceConfig, u.rank);
+      const st = gameState.unitStats(this.cauldronUnitId);
+      const allDone = rankDef.slots.length > 0 && u.cauldronSlots.every(Boolean);
+
+      return `
+        <div class="v2-row" style="flex-wrap:wrap;">
+          ${unlockedUnits.map((unit) => `
+            <button class="v2-mini-btn ${unit.id === this.cauldronUnitId ? 'accent' : ''}" data-pick-unit="${unit.id}">
+              ${esc(balanceConfig.units[unit.id].name.split(' ')[0])}
+            </button>`).join('')}
+        </div>
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>${esc(balanceConfig.units[u.id].name)}</b>
+            <span class="v2-tag-chip">Ранг: ${esc(rankDef.name)} (×${rankDef.statMult})</span>
+          </div>
+          <div class="v2-muted">HP ${st.maxHp} • ATK ${st.atk} • DEF ${st.def} • SPD ${st.spd}</div>
+        </div>
+        <div class="v2-slot-grid">
+          ${rankDef.slots.map((sl, idx) => {
+            const done = !!u.cauldronSlots[idx];
+            const check = gameState.canBrewCauldronSlot(u.id, idx);
+            const costStr = `${sl.coins}м, ` + Object.entries(sl.items).map(([k, v]) => `${(ITEM_NAMES[k] || k).split(' ')[0]} ${gameState.itemQty(k)}/${v}`).join(', ');
+            return `
+              <button class="v2-cauldron-slot ${done ? 'done' : check.ok ? 'can' : ''}" data-brew-slot="${idx}" ${done || !check.ok ? 'disabled' : ''}>
+                <b>${done ? '✓ ' : ''}${SLOT_LABELS[sl.kind] || sl.kind}</b>
+                <span style="font-size:10px;opacity:.9">${done ? 'Впитано' : esc(costStr)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <button class="v2-btn gold" data-act="ascend-unit" ${allDone ? '' : 'disabled'}>
+          ${rankDef.nextRank ? `Возвысить → ${getRankDef(balanceConfig, rankDef.nextRank).name}` : 'Высший ранг MVP достигнут'}
+        </button>
+      `;
+    }
+
+    if (this.cauldronTab === 'power') {
+      const stage = s.heroAtkStage;
+      const cost = gameState.nextHeroAtkCost;
+      const can = s.coins >= cost.coins && (cost.rune_dust === 0 || gameState.itemQty('rune_dust') >= cost.rune_dust);
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Базовая атака героя</b>
+            <span class="v2-tag-chip">Ступень ${stage} / ${balanceConfig.heroProgression.maxStage}</span>
+          </div>
+          <div>Текущий ATK: <b>${calcHeroAtk(balanceConfig, stage)}</b> → след.: <b>${calcHeroAtk(balanceConfig, stage + 1)}</b></div>
+          <div class="v2-muted">Вехи эволюции выстрела: Ст. 5 (комета 1.25/с) → Ст. 10 (+15%) → Ст. 20 (двойной залп) → Ст. 30 (тройной веер + искра)</div>
+          <div class="v2-muted">Цена: ${cost.coins} монет${cost.rune_dust ? ` + ${cost.rune_dust} Рунической пыли` : ''}</div>
+          <button class="v2-btn emerald" data-act="upgrade-hero-atk" ${can ? '' : 'disabled'}>Усилить до Ст. ${stage + 1}</button>
+        </div>
+      `;
+    }
+
+    // Вкладка Зелья + живая очередь варки (1–3 слота)
+    const now = Date.now();
+    const vipBrewNote = gameState.vipInfo.instantCombatBrew
+      ? 'VIP 10: боевые зелья варятся мгновенно!'
+      : gameState.vipInfo.brewTimeReductionPct > 0
+        ? `Ускорение варки VIP: -${Math.round(gameState.vipInfo.brewTimeReductionPct * 100)}%`
+        : 'Подписка и VIP 5 расширяют очередь до 3 слотов.';
+
+    const queueHtml = `
+      <div class="v2-card">
+        <div class="v2-row">
+          <b>Очередь варки (${s.cauldronQueue.length} / ${gameState.maxCauldronSlots})</b>
+          <span class="v2-tag-chip">${gameState.vipInfo.instantCombatBrew ? 'Мгновенно' : `Слотов: ${gameState.maxCauldronSlots}`}</span>
+        </div>
+        <div class="v2-muted">${vipBrewNote}</div>
+        ${s.cauldronQueue.map((job) => {
+          const leftSec = Math.ceil((job.completesAt - now) / 1000);
+          const ready = leftSec <= 0;
+          const pName = balanceConfig.potions[job.potionId]?.name || job.potionId;
+          return `
+            <div class="v2-row">
+              <span>🧪 ${esc(pName)} — ${ready ? '<b style="color:#5ec46a">Готово!</b>' : fmtDur(leftSec)}</span>
+              <button class="v2-mini-btn ${ready ? 'emerald' : ''}" data-claim-brew="${job.id}" ${ready ? '' : 'disabled'}>Забрать</button>
+            </div>`;
+        }).join('') || '<div class="v2-muted">Котёл свободен — можно ставить боевые зелья.</div>'}
+      </div>
+    `;
+
+    const listHtml = Object.entries(balanceConfig.potions).map(([pid, p]) => {
+      const ingStr = `${p.coins}м, ` + Object.entries(p.ingredients).map(([k, v]) => `${ITEM_NAMES[k] || k} ${gameState.itemQty(k)}/${v}`).join(', ');
+      const can = s.coins >= p.coins && Object.entries(p.ingredients).every(([k, v]) => gameState.itemQty(k) >= v)
+        && (p.craftSec === 0 || gameState.vipInfo.instantCombatBrew || s.cauldronQueue.length < gameState.maxCauldronSlots);
+      const canAlt = p.altIngredients && s.coins >= p.coins
+        && Object.entries(p.altIngredients).every(([k, v]) => gameState.itemQty(k) >= v)
+        && (gameState.vipInfo.instantCombatBrew || s.cauldronQueue.length < gameState.maxCauldronSlots);
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <img src="${assetUrl(`icon_${pid}`)}" style="width:36px;height:36px;" alt="" />
+              <div>
+                <b>${esc(p.name)}</b> <span class="v2-muted">(×${gameState.itemQty(pid)})</span>
+                <div class="v2-muted">${p.type === 'combat' ? `Боевое • ${p.craftSec}с` : 'Детективное • 0с'} • ${esc(ingStr)}</div>
+              </div>
+            </div>
+            <button class="v2-mini-btn ${can ? 'accent' : ''}" data-brew-potion="${pid}" ${can ? '' : 'disabled'}>Сварить</button>
+          </div>
+          ${p.altIngredients ? `
+            <div class="v2-row">
+              <span class="v2-muted">Уговор Мельницы: Ночной цвет ${gameState.itemQty('night_bloom')}/2, Осколки ${gameState.itemQty('lunar_shard')}/3, Пыль ${gameState.itemQty('rune_dust')}/2</span>
+              <button class="v2-mini-btn ${canAlt ? 'emerald' : ''}" data-brew-potion-alt="${pid}" ${canAlt ? '' : 'disabled'}>Ночн. цвет</button>
+            </div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return queueHtml + listHtml;
+  }
+
+  // --- Алтарь Призыва ---
+  _altarBodyHtml() {
+    const s = gameState.data;
+    const lunar = balanceConfig.altars.lunar;
+    const star = balanceConfig.altars.star;
+
+    let resultBanner = '';
+    if (this.lastSummonDrops?.length) {
+      const items = this.lastSummonDrops.map((r) => {
+        if (r.unitId) return `${balanceConfig.units[r.unitId].name} (${r.isNew ? 'НОВЫЙ!' : `+${r.shards} оск.`})`;
+        if (r.amuletId) return `Амулет «${balanceConfig.amulets.catalog[r.amuletId]?.name}» (${RARITY_LABELS[r.rarity] || r.rarity})`;
+        return `${ITEM_NAMES[r.itemId] || r.itemId} ×${r.qty}`;
+      });
+      resultBanner = `<div class="v2-card" style="border-color:#5ec46a"><b>Выпало (${items.length}):</b> ${esc(items.join(' • '))}</div>`;
+    }
+
+    if (this.altarTab === 'lunar') {
+      const isFirst = s.altars.lunarPulls === 0;
+      const tokens = gameState.itemQty('lunar_token');
+      const can1 = tokens >= 1 || s.sapphires >= lunar.singleSapphires;
+      const can10 = tokens >= 10 || s.sapphires >= lunar.tenSapphires;
+      const pityLeft = Math.max(1, lunar.pityInterval - s.altars.lunarPity);
+
+      return `
+        ${resultBanner}
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Лунный Алтарь</b>
+            <span class="v2-tag-chip">${isFirst ? '1-й призыв: Спорик 100%' : `До гаранта: ${pityLeft}`}</span>
+          </div>
+          <div class="v2-progress-track"><div class="v2-progress-fill" style="width:${isFirst ? 100 : Math.round((s.altars.lunarPity / lunar.pityInterval) * 100)}%"></div></div>
+          <div class="v2-muted">Жетонов: <b>${tokens}</b> • Сапфиры: <b>${s.sapphires}</b></div>
+          <div class="v2-row">
+            <button class="v2-btn gold" style="flex:1" data-act="summon-lunar" ${can1 ? '' : 'disabled'}>
+              ${tokens >= 1 ? 'Призвать ×1 (1 жетон)' : `×1 (${lunar.singleSapphires} сапф.)`}
+            </button>
+            <button class="v2-btn emerald" style="flex:1" data-act="summon-lunar-10" ${can10 ? '' : 'disabled'}>
+              ${tokens >= 10 ? '×10 (10 жетонов)' : `×10 (${lunar.tenSapphires} сапф.)`}
+            </button>
+          </div>
+        </div>
+        <div class="v2-card">
+          <b>Шансы Лунного Алтаря</b>
+          <div class="v2-muted">6% — полный базовый фамильяр (20 оск.) • 34% — 5 оск. • 15% — Амулет (Обычный/Редкий) • 30% — ресурсы • 15% — боевые зелья. Каждый 10-й призыв — 100% полный фамильяр!</div>
+        </div>
+      `;
+    }
+
+    if (this.altarTab === 'star') {
+      const bannerUnit = star.rotation[s.altars.starBannerIdx % star.rotation.length];
+      const bannerName = balanceConfig.units[bannerUnit].name;
+      const tokens = gameState.itemQty('star_token');
+      const can1 = tokens >= 1 || s.sapphires >= star.singleSapphires;
+      const can10 = tokens >= 10 || s.sapphires >= star.tenSapphires;
+      const pityLeft = Math.max(1, star.hardPity - s.altars.starPity);
+      const wolfShards = s.units.fam_ash_wolf.shards;
+
+      return `
+        ${resultBanner}
+        ${!s.mythicTrialDone ? `
+          <div class="v2-card" style="border-color:var(--rank-gold)">
+            <div class="v2-row">
+              <b>🔥 Пробный бой с Пепельным Волком!</b>
+              <span class="v2-tag-chip">30 / 50 оск.</span>
+            </div>
+            <div class="v2-muted">Испытай Мифического 3★ Пепельного Волка в реальном бою и забери подарок 30 осколков из 50!</div>
+            <button class="v2-btn gold" data-act="start-mythic-trial">Испытать Пепельного Волка!</button>
+          </div>` : `
+          <div class="v2-card">
+            <div class="v2-row">
+              <b>Пепельный Волк</b>
+              <span class="v2-tag-chip">${s.units.fam_ash_wolf.unlocked ? `${s.units.fam_ash_wolf.stars}★ (В коллекции)` : `${wolfShards} / 50 осколков`}</span>
+            </div>
+          </div>`}
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Звёздный Алтарь: ${esc(bannerName)}</b>
+            <span class="v2-tag-chip">До гаранта: ${pityLeft}</span>
+          </div>
+          <div class="v2-progress-track"><div class="v2-progress-fill" style="width:${Math.round((s.altars.starPity / star.hardPity) * 100)}%"></div></div>
+          <div class="v2-muted">Звёздных жетонов: <b>${tokens}</b> • Сапфиры: <b>${s.sapphires}</b> • Счётчик: ${s.altars.starPity}/${star.hardPity}</div>
+          <div class="v2-row">
+            <button class="v2-btn gold" style="flex:1" data-act="summon-star" ${can1 ? '' : 'disabled'}>
+              ${tokens >= 1 ? '×1 (1 жетон)' : `×1 (${star.singleSapphires} сапф.)`}
+            </button>
+            <button class="v2-btn emerald" style="flex:1" data-act="summon-star-10" ${can10 ? '' : 'disabled'}>
+              ${tokens >= 10 ? '×10 (10 жетонов)' : `×10 (${star.tenSapphires} сапф.)`}
+            </button>
+          </div>
+        </div>
+        <div class="v2-card">
+          <b>Шансы Звёздного Алтаря</b>
+          <div class="v2-muted">Базовый шанс Мифического: 1.5%, мягкий гарант с 36-го (+5%/бросок), 100% на 50-м призыве. Остальное: 18% оск. Мифического, 35% оск. базовых, 15.5% Редкий/Эпический амулет, 20% старшие ресурсы, 10% Второе Дыхание.</div>
+        </div>
+      `;
+    }
+
+    // Лавка Звёздной пыли
+    const dustLabels = {
+      pot_second_breath: 'Эликсир Второго Дыхания ×1',
+      amulet_epic_box: 'Сундук Эпического амулета',
+      amulet_legendary_box: 'Сундук Легендарного амулета',
+      mythic_shards_10: '10 осколков Пепельного Волка',
+    };
+    return `
+      <div class="v2-card">
+        <div class="v2-row">
+          <b>Лавка Звёздной пыли</b>
+          <span class="v2-tag-chip">✨ ${s.starDust} пыли</span>
+        </div>
+        <div class="v2-muted">Лишние осколки фамильяров на 6★ автоматически превращаются в Звёздную пыль (баз. ×${balanceConfig.stars.starDustConversion.base}, миф. ×${balanceConfig.stars.starDustConversion.mythic}).</div>
+      </div>
+      ${Object.entries(balanceConfig.stars.starDustShop).map(([k, offer]) => `
+        <div class="v2-card">
+          <div class="v2-row">
+            <div>
+              <b>${dustLabels[k] || k}</b>
+              <div class="v2-muted">Цена: ${offer.price} Звёздной пыли</div>
+            </div>
+            <button class="v2-mini-btn ${s.starDust >= offer.price ? 'accent' : ''}" data-buy-dust="${k}" ${s.starDust >= offer.price ? '' : 'disabled'}>Обменять</button>
+          </div>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  // --- Отряд, Звёзды 1★–6★ и 6 Амулетов ---
+  _squadBodyHtml() {
+    const s = gameState.data;
+    if (this.squadTab === 'amulets') {
+      const equippedCount = s.amulets.filter((a) => a.equipped).length;
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>6 слотов амулетов билда</b>
+            <span class="v2-tag-chip">Надето: ${equippedCount} / 6</span>
+          </div>
+          <div class="v2-muted">При получении более редкого амулета того же вида уровень (1–20) сохраняется!</div>
+        </div>
+        ${Object.entries(balanceConfig.amulets.catalog).map(([aid, def]) => {
+          const owned = s.amulets.find((a) => a.id === aid);
+          if (!owned) {
+            return `
+              <div class="v2-card" style="opacity:0.55">
+                <div class="v2-row">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <img src="${assetUrl(`icon_${aid}`)}" style="width:36px;height:36px;" alt="" />
+                    <div>
+                      <b>${esc(def.name)}</b>
+                      <div class="v2-muted">Не найден • добывается в Башне, тайниках Полян и Алтаре</div>
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+          }
+          const mult = balanceConfig.amulets.rarityMultipliers[owned.rarity] || 1;
+          const pct = Math.round((def.basePct + def.perLevelPct * (owned.level - 1)) * mult * 100);
+          const statLabels = {
+            fireAndBurnDmgPct: 'урон Огня и горения',
+            dmgVsFrostPct: 'урон по целям с Инеем',
+            sparkRegenPct: 'скорость Искр магии',
+            waveStartShieldPct: 'щит отряду на старте волны',
+            heroBasicDmgPct: 'урон базовых атак героя',
+            allAttackDmgPct: 'урон всех атак отряда',
+          };
+          const cost = gameState.amuletUpgradeCost(aid);
+          const canUp = cost && s.coins >= cost.coins && gameState.itemQty(cost.resource) >= cost.resourceQty && gameState.itemQty('rune_dust') >= cost.rune_dust;
+          return `
+            <div class="v2-card">
+              <div class="v2-row">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <img src="${assetUrl(`icon_${aid}`)}" style="width:40px;height:40px;" alt="" />
+                  <div>
+                    <b>${esc(def.name)}</b>
+                    <span class="v2-tag-chip v2-rarity-${owned.rarity}">${RARITY_LABELS[owned.rarity]} • Ур.${owned.level}/20</span>
+                    <div class="v2-muted">Эффект: +${pct}% (${statLabels[def.stat] || def.stat})</div>
+                  </div>
+                </div>
+                <button class="v2-mini-btn ${owned.equipped ? 'emerald' : ''}" data-equip-amu="${aid}">${owned.equipped ? 'Надет' : 'Надеть'}</button>
+              </div>
+              ${cost ? `
+                <div class="v2-row">
+                  <span class="v2-muted">Улучшить: ${cost.coins}м, ${ITEM_NAMES[cost.resource]} ${gameState.itemQty(cost.resource)}/${cost.resourceQty}, Пыль ${gameState.itemQty('rune_dust')}/${cost.rune_dust}</span>
+                  <button class="v2-mini-btn ${canUp ? 'accent' : ''}" data-upgrade-amu="${aid}" ${canUp ? '' : 'disabled'}>+1 Ур.</button>
+                </div>` : '<div class="v2-muted">Максимальный уровень 20 достигнут!</div>'}
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    const famIds = ['fam_badger', 'fam_hedgehog', 'fam_fox', 'fam_owl', 'fam_raven', 'fam_ash_wolf', 'fam_mirror_lynx'];
+    const combatPotIds = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat');
+    return `
+      <div class="v2-card">
+        <div class="v2-row">
+          <b>Герой • Мощь ${gameState.squadPower}</b>
+          <div style="display:flex;gap:5px;">
+            <button class="v2-mini-btn ${s.heroGender === 'witch' ? 'accent' : ''}" data-gender="witch">Ведьма</button>
+            <button class="v2-mini-btn ${s.heroGender === 'warlock' ? 'accent' : ''}" data-gender="warlock">Колдун</button>
+          </div>
+        </div>
+        <div class="v2-row">
+          <input class="v2-input" style="flex:1" id="v2-nick-input" value="${esc(s.nickname)}" maxlength="20" placeholder="Имя чародея" />
+          <button class="v2-mini-btn emerald" data-act="link-account">${s.isGuest ? 'Сохранить' : 'Имя ✓'}</button>
+        </div>
+        <div class="v2-muted">Площадка: <b>${platformSDK.adapter}</b> • Слотов фамильяров: ${s.squadSlots.length}/${s.squadFamiliarCap} • Звёздная пыль: ✨${s.starDust}</div>
+      </div>
+
+      <div class="v2-card">
+        <b>Активные стихии в бою (выберите до 2):</b>
+        <div class="v2-subtabs">
+          ${Object.entries(balanceConfig.spells).map(([sid, sp]) => {
+            const unlocked = s.unlockedSpells.includes(sid);
+            const active = s.activeSpells.includes(sid);
+            return `<button class="v2-mini-btn ${active ? 'emerald' : ''}" data-toggle-spell="${sid}" ${unlocked ? '' : 'disabled'}>
+              ${active ? '✓ ' : ''}${esc(sp.name)} (✦${sp.sparkCost})
+            </button>`;
+          }).join('')}
+        </div>
+        <b>Боевой пояс зелий (до 2 видов):</b>
+        <div class="v2-subtabs">
+          ${combatPotIds.map((pid) => {
+            const p = balanceConfig.potions[pid];
+            const active = s.combatPotions.includes(pid);
+            return `<button class="v2-mini-btn ${active ? 'accent' : ''}" data-toggle-belt="${pid}">
+              ${active ? '✓ ' : ''}${esc(p.name.split(' ')[0])} (×${gameState.itemQty(pid)})
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+
+      ${famIds.map((fid) => {
+        const u = s.units[fid];
+        const def = balanceConfig.units[fid];
+        const inSquad = s.squadSlots.includes(fid);
+        const needShards = gameState.nextStarShardsCost(fid);
+        const canPromote = needShards != null && u.shards >= needShards;
+        return `
+          <div class="v2-card" style="opacity:${u.unlocked || u.shards > 0 ? 1 : 0.58}">
+            <div class="v2-row">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <img src="${assetUrl(`${fid}_icon`)}" style="width:42px;height:42px;border-radius:10px;" alt="" />
+                <div>
+                  <b>${esc(def.name)}</b>
+                  ${u.unlocked ? `<span class="v2-tag-chip">${u.stars}★ • ${getRankDef(balanceConfig, u.rank).name}</span>` : `<span class="v2-tag-chip">Осколки: ${u.shards}/${needShards}</span>`}
+                  <div class="v2-muted">Роль: ${def.role} • Пас: ${def.passTag} (${def.passIntervalSec}с)${def.rarity === 'mythic' ? ' • Мифик' : ''}</div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+                ${u.unlocked ? `<button class="v2-mini-btn ${inSquad ? 'emerald' : ''}" data-toggle-fam="${fid}">${inSquad ? 'В отряде' : 'Взять'}</button>` : ''}
+                ${needShards != null ? `
+                  <button class="v2-mini-btn ${canPromote ? 'accent' : ''}" data-promote-star="${fid}" ${canPromote ? '' : 'disabled'}>
+                    ${u.unlocked ? `★→${u.stars + 1} (${u.shards}/${needShards})` : `Собрать (${u.shards}/${needShards})`}
+                  </button>` : '<span class="v2-tag-chip">6★ МАКС</span>'}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    `;
+  }
+
+  // --- Карта Полян 1–4 и Башня 1–25 ---
+  _mapTowerBodyHtml() {
+    const s = gameState.data;
+    if (this.mapTab === 'map') {
+      const energyPrice = balanceConfig.worldAndEnergy.energyRefillSapphires[
+        Math.min(balanceConfig.worldAndEnergy.energyRefillSapphires.length - 1, s.shop.energyRefillsToday || 0)
+      ];
+      const anyReady = s.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
+      const maxBossRaids = balanceConfig.worldAndEnergy.bossDailyRaids + (gameState.vipInfo.extraBossRaids || 0);
+      const bossLeft = Math.max(0, maxBossRaids - (s.shop.bossRaidsToday || 0));
+
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Лунная сила: ⚡ ${s.moonEnergy} / ${gameState.maxMoonEnergy}</b>
+            <button class="v2-mini-btn ${s.sapphires >= energyPrice ? 'accent' : ''}" data-act="refill-energy" ${s.sapphires >= energyPrice ? '' : 'disabled'}>+120 (${energyPrice} сапф.)</button>
+          </div>
+          <div class="v2-row">
+            <button class="v2-mini-btn accent" data-travel="hub">В Хижину</button>
+            <button class="v2-mini-btn ${gameState.vipInfo.collectAllGlades && anyReady ? 'emerald' : ''}" data-act="collect-all-glades" ${gameState.vipInfo.collectAllGlades && anyReady ? '' : 'disabled'}>
+              ${gameState.vipInfo.collectAllGlades ? 'Собрать со всех полян' : 'Собрать все (VIP 1)'}
+            </button>
+          </div>
+        </div>
+        ${balanceConfig.worldAndEnergy.glades.map((g, idx) => {
+          const unlocked = s.worldState.gladesUnlocked.includes(g.id);
+          const mastered = s.worldState.masteredGlades.includes(g.id);
+          const harvestReady = gameState.isGladeHarvestReady(g.id);
+          const harvestList = Object.entries(g.harvest)
+            .filter(([k]) => k !== 'pactBonus')
+            .map(([k, v]) => `${ITEM_NAMES[k] || k} ×${v}`).join(', ');
+          return `
+            <div class="v2-card" style="opacity:${unlocked ? 1 : 0.55}">
+              <div class="v2-row">
+                <b>Поляна ${idx + 1}: ${esc(g.name)}</b>
+                ${unlocked
+                  ? `<button class="v2-mini-btn accent" data-travel="${g.id}">Войти</button>`
+                  : `<span class="v2-muted">Пройдите Поляну ${idx}</span>`}
+              </div>
+              <div class="v2-muted">Урожай 12ч: ${esc(harvestList)}${g.id === 'glade_4' && s.worldState.chapterChoice === 'pact' ? ' + Ночной цвет ×3' : ''}</div>
+              ${mastered ? `
+                <div class="v2-subtabs">
+                  <button class="v2-mini-btn ${harvestReady ? 'emerald' : ''}" data-harvest-glade="${g.id}" ${harvestReady ? '' : 'disabled'}>
+                    ${harvestReady ? '🌿 Собрать урожай' : 'Урожай собран (08/20 МСК)'}
+                  </button>
+                  <button class="v2-mini-btn" data-raid-glade="${g.id}" ${s.moonEnergy >= 6 ? '' : 'disabled'}>Рейд (6⚡)</button>
+                  ${g.bossRaid ? `<button class="v2-mini-btn accent" data-boss-raid="${g.id}" ${s.moonEnergy >= 12 && bossLeft > 0 ? '' : 'disabled'}>Босс-рейд (${bossLeft}/${maxBossRaids} • 12⚡)</button>` : ''}
+                </div>` : ''}
+            </div>
+          `;
+        }).join('')}
+        <div class="v2-card" style="opacity:0.75">
+          <b>Будущие главы мира (за туманом)</b>
+          <div class="v2-muted">Глава 2: Ведьмин городок • Глава 3: Стеклянная роща • Глава 4: Облачная башня • Ковен и Рейды ковена.</div>
+        </div>
+      `;
+    }
+
+    const nextFloor = Math.min(balanceConfig.tower.mvpMaxFloor, s.maxTowerFloor + 1);
+    return `
+      <div class="v2-card">
+        <div class="v2-row">
+          <b>Пройдено этажей: ${s.maxTowerFloor} / ${balanceConfig.tower.mvpMaxFloor}</b>
+          <span class="v2-tag-chip">След. Эт. ${nextFloor}</span>
+        </div>
+        <div class="v2-muted">Рекомендуемая мощь Эт. ${nextFloor}: ${calcTowerTargetPower(balanceConfig, nextFloor)} (ваша мощь: ${gameState.squadPower})</div>
+        <button class="v2-btn emerald" data-tower-floor="${nextFloor}">Штурмовать Этаж ${nextFloor}</button>
+      </div>
+      ${[1, 5, 10, 15, 20, 25].map((f) => {
+        const ms = balanceConfig.tower.milestoneRewards[String(f)];
+        const bonusNote = ms?.unlocksSpell ? ' • Открывает Астрал!' : ms?.amulet ? ` • Амулет (${RARITY_LABELS[ms.amulet.rarity]})` : '';
+        return `
+          <div class="v2-card">
+            <div class="v2-row">
+              <b>Этаж ${f}${f % 5 === 0 ? ' • Веха' : ''}${bonusNote}</b>
+              <button class="v2-mini-btn ${f <= nextFloor ? 'accent' : ''}" data-tower-floor="${f}" ${f <= nextFloor ? '' : 'disabled'}>
+                ${f <= s.maxTowerFloor ? 'Повторить' : f === nextFloor ? 'В бой' : `Мощь ${calcTowerTargetPower(balanceConfig, f)}`}
+              </button>
+            </div>
+          </div>`;
+      }).join('')}
+    `;
+  }
+
+  // --- Гримуар, Доска дел, Коллекция ---
+  _grimoireBodyHtml() {
+    const s = gameState.data;
+    if (this.grimoireTab === 'seals') {
+      const found = s.worldState.alienSealsFound;
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Расследование «Чужая печать»</b>
+            <span class="v2-tag-chip">${found.length} / 5 улик</span>
+          </div>
+          <div class="v2-muted">Используйте «Взгляд сквозь морок» на Полянах 1–4, чтобы найти все печати и протянуть светящуюся нить к Ведьминому городку.</div>
+          ${found.map((id) => `<div class="v2-tag-chip">✓ ${esc(id)}</div>`).join('') || '<div class="v2-muted">Улик пока нет.</div>'}
+          ${found.length >= 4 ? `<div class="v2-card" style="border-color:var(--astral)"><b>✦ Светящаяся нить сошлась!</b><div class="v2-muted">Все печати указывают на Ведьмин городок (Глава 2).</div></div>` : ''}
+        </div>
+      `;
+    }
+
+    if (this.grimoireTab === 'cases') {
+      return contentConfig.noticeBoardCases.map((c) => {
+        const done = s.casesCompleted.includes(c.id);
+        const hasSpell = !c.requiresSpell || s.unlockedSpells.includes(c.requiresSpell);
+        const hasPot = !c.requiresPotion || gameState.itemQty(c.requiresPotion) >= 1;
+        const can = !done && hasSpell && hasPot;
+        const reqLabel = c.requiresPotion
+          ? `Нужно зелье: ${ITEM_NAMES[c.requiresPotion]} (${gameState.itemQty(c.requiresPotion)}/1)`
+          : `Нужна стихия: ${balanceConfig.spells[c.requiresSpell]?.name}`;
+        return `
+          <div class="v2-card" style="opacity:${done ? 0.65 : 1}">
+            <div class="v2-row">
+              <b>${done ? '✓ ' : ''}${esc(c.title)}</b>
+              <span class="v2-tag-chip">${c.kind === 'detective' ? 'Детектив' : 'Мирное'}</span>
+            </div>
+            <div class="v2-muted">${esc(c.replica)}</div>
+            <div class="v2-muted">${esc(reqLabel)} • Награда: ${Object.entries(c.rewards).map(([k, v]) => `${ITEM_NAMES[k] || k} +${v}`).join(', ')}</div>
+            ${!done ? `
+              <div class="v2-row">
+                <button class="v2-mini-btn ${can ? 'emerald' : ''}" data-complete-case="${c.id}" ${can ? '' : 'disabled'}>Выполнить дело</button>
+                ${!hasPot && c.requiresPotion ? `<button class="v2-mini-btn" data-act="go-brew-potions">Сварить в Котле →</button>` : ''}
+              </div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Коллекция (Бестиарий + 6 стихийных реакций)
+    return `
+      <div class="v2-card">
+        <b>6 Стихийных реакций боя</b>
+        ${balanceConfig.reactions.map((r) => `
+          <div class="v2-muted"><b>${esc(r.name)}</b> (×${r.dmgMult}): метка [${r.tag.join('/')}] + ${r.spell.map((sp) => balanceConfig.spells[sp].name).join('/')}</div>
+        `).join('')}
+      </div>
+      <div class="v2-card">
+        <b>Бестиарий Лунного края</b>
+        ${Object.entries(balanceConfig.enemies).map(([, e]) => `
+          <div class="v2-muted">• <b>${esc(e.name)}</b> — HP ${e.hp}, ATK ${e.atk}, DEF ${e.def}${e.isBoss ? ' (БОСС)' : ''}</div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // --- Арена и 4 рейтинга Гонки первой недели ---
+  _arenaBodyHtml() {
+    const s = gameState.data;
+    const msk = gameState.mskInfo;
+    const urgent = msk.secToPayout <= 1800;
+
+    if (this.arenaTab === 'race') {
+      const rows = gameState.getLeaderboard(this.raceKind);
+      const valFor = (r) => {
+        if (this.raceKind === 'arena') return `#${r.rankPos} (⚔${r.power})`;
+        if (this.raceKind === 'tower') return `Эт. ${r.maxTowerFloor}`;
+        if (this.raceKind === 'power') return `⚔ ${r.power}`;
+        return `${r.weekSummons} призывов`;
+      };
+      return `
+        <div class="v2-card">
+          <b>Гонка первой недели (7 дней)</b>
+          <div class="v2-muted">Топ-1: 3 000 сапф., 120 миф. оск., Лег. амулет, Золотая рамка • Топ-3: 1 800 сапф., 70 оск. • Топ-10: 1 000 сапф., 35 оск.</div>
+          <div class="v2-subtabs">
+            ${[['arena', 'Арена'], ['tower', 'Башня'], ['power', 'Мощь'], ['altar', 'Алтарь']].map(([k, lbl]) => `
+              <button class="v2-mini-btn ${this.raceKind === k ? 'accent' : ''}" data-race-kind="${k}">${lbl}</button>
+            `).join('')}
+          </div>
+        </div>
+        ${rows.slice(0, 12).map((r, idx) => `
+          <div class="v2-lb-row ${r.isMe ? 'me' : ''}">
+            <span><b>#${idx + 1}</b> ${esc(r.nickname)} ${r.archmageLevel > 0 ? `<span class="v2-tag-chip">VIP ${r.archmageLevel}</span>` : ''}</span>
+            <b>${esc(valFor(r))}</b>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    const attempts = gameState.arenaAttacksRemaining;
+    const maxBuys = gameState.vipInfo.extraArenaBuys || 0;
+    const bought = s.arena.extraBuysToday || 0;
+    const nextBuyPrice = balanceConfig.arenaAndShop.extraAttackSapphires[bought] || 400;
+    const canPayout = s.arena.lastPayoutDate !== msk.dateStr;
+    const opponents = gameState.getArenaOpponents();
+
+    return `
+      <div class="v2-card">
+        <div class="v2-row">
+          <b>Ваше место: #${s.arena.rankPos}</b>
+          <span class="${urgent ? 'v2-countdown-urgent' : 'v2-tag-chip'}">До 20:00 МСК: ${fmtDur(msk.secToPayout)}</span>
+        </div>
+        <div class="v2-row">
+          <span class="v2-muted">Попыток: <b>${attempts}</b> • Защита: Мощь ${gameState.squadPower}</span>
+          <button class="v2-mini-btn ${canPayout ? 'emerald' : ''}" data-act="claim-arena-payout" ${canPayout ? '' : 'disabled'}>
+            ${canPayout ? 'Выплата 20:00' : 'Выплата получена'}
+          </button>
+        </div>
+        <div class="v2-row">
+          <span class="v2-muted">Докупка попыток VIP (${bought}/${maxBuys})</span>
+          <button class="v2-mini-btn" data-act="buy-arena-attempt" ${bought < maxBuys && s.sapphires >= nextBuyPrice ? '' : 'disabled'}>+1 (${nextBuyPrice} сапф.)</button>
+        </div>
+      </div>
+
+      ${opponents.map((opp) => `
+        <div class="v2-card">
+          <div class="v2-row">
+            <div>
+              <b>#${opp.rankPos} ${esc(opp.nickname)}</b>
+              <div class="v2-muted">⚔ Мощь ${opp.power} • VIP ${opp.archmageLevel}</div>
+            </div>
+            <button class="v2-mini-btn ${attempts > 0 ? 'accent' : ''}" data-arena-fight="${opp.id}" ${attempts > 0 ? '' : 'disabled'}>В бой!</button>
+          </div>
+        </div>
+      `).join('')}
+
+      ${s.arena.battleLog.length ? `
+        <div class="v2-card">
+          <b>Последние бои Арены</b>
+          ${s.arena.battleLog.slice(0, 4).map((b) => `
+            <div class="v2-muted">${b.victory ? '✓ Победа' : '✗ Поражение'} vs ${esc(b.opponent)} (#${b.oldRank}→#${b.newRank})</div>
+          `).join('')}
+        </div>` : ''}
+    `;
+  }
+
+  // --- Магазин 100k+, VIP 1–12 и Заезжий торговец ---
+  _shopBodyHtml() {
+    const s = gameState.data;
+    const msk = gameState.mskInfo;
+
+    if (this.shopTab === 'vip') {
+      const nextThreshold = balanceConfig.arenaAndShop.archmageThresholds[s.archmageLevel] || 150000;
+      const canSub = gameState.subscriptionActive && s.shop.subLastClaimDate !== msk.dateStr;
+      const canDaily = gameState.vipInfo.dailyChest && s.shop.vipDailyClaimedDate !== msk.dateStr;
+      const canWeekly = s.archmageLevel >= 9 && s.shop.vipWeeklyMythicWeek !== msk.weekKey;
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Статус Архимага: Ур. ${s.archmageLevel} / 12</b>
+            <span class="v2-tag-chip">${s.archmageXp.toLocaleString('ru-RU')} / ${nextThreshold.toLocaleString('ru-RU')}</span>
+          </div>
+          <div class="v2-progress-track"><div class="v2-progress-fill" style="width:${Math.min(100, Math.round((s.archmageXp / nextThreshold) * 100))}%"></div></div>
+          <div class="v2-muted">1 ₽ покупок = 1 очко статуса (несгораемо). Слоты Котла: ${gameState.maxCauldronSlots} • Кап энергии: ${gameState.maxMoonEnergy}</div>
+          <div class="v2-subtabs">
+            ${gameState.subscriptionActive ? `<button class="v2-mini-btn ${canSub ? 'emerald' : ''}" data-act="claim-sub-daily" ${canSub ? '' : 'disabled'}>Подписка +100 сапф.</button>` : ''}
+            <button class="v2-mini-btn ${canDaily ? 'emerald' : ''}" data-act="claim-vip-daily" ${canDaily ? '' : 'disabled'}>Сундук дня (VIP 4)</button>
+            <button class="v2-mini-btn ${canWeekly ? 'accent' : ''}" data-act="claim-vip-weekly" ${canWeekly ? '' : 'disabled'}>Миф. сундук (VIP 9/12)</button>
+          </div>
+        </div>
+        ${balanceConfig.arenaAndShop.archmageLevels.map((lv) => `
+          <div class="v2-lb-row ${s.archmageLevel >= lv.level ? 'me' : ''}">
+            <span><b>VIP ${lv.level}</b> (${lv.xp.toLocaleString('ru-RU')} ₽)</span>
+            <span class="v2-muted">
+              ${lv.level === 1 ? 'Сбор со всех полян' :
+                lv.level === 2 ? '-15% варка, +1 Арена' :
+                lv.level === 3 ? '+10 энергия, +1 босс-рейд' :
+                lv.level === 4 ? '-30% варка, +2 Арена, сундук дня' :
+                lv.level === 5 ? '2-й слот Котла, рамка' :
+                lv.level === 6 ? '-15% Торговец, +25 энергия' :
+                lv.level === 7 ? '+10% монеты рейдов, +3 Арена' :
+                lv.level === 8 ? '+40 энергия, значок' :
+                lv.level === 9 ? 'Нед. сундук 30 миф. оск.' :
+                lv.level === 10 ? 'Мгновенная варка, +5 Арена' :
+                lv.level === 11 ? '+20% монеты/пыль, зол. рамка' :
+                '60 миф. оск., +8 Арена, Титул'}
+            </span>
+          </div>
+        `).join('')}
+      `;
+    }
+
+    if (this.shopTab === 'trader') {
+      const offers = gameState.getTraderOffers();
+      return `
+        <div class="v2-card">
+          <div class="v2-row">
+            <b>Заезжий торговец</b>
+            ${gameState.vipInfo.traderDiscountPct > 0 ? '<span class="v2-tag-chip">VIP 6: -15%</span>' : '<span class="v2-muted">Обновляется ежедневно</span>'}
+          </div>
+          ${offers.map((o) => {
+            const bought = !!s.shop.traderBoughtToday[o.id];
+            const can = !bought && s.coins >= o.coins;
+            return `
+              <div class="v2-row">
+                <span>${esc(o.label)} — <b>${o.coins} монет</b></span>
+                <button class="v2-mini-btn ${can ? 'emerald' : ''}" data-buy-trader="${o.id}" ${can ? '' : 'disabled'}>${bought ? 'Куплено' : 'Купить'}</button>
+              </div>`;
+          }).join('')}
+        </div>
+        <div class="v2-card">
+          <b>Обмен трав 2 → 1</b>
+          <div class="v2-row">
+            <select class="v2-select" id="v2-ex-from" style="flex:1">
+              ${HERB_LIST.map((h) => `<option value="${h}" ${h === this.exchangeFrom ? 'selected' : ''}>${ITEM_NAMES[h]} (${gameState.itemQty(h)})</option>`).join('')}
+            </select>
+            <span>→</span>
+            <select class="v2-select" id="v2-ex-to" style="flex:1">
+              ${HERB_LIST.map((h) => `<option value="${h}" ${h === this.exchangeTo ? 'selected' : ''}>${ITEM_NAMES[h]} (${gameState.itemQty(h)})</option>`).join('')}
+            </select>
+          </div>
+          <button class="v2-btn emerald" data-act="trader-exchange" ${gameState.itemQty(this.exchangeFrom) >= 2 && this.exchangeFrom !== this.exchangeTo ? '' : 'disabled'}>
+            Обменять 2 × ${ITEM_NAMES[this.exchangeFrom]} → 1 × ${ITEM_NAMES[this.exchangeTo]}
+          </button>
+        </div>
+      `;
+    }
+
+    // Вкладка Магазин (все 4 эшелона, 14 SKU, чекаут PlatformSDK)
+    const tiers = [
+      { title: '1. Старт и подписки', filter: (x) => ['once', 'monthly', 'season'].includes(x.limit) },
+      { title: '2. Срочные триггер-акции (2ч)', filter: (x) => x.limit === 'trigger_24h' },
+      { title: '3. Наборы Гонки (до 3/нед)', filter: (x) => x.limit === 'weekly_3' },
+      { title: '4. Сапфиры (×2 на 1-ю покупку)', filter: (x) => x.limit === 'unlimited' },
+    ];
+    return `
+      <div class="v2-muted">Оплата через <b>${platformSDK.adapter}</b> (тест-чекаут активен до подключения ключей шлюза). Все покупки дают очки Архимага (1 ₽ = 1 очко).</div>
+      ${tiers.map((tier) => {
+        const list = balanceConfig.arenaAndShop.skus.filter(tier.filter);
+        return `
+          <div class="v2-tier-head">${tier.title}</div>
+          ${list.map((sku) => {
+            const capKey = `${msk.weekKey}:${sku.sku}`;
+            const boughtWk = s.shop.weeklyCaps[capKey] || 0;
+            const boughtOnce = sku.limit === 'once' && Object.values(s.shop.orders).some((o) => o.sku === sku.sku);
+            const atCap = boughtOnce || (sku.limit === 'weekly_3' && boughtWk >= 3);
+            const isX2 = sku.firstPurchaseDouble && !s.shop.firstGemBought[sku.sku];
+            const descParts = [];
+            if (sku.sapphires || sku.sapphiresInstant || sku.sapphiresTotal) {
+              const g = sku.sapphires || sku.sapphiresInstant || sku.sapphiresTotal;
+              descParts.push(`${isX2 ? `${g * 2} (×2!)` : g} сапф.`);
+            }
+            if (sku.lunarTokens) descParts.push(`${sku.lunarTokens} Лунн. жет.`);
+            if (sku.starTokens) descParts.push(`${sku.starTokens} Звёздн. жет.`);
+            if (sku.mythicShards) descParts.push(`${sku.mythicShards} миф. оск.`);
+            if (sku.amuletRarity) descParts.push(`Амулет`);
+            if (sku.limit === 'weekly_3') descParts.push(`Нед: ${boughtWk}/3`);
+            return `
+              <div class="v2-card">
+                <div class="v2-row">
+                  <div>
+                    <b>${esc(sku.name)}</b> ${isX2 ? '<span class="v2-tag-chip">×2!</span>' : ''}
+                    <div class="v2-muted">${esc(descParts.join(' • '))}</div>
+                  </div>
+                  <button class="v2-mini-btn ${atCap ? '' : 'accent'}" data-buy-sku="${sku.sku}" ${atCap ? 'disabled' : ''}>
+                    ${atCap ? 'Лимит' : `${sku.priceRub.toLocaleString('ru-RU')} ₽`}
+                  </button>
+                </div>
+              </div>`;
+          }).join('')}
+        `;
+      }).join('')}
+    `;
+  }
+
+  // --- Моральная развилка Старой мельницы ---
+  _millChoiceBodyHtml() {
+    const mc = contentConfig.millMoralChoice;
+    return `
+      <div class="v2-card">
+        <div>${esc(mc.prompt)}</div>
+      </div>
+      ${mc.options.map((opt) => `
+        <div class="v2-card" style="border-color:${opt.id === 'exile' ? 'var(--rank-green)' : 'var(--astral)'}">
+          <b>${esc(opt.title)}</b>
+          <div class="v2-muted">${esc(opt.summary)}</div>
+          <button class="v2-btn ${opt.id === 'exile' ? 'emerald' : 'gold'}" data-mill-choice="${opt.id}">Выбрать: ${esc(opt.title)}</button>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  // --- Срочные 2-часовые триггер-акции ---
+  _triggerOffersBodyHtml() {
+    const now = Date.now();
+    const offers = gameState.getActiveTriggerOffers(now);
+    if (!offers.length) {
+      return '<div class="v2-card"><div class="v2-muted">Сейчас нет активных срочных акций.</div></div>';
+    }
+    return offers.map((o) => {
+      const meta = TRIGGER_SKU_MAP[o.key];
+      const sku = balanceConfig.arenaAndShop.skus.find((x) => x.sku === meta?.sku);
+      if (!sku) return '';
+      const remSec = Math.ceil((o.expiresAt - now) / 1000);
+      return `
+        <div class="v2-card" style="border-color:var(--danger)">
+          <div class="v2-row">
+            <b>🔥 ${esc(sku.name)}</b>
+            <span class="v2-countdown-urgent">⏱ ${fmtDur(remSec)}</span>
+          </div>
+          <div class="v2-muted">${esc(meta.headline)}</div>
+          <button class="v2-btn gold" data-buy-sku="${sku.sku}">Забрать за ${sku.priceRub.toLocaleString('ru-RU')} ₽</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // -------------------------------------------------------------------------
+  // Привязка обработчиков
+  // -------------------------------------------------------------------------
+
+  _bindWorldEvents() {
+    const on = (sel, fn) => this.root.querySelector(sel)?.addEventListener('click', fn);
+    on('[data-act="sight"]', () => this.worldCtx?.onSight?.());
+    on('[data-act="open-squad"]', () => this.openModal('squad'));
+    on('[data-act="open-cauldron"]', () => this.openModal('cauldron'));
+    on('[data-act="open-grimoire"]', () => this.openModal('grimoire'));
+    on('[data-act="open-map"]', () => this.openModal('map_tower'));
+    on('[data-act="open-arena"]', () => this.openModal('arena'));
+    on('[data-act="open-shop"]', () => this.openModal('shop'));
+    on('[data-act="open-trigger-offer"]', () => this.openModal('trigger_offers'));
+    on('[data-act="dismiss-arena-notice"]', () => gameState.dismissArenaNotice());
+    on('[data-act="toggle-mute"]', () => {
+      audioAnchors.toggleMute();
+      this.render();
+    });
+  }
+
+  _bindDialogueEvents() {
+    this.root.querySelector('[data-act="dlg-close"]')?.addEventListener('click', () => this.hideDialogue());
+    this.root.querySelector('[data-act="dlg-cta"]')?.addEventListener('click', () => {
+      const fn = this.dialogue?.onCta;
+      this.hideDialogue();
+      if (fn) fn();
+    });
+  }
+
+  _bindModalEvents() {
+    if (!this.modal) return;
+    this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
+
+    // Вкладки
+    this.root.querySelectorAll('[data-tab]').forEach((el) => {
+      el.addEventListener('click', () => {
+        audioAnchors.playUiClick();
+        const t = el.dataset.tab;
+        if (this.modal.name === 'cauldron') this.cauldronTab = t;
+        else if (this.modal.name === 'squad') this.squadTab = t;
+        else if (this.modal.name === 'altar') this.altarTab = t;
+        else if (this.modal.name === 'arena') this.arenaTab = t;
+        else if (this.modal.name === 'shop') this.shopTab = t;
+        else if (this.modal.name === 'map_tower') this.mapTab = t;
+        else if (this.modal.name === 'grimoire') this.grimoireTab = t;
+        this.render();
+      });
+    });
+
+    // Котёл
+    this.root.querySelectorAll('[data-pick-unit]').forEach((el) => {
+      el.addEventListener('click', () => { this.cauldronUnitId = el.dataset.pickUnit; this.render(); });
+    });
+    this.root.querySelectorAll('[data-brew-slot]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.brewCauldronSlot(this.cauldronUnitId, Number(el.dataset.brewSlot));
+        if (res.ok) audioAnchors.playCauldronBubble();
+        this.render();
+      });
+    });
+    this.root.querySelector('[data-act="ascend-unit"]')?.addEventListener('click', () => {
+      const res = gameState.ascendUnit(this.cauldronUnitId);
+      if (res.ok) {
+        audioAnchors.playSummonFlash();
+        this.showToast(`Возвышение выполнено! Новый ранг: ${getRankDef(balanceConfig, res.rank).name}`);
+      }
+      this.render();
+    });
+    this.root.querySelector('[data-act="upgrade-hero-atk"]')?.addEventListener('click', () => {
+      const res = gameState.upgradeHeroAtk();
+      if (res.ok) audioAnchors.playCauldronBubble();
+      this.render();
+    });
+    this.root.querySelectorAll('[data-brew-potion]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.brewPotion(el.dataset.brewPotion);
+        if (res.ok) {
+          audioAnchors.playCauldronBubble();
+          this.showToast(res.instant ? 'Зелье сварено мгновенно!' : `Зелье поставлено в Котёл (${res.brewSec}с)`);
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-brew-potion-alt]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.brewPotion(el.dataset.brewPotionAlt, { useAltRecipe: true });
+        if (res.ok) {
+          audioAnchors.playCauldronBubble();
+          this.showToast('Сварено из Ночного цвета!');
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-claim-brew]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.claimBrewJob(el.dataset.claimBrew);
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast(`Получено: ${ITEM_NAMES[res.potionId] || res.potionId}`);
+        }
+        this.render();
+      });
+    });
+
+    // Алтарь
+    const doSummon = (type, count) => {
+      const res = gameState.summonAltar(type, count);
+      if (res.ok) {
+        audioAnchors.playSummonFlash();
+        this.lastSummonDrops = res.drops;
+      }
+      this.render();
+    };
+    this.root.querySelector('[data-act="summon-lunar"]')?.addEventListener('click', () => doSummon('lunar', 1));
+    this.root.querySelector('[data-act="summon-lunar-10"]')?.addEventListener('click', () => doSummon('lunar', 10));
+    this.root.querySelector('[data-act="summon-star"]')?.addEventListener('click', () => doSummon('star', 1));
+    this.root.querySelector('[data-act="summon-star-10"]')?.addEventListener('click', () => doSummon('star', 10));
+    this.root.querySelector('[data-act="start-mythic-trial"]')?.addEventListener('click', () => {
+      this.closeModal();
+      this.worldCtx?.onStartCombat?.({
+        mode: 'mythic_trial',
+        title: 'Пробник: Пепельный Волк 3★',
+        returnScene: 'HubScene',
+      });
+    });
+    this.root.querySelectorAll('[data-buy-dust]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.buyStarDustItem(el.dataset.buyDust);
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast('Обмен за Звёздную пыль выполнен!');
+        }
+        this.render();
+      });
+    });
+
+    // Отряд, профиль, Звёзды и Амулеты
+    this.root.querySelectorAll('[data-gender]').forEach((el) => {
+      el.addEventListener('click', () => { gameState.setHeroGender(el.dataset.gender); this.render(); });
+    });
+    this.root.querySelector('[data-act="link-account"]')?.addEventListener('click', async () => {
+      const input = this.root.querySelector('#v2-nick-input');
+      if (!input) return;
+      const res = await platformSDK.linkAccount(input.value);
+      if (res.ok) {
+        gameState.setNickname(input.value);
+        this.showToast('Профиль привязан и сохранён!');
+      }
+    });
+    this.root.querySelectorAll('[data-toggle-fam]').forEach((el) => {
+      el.addEventListener('click', () => { gameState.toggleSquadFamiliar(el.dataset.toggleFam); this.render(); });
+    });
+    this.root.querySelectorAll('[data-promote-star]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.promoteFamiliarStar(el.dataset.promoteStar);
+        if (res.ok) {
+          audioAnchors.playSummonFlash();
+          this.showToast(res.unlocked ? 'Спутник собран (1★)!' : `Звёздность повышена до ${res.stars}★!`);
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-toggle-spell]').forEach((el) => {
+      el.addEventListener('click', () => { gameState.toggleActiveSpell(el.dataset.toggleSpell); this.render(); });
+    });
+    this.root.querySelectorAll('[data-toggle-belt]').forEach((el) => {
+      el.addEventListener('click', () => { gameState.toggleCombatPotion(el.dataset.toggleBelt); this.render(); });
+    });
+    this.root.querySelectorAll('[data-equip-amu]').forEach((el) => {
+      el.addEventListener('click', () => { gameState.toggleEquipAmulet(el.dataset.equipAmu); this.render(); });
+    });
+    this.root.querySelectorAll('[data-upgrade-amu]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.upgradeAmulet(el.dataset.upgradeAmu);
+        if (res.ok) {
+          audioAnchors.playCauldronBubble();
+          this.showToast(`Амулет усилен до Ур. ${res.level}!`);
+        }
+        this.render();
+      });
+    });
+
+    // Карта, Урожай, Рейды и Башня
+    this.root.querySelectorAll('[data-travel]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const loc = el.dataset.travel;
+        this.closeModal();
+        this.worldCtx?.onTravel?.(loc);
+      });
+    });
+    this.root.querySelector('[data-act="refill-energy"]')?.addEventListener('click', () => {
+      const res = gameState.refillMoonEnergy();
+      if (res.ok) {
+        audioAnchors.playVictoryCoins();
+        this.showToast('+120 Лунной силы!');
+      }
+      this.render();
+    });
+    this.root.querySelector('[data-act="collect-all-glades"]')?.addEventListener('click', () => {
+      const res = gameState.collectAllMasteredGlades();
+      if (res.ok) {
+        audioAnchors.playVictoryCoins();
+        this.showToast(`Собран урожай с ${res.collected.length} полян!`);
+      }
+      this.render();
+    });
+    this.root.querySelectorAll('[data-harvest-glade]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.collectGladeHarvest(el.dataset.harvestGlade);
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast('12-часовой урожай собран!');
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-raid-glade]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.raidGlade(el.dataset.raidGlade, { boss: false });
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast('Рейд выполнен!');
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-boss-raid]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.raidGlade(el.dataset.bossRaid, { boss: true });
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast('Босс-рейд выполнен!');
+        }
+        this.render();
+      });
+    });
+    this.root.querySelectorAll('[data-tower-floor]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const floor = Number(el.dataset.towerFloor);
+        this.closeModal();
+        this.worldCtx?.onStartCombat?.({
+          mode: 'tower',
+          floor,
+          title: `Башня • Этаж ${floor}`,
+          returnScene: 'HubScene',
+        });
+      });
+    });
+
+    // Арена и Гонка
+    this.root.querySelectorAll('[data-race-kind]').forEach((el) => {
+      el.addEventListener('click', () => { this.raceKind = el.dataset.raceKind; this.render(); });
+    });
+    this.root.querySelector('[data-act="buy-arena-attempt"]')?.addEventListener('click', () => {
+      const res = gameState.buyArenaAttempt();
+      if (res.ok) this.showToast('+1 попытка Арены!');
+      this.render();
+    });
+    this.root.querySelector('[data-act="claim-arena-payout"]')?.addEventListener('click', () => {
+      const res = gameState.claimDailyArenaPayout();
+      if (res.ok) {
+        audioAnchors.playVictoryCoins();
+        this.showToast(`Награда 20:00 МСК получена (+${res.tier.sapphires} сапф.)!`);
+      }
+      this.render();
+    });
+    this.root.querySelectorAll('[data-arena-fight]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const opp = gameState.data.arena.roster.find((r) => r.id === el.dataset.arenaFight);
+        if (!opp) return;
+        this.closeModal();
+        this.worldCtx?.onStartCombat?.({
+          mode: 'arena',
+          title: `Арена • #${opp.rankPos} ${opp.nickname}`,
+          returnScene: 'HubScene',
+          defender: opp,
+          defenderSquad: opp.defenseSquad,
+        });
+      });
+    });
+
+    // Магазин, VIP и Торговец
+    this.root.querySelectorAll('[data-buy-sku]').forEach((el) => {
+      el.addEventListener('click', async () => {
+        const skuId = el.dataset.buySku;
+        const sku = balanceConfig.arenaAndShop.skus.find((x) => x.sku === skuId);
+        if (!sku) return;
+        const pay = await platformSDK.purchase(skuId, sku.priceRub);
+        if (!pay.ok) return;
+        const res = gameState.purchaseSku(skuId, { orderId: pay.orderId });
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast(`Куплено: ${sku.name} • VIP ${res.archmageLevel}`);
+        }
+        this.render();
+      });
+    });
+    this.root.querySelector('[data-act="claim-sub-daily"]')?.addEventListener('click', () => {
+      if (gameState.claimSubscriptionDaily().ok) {
+        audioAnchors.playVictoryCoins();
+        this.showToast('+100 ежедневных сапфиров!');
+      }
+      this.render();
+    });
+    this.root.querySelector('[data-act="claim-vip-daily"]')?.addEventListener('click', () => {
+      if (gameState.claimVipDailyChest().ok) {
+        audioAnchors.playVictoryCoins();
+        this.showToast('Ежедневный сундук Архимага получен!');
+      }
+      this.render();
+    });
+    this.root.querySelector('[data-act="claim-vip-weekly"]')?.addEventListener('click', () => {
+      const res = gameState.claimVipWeeklyMythicChest();
+      if (res.ok) {
+        audioAnchors.playSummonFlash();
+        this.showToast(`Еженедельный мифический сундук: +${res.shards} оск.!`);
+      }
+      this.render();
+    });
+    this.root.querySelectorAll('[data-buy-trader]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.buyTraderOffer(el.dataset.buyTrader);
+        if (res.ok) {
+          audioAnchors.playVictoryCoins();
+          this.showToast(`Куплено: ${res.offer.label}`);
+        }
+        this.render();
+      });
+    });
+    this.root.querySelector('#v2-ex-from')?.addEventListener('change', (e) => {
+      this.exchangeFrom = e.target.value;
+      this.render();
+    });
+    this.root.querySelector('#v2-ex-to')?.addEventListener('change', (e) => {
+      this.exchangeTo = e.target.value;
+      this.render();
+    });
+    this.root.querySelector('[data-act="trader-exchange"]')?.addEventListener('click', () => {
+      if (gameState.exchangeTraderHerb(this.exchangeFrom, this.exchangeTo).ok) {
+        audioAnchors.playCauldronBubble();
+        this.showToast(`Обмен выполнен: +1 ${ITEM_NAMES[this.exchangeTo]}`);
+      }
+      this.render();
+    });
+
+    // Гримуар и Дела
+    this.root.querySelectorAll('[data-complete-case]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.completeCase(el.dataset.completeCase);
+        if (res.ok) {
+          audioAnchors.playClueChime();
+          this.showToast('Дело закрыто! Награда получена.');
+        }
+        this.render();
+      });
+    });
+    this.root.querySelector('[data-act="go-brew-potions"]')?.addEventListener('click', () => {
+      this.openModal('cauldron', { tab: 'potions' });
+    });
+
+    // Моральная развилка Старой мельницы
+    this.root.querySelectorAll('[data-mill-choice]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const ch = el.dataset.millChoice;
+        const res = gameState.chooseMillOutcome(ch);
+        if (res.ok) {
+          audioAnchors.playSummonFlash();
+          this.closeModal();
+          this.showToast(ch === 'exile'
+            ? 'Дух изгнан! Получен Редкий амулет «Корень дуба» и 1 200 монет.'
+            : 'Уговор заключён! Каждые 12ч расцветает Ночной цвет (+3).');
+        }
+      });
+    });
+
+    // Предбой
+    this.root.querySelector('[data-act="start-prebattle"]')?.addEventListener('click', () => {
+      const fn = this.modal?.opts?.onFight;
+      this.closeModal();
+      if (fn) fn();
+    });
+
+    // Итог боя
+    this.root.querySelector('[data-act="combat-continue"]')?.addEventListener('click', () => {
+      const fn = this.modal?.opts?.onContinue;
+      this.closeModal();
+      if (fn) fn();
+    });
+    this.root.querySelector('[data-act="combat-retry"]')?.addEventListener('click', () => {
+      const fn = this.modal?.opts?.onRetry;
+      this.closeModal();
+      if (fn) fn();
+    });
+  }
+}

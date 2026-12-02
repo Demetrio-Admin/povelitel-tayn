@@ -1,0 +1,151 @@
+{
+  "version": "2.0.0",
+  "rules": {
+    "maxLinesPerReplica": 2,
+    "tone": "Уютная сказочно-ведьминская речь, короткие реплики как сообщения в мессенджере."
+  },
+  "onboarding60s": [
+    {
+      "step": 1,
+      "timeSec": [0, 5],
+      "scene": "hub_porch",
+      "action": "spawn_trapped_badger",
+      "speaker": null,
+      "text": null,
+      "note": "Игрок на пороге Хижины; в окне мерцает котёл, в проклятом терновнике пыхтит Моховой Барсук."
+    },
+    {
+      "step": 2,
+      "timeSec": [5, 15],
+      "scene": "hub_porch",
+      "speaker": "npc_cat_keeper",
+      "portrait": "portrait_cat_keeper",
+      "text": "Жги! Опять Барсука оплело!",
+      "promptSpell": "spell_fire",
+      "targetProp": "prop_bramble_cursed",
+      "result": "unlock_fam_badger"
+    },
+    {
+      "step": 3,
+      "timeSec": [15, 35],
+      "scene": "combat_tutorial",
+      "speaker": "npc_cat_keeper",
+      "portrait": "portrait_cat_keeper",
+      "text": "Барсук собьёт куст — бей Огнём прямо по метке!",
+      "encounter": "tutorial_briar",
+      "result": "grant_tutorial_loot"
+    },
+    {
+      "step": 4,
+      "timeSec": [35, 60],
+      "scene": "hub_porch",
+      "promptAction": "sight_sense",
+      "speaker": "npc_cat_keeper",
+      "portrait": "portrait_cat_keeper",
+      "text": "Стоп. Это чужая печать… Кто-то метит твой дом.",
+      "result": "open_cottage_door"
+    },
+    {
+      "step": 5,
+      "timeSec": [60, 180],
+      "scene": "hub_cottage",
+      "checklist": [
+        { "id": "first_summon", "text": "Соверши первый призыв в Алтаре (Тёрновый Ёж Спорик)." },
+        { "id": "first_cauldron", "text": "Свари первый постоянный отвар в Котле Возвышения." },
+        { "id": "first_hero_atk", "text": "Усиль базовую атаку героя до ступени 2." }
+      ]
+    }
+  ],
+  "glades": {
+    "glade_1": {
+      "title": "Светлячковая опушка",
+      "hint": "Тайник за горячим ключом ждёт стихию Льда.",
+      "enemyTip": "Колючий куст кусает передний ряд — Моховой Барсук держит удар и даёт «пас» под «Добивание».",
+      "sealClue": "След чужой печати на мшистом камне: руна тянет тепло из земли."
+    },
+    "glade_2": {
+      "title": "Грибная тропа",
+      "hint": "За сухим терновником спрятан тайник — разожги его Огнём.",
+      "enemyTip": "Лесной пень в тяжёлой коре (+20% брони). Искра-Лиса подготавливает «Вспышку» по всем сразу.",
+      "sealClue": "Обожжённый лоскут у корней — кто-то подкармливал пней чужой смолой."
+    },
+    "glade_3": {
+      "title": "Зеркальный пруд",
+      "hint": "Здесь пробуждается стихия Льда и открывается 3-й слот фамильяра.",
+      "enemyTip": "Болотный огонёк ставит щит и лечит союзников. Лунная Сова вешает метку под «Сорвать покров».",
+      "sealClue": "Отражение в воде показывает башню мельницы, хотя на берегу её нет."
+    },
+    "glade_4": {
+      "title": "Старая мельница",
+      "hint": "Босс Жадный Мельник готовит «Удар Жернова» — сбивай телеграф Льдом, Стужей или уходи в Дым.",
+      "enemyTip": "Инеевый Ворон вешает Иней, а Огонь раскалывает броню босса реакцией «Треск брони».",
+      "sealClue": "Главная улика: восковая печать с гербом Ведьминого городка. Нить ведёт дальше."
+    }
+  },
+  "millMoralChoice": {
+    "title": "Судьба Старой мельницы",
+    "prompt": "Дух мельницы лишь повторял чужую жадность. Что сделать с ним?",
+    "options": [
+      {
+        "id": "exile",
+        "title": "Изгнать духа силой",
+        "summary": "Деревня благодарит: +1 200 монет, Редкий амулет «Корень дуба», 30 сапфиров. Поляна становится светлой.",
+        "bgKey": "bg_glade_4_bright"
+      },
+      {
+        "id": "pact",
+        "title": "Заключить с духом уговор",
+        "summary": "Жители ворчат, но на поляне каждые 12 ч расцветает Ночной цвет (+3) для Эликсиров Второго Дыхания.",
+        "bgKey": "bg_glade_4_pact"
+      }
+    ]
+  },
+  "noticeBoardCases": [
+    {
+      "id": "case_hearth_ember",
+      "title": "Погасший очаг пекаря",
+      "glade": "glade_1",
+      "kind": "peaceful",
+      "requiresPotion": null,
+      "requiresSpell": "spell_fire",
+      "replica": "Очаг гаснет сам собой — разожги его Лунным Огнём.",
+      "rewards": { "coins": 140, "rune_dust": 3 }
+    },
+    {
+      "id": "case_invisible_thief",
+      "title": "Невидимый вор в грибнике",
+      "glade": "glade_2",
+      "kind": "detective",
+      "requiresPotion": "det_insight",
+      "cluesTotal": 3,
+      "replica": "Корзины пустеют без следа. Нужен Настой Прозрения.",
+      "rewards": { "coins": 220, "sapphires": 20, "amber_resin": 4 }
+    },
+    {
+      "id": "case_lying_miller_hand",
+      "title": "Сбивчивый свидетель у пруда",
+      "glade": "glade_3",
+      "kind": "detective",
+      "requiresPotion": "det_truth",
+      "cluesTotal": 3,
+      "replica": "Паромщик прячет глаза. Капли Правды развяжут ему язык.",
+      "rewards": { "coins": 320, "sapphires": 25, "silver_dew": 4 }
+    },
+    {
+      "id": "case_poisoned_well",
+      "title": "Порча в деревенском колодце",
+      "glade": "glade_4",
+      "kind": "detective",
+      "requiresPotion": "det_cleanse",
+      "cluesTotal": 3,
+      "replica": "Вода стала горькой от чужой печати. Свари Очищающий отвар.",
+      "rewards": { "coins": 480, "sapphires": 35, "mill_pollen": 3 }
+    }
+  ],
+  "defeatSmartHints": [
+    { "condition": "telegraph_killed", "text": "«Удар Жернова» снял почти весь отряд — сбейте телеграф Льдом, Флаконом Стужи или спрячьтесь Дымовой склянкой." },
+    { "condition": "enemy_low_hp", "text": "Осталось {hpPct}% HP — возьмите Флакон Стужи или усильте амулет на 1 уровень." },
+    { "condition": "enemy_shielded", "text": "Враги закрылись щитами — возьмите Лунную Сову под «Сорвать покров» или Лунную воду." },
+    { "condition": "default", "text": "Дождитесь «паса» фамильяра перед кастом героя — стихийная реакция даёт до ×1.8 урона." }
+  ]
+}

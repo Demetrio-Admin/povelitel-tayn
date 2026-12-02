@@ -1,0 +1,590 @@
+{
+  "version": "2.0.1",
+  "schemaNote": "Единый источник правды для клиента, Edge/RPC Supabase и автосимулятора tools/balance/sim-v2.mjs. Исправлены внутренние противоречия ТЗ v2.0 (см. docs/v2-decisions.md).",
+  "serverTimezone": "Europe/Moscow",
+  "serverUtcOffsetHours": 3,
+  "viewport": {
+    "width": 540,
+    "height": 960,
+    "aspect": "9:16"
+  },
+  "combat": {
+    "tickSec": 0.1,
+    "squadFormat": { "hero": 1, "familiars": 3 },
+    "frontlineRoles": ["tank", "bruiser"],
+    "maxSparks": 4,
+    "initialSparks": 1,
+    "sparkRegenSec": 2.5,
+    "firstPassDelayPct": 0.65,
+    "consumeTagOnReaction": true,
+    "critMultiplier": 1.5,
+    "armorConstant": 100,
+    "burnAtkPctPerSec": 0.18,
+    "waveTransitionHpRestorePct": 0.2,
+    "pveTimerSec": 90,
+    "arenaTimerSec": 60,
+    "telegraphDurationSec": 2.0,
+    "freeHealAfterCombat": true,
+    "powerFormulaWeights": {
+      "hp": 0.2,
+      "atkDps": 1.8,
+      "def": 0.6,
+      "crit": 150
+    }
+  },
+  "heroProgression": {
+    "hasStars": false,
+    "maxStage": 120,
+    "mvpTargetStage": 30,
+    "baseAtk": 20,
+    "atkGrowth": 1.075,
+    "baseCoinCost": 25,
+    "coinCostGrowth": 1.12,
+    "dustEveryStages": 5,
+    "dustBaseAmount": 2,
+    "dustStepIncrement": 2,
+    "evolutions": [
+      { "stage": 1, "spdMult": 1.0, "dmgMult": 1.0, "projectiles": 1, "vfx": "vfx_bolt_stage1" },
+      { "stage": 5, "spdMult": 1.25, "dmgMult": 1.0, "projectiles": 1, "vfx": "vfx_bolt_stage5" },
+      { "stage": 10, "spdMult": 1.25, "dmgMult": 1.15, "projectiles": 1, "vfx": "vfx_bolt_stage10" },
+      { "stage": 20, "spdMult": 1.3, "dmgMult": 1.3, "projectiles": 2, "vfx": "vfx_bolt_stage10", "note": "dmgMult — суммарный на залп (2×65%)" },
+      { "stage": 30, "spdMult": 1.35, "dmgMult": 1.5, "projectiles": 3, "homingEveryShots": 3, "homingBonusMult": 0.35, "vfx": "vfx_bolt_stage30_homing", "note": "dmgMult — суммарный на 3 веерных выстрела (3×50%) + самонаводящаяся искра каждый 3-й залп" }
+    ]
+  },
+  "ranks": [
+    {
+      "id": "white",
+      "name": "Белый",
+      "nextRank": "green",
+      "statMult": 1.0,
+      "slots": [
+        { "index": 0, "kind": "hp", "bonus": { "hp": 25 }, "coins": 30, "items": { "lunar_herb": 2, "rune_dust": 1 }, "note": "Доступно на 1–3 минуте до выхода на Поляну 1" },
+        { "index": 1, "kind": "atk", "bonus": { "atk": 4 }, "coins": 35, "items": { "lunar_herb": 3, "rune_dust": 2 } },
+        { "index": 2, "kind": "def", "bonus": { "def": 3 }, "coins": 40, "items": { "lunar_herb": 2, "glow_mushroom": 2, "rune_dust": 1 } },
+        { "index": 3, "kind": "crit_spd", "bonus": { "crit": 0.01, "spdPct": 0.03 }, "coins": 40, "items": { "lunar_herb": 2, "amber_resin": 2, "rune_dust": 1 } },
+        { "index": 4, "kind": "reaction_heal", "bonus": { "reactionPct": 0.04, "healPct": 0.04 }, "coins": 45, "items": { "lunar_herb": 2, "glow_mushroom": 3, "amber_resin": 2 } },
+        { "index": 5, "kind": "elixir_all", "bonus": { "hp": 15, "atk": 2, "def": 2 }, "coins": 50, "items": { "lunar_herb": 3, "glow_mushroom": 3, "amber_resin": 2, "rune_dust": 3 } }
+      ]
+    },
+    {
+      "id": "green",
+      "name": "Зелёный",
+      "nextRank": "blue",
+      "statMult": 1.35,
+      "slots": [
+        { "index": 0, "kind": "hp", "bonus": { "hp": 55 }, "coins": 160, "items": { "glow_mushroom": 4, "amber_resin": 3, "rune_dust": 2 } },
+        { "index": 1, "kind": "atk", "bonus": { "atk": 9 }, "coins": 175, "items": { "glow_mushroom": 4, "amber_resin": 4, "silver_dew": 3, "rune_dust": 2 } },
+        { "index": 2, "kind": "def", "bonus": { "def": 7 }, "coins": 180, "items": { "glow_mushroom": 3, "amber_resin": 3, "silver_dew": 4, "lunar_shard": 3 } },
+        { "index": 3, "kind": "crit_spd", "bonus": { "crit": 0.015, "spdPct": 0.04 }, "coins": 185, "items": { "glow_mushroom": 3, "amber_resin": 3, "silver_dew": 4, "lunar_shard": 4, "rune_dust": 3 } },
+        { "index": 4, "kind": "reaction_heal", "bonus": { "reactionPct": 0.06, "healPct": 0.06 }, "coins": 190, "items": { "glow_mushroom": 2, "amber_resin": 3, "silver_dew": 3, "lunar_shard": 4, "mill_pollen": 3, "rune_dust": 3 } },
+        { "index": 5, "kind": "elixir_all", "bonus": { "hp": 35, "atk": 5, "def": 4 }, "coins": 220, "items": { "glow_mushroom": 2, "amber_resin": 2, "silver_dew": 2, "lunar_shard": 3, "mill_pollen": 5, "rune_dust": 4 } }
+      ]
+    },
+    {
+      "id": "blue",
+      "name": "Синий",
+      "nextRank": "purple",
+      "statMult": 1.95,
+      "slots": [
+        { "index": 0, "kind": "hp", "bonus": { "hp": 115 }, "coins": 650, "items": { "glow_mushroom": 6, "amber_resin": 6, "silver_dew": 7, "rune_dust": 5 } },
+        { "index": 1, "kind": "atk", "bonus": { "atk": 19 }, "coins": 700, "items": { "glow_mushroom": 5, "amber_resin": 5, "silver_dew": 7, "lunar_shard": 7, "rune_dust": 5 } },
+        { "index": 2, "kind": "def", "bonus": { "def": 14 }, "coins": 720, "items": { "glow_mushroom": 5, "amber_resin": 5, "silver_dew": 7, "lunar_shard": 7, "mill_pollen": 5, "rune_dust": 6 } },
+        { "index": 3, "kind": "crit_spd", "bonus": { "crit": 0.02, "spdPct": 0.05 }, "coins": 750, "items": { "glow_mushroom": 5, "amber_resin": 5, "silver_dew": 6, "lunar_shard": 7, "mill_pollen": 6, "rune_dust": 6 } },
+        { "index": 4, "kind": "reaction_heal", "bonus": { "reactionPct": 0.08, "healPct": 0.08 }, "coins": 780, "items": { "glow_mushroom": 4, "amber_resin": 4, "silver_dew": 6, "lunar_shard": 7, "mill_pollen": 7, "rune_dust": 6 } },
+        { "index": 5, "kind": "elixir_all", "bonus": { "hp": 75, "atk": 11, "def": 8 }, "coins": 900, "items": { "glow_mushroom": 5, "amber_resin": 5, "silver_dew": 7, "lunar_shard": 8, "mill_pollen": 10, "rune_dust": 7 } }
+      ]
+    },
+    {
+      "id": "purple",
+      "name": "Фиолетовый",
+      "nextRank": "gold",
+      "statMult": 2.75,
+      "slots": [
+        { "index": 0, "kind": "hp", "bonus": { "hp": 230 }, "coins": 2300, "items": { "glow_mushroom": 14, "amber_resin": 14, "silver_dew": 16, "rune_dust": 14 } },
+        { "index": 1, "kind": "atk", "bonus": { "atk": 38 }, "coins": 2450, "items": { "glow_mushroom": 12, "amber_resin": 12, "silver_dew": 16, "lunar_shard": 14, "rune_dust": 14 } },
+        { "index": 2, "kind": "def", "bonus": { "def": 28 }, "coins": 2550, "items": { "glow_mushroom": 12, "amber_resin": 12, "silver_dew": 15, "lunar_shard": 15, "mill_pollen": 12, "rune_dust": 15 } },
+        { "index": 3, "kind": "crit_spd", "bonus": { "crit": 0.025, "spdPct": 0.06 }, "coins": 2650, "items": { "glow_mushroom": 11, "amber_resin": 11, "silver_dew": 15, "lunar_shard": 16, "mill_pollen": 14, "rune_dust": 15 } },
+        { "index": 4, "kind": "reaction_heal", "bonus": { "reactionPct": 0.1, "healPct": 0.1 }, "coins": 2750, "items": { "glow_mushroom": 10, "amber_resin": 10, "silver_dew": 14, "lunar_shard": 17, "mill_pollen": 18, "rune_dust": 16 } },
+        { "index": 5, "kind": "elixir_all", "bonus": { "hp": 150, "atk": 24, "def": 17 }, "coins": 3200, "items": { "glow_mushroom": 11, "amber_resin": 11, "silver_dew": 14, "lunar_shard": 18, "mill_pollen": 26, "rune_dust": 16 } }
+      ]
+    },
+    {
+      "id": "gold",
+      "name": "Золотой",
+      "nextRank": null,
+      "statMult": 3.85,
+      "slots": [],
+      "futureRankGrowthMult": 1.4,
+      "note": "Высший ранг MVP. Последующие ранги масштабируются ×1.40 за ранг."
+    }
+  ],
+  "stars": {
+    "baseShards": [20, 30, 60, 120, 200, 350],
+    "mythicShards": [50, 60, 100, 180, 300, 500],
+    "statMultipliers": [1.0, 1.25, 1.55, 1.95, 2.4, 2.9],
+    "sixStarTeamAuraPct": 0.1,
+    "starDustConversion": { "base": 5, "mythic": 25 },
+    "starDustShop": {
+      "pot_second_breath": { "price": 35, "qty": 1 },
+      "amulet_epic_box": { "price": 250, "qty": 1 },
+      "amulet_legendary_box": { "price": 750, "qty": 1 },
+      "mythic_shards_10": { "price": 400, "qty": 10 }
+    }
+  },
+  "units": {
+    "hero": {
+      "name": "Ведьма / Колдун",
+      "role": "conductor",
+      "row": "back",
+      "hp": 210,
+      "atk": 20,
+      "def": 16,
+      "spd": 1.0,
+      "crit": 0.08
+    },
+    "fam_badger": {
+      "name": "Моховой Барсук",
+      "rarity": "base",
+      "role": "tank",
+      "row": "front",
+      "hp": 310,
+      "atk": 14,
+      "def": 38,
+      "spd": 0.75,
+      "crit": 0.05,
+      "passIntervalSec": 6.0,
+      "passTag": "knockdown",
+      "passTarget": "front_enemy",
+      "passDurationSec": 2.6,
+      "teamShieldHpPct": 0.18,
+      "passives": {
+        "star3": { "onHitSelfShieldHpPct": 0.08, "cooldownSec": 4.0 },
+        "star4": { "extraDurationSec": 0.8, "targetAtkReducePct": 0.18 },
+        "star5": { "instantFirstPassSec": 0.6 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_fox": {
+      "name": "Искра-Лиса",
+      "rarity": "base",
+      "role": "dps",
+      "row": "back",
+      "hp": 190,
+      "atk": 26,
+      "def": 14,
+      "spd": 1.1,
+      "crit": 0.14,
+      "passIntervalSec": 5.5,
+      "passTag": "heat",
+      "passTarget": "multi_enemy",
+      "passDurationSec": 2.6,
+      "passAtkMult": 1.2,
+      "targets": 3,
+      "passives": {
+        "star3": { "basicAttackBurnChance": 0.4, "burnSec": 3.0 },
+        "star4": { "targetsAll": true },
+        "star5": { "instantFirstPassSec": 0.6 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_owl": {
+      "name": "Лунная Сова",
+      "rarity": "base",
+      "role": "support",
+      "row": "back",
+      "hp": 220,
+      "atk": 16,
+      "def": 18,
+      "spd": 0.85,
+      "crit": 0.06,
+      "passIntervalSec": 6.5,
+      "passTag": "lunar_mark",
+      "passTarget": "highest_threat_enemy",
+      "passDurationSec": 3.0,
+      "healMaxHpPct": 0.24,
+      "passives": {
+        "star3": { "sparkRegenSpeedPct": 0.15 },
+        "star4": { "overhealShieldPct": 0.12 },
+        "star5": { "instantFirstPassSec": 0.6 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_raven": {
+      "name": "Инеевый Ворон",
+      "rarity": "base",
+      "role": "control",
+      "row": "back",
+      "hp": 200,
+      "atk": 22,
+      "def": 16,
+      "spd": 0.95,
+      "crit": 0.1,
+      "passIntervalSec": 6.0,
+      "passTag": "frost",
+      "passTarget": "highest_threat_enemy",
+      "passDurationSec": 2.8,
+      "passAtkMult": 1.3,
+      "slowPct": 0.25,
+      "passives": {
+        "star3": { "extraSlowPct": 0.15 },
+        "star4": { "extraDurationSec": 1.0, "ignoreResist": true },
+        "star5": { "instantFirstPassSec": 0.6 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_hedgehog": {
+      "name": "Тёрновый Ёж (Спорик)",
+      "rarity": "base",
+      "role": "bruiser",
+      "row": "front",
+      "hp": 270,
+      "atk": 19,
+      "def": 28,
+      "spd": 0.85,
+      "crit": 0.08,
+      "passIntervalSec": 6.0,
+      "passTag": "spores",
+      "passTarget": "all_enemies",
+      "passDurationSec": 2.8,
+      "passAtkMult": 1.0,
+      "defReducePct": 0.25,
+      "healReducePct": 0.35,
+      "passives": {
+        "star3": { "thornsReflectPct": 0.18 },
+        "star4": { "reactionDmgAmpPct": 0.2 },
+        "star5": { "instantFirstPassSec": 0.6 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_ash_wolf": {
+      "name": "Пепельный Волк",
+      "rarity": "mythic",
+      "role": "dps",
+      "row": "front",
+      "hp": 265,
+      "atk": 31,
+      "def": 22,
+      "spd": 1.05,
+      "crit": 0.16,
+      "passIntervalSec": 5.0,
+      "passTag": "heat",
+      "passTarget": "all_enemies",
+      "passDurationSec": 3.0,
+      "passAtkMult": 1.35,
+      "reviveOnce": { "hpPct": 0.35, "aoeAtkMult": 1.8 },
+      "passives": {
+        "star3": { "teamAtkAuraPct": 0.14 },
+        "star4": { "reactionDmgAmpPct": 0.15 },
+        "star5": { "instantFirstPassSec": 0.3 },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    },
+    "fam_mirror_lynx": {
+      "name": "Зеркальная Рысь",
+      "rarity": "mythic",
+      "role": "control",
+      "row": "back",
+      "hp": 235,
+      "atk": 27,
+      "def": 24,
+      "spd": 1.15,
+      "crit": 0.15,
+      "passIntervalSec": 5.5,
+      "passTag": "mirror",
+      "passTarget": "highest_threat_enemy",
+      "passDurationSec": 2.8,
+      "passAtkMult": 1.15,
+      "stealShield": true,
+      "teamMirrorWardReflectPct": 0.4,
+      "passives": {
+        "star3": { "stealSpdPct": 0.18, "durationSec": 4.0 },
+        "star4": { "extraReflectPct": 0.15 },
+        "star5": { "instantFirstPassSec": 0.3, "arenaStartWard": true },
+        "star6": { "teamStatAuraPct": 0.1 }
+      }
+    }
+  },
+  "spells": {
+    "spell_fire": { "name": "Огонь", "sparkCost": 1, "skillMult": 1.85, "target": "single", "unlockAt": "start" },
+    "spell_ice": { "name": "Лёд", "sparkCost": 2, "skillMult": 2.9, "target": "single", "freezeSec": 2.0, "interruptsTelegraph": true, "unlockAt": "glade_3" },
+    "spell_astral": { "name": "Астрал", "sparkCost": 2, "skillMult": 3.3, "target": "single", "ignoreDefPct": 0.35, "unlockAt": "tower_15" },
+    "spell_whirlwind": { "name": "Вихрь", "sparkCost": 1, "skillMult": 1.5, "target": "frontline", "knockback": true, "unlockAt": "glade_4" }
+  },
+  "reactions": [
+    { "id": "armor_shatter", "name": "Треск брони", "tag": ["frost"], "spell": ["spell_fire"], "dmgMult": 2.25, "debuff": { "defReducePct": 0.55, "durationSec": 6.5 } },
+    { "id": "flare_burst", "name": "Вспышка", "tag": ["heat"], "spell": ["spell_fire"], "dmgMult": 1.85, "aoe": true, "burnSec": 4.0 },
+    { "id": "steam_blind", "name": "Клубы пара", "tag": ["heat"], "spell": ["spell_ice"], "dmgMult": 1.45, "blindNextAttack": true },
+    { "id": "spore_scorch", "name": "Выжигание", "tag": ["spores"], "spell": ["spell_fire"], "dmgMult": 1.85, "debuff": { "healReducePct": 1.0, "durationSec": 6.0 } },
+    { "id": "veil_strip", "name": "Сорвать покров", "tag": ["lunar_mark", "mirror"], "spell": ["spell_astral", "spell_ice"], "dmgMult": 1.95, "stripBuffsAndShields": true },
+    { "id": "finishing_blow", "name": "Добивание", "tag": ["knockdown"], "spell": ["spell_whirlwind", "spell_fire"], "dmgMult": 1.85, "knockbackToBackline": true, "backlineStunSec": 2.0 }
+  ],
+  "potions": {
+    "pot_smoke": { "name": "Дымовая склянка", "type": "combat", "limitPerBattle": 2, "craftSec": 60, "coins": 60, "ingredients": { "lunar_herb": 3, "glow_mushroom": 2 }, "effect": { "teamDodgeSec": 3.0 } },
+    "pot_fury_spark": { "name": "Искра Ярости", "type": "combat", "limitPerBattle": 2, "craftSec": 120, "coins": 80, "ingredients": { "amber_resin": 3, "rune_dust": 2 }, "effect": { "addSparks": 2 } },
+    "pot_lunar_water": { "name": "Лунная вода", "type": "combat", "limitPerBattle": 2, "craftSec": 120, "coins": 110, "ingredients": { "silver_dew": 3, "lunar_shard": 2 }, "effect": { "stripAllEnemies": true } },
+    "pot_frost_vial": { "name": "Флакон Стужи", "type": "combat", "limitPerBattle": 2, "craftSec": 120, "coins": 100, "ingredients": { "silver_dew": 3, "lunar_herb": 2, "lunar_shard": 1 }, "effect": { "freezeSec": 2.5, "interruptsTelegraph": true, "applyTag": "frost", "tagDurationSec": 4.0 } },
+    "pot_fire_nectar": { "name": "Горючий нектар", "type": "combat", "limitPerBattle": 2, "craftSec": 180, "coins": 120, "ingredients": { "amber_resin": 4, "glow_mushroom": 2, "mill_pollen": 1 }, "effect": { "applyTagAll": "heat", "durationSec": 4.0 } },
+    "pot_second_breath": { "name": "Эликсир Второго Дыхания", "type": "combat", "limitPerBattle": 1, "craftSec": 300, "coins": 350, "starDustPrice": 35, "ingredients": { "mill_pollen": 3, "lunar_shard": 3, "rune_dust": 2 }, "altIngredients": { "night_bloom": 2, "lunar_shard": 3, "rune_dust": 2 }, "effect": { "immortalHeroSec": 4.0, "spellDmgBonusPct": 0.5 } },
+    "det_insight": { "name": "Настой Прозрения", "type": "detective", "craftSec": 0, "coins": 30, "ingredients": { "lunar_herb": 2, "rune_dust": 1 } },
+    "det_truth": { "name": "Капли Правды", "type": "detective", "craftSec": 0, "coins": 45, "ingredients": { "glow_mushroom": 2, "amber_resin": 1 } },
+    "det_sleep_mist": { "name": "Сонный туман", "type": "detective", "craftSec": 0, "coins": 60, "ingredients": { "silver_dew": 2, "lunar_herb": 2 } },
+    "det_cleanse": { "name": "Очищающий отвар", "type": "detective", "craftSec": 0, "coins": 90, "ingredients": { "silver_dew": 2, "mill_pollen": 1, "rune_dust": 1 } }
+  },
+  "amulets": {
+    "slots": 6,
+    "allowDuplicateArchetypes": false,
+    "preserveLevelOnRarityUpgrade": true,
+    "maxLevel": 20,
+    "rarityMultipliers": { "common": 1.0, "rare": 1.4, "epic": 1.9, "legendary": 2.6 },
+    "upgradeBaseCoins": 80,
+    "upgradeCoinGrowth": 1.18,
+    "catalog": {
+      "amu_ember": { "name": "Уголёк очага", "basePct": 0.1, "perLevelPct": 0.02, "resource": "amber_resin", "stat": "fireAndBurnDmgPct" },
+      "amu_frost": { "name": "Осколок инея", "basePct": 0.1, "perLevelPct": 0.02, "resource": "lunar_shard", "stat": "dmgVsFrostPct" },
+      "amu_pendulum": { "name": "Лунный маятник", "basePct": 0.06, "perLevelPct": 0.01, "resource": "silver_dew", "stat": "sparkRegenPct" },
+      "amu_oak": { "name": "Корень дуба", "basePct": 0.08, "perLevelPct": 0.015, "secondaryBasePct": 0.06, "secondaryPerLevelPct": 0.012, "resource": "glow_mushroom", "stat": "waveStartShieldPct", "secondaryStat": "tankHpPct" },
+      "amu_eye": { "name": "Око чародея", "basePct": 0.08, "perLevelPct": 0.02, "secondaryBasePct": 0.06, "secondaryPerLevelPct": 0.008, "resource": "rune_dust", "stat": "heroBasicDmgPct", "secondaryStat": "heroCritPct" },
+      "amu_clover": { "name": "Клевер удачи", "basePct": 0.05, "perLevelPct": 0.01, "secondaryBasePct": 0.06, "secondaryPerLevelPct": 0.012, "resource": "lunar_herb", "stat": "allAttackDmgPct", "secondaryStat": "extraRaidDropChance" }
+    }
+  },
+  "enemies": {
+    "enemy_briar": {
+      "name": "Колючий куст-воришка",
+      "anchorFloor": 1,
+      "row": "front",
+      "hp": 310,
+      "atk": 18,
+      "def": 12,
+      "spd": 0.75,
+      "special": { "intervalSec": 7.0, "atkMult": 1.35, "target": "frontline" }
+    },
+    "enemy_stump": {
+      "name": "Лесной пень-громила",
+      "anchorFloor": 5,
+      "row": "front",
+      "hp": 760,
+      "atk": 26,
+      "def": 34,
+      "spd": 0.6,
+      "bonusDefPctUntilArmorShatter": 0.25
+    },
+    "enemy_wisp": {
+      "name": "Болотный огонёк",
+      "anchorFloor": 10,
+      "row": "back",
+      "hp": 820,
+      "atk": 44,
+      "def": 22,
+      "spd": 0.9,
+      "special": { "intervalSec": 7.5, "shieldHpPct": 0.28, "healAllyHpPct": 0.16 }
+    },
+    "enemy_golem": {
+      "name": "Мельничный голем",
+      "anchorFloor": 12,
+      "row": "front",
+      "hp": 1900,
+      "atk": 82,
+      "def": 52,
+      "spd": 0.55,
+      "telegraph": { "intervalSec": 7.0, "durationSec": 2.0, "atkMult": 3.0, "target": "frontline" }
+    },
+    "boss_miller": {
+      "name": "Жадный Мельник",
+      "isBoss": true,
+      "anchorFloor": 14,
+      "row": "front",
+      "hp": 5400,
+      "atk": 96,
+      "def": 52,
+      "spd": 0.65,
+      "telegraph": { "intervalSec": 8.0, "durationSec": 2.0, "atkMult": 3.8, "target": "all", "name": "Удар Жернова" }
+    }
+  },
+  "worldAndEnergy": {
+    "maxMoonEnergy": 120,
+    "regenEverySec": 300,
+    "energyRefillSapphires": [50, 50, 100, 100, 150],
+    "energyRefillAmount": 120,
+    "harvestScheduleHours": [8, 20],
+    "raidEnergyCost": 6,
+    "gladeDailyRaidSoftCap": 10,
+    "bossRaidEnergyCost": 12,
+    "bossDailyRaids": 3,
+    "bossRaidResetSapphires": [100, 200],
+    "tutorialStarterLoot": { "coins": 60, "lunar_herb": 3, "rune_dust": 2 },
+    "glades": [
+      {
+        "id": "glade_1",
+        "name": "Светлячковая опушка",
+        "unlocksFamiliar": "fam_badger",
+        "squadFamiliarCap": 1,
+        "waves": [["enemy_briar", "enemy_briar"]],
+        "tutorialWaves": [["enemy_briar", "enemy_briar"]],
+        "harvest": { "coins": 180, "lunar_herb": 8, "rune_dust": 5 },
+        "raid": { "coins": 55, "lunar_herb": 3, "rune_dust": 2 },
+        "secret": { "requiresSpell": "spell_ice", "rewards": { "sapphires": 15, "rune_dust": 10 } }
+      },
+      {
+        "id": "glade_2",
+        "name": "Грибная тропа",
+        "unlocksFamiliar": "fam_fox",
+        "squadFamiliarCap": 2,
+        "waves": [["enemy_stump", "enemy_briar", "enemy_briar"], ["enemy_stump", "enemy_stump"]],
+        "harvest": { "coins": 320, "glow_mushroom": 8, "amber_resin": 8, "lunar_herb": 5 },
+        "raid": { "coins": 110, "glow_mushroom": 3, "amber_resin": 3 },
+        "secret": { "requiresSpell": "spell_fire", "rewards": { "sapphires": 15, "amulet": "amu_ember" } }
+      },
+      {
+        "id": "glade_3",
+        "name": "Зеркальный пруд",
+        "unlocksFamiliar": "fam_owl",
+        "unlocksSpell": "spell_ice",
+        "squadFamiliarCap": 3,
+        "waves": [["enemy_stump", "enemy_wisp", "enemy_wisp"], ["enemy_stump", "enemy_stump", "enemy_wisp"]],
+        "harvest": { "coins": 540, "silver_dew": 8, "lunar_shard": 7, "rune_dust": 6 },
+        "raid": { "coins": 190, "silver_dew": 3, "lunar_shard": 2 }
+      },
+      {
+        "id": "glade_4",
+        "name": "Старая мельница",
+        "unlocksFamiliar": "fam_raven",
+        "unlocksSpell": "spell_whirlwind",
+        "squadFamiliarCap": 3,
+        "waves": [["enemy_stump", "enemy_wisp", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]],
+        "harvest": { "coins": 900, "mill_pollen": 6, "lunar_shard": 5, "silver_dew": 5, "pactBonus": { "night_bloom": 3 } },
+        "raid": { "coins": 240, "mill_pollen": 1, "lunar_shard": 2 },
+        "bossRaid": { "coins": 420, "mill_pollen": 4, "randomShards": 3 },
+        "moralChoice": {
+          "exile": { "coins": 1200, "sapphires": 30, "amulet": { "id": "amu_oak", "rarity": "rare" } },
+          "pact": { "unlocksNightBloomHarvest": 3 }
+        }
+      }
+    ]
+  },
+  "tower": {
+    "mvpMaxFloor": 25,
+    "basePower": 120,
+    "floorGrowth": 1.13,
+    "defSublinearFactor": 0.28,
+    "defCapMvp": 150,
+    "hpAnchorGrowth": 1.23,
+    "atkAnchorGrowth": 1.17,
+    "towerBossHpMult": 2.4,
+    "floorRewardBase": { "coins": 120, "rune_dust": 2, "sapphires": 15 },
+    "milestoneEvery": 5,
+    "milestoneRewards": {
+      "5": { "lunarTokens": 2, "sapphires": 80, "amulet": { "id": "amu_clover", "rarity": "rare" } },
+      "10": { "lunarTokens": 3, "starTokens": 1, "sapphires": 120, "amulet": { "id": "amu_pendulum", "rarity": "rare" } },
+      "15": { "starTokens": 2, "sapphires": 180, "unlocksSpell": "spell_astral", "amulet": { "id": "amu_eye", "rarity": "epic" } },
+      "20": { "starTokens": 3, "sapphires": 240, "amulet": { "id": "amu_frost", "rarity": "epic" } },
+      "25": { "starTokens": 5, "sapphires": 400, "amulet": { "id": "amu_ember", "rarity": "legendary" } }
+    },
+    "floorTemplates": [
+      { "from": 1, "to": 4, "waves": [["enemy_briar", "enemy_briar"], ["enemy_briar", "enemy_briar"]] },
+      { "from": 5, "to": 7, "waves": [["enemy_stump", "enemy_briar"], ["enemy_stump", "enemy_briar"]] },
+      { "from": 8, "to": 11, "waves": [["enemy_stump", "enemy_wisp"], ["enemy_stump", "enemy_wisp", "enemy_wisp"]] },
+      { "from": 12, "to": 14, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
+      { "from": 15, "to": 15, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] },
+      { "from": 16, "to": 19, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
+      { "from": 20, "to": 24, "waves": [["enemy_golem", "enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
+      { "from": 25, "to": 25, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] }
+    ]
+  },
+  "altars": {
+    "lunar": {
+      "singleSapphires": 150,
+      "tenSapphires": 1350,
+      "firstSummonUnit": "fam_hedgehog",
+      "firstSummonShards": 20,
+      "pityInterval": 10,
+      "pityGuaranteesFullBaseFamiliar": true,
+      "freeCooldownHours": 24,
+      "pool": [
+        { "kind": "base_familiar_full", "shards": 20, "weight": 6 },
+        { "kind": "base_familiar_shards", "shards": 5, "weight": 34 },
+        { "kind": "amulet_common_or_rare", "weight": 15 },
+        { "kind": "resource_bundle", "qty": 5, "weight": 30 },
+        { "kind": "combat_potion", "minQty": 1, "maxQty": 2, "weight": 15 }
+      ]
+    },
+    "star": {
+      "singleSapphires": 300,
+      "tenSapphires": 2700,
+      "rotation": ["fam_ash_wolf", "fam_mirror_lynx"],
+      "baseMythicRate": 0.015,
+      "softPityStart": 36,
+      "softPityStep": 0.05,
+      "hardPity": 50,
+      "resetPityOnMythicDrop": true,
+      "starterGiftShards": 30,
+      "nonMythicPool": [
+        { "kind": "mythic_shards", "minShards": 5, "maxShards": 10, "weight": 18.0 },
+        { "kind": "base_shards", "minShards": 10, "maxShards": 15, "weight": 35.0 },
+        { "kind": "amulet_rare_or_epic", "weight": 15.5 },
+        { "kind": "high_cauldron_resources", "minQty": 8, "maxQty": 12, "weight": 20.0 },
+        { "kind": "high_combat_potions", "weight": 10.0 }
+      ]
+    }
+  },
+  "arenaAndShop": {
+    "arenaMode": "rank_swap",
+    "dailyFreeAttacks": 5,
+    "extraAttackSapphires": [50, 100, 150, 200, 250, 300, 350, 400],
+    "payoutHourServer": 20,
+    "firstWeekRaceDays": 7,
+    "triggerOfferDurationSec": 7200,
+    "triggerOfferCooldownSec": 86400,
+    "revengeHpThresholdPct": 0.15,
+    "weeklyChestLimit": 3,
+    "arenaDailyPayouts": [
+      { "maxRank": 1, "sapphires": 350, "mythicShards": 12, "starTokens": 2 },
+      { "maxRank": 3, "sapphires": 220, "mythicShards": 7, "starTokens": 1 },
+      { "maxRank": 10, "sapphires": 130, "mythicShards": 4, "lunarTokens": 2 },
+      { "maxRank": 50, "sapphires": 60, "baseShards": 5, "lunarTokens": 1 },
+      { "maxRank": 999999, "sapphires": 25, "coins": 300 }
+    ],
+    "raceFinalPayouts": [
+      { "maxRank": 1, "sapphires": 3000, "mythicShards": 120, "amuletRarity": "legendary", "frame": "gold", "title": true },
+      { "maxRank": 3, "sapphires": 1800, "mythicShards": 70, "amuletRarity": "epic", "frame": "silver" },
+      { "maxRank": 10, "sapphires": 1000, "mythicShards": 35, "frame": "bronze" },
+      { "maxRank": 50, "sapphires": 400, "baseShards": 15 },
+      { "maxRank": 999999, "sapphires": 150, "coins": 1000 }
+    ],
+    "trader": {
+      "dailySlots": 3,
+      "exchangeRateSameTier": 2,
+      "vip6DiscountPct": 0.15
+    },
+    "skus": [
+      { "sku": "sku_starter", "name": "Набор начинающего чародея", "priceRub": 299, "limit": "once", "sapphires": 400, "lunarTokens": 2, "amuletRarity": "rare", "wandSkin": "amber_oak" },
+      { "sku": "sku_sub_cottage", "name": "Благословение Хижины (30 дн.)", "priceRub": 990, "limit": "monthly", "sapphiresInstant": 300, "sapphiresDaily": 100, "days": 30, "extraCauldronSlot": true, "extraEnergyCap": 20 },
+      { "sku": "sku_moon_pass", "name": "Лунный пропуск (14/30 дн.)", "priceRub": 1490, "limit": "season", "sapphiresTotal": 2500, "lunarTokens": 15, "starTokens": 5, "rareShards": 50 },
+      { "sku": "sku_trig_revenge", "name": "Реванш", "priceRub": 1490, "limit": "trigger_24h", "sapphires": 1500, "potions": { "pot_frost_vial": 3, "pot_second_breath": 2 }, "cauldronChest": "green_blue" },
+      { "sku": "sku_trig_boost", "name": "Быстрый взлёт", "priceRub": 2490, "limit": "trigger_24h", "sapphires": 2500, "baseShards": 90, "mythicShards": 60, "cauldronChest": "green_full" },
+      { "sku": "sku_trig_pity", "name": "Последний шаг", "priceRub": 1990, "limit": "trigger_24h", "sapphires": 1000, "starTokens": 10 },
+      { "sku": "sku_race_s", "name": "Сундук Магистра (малый)", "priceRub": 4990, "limit": "weekly_3", "sapphires": 3000, "starTokens": 20, "cauldronChest": "blue_purple", "potions": { "pot_second_breath": 3 } },
+      { "sku": "sku_race_m", "name": "Сундук Верховного мага", "priceRub": 9990, "limit": "weekly_3", "sapphires": 6500, "starTokens": 45, "amuletRarity": "epic_or_legendary", "cauldronChest": "purple_full" },
+      { "sku": "sku_race_xl", "name": "Сокровищница Архимага", "priceRub": 19990, "limit": "weekly_3", "sapphires": 14000, "starTokens": 100, "amuletRarity": "legendary_choice", "cauldronChest": "gold_full", "potions": { "pot_second_breath": 10 } },
+      { "sku": "sku_gems_1", "name": "Горсть сапфиров", "priceRub": 490, "limit": "unlimited", "sapphires": 500, "firstPurchaseDouble": true },
+      { "sku": "sku_gems_2", "name": "Кошель сапфиров", "priceRub": 1490, "limit": "unlimited", "sapphires": 1600, "firstPurchaseDouble": true },
+      { "sku": "sku_gems_3", "name": "Шкатулка сапфиров", "priceRub": 4990, "limit": "unlimited", "sapphires": 5600, "firstPurchaseDouble": true },
+      { "sku": "sku_gems_4", "name": "Ларец сапфиров", "priceRub": 9990, "limit": "unlimited", "sapphires": 11800, "firstPurchaseDouble": true },
+      { "sku": "sku_gems_5", "name": "Сокровище сапфиров", "priceRub": 19990, "limit": "unlimited", "sapphires": 25000, "firstPurchaseDouble": true }
+    ],
+    "archmageThresholds": [200, 600, 1500, 3500, 7500, 15000, 25000, 40000, 60000, 85000, 115000, 150000],
+    "archmageLevels": [
+      { "level": 1, "xp": 200, "collectAllGlades": true, "brewTimeReductionPct": 0, "extraArenaBuys": 0, "extraEnergyCap": 0, "extraBossRaids": 0, "cauldronSlotsBase": 1 },
+      { "level": 2, "xp": 600, "collectAllGlades": true, "brewTimeReductionPct": 0.15, "extraArenaBuys": 1, "extraEnergyCap": 0, "extraBossRaids": 0, "cauldronSlotsBase": 1 },
+      { "level": 3, "xp": 1500, "collectAllGlades": true, "brewTimeReductionPct": 0.15, "extraArenaBuys": 1, "extraEnergyCap": 10, "extraBossRaids": 1, "cauldronSlotsBase": 1 },
+      { "level": 4, "xp": 3500, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 2, "extraEnergyCap": 10, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 1 },
+      { "level": 5, "xp": 7500, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 2, "extraEnergyCap": 10, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "extraThirdSlotWithSub": true, "rankFrame": true },
+      { "level": 6, "xp": 15000, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 2, "extraEnergyCap": 25, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "rankFrame": true },
+      { "level": 7, "xp": 25000, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 3, "extraEnergyCap": 25, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.1, "rankFrame": true },
+      { "level": 8, "xp": 40000, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 3, "extraEnergyCap": 40, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.1, "glowBadge": true, "rankFrame": true },
+      { "level": 9, "xp": 60000, "collectAllGlades": true, "brewTimeReductionPct": 0.3, "extraArenaBuys": 3, "extraEnergyCap": 40, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.1, "weeklyMythicChestShards": 30, "glowBadge": true, "rankFrame": true },
+      { "level": 10, "xp": 85000, "collectAllGlades": true, "brewTimeReductionPct": 1.0, "instantCombatBrew": true, "extraArenaBuys": 5, "extraEnergyCap": 40, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.1, "weeklyMythicChestShards": 30, "glowBadge": true, "rankFrame": true },
+      { "level": 11, "xp": 115000, "collectAllGlades": true, "brewTimeReductionPct": 1.0, "instantCombatBrew": true, "extraArenaBuys": 5, "extraEnergyCap": 40, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.2, "raidDustBonusPct": 0.2, "weeklyMythicChestShards": 30, "goldProfileFrame": true, "glowBadge": true, "rankFrame": true },
+      { "level": 12, "xp": 150000, "collectAllGlades": true, "brewTimeReductionPct": 1.0, "instantCombatBrew": true, "extraArenaBuys": 8, "extraEnergyCap": 40, "extraBossRaids": 1, "dailyChest": true, "cauldronSlotsBase": 2, "traderDiscountPct": 0.15, "raidCoinBonusPct": 0.2, "raidDustBonusPct": 0.2, "weeklyMythicChestShards": 60, "title": "Верховный Архимаг", "goldProfileFrame": true, "glowBadge": true, "rankFrame": true }
+    ]
+  }
+}

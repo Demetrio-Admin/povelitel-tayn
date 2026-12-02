@@ -1,0 +1,1279 @@
+/**
+ * engine/combatSim.js — чистый детерминированный боевой движок «Колдовство v2.0».
+ *
+ * Без зависимостей от Phaser и DOM: исполняется одинаково в клиенте, Node-симуляторе
+ * баланса (tools/balance/sim-v2.mjs) и Supabase Edge Functions.
+ */
+
+// ---------------------------------------------------------------------------
+// Детерминированный ГСЧ (Mulberry32) и хеш результата для серверной проверки
+// ---------------------------------------------------------------------------
+
+export function createRng(seed = 1) {
+  let a = (seed >>> 0) || 1;
+  return function next() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function fnv1aHex(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+// ---------------------------------------------------------------------------
+// Расчёт статов, амулетов, Мощи и кривой Башни
+// ---------------------------------------------------------------------------
+
+export function calcHeroAtk(cfg, stage = 1) {
+  const n = Math.max(1, Math.min(cfg.heroProgression.maxStage, Math.floor(stage)));
+  return Math.round(cfg.heroProgression.baseAtk * Math.pow(cfg.heroProgression.atkGrowth, n - 1));
+}
+
+export function calcHeroEvolution(cfg, stage = 1) {
+  const n = Math.max(1, Math.floor(stage));
+  let active = cfg.heroProgression.evolutions[0];
+  for (const evo of cfg.heroProgression.evolutions) {
+    if (n >= evo.stage) active = evo;
+  }
+  return active;
+}
+
+export function getRankDef(cfg, rankId = 'white') {
+  return cfg.ranks.find((r) => r.id === rankId) || cfg.ranks[0];
+}
+
+export function calcAmuletBonuses(cfg, amulets = []) {
+  const out = {
+    fireAndBurnDmgPct: 0,
+    dmgVsFrostPct: 0,
+    sparkRegenPct: 0,
+    waveStartShieldPct: 0,
+    tankHpPct: 0,
+    heroBasicDmgPct: 0,
+    heroCritPct: 0,
+    allAttackDmgPct: 0,
+    extraRaidDropChance: 0,
+  };
+  const seen = new Set();
+  for (const amu of amulets || []) {
+    if (!amu || !cfg.amulets.catalog[amu.id]) continue;
+    if (!cfg.amulets.allowDuplicateArchetypes && seen.has(amu.id)) continue;
+    seen.add(amu.id);
+    const def = cfg.amulets.catalog[amu.id];
+    const lvl = Math.max(1, Math.min(cfg.amulets.maxLevel, amu.level || 1));
+    const rMult = cfg.amulets.rarityMultipliers[amu.rarity || 'common'] || 1.0;
+    const primary = (def.basePct + (lvl - 1) * def.perLevelPct) * rMult;
+    out[def.stat] = (out[def.stat] || 0) + primary;
+    if (def.secondaryStat && def.secondaryBasePct != null) {
+      const secondary = (def.secondaryBasePct + (lvl - 1) * (def.secondaryPerLevelPct || 0)) * rMult;
+      out[def.secondaryStat] = (out[def.secondaryStat] || 0) + secondary;
+    }
+  }
+  return out;
+}
+
+export function calcSquadAuras(cfg, squadSpec) {
+  let teamStatAuraPct = 0;
+  let teamAtkAuraPct = 0;
+  let sparkRegenBonusPct = 0;
+
+  for (const f of squadSpec.familiars || []) {
+    const def = cfg.units[f.id];
+    if (!def) continue;
+    const stars = Math.max(1, Math.min(6, f.stars || 1));
+    if (stars >= 6 && def.passives?.star6?.teamStatAuraPct) {
+      teamStatAuraPct += def.passives.star6.teamStatAuraPct;
+    }
+    if (stars >= 3 && def.passives?.star3?.teamAtkAuraPct) {
+      teamAtkAuraPct += def.passives.star3.teamAtkAuraPct;
+    }
+    if (stars >= 3 && def.passives?.star3?.sparkRegenSpeedPct) {
+      sparkRegenBonusPct += def.passives.star3.sparkRegenSpeedPct;
+    }
+  }
+  return { teamStatAuraPct, teamAtkAuraPct, sparkRegenBonusPct };
+}
+
+export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {}) {
+  const isHero = unitSpec.id === 'hero';
+  const def = cfg.units[unitSpec.id];
+  if (!def) throw new Error(`Unknown unit id: ${unitSpec.id}`);
+
+  const rankDef = getRankDef(cfg, unitSpec.rank || 'white');
+  const rankMult = rankDef.statMult;
+  const stars = isHero ? 1 : Math.max(1, Math.min(6, unitSpec.stars || 1));
+  const starMult = isHero ? 1.0 : cfg.stars.statMultipliers[stars - 1];
+
+  const baseAtk = isHero ? calcHeroAtk(cfg, unitSpec.atkStage || 1) : def.atk;
+  const auraStatMult = 1 + (squadAuras?.teamStatAuraPct || 0);
+  const auraAtkMult = 1 + (squadAuras?.teamAtkAuraPct || 0);
+
+  let slotHp = 0;
+  let slotAtk = 0;
+  let slotDef = 0;
+  let slotCrit = 0;
+  let slotSpdPct = 0;
+  let slotReactionPct = 0;
+  let slotHealPct = 0;
+
+  const filled = unitSpec.cauldronSlots || [];
+  for (let i = 0; i < Math.min(filled.length, rankDef.slots.length); i++) {
+    if (!filled[i]) continue;
+    const b = rankDef.slots[i].bonus || {};
+    slotHp += b.hp || 0;
+    slotAtk += b.atk || 0;
+    slotDef += b.def || 0;
+    slotCrit += b.crit || 0;
+    slotSpdPct += b.spdPct || 0;
+    slotReactionPct += b.reactionPct || 0;
+    slotHealPct += b.healPct || 0;
+  }
+
+  const evo = isHero ? calcHeroEvolution(cfg, unitSpec.atkStage || 1) : null;
+  const tankHpMult = def.role === 'tank' ? 1 + (amuletBonuses?.tankHpPct || 0) : 1;
+
+  const hp = Math.round((def.hp * rankMult * starMult + slotHp) * auraStatMult * tankHpMult);
+  const atk = Math.round((baseAtk * rankMult * starMult + slotAtk) * auraStatMult * auraAtkMult);
+  const armor = Math.round((def.def * rankMult * starMult + slotDef) * auraStatMult);
+  const spd = +(def.spd * (1 + slotSpdPct) * (evo ? evo.spdMult : 1)).toFixed(3);
+  const crit = Math.min(0.85, +(def.crit + slotCrit + (isHero ? amuletBonuses?.heroCritPct || 0 : 0)).toFixed(4));
+
+  return {
+    id: unitSpec.id,
+    name: def.name,
+    isHero,
+    role: def.role,
+    row: def.row || (cfg.combat.frontlineRoles.includes(def.role) ? 'front' : 'back'),
+    rank: rankDef.id,
+    stars,
+    atkStage: isHero ? unitSpec.atkStage || 1 : null,
+    evo,
+    hp,
+    maxHp: hp,
+    atk,
+    def: armor,
+    spd,
+    crit,
+    reactionBonusPct: slotReactionPct,
+    healBonusPct: slotHealPct,
+    defConfig: def,
+  };
+}
+
+export function calcUnitPower(cfg, stats) {
+  const w = cfg.combat.powerFormulaWeights;
+  const effectiveAtk = stats.isHero && stats.evo ? stats.atk * stats.evo.dmgMult : stats.atk;
+  return Math.round(stats.maxHp * w.hp + effectiveAtk * stats.spd * w.atkDps + stats.def * w.def + stats.crit * w.crit);
+}
+
+export function calcSquadPower(cfg, squadSpec) {
+  const amuletBonuses = calcAmuletBonuses(cfg, squadSpec.amulets);
+  const squadAuras = calcSquadAuras(cfg, squadSpec);
+  const heroStats = calcUnitStats(cfg, { id: 'hero', ...(squadSpec.hero || {}) }, { amuletBonuses, squadAuras });
+  let total = calcUnitPower(cfg, heroStats);
+  for (const f of squadSpec.familiars || []) {
+    total += calcUnitPower(cfg, calcUnitStats(cfg, f, { amuletBonuses, squadAuras }));
+  }
+  return total;
+}
+
+export function calcTowerTargetPower(cfg, floor) {
+  return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, Math.max(1, floor) - 1));
+}
+
+export function calcTowerEnemyStats(cfg, enemyId, floor = null) {
+  const def = cfg.enemies[enemyId];
+  if (!def) throw new Error(`Unknown enemy id: ${enemyId}`);
+
+  let hp = def.hp;
+  let atk = def.atk;
+  let armor = def.def;
+
+  if (floor != null) {
+    const anchor = def.anchorFloor || 1;
+    const hpRel = Math.pow(cfg.tower.hpAnchorGrowth || 1.25, floor - anchor);
+    const atkRel = Math.pow(cfg.tower.atkAnchorGrowth || 1.18, floor - anchor);
+    const bossHpMult = def.isBoss ? (cfg.tower.towerBossHpMult || 1.0) : 1.0;
+    hp = Math.round(def.hp * hpRel * bossHpMult);
+    atk = Math.round(def.atk * atkRel);
+    const defScale = hpRel >= 1 ? 1 + cfg.tower.defSublinearFactor * (hpRel - 1) : hpRel;
+    armor = Math.min(cfg.tower.defCapMvp, Math.max(6, Math.round(def.def * defScale)));
+  }
+
+  return {
+    id: enemyId,
+    name: def.name,
+    isHero: false,
+    isEnemyTemplate: true,
+    isBoss: !!def.isBoss,
+    role: def.row === 'front' ? 'tank' : 'dps',
+    row: def.row || 'front',
+    hp,
+    maxHp: hp,
+    atk,
+    def: armor,
+    spd: def.spd,
+    crit: 0.05,
+    defConfig: def,
+  };
+}
+
+export function buildTowerWaves(cfg, floor) {
+  const tpl = cfg.tower.floorTemplates.find((t) => floor >= t.from && floor <= t.to)
+    || cfg.tower.floorTemplates[cfg.tower.floorTemplates.length - 1];
+  return tpl.waves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, floor)));
+}
+
+export function buildGladeWaves(cfg, gladeId, { tutorial = false } = {}) {
+  const glade = cfg.worldAndEnergy.glades.find((g) => g.id === gladeId);
+  if (!glade) throw new Error(`Unknown glade: ${gladeId}`);
+  const srcWaves = tutorial && glade.tutorialWaves ? glade.tutorialWaves : glade.waves;
+  return srcWaves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, null)));
+}
+
+// ---------------------------------------------------------------------------
+// Внутренний класс CombatEngine (используется и для пошагового клиента, и для батч-прогона)
+// ---------------------------------------------------------------------------
+
+function makeFighter(stats, side, slotIdx, cfg) {
+  const firstPassDelay = stats.defConfig?.passIntervalSec
+    ? (stats.stars >= 5 && stats.defConfig.passives?.star5?.instantFirstPassSec != null
+        ? stats.defConfig.passives.star5.instantFirstPassSec
+        : stats.defConfig.passIntervalSec * cfg.combat.firstPassDelayPct)
+    : null;
+
+  return {
+    ...stats,
+    side, // 'player' | 'enemy'
+    slotIdx,
+    alive: true,
+    shield: 0,
+    attackTimer: 1 / Math.max(0.2, stats.spd),
+    basicShotCount: 0,
+    passTimer: firstPassDelay,
+    specialTimer: stats.defConfig?.special?.intervalSec ? stats.defConfig.special.intervalSec * 0.8 : null,
+    telegraphTimer: stats.defConfig?.telegraph?.intervalSec ? stats.defConfig.telegraph.intervalSec * 0.75 : null,
+    telegraphRemaining: 0,
+    revivedUsed: false,
+    selfShieldCd: 0,
+    immortalSec: 0,
+    spellDmgBonusSec: 0,
+    spellDmgBonusPct: 0,
+    freezeSec: 0,
+    stunSec: 0,
+    blindNextAttack: false,
+    armorShatteredOnce: false,
+    knockedBack: false,
+    // Метки «пасов»: { tagName: { remaining, sourceAtk, reactionAmpPct } }
+    tags: {},
+    // Активные баффы/дебаффы
+    debuffs: {
+      defReducePct: 0,
+      defReduceSec: 0,
+      healReducePct: 0,
+      healReduceSec: 0,
+      atkReducePct: 0,
+      atkReduceSec: 0,
+      slowPct: 0,
+      slowSec: 0,
+      burnDps: 0,
+      burnSec: 0,
+    },
+    spdBonusPct: 0,
+    spdBonusSec: 0,
+  };
+}
+
+export class CombatEngine {
+  constructor(cfg, spec) {
+    this.cfg = cfg;
+    this.spec = spec;
+    this.mode = spec.mode || 'glade'; // 'glade' | 'raid' | 'tower' | 'arena'
+    this.seed = spec.seed ?? 1337;
+    this.rng = createRng(this.seed);
+    this.tickSec = cfg.combat.tickSec;
+    this.time = 0;
+    this.maxTime = this.mode === 'arena' ? cfg.combat.arenaTimerSec : cfg.combat.pveTimerSec;
+    this.controlMode = spec.controlMode || 'auto'; // 'auto' | 'manual_ai' | 'replay' | 'interactive'
+    this.replayActions = (spec.actionsLog || []).slice().sort((a, b) => a.t - b.t);
+    this.replayCursor = 0;
+    this.interactiveQueue = [];
+    this.recordedActions = [];
+    this.events = [];
+
+    // Игрок
+    const pSquad = spec.playerSquad;
+    this.playerAmulets = calcAmuletBonuses(cfg, pSquad.amulets);
+    this.playerAuras = calcSquadAuras(cfg, pSquad);
+    this.playerSpells = (pSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, 2);
+    this.playerPotions = this.mode === 'arena_defense' ? {} : { ...(pSquad.potions || {}) };
+    this.potionsUsedCount = {};
+
+    this.players = [
+      makeFighter(
+        calcUnitStats(cfg, { id: 'hero', ...(pSquad.hero || {}) }, { amuletBonuses: this.playerAmulets, squadAuras: this.playerAuras }),
+        'player',
+        0,
+        cfg,
+      ),
+      ...(pSquad.familiars || []).slice(0, 3).map((f, idx) =>
+        makeFighter(
+          calcUnitStats(cfg, f, { amuletBonuses: this.playerAmulets, squadAuras: this.playerAuras }),
+          'player',
+          idx + 1,
+          cfg,
+        ),
+      ),
+    ];
+
+    this.playerSparks = cfg.combat.initialSparks;
+    this.playerSparkAccum = 0;
+    this.playerDodgeSec = 0;
+    this.playerMirrorWard = 0; // отражение % следующего вражеского каста
+
+    // Волны врагов или отряд Защиты Арены
+    this.waveIndex = 0;
+    this.enemyAmulets = null;
+    this.enemySpells = [];
+    this.enemySparks = cfg.combat.initialSparks;
+    this.enemySparkAccum = 0;
+    this.enemyMirrorWard = 0;
+
+    if (this.mode === 'arena') {
+      const dSquad = spec.defenderSquad;
+      this.enemyAmulets = calcAmuletBonuses(cfg, dSquad.amulets);
+      this.enemyAuras = calcSquadAuras(cfg, dSquad);
+      this.enemySpells = (dSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, 2);
+      this.waves = [[
+        calcUnitStats(cfg, { id: 'hero', ...(dSquad.hero || {}) }, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
+        ...(dSquad.familiars || []).slice(0, 3).map((f) =>
+          calcUnitStats(cfg, f, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
+        ),
+      ]];
+    } else if (spec.waves) {
+      this.waves = spec.waves;
+    } else if (this.mode === 'tower') {
+      this.waves = buildTowerWaves(cfg, spec.floor || 1);
+    } else {
+      this.waves = buildGladeWaves(cfg, spec.gladeId || 'glade_1', { tutorial: !!spec.tutorial });
+    }
+
+    this.stats = {
+      totalPlayerDamage: 0,
+      totalEnemyDamage: 0,
+      reactionsTriggered: 0,
+      reactionCounts: {},
+      telegraphsInterrupted: 0,
+      telegraphsDodged: 0,
+      potionsUsed: 0,
+      sparksSpent: 0,
+    };
+
+    this.finished = false;
+    this.victory = false;
+    this.finishReason = null;
+
+    this._spawnWave(0);
+  }
+
+  _spawnWave(idx) {
+    this.waveIndex = idx;
+    this.enemies = this.waves[idx].map((st, sIdx) => makeFighter(st, 'enemy', sIdx, this.cfg));
+
+    // На старте волны: щит от амулета Корень дуба (и для игрока, и для защитника Арены)
+    if (this.playerAmulets.waveStartShieldPct > 0) {
+      for (const u of this.players) {
+        if (u.alive) u.shield = Math.max(u.shield, Math.round(u.maxHp * this.playerAmulets.waveStartShieldPct));
+      }
+    }
+    if (this.mode === 'arena' && this.enemyAmulets?.waveStartShieldPct > 0) {
+      for (const u of this.enemies) {
+        if (u.alive) u.shield = Math.max(u.shield, Math.round(u.maxHp * this.enemyAmulets.waveStartShieldPct));
+      }
+    }
+    // 5★ Зеркальная Рысь — мгновенный щит зеркала на старте Арены
+    if (this.mode === 'arena') {
+      for (const u of this.players) {
+        if (u.alive && u.id === 'fam_mirror_lynx' && u.stars >= 5) {
+          this.playerMirrorWard = Math.max(this.playerMirrorWard, u.defConfig.teamMirrorWardReflectPct + (u.defConfig.passives?.star4?.extraReflectPct || 0));
+        }
+      }
+      for (const u of this.enemies) {
+        if (u.alive && u.id === 'fam_mirror_lynx' && u.stars >= 5) {
+          this.enemyMirrorWard = Math.max(this.enemyMirrorWard, u.defConfig.teamMirrorWardReflectPct + (u.defConfig.passives?.star4?.extraReflectPct || 0));
+        }
+      }
+    }
+
+    if (idx === 0 && this.spec.tutorial) {
+      const badger = this.players.find((u) => u.id === 'fam_badger');
+      if (badger) badger.passTimer = 1.8;
+      for (const e of this.enemies) {
+        e.hp = 150;
+        e.maxHp = 150;
+      }
+    }
+
+    if (idx > 0) {
+      // Переход волны: +20% HP выжившим союзникам, Искры переносятся
+      for (const u of this.players) {
+        if (!u.alive) continue;
+        u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * this.cfg.combat.waveTransitionHpRestorePct));
+      }
+    }
+  }
+
+  _alive(side) {
+    return (side === 'player' ? this.players : this.enemies).filter((u) => u.alive);
+  }
+
+  _pickDefaultTarget(targets) {
+    const alive = targets.filter((u) => u.alive);
+    if (!alive.length) return null;
+    const front = alive.filter((u) => u.row === 'front' && !u.knockedBack);
+    return front[0] || alive[0];
+  }
+
+  _pickHighestThreat(targets) {
+    const alive = targets.filter((u) => u.alive);
+    if (!alive.length) return null;
+    return alive.slice().sort((a, b) => {
+      if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
+      if ((a.shield > 0) !== (b.shield > 0)) return a.shield > 0 ? -1 : 1;
+      return b.atk - a.atk;
+    })[0];
+  }
+
+  _effectiveDef(target, ignoreDefPct = 0) {
+    let d = target.def;
+    if (target.defConfig?.bonusDefPctUntilArmorShatter && !target.armorShatteredOnce) {
+      d *= 1 + target.defConfig.bonusDefPctUntilArmorShatter;
+    }
+    if (target.debuffs.defReduceSec > 0) {
+      d *= Math.max(0, 1 - target.debuffs.defReducePct);
+    }
+    d *= Math.max(0, 1 - ignoreDefPct);
+    return Math.max(0, d);
+  }
+
+  _applyDamage(attacker, target, rawBaseDmg, opts = {}) {
+    if (!target || !target.alive) return 0;
+
+    // Уклонение отряда (Дымовая склянка)
+    if (target.side === 'player' && this.playerDodgeSec > 0 && opts.canDodge !== false) {
+      if (opts.isTelegraph) this.stats.telegraphsDodged += 1;
+      return 0;
+    }
+
+    // Ослепление паром («Клубы пара»): 100% промах следующей атаки/умения
+    if (attacker && attacker.blindNextAttack && opts.canMiss !== false) {
+      attacker.blindNextAttack = false;
+      return 0;
+    }
+
+    const defEff = this._effectiveDef(target, opts.ignoreDefPct || 0);
+    const mitigation = this.cfg.combat.armorConstant / (this.cfg.combat.armorConstant + defEff);
+
+    let dmg = rawBaseDmg * mitigation;
+
+    // Бонус амулетов атакующей стороны
+    const amu = attacker?.side === 'player' ? this.playerAmulets : this.enemyAmulets;
+    if (amu) {
+      dmg *= 1 + (amu.allAttackDmgPct || 0);
+      if (opts.isFireOrBurn) dmg *= 1 + (amu.fireAndBurnDmgPct || 0);
+      if ((target.tags.frost || target.freezeSec > 0) && amu.dmgVsFrostPct) {
+        dmg *= 1 + amu.dmgVsFrostPct;
+      }
+    }
+
+    // Крит
+    if (attacker && opts.canCrit !== false) {
+      if (this.rng() < attacker.crit) {
+        dmg *= this.cfg.combat.critMultiplier;
+      }
+    }
+
+    dmg = Math.max(1, Math.round(dmg));
+
+    // Зеркальный щит отряда отражает часть заклинания обратно
+    if (opts.isSpell) {
+      const ward = target.side === 'player' ? this.playerMirrorWard : this.enemyMirrorWard;
+      if (ward > 0 && attacker && attacker.alive) {
+        if (target.side === 'player') this.playerMirrorWard = 0;
+        else this.enemyMirrorWard = 0;
+        const reflected = Math.max(1, Math.round(dmg * ward));
+        dmg = Math.max(1, dmg - reflected);
+        this._applyRawHpLoss(attacker, reflected);
+      }
+    }
+
+    // Поглощение щитом
+    let absorbed = 0;
+    if (target.shield > 0) {
+      absorbed = Math.min(target.shield, dmg);
+      target.shield -= absorbed;
+      dmg -= absorbed;
+    }
+
+    if (dmg > 0) {
+      this._applyRawHpLoss(target, dmg);
+    }
+
+    // Пассивка 3★ Мохового Барсука: самощит при получении урона
+    if (target.alive && target.id === 'fam_badger' && target.stars >= 3 && target.selfShieldCd <= 0 && (dmg + absorbed) > 0) {
+      const p3 = target.defConfig.passives.star3;
+      target.shield += Math.round(target.maxHp * p3.onHitSelfShieldHpPct);
+      target.selfShieldCd = p3.cooldownSec;
+    }
+
+    // Пассивка 3★ Спорика: отражение части урона шипами
+    if (target.alive && target.id === 'fam_hedgehog' && target.stars >= 3 && attacker && attacker.alive && !opts.isDot && (dmg + absorbed) > 0) {
+      const thorns = Math.max(1, Math.round((dmg + absorbed) * target.defConfig.passives.star3.thornsReflectPct));
+      this._applyRawHpLoss(attacker, thorns);
+    }
+
+    const total = dmg + absorbed;
+    if (attacker?.side === 'player') this.stats.totalPlayerDamage += total;
+    else if (attacker?.side === 'enemy') this.stats.totalEnemyDamage += total;
+
+    return total;
+  }
+
+  _applyRawHpLoss(unit, dmg) {
+    if (!unit.alive || dmg <= 0) return;
+    unit.hp -= dmg;
+    if (unit.immortalSec > 0 && unit.hp < 1) {
+      unit.hp = 1;
+      return;
+    }
+    if (unit.hp <= 0) {
+      // Возрождение Пепельного Волка (1 раз за бой)
+      if (unit.id === 'fam_ash_wolf' && !unit.revivedUsed && unit.defConfig?.reviveOnce) {
+        unit.revivedUsed = true;
+        unit.hp = Math.max(1, Math.round(unit.maxHp * unit.defConfig.reviveOnce.hpPct));
+        const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
+        for (const f of foes) {
+          this._applyDamage(unit, f, unit.atk * unit.defConfig.reviveOnce.aoeAtkMult, { isFireOrBurn: true });
+          this._applyTag(f, 'heat', unit.defConfig.passDurationSec, unit);
+        }
+        this.events.push({ t: +this.time.toFixed(1), type: 'revive', unit: unit.id, side: unit.side });
+        return;
+      }
+      unit.hp = 0;
+      unit.alive = false;
+      unit.telegraphRemaining = 0;
+    }
+  }
+
+  _applyHeal(healer, target, amount) {
+    if (!target || !target.alive || amount <= 0) return 0;
+    let eff = amount * (1 + (healer?.healBonusPct || 0));
+    if (target.debuffs.healReduceSec > 0) {
+      eff *= Math.max(0, 1 - target.debuffs.healReducePct);
+    }
+    const healInt = Math.round(eff);
+    const missing = target.maxHp - target.hp;
+    const applied = Math.min(missing, healInt);
+    target.hp += applied;
+
+    // Пассивка 4★ Лунной Совы: щит поверх лечения
+    if (healer?.id === 'fam_owl' && healer.stars >= 4) {
+      const shieldAdd = Math.round(target.maxHp * healer.defConfig.passives.star4.overhealShieldPct);
+      target.shield += shieldAdd;
+    }
+    return applied;
+  }
+
+  _applyTag(target, tag, durationSec, sourceUnit = null) {
+    if (!target || !target.alive) return;
+    let reactionAmpPct = 0;
+    if (sourceUnit?.stars >= 4 && sourceUnit.defConfig?.passives?.star4?.reactionDmgAmpPct) {
+      reactionAmpPct = sourceUnit.defConfig.passives.star4.reactionDmgAmpPct;
+    }
+    target.tags[tag] = {
+      remaining: Math.max(target.tags[tag]?.remaining || 0, durationSec),
+      reactionAmpPct: Math.max(target.tags[tag]?.reactionAmpPct || 0, reactionAmpPct),
+    };
+  }
+
+  _findReaction(spellId, target) {
+    if (!target) return null;
+    for (const r of this.cfg.reactions) {
+      if (!r.spell.includes(spellId)) continue;
+      for (const tg of r.tag) {
+        if (target.tags[tg]?.remaining > 0) {
+          return { reaction: r, matchedTag: tg, tagMeta: target.tags[tg] };
+        }
+      }
+    }
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Публичные действия игрока (и вызов из replay / AI / UI)
+  // -------------------------------------------------------------------------
+
+  castHeroSpell(side, spellId, targetIdx = null) {
+    const isPlayer = side === 'player';
+    const allies = isPlayer ? this.players : this.enemies;
+    const foes = this._alive(isPlayer ? 'enemy' : 'player');
+    const hero = allies.find((u) => u.isHero && u.alive);
+    const spell = this.cfg.spells[spellId];
+    if (!hero || !spell || !foes.length) return false;
+    if (hero.freezeSec > 0 || hero.stunSec > 0) return false;
+
+    const sparks = isPlayer ? this.playerSparks : this.enemySparks;
+    if (sparks < spell.sparkCost) return false;
+
+    if (isPlayer) {
+      this.playerSparks -= spell.sparkCost;
+      this.stats.sparksSpent += spell.sparkCost;
+    } else {
+      this.enemySparks -= spell.sparkCost;
+    }
+
+    let primary = null;
+    if (targetIdx != null) {
+      const allFoes = isPlayer ? this.enemies : this.players;
+      if (allFoes[targetIdx]?.alive) primary = allFoes[targetIdx];
+    }
+    if (!primary) primary = this._pickDefaultTarget(foes);
+    if (!primary) return false;
+
+    const dmgBoost = 1 + (hero.spellDmgBonusSec > 0 ? hero.spellDmgBonusPct : 0);
+    const rxMatch = this._findReaction(spellId, primary);
+    const rx = rxMatch?.reaction || null;
+    const rxMult = rx
+      ? rx.dmgMult * (1 + (hero.reactionBonusPct || 0) + (rxMatch.tagMeta?.reactionAmpPct || 0))
+      : 1.0;
+
+    if (rx) {
+      if (this.cfg.combat.consumeTagOnReaction) {
+        delete primary.tags[rxMatch.matchedTag];
+      }
+      if (isPlayer) {
+        this.stats.reactionsTriggered += 1;
+        this.stats.reactionCounts[rx.id] = (this.stats.reactionCounts[rx.id] || 0) + 1;
+      }
+      this.events.push({ t: +this.time.toFixed(1), type: 'reaction', id: rx.id, name: rx.name, side, target: primary.id });
+    }
+
+    // Определение списка целей заклинания/реакции
+    let hitTargets = [primary];
+    if (rx?.aoe) {
+      hitTargets = foes;
+    } else if (spell.target === 'frontline') {
+      const front = foes.filter((u) => u.row === 'front' && !u.knockedBack);
+      hitTargets = front.length ? front : [primary];
+    }
+
+    const baseSpellDmg = hero.atk * spell.skillMult * rxMult * dmgBoost;
+    for (const t of hitTargets) {
+      // «Сорвать покров»: снимает щиты и баффы до урона
+      if (rx?.stripBuffsAndShields) {
+        t.shield = 0;
+        t.spdBonusSec = 0;
+        t.spdBonusPct = 0;
+        if (t.side === 'enemy') this.enemyMirrorWard = 0;
+        else this.playerMirrorWard = 0;
+      }
+      this._applyDamage(hero, t, baseSpellDmg, {
+        isSpell: true,
+        isFireOrBurn: spellId === 'spell_fire',
+        ignoreDefPct: spell.ignoreDefPct || 0,
+      });
+
+      if (!t.alive) continue;
+
+      // Эффекты базового заклинания
+      if (spell.freezeSec) {
+        t.freezeSec = Math.max(t.freezeSec, spell.freezeSec);
+      }
+      if (spell.interruptsTelegraph && t.telegraphRemaining > 0) {
+        t.telegraphRemaining = 0;
+        if (isPlayer) this.stats.telegraphsInterrupted += 1;
+        this.events.push({ t: +this.time.toFixed(1), type: 'interrupt', side, target: t.id });
+      }
+
+      // Эффекты стихийных реакций
+      if (rx) {
+        if (rx.id === 'armor_shatter') {
+          t.armorShatteredOnce = true;
+          t.debuffs.defReducePct = Math.max(t.debuffs.defReducePct, rx.debuff.defReducePct);
+          t.debuffs.defReduceSec = Math.max(t.debuffs.defReduceSec, rx.debuff.durationSec);
+        }
+        if (rx.burnSec) {
+          t.debuffs.burnDps = Math.max(t.debuffs.burnDps, hero.atk * this.cfg.combat.burnAtkPctPerSec);
+          t.debuffs.burnSec = Math.max(t.debuffs.burnSec, rx.burnSec);
+        }
+        if (rx.blindNextAttack) {
+          t.blindNextAttack = true;
+        }
+        if (rx.debuff?.healReducePct) {
+          t.debuffs.healReducePct = Math.max(t.debuffs.healReducePct, rx.debuff.healReducePct);
+          t.debuffs.healReduceSec = Math.max(t.debuffs.healReduceSec, rx.debuff.durationSec);
+        }
+      }
+    }
+
+    // «Добивание»: отброс в задний ряд + оглушение заднего ряда на 2 с
+    if (rx?.knockbackToBackline) {
+      if (primary.alive) primary.knockedBack = true;
+      for (const f of foes) {
+        if (f.alive && (f.row === 'back' || f.knockedBack)) {
+          f.stunSec = Math.max(f.stunSec, rx.backlineStunSec || 2.0);
+        }
+      }
+    }
+
+    if (isPlayer && this.controlMode !== 'replay') {
+      this.recordedActions.push({ t: +this.time.toFixed(1), type: 'spell', id: spellId, targetIdx: primary.slotIdx });
+    }
+    return true;
+  }
+
+  usePotion(potionId, targetIdx = null) {
+    const pot = this.cfg.potions[potionId];
+    if (!pot || pot.type !== 'combat') return false;
+    const avail = this.playerPotions[potionId] || 0;
+    const used = this.potionsUsedCount[potionId] || 0;
+    if (avail <= 0 || used >= pot.limitPerBattle) return false;
+
+    const foes = this._alive('enemy');
+    const hero = this.players.find((u) => u.isHero && u.alive);
+    if (!hero || !foes.length) return false;
+
+    this.playerPotions[potionId] = avail - 1;
+    this.potionsUsedCount[potionId] = used + 1;
+    this.stats.potionsUsed += 1;
+
+    const eff = pot.effect;
+    if (eff.teamDodgeSec) {
+      this.playerDodgeSec = Math.max(this.playerDodgeSec, eff.teamDodgeSec);
+    }
+    if (eff.addSparks) {
+      this.playerSparks = Math.min(this.cfg.combat.maxSparks, this.playerSparks + eff.addSparks);
+    }
+    if (eff.stripAllEnemies) {
+      for (const f of foes) {
+        f.shield = 0;
+        f.spdBonusSec = 0;
+        f.spdBonusPct = 0;
+      }
+      this.enemyMirrorWard = 0;
+    }
+    if (eff.freezeSec || eff.applyTag) {
+      let tgt = targetIdx != null && this.enemies[targetIdx]?.alive ? this.enemies[targetIdx] : null;
+      if (!tgt) tgt = foes.find((f) => f.telegraphRemaining > 0) || this._pickHighestThreat(foes);
+      if (tgt) {
+        if (eff.freezeSec) tgt.freezeSec = Math.max(tgt.freezeSec, eff.freezeSec);
+        if (eff.interruptsTelegraph && tgt.telegraphRemaining > 0) {
+          tgt.telegraphRemaining = 0;
+          this.stats.telegraphsInterrupted += 1;
+          this.events.push({ t: +this.time.toFixed(1), type: 'interrupt', side: 'player', source: potionId, target: tgt.id });
+        }
+        if (eff.applyTag) this._applyTag(tgt, eff.applyTag, eff.tagDurationSec || 5.0);
+      }
+    }
+    if (eff.applyTagAll) {
+      for (const f of foes) this._applyTag(f, eff.applyTagAll, eff.durationSec || 5.0);
+    }
+    if (eff.immortalHeroSec) {
+      hero.immortalSec = Math.max(hero.immortalSec, eff.immortalHeroSec);
+      hero.spellDmgBonusSec = Math.max(hero.spellDmgBonusSec, eff.immortalHeroSec);
+      hero.spellDmgBonusPct = Math.max(hero.spellDmgBonusPct, eff.spellDmgBonusPct || 0.5);
+    }
+
+    if (this.controlMode !== 'replay') {
+      this.recordedActions.push({ t: +this.time.toFixed(1), type: 'potion', id: potionId, targetIdx });
+    }
+    this.events.push({ t: +this.time.toFixed(1), type: 'potion', id: potionId });
+    return true;
+  }
+
+  // -------------------------------------------------------------------------
+  // Автономные действия юнитов (базовые атаки, «пасы» фамильяров, телеграфы)
+  // -------------------------------------------------------------------------
+
+  _triggerFamiliarPass(unit) {
+    const def = unit.defConfig;
+    const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
+    const allies = this._alive(unit.side);
+    if (!foes.length) return;
+
+    const dur = def.passDurationSec + (unit.stars >= 4 && def.passives?.star4?.extraDurationSec ? def.passives.star4.extraDurationSec : 0);
+
+    if (unit.id === 'fam_badger') {
+      const sh = Math.round(unit.maxHp * def.teamShieldHpPct);
+      for (const a of allies) a.shield += sh;
+      const tgt = this._pickDefaultTarget(foes);
+      if (tgt) {
+        this._applyTag(tgt, 'knockdown', dur, unit);
+        if (unit.stars >= 4 && def.passives?.star4?.targetAtkReducePct) {
+          tgt.debuffs.atkReducePct = Math.max(tgt.debuffs.atkReducePct, def.passives.star4.targetAtkReducePct);
+          tgt.debuffs.atkReduceSec = Math.max(tgt.debuffs.atkReduceSec, dur);
+        }
+      }
+    } else if (unit.id === 'fam_fox') {
+      const tgts = unit.stars >= 4 && def.passives?.star4?.targetsAll ? foes : foes.slice(0, def.targets || 3);
+      for (const t of tgts) {
+        this._applyDamage(unit, t, unit.atk * def.passAtkMult, { isFireOrBurn: true });
+        this._applyTag(t, 'heat', dur, unit);
+      }
+    } else if (unit.id === 'fam_owl') {
+      const hurt = allies.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (hurt) this._applyHeal(unit, hurt, hurt.maxHp * def.healMaxHpPct);
+      const tgt = this._pickHighestThreat(foes);
+      if (tgt) this._applyTag(tgt, 'lunar_mark', dur, unit);
+    } else if (unit.id === 'fam_raven') {
+      const tgt = this._pickHighestThreat(foes);
+      if (tgt) {
+        this._applyDamage(unit, tgt, unit.atk * def.passAtkMult);
+        this._applyTag(tgt, 'frost', dur, unit);
+        const slow = def.slowPct + (unit.stars >= 3 ? def.passives?.star3?.extraSlowPct || 0 : 0);
+        tgt.debuffs.slowPct = Math.max(tgt.debuffs.slowPct, slow);
+        tgt.debuffs.slowSec = Math.max(tgt.debuffs.slowSec, dur);
+      }
+    } else if (unit.id === 'fam_hedgehog') {
+      for (const t of foes) {
+        this._applyDamage(unit, t, unit.atk * def.passAtkMult);
+        this._applyTag(t, 'spores', dur, unit);
+        t.debuffs.defReducePct = Math.max(t.debuffs.defReducePct, def.defReducePct);
+        t.debuffs.defReduceSec = Math.max(t.debuffs.defReduceSec, dur);
+        t.debuffs.healReducePct = Math.max(t.debuffs.healReducePct, def.healReducePct);
+        t.debuffs.healReduceSec = Math.max(t.debuffs.healReduceSec, dur);
+      }
+    } else if (unit.id === 'fam_ash_wolf') {
+      for (const t of foes) {
+        this._applyDamage(unit, t, unit.atk * (def.passAtkMult || 1.25), { isFireOrBurn: true });
+        this._applyTag(t, 'heat', dur, unit);
+      }
+    } else if (unit.id === 'fam_mirror_lynx') {
+      const tgt = foes.find((f) => f.shield > 0) || this._pickHighestThreat(foes);
+      if (tgt) {
+        if (tgt.shield > 0) {
+          unit.shield += tgt.shield;
+          tgt.shield = 0;
+        }
+        this._applyDamage(unit, tgt, unit.atk * (def.passAtkMult || 1.15));
+        this._applyTag(tgt, 'mirror', dur, unit);
+        const reflect = def.teamMirrorWardReflectPct + (unit.stars >= 4 ? def.passives?.star4?.extraReflectPct || 0 : 0);
+        if (unit.side === 'player') this.playerMirrorWard = Math.max(this.playerMirrorWard, reflect);
+        else this.enemyMirrorWard = Math.max(this.enemyMirrorWard, reflect);
+
+        if (unit.stars >= 3 && def.passives?.star3?.stealSpdPct) {
+          const sp = def.passives.star3.stealSpdPct;
+          const sd = def.passives.star3.durationSec;
+          tgt.debuffs.slowPct = Math.max(tgt.debuffs.slowPct, sp);
+          tgt.debuffs.slowSec = Math.max(tgt.debuffs.slowSec, sd);
+          unit.spdBonusPct = Math.max(unit.spdBonusPct, sp);
+          unit.spdBonusSec = Math.max(unit.spdBonusSec, sd);
+        }
+      }
+    }
+  }
+
+  _tickUnit(unit, dt) {
+    if (!unit.alive) return;
+
+    // Таймеры баффов/дебаффов
+    if (unit.selfShieldCd > 0) unit.selfShieldCd = Math.max(0, unit.selfShieldCd - dt);
+    if (unit.immortalSec > 0) unit.immortalSec = Math.max(0, unit.immortalSec - dt);
+    if (unit.spellDmgBonusSec > 0) unit.spellDmgBonusSec = Math.max(0, unit.spellDmgBonusSec - dt);
+    if (unit.spdBonusSec > 0) {
+      unit.spdBonusSec = Math.max(0, unit.spdBonusSec - dt);
+      if (unit.spdBonusSec <= 0) unit.spdBonusPct = 0;
+    }
+
+    for (const [tag, meta] of Object.entries(unit.tags)) {
+      meta.remaining -= dt;
+      if (meta.remaining <= 0) delete unit.tags[tag];
+    }
+
+    const d = unit.debuffs;
+    if (d.defReduceSec > 0) { d.defReduceSec -= dt; if (d.defReduceSec <= 0) d.defReducePct = 0; }
+    if (d.healReduceSec > 0) { d.healReduceSec -= dt; if (d.healReduceSec <= 0) d.healReducePct = 0; }
+    if (d.atkReduceSec > 0) { d.atkReduceSec -= dt; if (d.atkReduceSec <= 0) d.atkReducePct = 0; }
+    if (d.slowSec > 0) { d.slowSec -= dt; if (d.slowSec <= 0) d.slowPct = 0; }
+    if (d.burnSec > 0) {
+      const burnTick = d.burnDps * dt;
+      d.burnSec -= dt;
+      if (d.burnSec <= 0) d.burnDps = 0;
+      const attackerSide = unit.side === 'player' ? 'enemy' : 'player';
+      const fakeCaster = { side: attackerSide, crit: 0, alive: true };
+      this._applyDamage(fakeCaster, unit, burnTick, { isFireOrBurn: true, isDot: true, canCrit: false, canMiss: false, canDodge: false });
+      if (!unit.alive) return;
+    }
+
+    // Контроль: заморозка / оглушение
+    if (unit.freezeSec > 0) {
+      unit.freezeSec = Math.max(0, unit.freezeSec - dt);
+      return;
+    }
+    if (unit.stunSec > 0) {
+      unit.stunSec = Math.max(0, unit.stunSec - dt);
+      return;
+    }
+
+    const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
+    if (!foes.length) return;
+
+    // Активный телеграф босса / элиты
+    if (unit.telegraphRemaining > 0) {
+      unit.telegraphRemaining -= dt;
+      if (unit.telegraphRemaining <= 0) {
+        const tg = unit.defConfig.telegraph;
+        const atkEff = unit.atk * (1 - d.atkReducePct);
+        const targets = tg.target === 'all' ? foes : foes.filter((f) => f.row === 'front' && !f.knockedBack);
+        const hitList = targets.length ? targets : [foes[0]];
+        for (const f of hitList) {
+          this._applyDamage(unit, f, atkEff * tg.atkMult, { isTelegraph: true });
+        }
+        this.events.push({ t: +this.time.toFixed(1), type: 'telegraph_hit', unit: unit.id });
+      }
+      return;
+    }
+
+    // Старт нового телеграфа
+    if (unit.telegraphTimer != null) {
+      unit.telegraphTimer -= dt;
+      if (unit.telegraphTimer <= 0) {
+        unit.telegraphTimer = unit.defConfig.telegraph.intervalSec;
+        unit.telegraphRemaining = unit.defConfig.telegraph.durationSec;
+        this.events.push({ t: +this.time.toFixed(1), type: 'telegraph_start', unit: unit.id });
+        return;
+      }
+    }
+
+    // Спец-умения рядовых врагов (Briar / Wisp)
+    if (unit.specialTimer != null) {
+      unit.specialTimer -= dt;
+      if (unit.specialTimer <= 0) {
+        const sp = unit.defConfig.special;
+        unit.specialTimer = sp.intervalSec;
+        if (sp.atkMult) {
+          const atkEff = unit.atk * (1 - d.atkReducePct);
+          const front = foes.filter((f) => f.row === 'front' && !f.knockedBack);
+          const hitList = front.length ? front : [foes[0]];
+          for (const f of hitList) this._applyDamage(unit, f, atkEff * sp.atkMult);
+        }
+        if (sp.shieldHpPct) {
+          const allies = this._alive(unit.side);
+          unit.shield += Math.round(unit.maxHp * sp.shieldHpPct);
+          if (sp.healAllyHpPct && allies.length) {
+            const low = allies.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+            this._applyHeal(unit, low, low.maxHp * sp.healAllyHpPct);
+          }
+        }
+      }
+    }
+
+    // Автономный «пас» фамильяра
+    if (unit.passTimer != null) {
+      unit.passTimer -= dt;
+      if (unit.passTimer <= 0) {
+        unit.passTimer = unit.defConfig.passIntervalSec;
+        this._triggerFamiliarPass(unit);
+      }
+    }
+
+    // Базовая автоатака
+    const spdEff = Math.max(0.25, unit.spd * (1 + unit.spdBonusPct) * (1 - d.slowPct));
+    unit.attackTimer -= dt * (spdEff / Math.max(0.2, unit.spd));
+    if (unit.attackTimer <= 0) {
+      unit.attackTimer += 1 / Math.max(0.2, unit.spd);
+      const tgt = this._pickDefaultTarget(foes);
+      if (!tgt) return;
+
+      const atkEff = unit.atk * (1 - d.atkReducePct);
+      let mult = 1.0;
+      if (unit.isHero) {
+        unit.basicShotCount += 1;
+        const amu = unit.side === 'player' ? this.playerAmulets : this.enemyAmulets;
+        mult = (unit.evo?.dmgMult || 1.0) * (1 + (amu?.heroBasicDmgPct || 0));
+        if (unit.evo?.homingEveryShots && unit.basicShotCount % unit.evo.homingEveryShots === 0) {
+          mult += unit.evo.homingBonusMult || 0;
+        }
+      }
+      this._applyDamage(unit, tgt, atkEff * mult);
+
+      // Пассивка 3★ Искры-Лисы: пассивный поджог
+      if (unit.id === 'fam_fox' && unit.stars >= 3 && tgt.alive) {
+        const p3 = unit.defConfig.passives.star3;
+        if (this.rng() < p3.basicAttackBurnChance) {
+          tgt.debuffs.burnDps = Math.max(tgt.debuffs.burnDps, unit.atk * this.cfg.combat.burnAtkPctPerSec);
+          tgt.debuffs.burnSec = Math.max(tgt.debuffs.burnSec, p3.burnSec);
+        }
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ИИ управления героем: «честный автобой» vs «умный ручной игрок»
+  // -------------------------------------------------------------------------
+
+  _runAutoAI(side) {
+    // Раздел 4.5: автобой тратит Искры по мере накопления (приоритет: заклинание за 1 искра, затем за 2),
+    // не ждёт «пасы», не сбивает телеграфы, не тратит зелья.
+    const spells = (side === 'player' ? this.playerSpells : this.enemySpells)
+      .slice()
+      .sort((a, b) => this.cfg.spells[a].sparkCost - this.cfg.spells[b].sparkCost);
+    const sparks = side === 'player' ? this.playerSparks : this.enemySparks;
+    for (const sid of spells) {
+      if (sparks >= this.cfg.spells[sid].sparkCost) {
+        this.castHeroSpell(side, sid, null);
+        return;
+      }
+    }
+  }
+
+  _runManualSmartAI() {
+    const foes = this._alive('enemy');
+    const hero = this.players.find((u) => u.isHero && u.alive);
+    if (!hero || !foes.length) return;
+
+    // 1. Реакция на телеграф босса/элиты (срыв Льдом / Флаконом Стужи или уворот Дымом)
+    const telegraphing = foes.find((f) => f.telegraphRemaining > 0 && f.telegraphRemaining <= 1.6);
+    if (telegraphing) {
+      if (this.playerSpells.includes('spell_ice') && this.playerSparks >= this.cfg.spells.spell_ice.sparkCost) {
+        this.castHeroSpell('player', 'spell_ice', telegraphing.slotIdx);
+        return;
+      }
+      if (this.usePotion('pot_frost_vial', telegraphing.slotIdx)) return;
+      if (this.playerDodgeSec <= 0 && this.usePotion('pot_smoke')) return;
+    }
+
+    // 2. Срочное спасение героя Эликсиром Второго Дыхания
+    if (hero.hp / hero.maxHp < 0.35 && hero.immortalSec <= 0) {
+      if (this.usePotion('pot_second_breath')) return;
+    }
+
+    // 3. Снятие вражеских щитов Лунной водой
+    const totalEnemyShield = foes.reduce((s, f) => s + f.shield, 0);
+    if (totalEnemyShield > 120 && this.usePotion('pot_lunar_water')) return;
+
+    // 4. Подготовка массовой «Вспышки» Горючим нектаром при 2+ врагах
+    const anyHeat = foes.some((f) => f.tags.heat?.remaining > 0);
+    if (!anyHeat && foes.length >= 2 && this.playerSpells.includes('spell_fire') && this.playerSparks >= 1) {
+      if (this.usePotion('pot_fire_nectar')) {
+        this.castHeroSpell('player', 'spell_fire', foes[0].slotIdx);
+        return;
+      }
+    }
+
+    // 5. Ищем самую сильную доступную реакцию по текущим «пасам» на врагах
+    let best = null;
+    for (const sid of this.playerSpells) {
+      const sp = this.cfg.spells[sid];
+      if (this.playerSparks < sp.sparkCost) continue;
+      for (const f of foes) {
+        const m = this._findReaction(sid, f);
+        if (!m) continue;
+        // Оценка ценности реакции (приоритет: Треск брони по боссу/жирным, Вспышка по 2+ врагам, Сорвать покров по щиту)
+        let score = m.reaction.dmgMult * sp.skillMult;
+        if (m.reaction.aoe) score *= Math.min(2.5, foes.length);
+        if (m.reaction.id === 'veil_strip' && f.shield > 0) score *= 2.0;
+        if (m.reaction.id === 'armor_shatter' && (f.isBoss || f.def >= 30)) score *= 1.5;
+        if (!best || score > best.score) best = { sid, targetIdx: f.slotIdx, score };
+      }
+    }
+    if (best) {
+      this.castHeroSpell('player', best.sid, best.targetIdx);
+      return;
+    }
+
+    // 6. Резерв Искр: если скоро телеграф (< 3.0 с) и есть Лёд — держим 2 Искры; иначе держим 1 Искру под скорый «пас»
+    const incomingTelegraph = foes.some((f) => f.telegraphTimer != null && f.telegraphTimer < 3.0);
+    const soonPass = this.players.some((u) => u.alive && u.passTimer != null && u.passTimer <= 2.4);
+    const reserveSparks = incomingTelegraph && this.playerSpells.includes('spell_ice')
+      ? 2
+      : (soonPass ? 1 : 0);
+
+    // 7. Искрой Ярости добираем Искры при открытом «пасе» или на волне с боссом/несколькими врагами
+    const hasTagWaiting = foes.some((f) => Object.keys(f.tags).length > 0);
+    if (hasTagWaiting && this.playerSparks < 2 && this.usePotion('pot_fury_spark')) return;
+
+    // 8. Добивание последнего слабого врага без лишнего ожидания
+    const totalFoeHp = foes.reduce((s, f) => s + f.hp + f.shield, 0);
+    if (totalFoeHp <= hero.atk * 2.4 && this.playerSparks >= 1) {
+      const cheap = this.playerSpells
+        .filter((sid) => this.playerSparks >= this.cfg.spells[sid].sparkCost)
+        .sort((a, b) => this.cfg.spells[a].sparkCost - this.cfg.spells[b].sparkCost);
+      if (cheap.length) {
+        this.castHeroSpell('player', cheap[0], foes[0].slotIdx);
+        return;
+      }
+    }
+
+    // 9. Если есть Искры сверх резерва (или шкала заполнена >= 3 при отсутствии скорого паса) — тратим в приоритетную цель
+    const spendThreshold = Math.max(reserveSparks + 1, soonPass ? 3 : 2);
+    if (this.playerSparks >= spendThreshold || this.playerSparks >= this.cfg.combat.maxSparks) {
+      const affordable = this.playerSpells
+        .filter((sid) => this.playerSparks - this.cfg.spells[sid].sparkCost >= reserveSparks)
+        .sort((a, b) => this.cfg.spells[b].skillMult / this.cfg.spells[b].sparkCost - this.cfg.spells[a].skillMult / this.cfg.spells[a].sparkCost);
+      if (affordable.length) {
+        const tgt = this._pickHighestThreat(foes);
+        this.castHeroSpell('player', affordable[0], tgt?.slotIdx ?? null);
+      }
+    }
+  }
+
+  queueAction(action) {
+    this.interactiveQueue.push(action);
+  }
+
+  // -------------------------------------------------------------------------
+  // Один шаг симуляции (tickSec = 0.1 c)
+  // -------------------------------------------------------------------------
+
+  step() {
+    if (this.finished) return;
+    const dt = this.tickSec;
+    this.time = +(this.time + dt).toFixed(4);
+
+    if (this.playerDodgeSec > 0) this.playerDodgeSec = Math.max(0, this.playerDodgeSec - dt);
+
+    // Регенерация общих Искр магии (ускоряется Лунным маятником и пассивкой 3★ Совы)
+    const pSparkRate = 1 + (this.playerAmulets.sparkRegenPct || 0) + (this.playerAuras.sparkRegenBonusPct || 0);
+    if (this.playerSparks < this.cfg.combat.maxSparks) {
+      this.playerSparkAccum += dt * pSparkRate;
+      while (this.playerSparkAccum >= this.cfg.combat.sparkRegenSec && this.playerSparks < this.cfg.combat.maxSparks) {
+        this.playerSparkAccum -= this.cfg.combat.sparkRegenSec;
+        this.playerSparks += 1;
+      }
+    }
+    if (this.mode === 'arena') {
+      const eSparkRate = 1 + (this.enemyAmulets?.sparkRegenPct || 0) + (this.enemyAuras?.sparkRegenBonusPct || 0);
+      if (this.enemySparks < this.cfg.combat.maxSparks) {
+        this.enemySparkAccum += dt * eSparkRate;
+        while (this.enemySparkAccum >= this.cfg.combat.sparkRegenSec && this.enemySparks < this.cfg.combat.maxSparks) {
+          this.enemySparkAccum -= this.cfg.combat.sparkRegenSec;
+          this.enemySparks += 1;
+        }
+      }
+    }
+
+    // Применение действий игрока (replay / interactive / auto / manual_ai)
+    if (this.controlMode === 'replay') {
+      while (this.replayCursor < this.replayActions.length && this.replayActions[this.replayCursor].t <= this.time + 1e-6) {
+        const act = this.replayActions[this.replayCursor++];
+        if (act.type === 'spell') this.castHeroSpell('player', act.id, act.targetIdx ?? null);
+        else if (act.type === 'potion') this.usePotion(act.id, act.targetIdx ?? null);
+      }
+    } else if (this.controlMode === 'interactive') {
+      while (this.interactiveQueue.length) {
+        const act = this.interactiveQueue.shift();
+        if (act.type === 'spell') this.castHeroSpell('player', act.id, act.targetIdx ?? null);
+        else if (act.type === 'potion') this.usePotion(act.id, act.targetIdx ?? null);
+      }
+    } else if (this.controlMode === 'auto') {
+      this._runAutoAI('player');
+    } else if (this.controlMode === 'manual_ai') {
+      this._runManualSmartAI();
+    }
+
+    // ИИ Защитника на Арене (без зелий)
+    if (this.mode === 'arena') {
+      this._runAutoAI('enemy');
+    }
+
+    // Тик всех бойцов
+    for (const u of this.players) this._tickUnit(u, dt);
+    for (const u of this.enemies) this._tickUnit(u, dt);
+
+    // Проверка исхода волны / боя
+    const pAlive = this._alive('player');
+    const eAlive = this._alive('enemy');
+
+    if (!pAlive.length) {
+      this.finished = true;
+      this.victory = false;
+      this.finishReason = 'squad_wiped';
+      return;
+    }
+
+    if (!eAlive.length) {
+      if (this.waveIndex + 1 < this.waves.length) {
+        this._spawnWave(this.waveIndex + 1);
+      } else {
+        this.finished = true;
+        this.victory = true;
+        this.finishReason = 'all_waves_cleared';
+      }
+      return;
+    }
+
+    if (this.time >= this.maxTime) {
+      this.finished = true;
+      this.victory = false;
+      this.finishReason = 'timeout';
+    }
+  }
+
+  runToEnd() {
+    while (!this.finished) this.step();
+    return this.getResult();
+  }
+
+  getResult() {
+    const enemyHpNow = this.enemies.reduce((s, e) => s + Math.max(0, e.hp), 0);
+    const enemyHpMax = this.enemies.reduce((s, e) => s + e.maxHp, 0) || 1;
+    const remainingEnemyHpPct = this.victory ? 0 : +(enemyHpNow / enemyHpMax).toFixed(4);
+
+    const playerHpNow = this.players.reduce((s, u) => s + Math.max(0, u.hp), 0);
+    const playerHpMax = this.players.reduce((s, u) => s + u.maxHp, 0) || 1;
+    const finalPlayerHpPct = +(playerHpNow / playerHpMax).toFixed(4);
+
+    const triggerRevengeOffer = !this.victory
+      && this.waveIndex === this.waves.length - 1
+      && remainingEnemyHpPct > 0
+      && remainingEnemyHpPct < this.cfg.arenaAndShop.revengeHpThresholdPct;
+
+    const summary = {
+      version: this.cfg.version,
+      mode: this.mode,
+      seed: this.seed,
+      victory: this.victory,
+      reason: this.finishReason,
+      elapsedSec: +this.time.toFixed(1),
+      wavesCleared: this.victory ? this.waves.length : this.waveIndex,
+      totalWaves: this.waves.length,
+      remainingEnemyHpPct,
+      finalPlayerHpPct,
+      triggerRevengeOffer,
+      stats: this.stats,
+      actionsLog: this.controlMode === 'replay' ? this.replayActions : this.recordedActions,
+    };
+
+    const digestSrc = JSON.stringify({
+      s: summary.seed,
+      v: summary.victory,
+      t: summary.elapsedSec,
+      w: summary.wavesCleared,
+      eh: summary.remainingEnemyHpPct,
+      ph: summary.finalPlayerHpPct,
+      td: summary.stats.totalPlayerDamage,
+      rx: summary.stats.reactionsTriggered,
+      pu: summary.stats.potionsUsed,
+    });
+    summary.digest = fnv1aHex(digestSrc);
+    return summary;
+  }
+}
+
+export function simulateCombat(cfg, spec) {
+  return new CombatEngine(cfg, spec).runToEnd();
+}
+
+export function verifyCombatReplay(cfg, spec, actionsLog) {
+  return simulateCombat(cfg, { ...spec, controlMode: 'replay', actionsLog });
+}

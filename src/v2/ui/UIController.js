@@ -599,12 +599,18 @@ export class UIController {
           ? `Ранг Арены: #${rewards?.oldRank ?? gameState.data.arena.rankPos} → <b>#${rewards?.newRank ?? gameState.data.arena.rankPos}</b> (+120 монет)`
           : 'Позиция на Арене сохранена.';
       } else if (result.victory) {
-        const parts = Object.entries(rewards || {}).map(([k, v]) => `${ITEM_NAMES[k] || k} +${v}`);
-        rewardLine = parts.length ? `<b>Добыча:</b> ${parts.join(', ')}` : 'Этап уже пройден ранее.';
+        const parts = Object.entries(rewards || {}).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || k)} <b>+${v}</b></span>`);
+        rewardLine = parts.length ? `<div class="v2-victory-chips">${parts.join('')}</div>` : 'Этап уже пройден ранее.';
       }
 
+      const crestKey = gameState.data.heroGender === 'warlock' ? 'ui_victory_warlock' : 'ui_victory_witch';
+      const crestHtml = result.victory
+        ? `<div class="v2-victory-crest-wrap"><img class="v2-victory-crest" src="${assetUrl(crestKey)}" alt="" /></div>`
+        : '';
+
       bodyHtml = `
-        <div class="v2-card">
+        ${crestHtml}
+        <div class="v2-card ${result.victory ? 'v2-victory-card-inner' : ''}">
           <div class="v2-row">
             <span>Время боя: <b>${result.elapsedSec} с</b></span>
             <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
@@ -619,15 +625,16 @@ export class UIController {
         </div>
         <div class="v2-row">
           ${!result.victory ? '<button class="v2-btn" style="flex:1" data-act="combat-retry">Реванш</button>' : ''}
-          <button class="v2-btn emerald" style="flex:1" data-act="combat-continue">Продолжить</button>
+          <button class="v2-btn ${result.victory ? 'gold' : 'emerald'}" style="flex:1" data-act="combat-continue">Продолжить</button>
         </div>
       `;
     }
 
     const hideClose = name === 'combat_result' || name === 'mill_choice';
+    const isVictoryModal = name === 'combat_result' && opts?.result?.victory;
     return `
       <div class="v2-modal-backdrop v2-interactive">
-        <div class="v2-modal">
+        <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''}">
           <div class="v2-modal-header">
             <span class="v2-modal-title">${esc(title)}</span>
             ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal">✕</button>' : ''}
@@ -1034,7 +1041,37 @@ export class UIController {
       const maxBossRaids = balanceConfig.worldAndEnergy.bossDailyRaids + (gameState.vipInfo.extraBossRaids || 0);
       const bossLeft = Math.max(0, maxBossRaids - (s.shop.bossRaidsToday || 0));
 
+      const curLoc = s.worldState.currentLocation || 'hub';
+      const mapPins = [
+        { id: 'hub', label: 'Хижина', x: 18, y: 74, icon: 'map_marker_forest', unlocked: true },
+        { id: 'glade_1', label: 'Поляна 1', x: 35, y: 61, icon: 'map_marker_forest', unlocked: s.worldState.gladesUnlocked.includes('glade_1') },
+        { id: 'glade_2', label: 'Поляна 2', x: 24, y: 42, icon: 'map_marker_forest', unlocked: s.worldState.gladesUnlocked.includes('glade_2') },
+        { id: 'glade_3', label: 'Поляна 3', x: 52, y: 55, icon: 'map_marker_grove', unlocked: s.worldState.gladesUnlocked.includes('glade_3') },
+        { id: 'glade_4', label: 'Мельница', x: 76, y: 73, icon: 'map_marker_graveyard', unlocked: s.worldState.gladesUnlocked.includes('glade_4') },
+        { id: 'future_city', label: 'Городок (Гл.2)', x: 56, y: 33, icon: 'map_marker_city', unlocked: false, future: true },
+        { id: 'future_frost', label: 'Роща (Гл.3)', x: 80, y: 24, icon: 'map_marker_frostwood', unlocked: false, future: true },
+      ];
+
       return `
+        <div class="v2-worldmap-canvas">
+          <img class="v2-worldmap-img" src="${assetUrl('bg_world_map')}" alt="Карта Лунного края" />
+          ${mapPins.map((p) => {
+            const isHere = curLoc === p.id;
+            const ready = p.id.startsWith('glade_') && gameState.isGladeHarvestReady(p.id);
+            return `
+              <button
+                class="v2-map-pin ${p.unlocked ? 'open' : 'locked'} ${isHere ? 'here' : ''} ${p.future ? 'future' : ''}"
+                style="left:${p.x}%;top:${p.y}%;"
+                ${p.unlocked ? `data-map-pin="${p.id}"` : 'disabled'}
+                title="${esc(p.label)}"
+              >
+                <img src="${assetUrl(p.icon)}" alt="" />
+                ${ready ? '<span class="v2-pin-dot"></span>' : ''}
+                <span class="v2-pin-label">${esc(p.label)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
         <div class="v2-card">
           <div class="v2-row">
             <b>Лунная сила: ⚡ ${s.moonEnergy} / ${gameState.maxMoonEnergy}</b>
@@ -1604,9 +1641,10 @@ export class UIController {
     });
 
     // Карта, Урожай, Рейды и Башня
-    this.root.querySelectorAll('[data-travel]').forEach((el) => {
+    this.root.querySelectorAll('[data-travel], [data-map-pin]').forEach((el) => {
       el.addEventListener('click', () => {
-        const loc = el.dataset.travel;
+        const loc = el.dataset.travel || el.dataset.mapPin;
+        if (!loc) return;
         this.closeModal();
         this.worldCtx?.onTravel?.(loc);
       });

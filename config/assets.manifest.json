@@ -192,19 +192,20 @@
       "note": "Опциональная боевая поза каста (Раздел 2 ТЗ v2.0)."
     },
     "hero_witch_portrait": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "portrait",
-      "path": "assets/v2/portraits/hero_witch_portrait.webp",
+      "path": "assets/ui/victory/hero-witch.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 256,
-      "sourceH": 256,
+      "sourceW": 1983,
+      "sourceH": 793,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Ведьма",
-      "note": "Портрет главного героя для HUD мира и диалогов."
+      "replacePath": "assets/v2/portraits/hero_witch_portrait.webp",
+      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар)."
     },
     "hero_warlock_down": {
       "status": "ready",
@@ -342,19 +343,20 @@
       "note": "Опциональная боевая поза каста (Раздел 2 ТЗ v2.0)."
     },
     "hero_warlock_portrait": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "portrait",
-      "path": "assets/v2/portraits/hero_warlock_portrait.webp",
+      "path": "assets/ui/victory/hero-warlock.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 256,
-      "sourceH": 256,
+      "sourceW": 1983,
+      "sourceH": 793,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Колдун",
-      "note": "Портрет главного героя для HUD мира и диалогов."
+      "replacePath": "assets/v2/portraits/hero_warlock_portrait.webp",
+      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар)."
     },
     "ui_welcome_cover": {
       "status": "ready",
@@ -372,19 +374,20 @@
       "note": "Готовая обложка из povelitel-tayn."
     },
     "bg_hub_cottage": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_hub_cottage.webp",
+      "path": "assets/city-rooms/coven-v1.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
+      "sourceW": 853,
+      "sourceH": 1844,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Хижина (Слой 0: пол/двор)",
-      "note": "Чистая база без запечённых Котла/Алтаря/мебели."
+      "replacePath": "assets/v2/backgrounds/bg_hub_cottage.webp",
+      "note": "Уютный интерьер ковена из v1 (coven-v1.webp)."
     },
     "bg_glade_1": {
       "status": "placeholder",
@@ -399,7 +402,7 @@
         0.5
       ],
       "label": "Поляна 1: Светлячковая опушка",
-      "note": "Слой 0 без деревьев, трав и преград."
+      "note": "Слой 0 (на сцене рендерится живой тайловый террейн v1)."
     },
     "bg_glade_2": {
       "status": "placeholder",
@@ -414,7 +417,7 @@
         0.5
       ],
       "label": "Поляна 2: Грибная тропа",
-      "note": "Слой 0 с лесной тропой под грибы и терновник."
+      "note": "Слой 0 (на сцене рендерится живой тайловый террейн v1)."
     },
     "bg_glade_3": {
       "status": "placeholder",
@@ -429,7 +432,7 @@
         0.5
       ],
       "label": "Поляна 3: Зеркальный пруд",
-      "note": "Слой 0 вокруг зеркального пруда."
+      "note": "Слой 0 (на сцене рендерится живой тайловый террейн v1 + пруд)."
     },
     "bg_glade_4_dusk": {
       "status": "placeholder",
@@ -489,67 +492,71 @@
         0.5
       ],
       "label": "Арена боя: Лунный лес",
-      "note": "Боевой фон Полян 1–3."
+      "note": "Боевой фон Полян 1–3 (достраивается живыми тайлами и деревьями v1)."
     },
     "bg_combat_mill": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_combat_mill.webp",
+      "path": "assets/city-rooms/warehouse_a-v1.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
+      "sourceW": 853,
+      "sourceH": 1844,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Арена боя: Старая мельница",
-      "note": "Боевой фон Поляны 4 и Жадного Мельника."
+      "replacePath": "assets/v2/backgrounds/bg_combat_mill.webp",
+      "note": "Боевой фон Поляны 4 и Жадного Мельника (warehouse_a-v1.webp)."
     },
     "bg_combat_tower": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_combat_tower.webp",
+      "path": "assets/chapter2/arena_lab.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
+      "sourceW": 720,
+      "sourceH": 1280,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Арена боя: Башня испытаний",
-      "note": "Боевой фон этажей Башни 1–25+."
+      "replacePath": "assets/v2/backgrounds/bg_combat_tower.webp",
+      "note": "Боевой фон этажей Башни 1–25+ (arena_lab.webp)."
     },
     "bg_combat_arena": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_combat_arena.webp",
+      "path": "assets/chapter2/arena_duel.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
+      "sourceW": 720,
+      "sourceH": 1280,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Арена боя: Соревновательная Арена",
-      "note": "Боевой фон асинхронной Арены."
+      "replacePath": "assets/v2/backgrounds/bg_combat_arena.webp",
+      "note": "Боевой фон асинхронной Арены (arena_duel.webp)."
     },
     "bg_world_map": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_world_map.webp",
+      "path": "assets/world-map/world-map-v2.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
+      "sourceW": 1024,
+      "sourceH": 1280,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Карта Лунного края v2.0",
-      "note": "Поляны 1–4 + туманные Ведьмин городок, Стеклянная роща, Облачная башня, Ковен."
+      "replacePath": "assets/v2/backgrounds/bg_world_map.webp",
+      "note": "Иллюстрированная карта Лунного края из v1 (world-map-v2.webp)."
     },
     "fam_badger_idle": {
       "status": "placeholder",
@@ -802,13 +809,13 @@
       "note": "Портрет-иконка Тёрновый Ёж (Спорик) для отряда, Алтаря и HUD боя."
     },
     "fam_ash_wolf_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_ash_wolf_idle.webp",
+      "path": "assets/monster-redesign/14.webp",
       "displayW": 132,
-      "displayH": 126,
-      "sourceW": 264,
-      "sourceH": 252,
+      "displayH": 108,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         1.0
@@ -819,46 +826,49 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Мифический (Неделя 1). Тлеющий пепел + возрождение."
+      "replacePath": "assets/v2/familiars/fam_ash_wolf_idle.webp",
+      "note": "Мифический (Неделя 1). Готовый арт волка из monster-redesign/14.webp."
     },
     "fam_ash_wolf_pass": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_ash_wolf_pass.webp",
-      "displayW": 152,
-      "displayH": 139,
-      "sourceW": 304,
-      "sourceH": 278,
+      "path": "assets/monster-redesign/14.webp",
+      "displayW": 148,
+      "displayH": 121,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Пепельный Волк (Миф.) (пас/приём)",
+      "replacePath": "assets/v2/familiars/fam_ash_wolf_pass.webp",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_ash_wolf_ult)."
     },
     "fam_ash_wolf_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_ash_wolf_icon.webp",
+      "path": "assets/monster-redesign/14.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Пепельный Волк (Миф.)",
-      "note": "Портрет-иконка Пепельный Волк (Миф.) для отряда, Алтаря и HUD боя."
+      "replacePath": "assets/v2/familiars/fam_ash_wolf_icon.webp",
+      "note": "Портрет-иконка Пепельный Волк (Миф.) из monster-redesign."
     },
     "fam_mirror_lynx_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_mirror_lynx_idle.webp",
+      "path": "assets/monster-redesign/19.webp",
       "displayW": 128,
-      "displayH": 122,
-      "sourceW": 256,
-      "sourceH": 244,
+      "displayH": 104,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         1.0
@@ -869,151 +879,160 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Мифический (Неделя 2). Кража щита + зеркало."
+      "replacePath": "assets/v2/familiars/fam_mirror_lynx_idle.webp",
+      "note": "Мифический (Неделя 2). Готовый арт из monster-redesign/19.webp."
     },
     "fam_mirror_lynx_pass": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_mirror_lynx_pass.webp",
-      "displayW": 147,
-      "displayH": 134,
-      "sourceW": 294,
-      "sourceH": 268,
+      "path": "assets/monster-redesign/19.webp",
+      "displayW": 143,
+      "displayH": 116,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Зеркальная Рысь (Миф.) (пас/приём)",
+      "replacePath": "assets/v2/familiars/fam_mirror_lynx_pass.webp",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_mirror_lynx_ult)."
     },
     "fam_mirror_lynx_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_mirror_lynx_icon.webp",
+      "path": "assets/monster-redesign/19.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 768,
+      "sourceH": 512,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Зеркальная Рысь (Миф.)",
-      "note": "Портрет-иконка Зеркальная Рысь (Миф.) для отряда, Алтаря и HUD боя."
+      "replacePath": "assets/v2/familiars/fam_mirror_lynx_icon.webp",
+      "note": "Портрет-иконка Зеркальная Рысь (Миф.) из monster-redesign."
     },
     "enemy_briar_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "enemy",
-      "path": "assets/v2/enemies/enemy_briar_idle.webp",
-      "displayW": 92,
-      "displayH": 96,
-      "sourceW": 184,
-      "sourceH": 192,
+      "path": "assets/monster-redesign/03.webp",
+      "displayW": 104,
+      "displayH": 118,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Колючий куст-воришка",
       "hitbox": {
-        "w": 55,
+        "w": 60,
         "h": 26,
         "offsetY": 0
       },
-      "note": "Поляна 1, Башня 1–8."
+      "replacePath": "assets/v2/enemies/enemy_briar_idle.webp",
+      "note": "Поляна 1, Башня 1–8 (monster-redesign/03.webp)."
     },
     "enemy_briar_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_enemy",
-      "path": "assets/v2/enemies/enemy_briar_icon.webp",
+      "path": "assets/monster-redesign/03.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Колючий куст-воришка",
+      "replacePath": "assets/v2/enemies/enemy_briar_icon.webp",
       "note": "Иконка бестиария / предбоя: Колючий куст-воришка."
     },
     "enemy_stump_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "enemy",
-      "path": "assets/v2/enemies/enemy_stump_idle.webp",
-      "displayW": 116,
-      "displayH": 120,
-      "sourceW": 232,
-      "sourceH": 240,
+      "path": "assets/monster-redesign/04.webp",
+      "displayW": 122,
+      "displayH": 138,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Лесной пень-громила",
       "hitbox": {
-        "w": 70,
+        "w": 71,
         "h": 26,
         "offsetY": 0
       },
-      "note": "Поляна 2, Башня 4–18."
+      "replacePath": "assets/v2/enemies/enemy_stump_idle.webp",
+      "note": "Поляна 2, Башня 4–18 (monster-redesign/04.webp)."
     },
     "enemy_stump_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_enemy",
-      "path": "assets/v2/enemies/enemy_stump_icon.webp",
+      "path": "assets/monster-redesign/04.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Лесной пень-громила",
+      "replacePath": "assets/v2/enemies/enemy_stump_icon.webp",
       "note": "Иконка бестиария / предбоя: Лесной пень-громила."
     },
     "enemy_wisp_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "enemy",
-      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
-      "displayW": 96,
-      "displayH": 110,
-      "sourceW": 192,
-      "sourceH": 220,
+      "path": "assets/monster-redesign/16.webp",
+      "displayW": 106,
+      "displayH": 122,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Болотный огонёк",
       "hitbox": {
-        "w": 58,
+        "w": 61,
         "h": 26,
         "offsetY": 0
       },
-      "note": "Поляна 3, Башня 8–22."
+      "replacePath": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "note": "Поляна 3, Башня 8–22 (monster-redesign/16.webp)."
     },
     "enemy_wisp_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_enemy",
-      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "path": "assets/monster-redesign/16.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Болотный огонёк",
+      "replacePath": "assets/v2/enemies/enemy_wisp_icon.webp",
       "note": "Иконка бестиария / предбоя: Болотный огонёк."
     },
     "enemy_golem_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "enemy",
-      "path": "assets/v2/enemies/enemy_golem_idle.webp",
-      "displayW": 136,
-      "displayH": 150,
-      "sourceW": 272,
-      "sourceH": 300,
+      "path": "assets/monster-redesign/18.webp",
+      "displayW": 142,
+      "displayH": 152,
+      "sourceW": 768,
+      "sourceH": 702,
       "pivot": [
         0.5,
         1.0
@@ -1024,31 +1043,33 @@
         "h": 26,
         "offsetY": 0
       },
-      "note": "Поляна 4, Башня 12–25."
+      "replacePath": "assets/v2/enemies/enemy_golem_idle.webp",
+      "note": "Поляна 4, Башня 12–25 (monster-redesign/18.webp)."
     },
     "enemy_golem_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_enemy",
-      "path": "assets/v2/enemies/enemy_golem_icon.webp",
+      "path": "assets/monster-redesign/18.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 768,
+      "sourceH": 702,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Мельничный голем (Элита)",
+      "replacePath": "assets/v2/enemies/enemy_golem_icon.webp",
       "note": "Иконка бестиария / предбоя: Мельничный голем (Элита)."
     },
     "boss_miller_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "boss",
-      "path": "assets/v2/enemies/boss_miller_idle.webp",
-      "displayW": 190,
+      "path": "assets/monster-redesign/05.webp",
+      "displayW": 185,
       "displayH": 215,
-      "sourceW": 380,
-      "sourceH": 430,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         1.0
@@ -1059,36 +1080,39 @@
         "h": 40,
         "offsetY": 0
       },
-      "note": "Босс Поляны 4 (155% H ≈ 215 px) и Башни Эт. 15/25."
+      "replacePath": "assets/v2/enemies/boss_miller_idle.webp",
+      "note": "Босс Поляны 4 (monster-redesign/05.webp) и Башни Эт. 15/25."
     },
     "boss_miller_telegraph": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "boss",
-      "path": "assets/v2/enemies/boss_miller_telegraph.webp",
-      "displayW": 205,
+      "path": "assets/monster-redesign/05.webp",
+      "displayW": 200,
       "displayH": 225,
-      "sourceW": 410,
-      "sourceH": 450,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Жадный Мельник (Удар Жернова)",
+      "replacePath": "assets/v2/enemies/boss_miller_telegraph.webp",
       "note": "Замах телеграфа 2.0 с перед «Ударом Жернова»."
     },
     "boss_miller_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_enemy",
-      "path": "assets/v2/enemies/boss_miller_icon.webp",
+      "path": "assets/monster-redesign/05.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 637,
+      "sourceH": 768,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Жадный Мельник",
+      "replacePath": "assets/v2/enemies/boss_miller_icon.webp",
       "note": "Портрет босса для диалогов, предбоя и Гримуара."
     },
     "npc_cat_keeper": {
@@ -1110,31 +1134,32 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/npcs/npc_cat_keeper.webp",
-      "note": "Временный спрайт из povelitel-tayn (Раздел 2). Заменить единым стилем v2.0."
+      "note": "Готовый спрайт из povelitel-tayn (Раздел 2)."
     },
     "portrait_cat_keeper": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "portrait",
-      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "path": "assets/sprites/cat_01.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 256,
-      "sourceH": 256,
+      "sourceW": 108,
+      "sourceH": 76,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Кот-хранитель",
-      "note": "Ехидный Кот-хранитель для диалогов (первые 60 с и подсказки)."
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "note": "Готовый спрайт Кота из povelitel-tayn для диалогов."
     },
     "npc_trader": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "npc",
-      "path": "assets/v2/npcs/npc_trader.webp",
-      "displayW": 86,
-      "displayH": 118,
-      "sourceW": 172,
-      "sourceH": 236,
+      "path": "assets/sprites/npc_merchant.webp",
+      "displayW": 74,
+      "displayH": 110,
+      "sourceW": 160,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
@@ -1145,22 +1170,24 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Ежедневная лавка в Хижине (3 слота + обмен лишних трав)."
+      "replacePath": "assets/v2/npcs/npc_trader.webp",
+      "note": "Готовый спрайт торговца из povelitel-tayn (npc_merchant.webp)."
     },
     "portrait_trader": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "portrait",
-      "path": "assets/v2/portraits/portrait_trader.webp",
+      "path": "assets/sprites/portrait_merchant.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 256,
-      "sourceH": 256,
+      "sourceW": 128,
+      "sourceH": 128,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Заезжий торговец",
-      "note": "Портрет торговца для вкладки магазина."
+      "replacePath": "assets/v2/portraits/portrait_trader.webp",
+      "note": "Готовый портрет торговца из povelitel-tayn."
     },
     "prop_cauldron": {
       "status": "temp_existing",
@@ -1181,7 +1208,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_cauldron.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_altar_summon": {
       "status": "temp_existing",
@@ -1202,7 +1229,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_altar_summon.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_chest_closed": {
       "status": "temp_existing",
@@ -1223,7 +1250,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_chest_closed.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_chest_open": {
       "status": "temp_existing",
@@ -1244,7 +1271,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_chest_open.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_notice_board": {
       "status": "temp_existing",
@@ -1265,7 +1292,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_notice_board.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_bramble_cursed": {
       "status": "temp_existing",
@@ -1286,7 +1313,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_bramble_cursed.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_hot_spring": {
       "status": "temp_existing",
@@ -1307,7 +1334,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_hot_spring.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_frozen_spring": {
       "status": "temp_existing",
@@ -1328,7 +1355,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_frozen_spring.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_alien_seal": {
       "status": "temp_existing",
@@ -1349,7 +1376,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_alien_seal.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_tree_autumn_1": {
       "status": "temp_existing",
@@ -1370,7 +1397,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_tree_autumn_1.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_tree_autumn_2": {
       "status": "temp_existing",
@@ -1391,7 +1418,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_tree_autumn_2.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_tree_dark_1": {
       "status": "temp_existing",
@@ -1412,7 +1439,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_tree_dark_1.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_tree_dark_2": {
       "status": "temp_existing",
@@ -1433,7 +1460,112 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_tree_dark_2.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "prop_tower_portal": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/ancient_gate_01.webp",
+      "displayW": 104,
+      "displayH": 114,
+      "sourceW": 600,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Портал в Башню испытаний (ancient_gate_01.webp)",
+      "hitbox": {
+        "w": 66,
+        "h": 26,
+        "offsetY": 0
+      },
+      "replacePath": "assets/v2/props/prop_tower_portal.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "prop_arena_gate": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/city-final/duel_circle-v1.webp",
+      "displayW": 92,
+      "displayH": 62,
+      "sourceW": 1024,
+      "sourceH": 997,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Круг Арены (duel_circle-v1.webp)",
+      "hitbox": {
+        "w": 0,
+        "h": 0,
+        "offsetY": 0
+      },
+      "replacePath": "assets/v2/props/prop_arena_gate.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "prop_investigation_wall": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bookshelf_01.webp",
+      "displayW": 98,
+      "displayH": 86,
+      "sourceW": 300,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Стена расследования / Гримуар (bookshelf_01.webp)",
+      "hitbox": {
+        "w": 70,
+        "h": 24,
+        "offsetY": 0
+      },
+      "replacePath": "assets/v2/props/prop_investigation_wall.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "prop_cottage_exterior": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/city-final/coven_exterior-v1.webp",
+      "displayW": 310,
+      "displayH": 264,
+      "sourceW": 1024,
+      "sourceH": 872,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Крыльцо и фасад Хижины (coven_exterior-v1.webp)",
+      "hitbox": {
+        "w": 240,
+        "h": 52,
+        "offsetY": 0
+      },
+      "replacePath": "assets/v2/props/prop_cottage_exterior.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "prop_old_mill": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/city-final/warehouse_a_exterior-v1.webp",
+      "displayW": 310,
+      "displayH": 190,
+      "sourceW": 1024,
+      "sourceH": 569,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Старая мельница (warehouse_a_exterior-v1.webp)",
+      "hitbox": {
+        "w": 220,
+        "h": 54,
+        "offsetY": 0
+      },
+      "replacePath": "assets/v2/props/prop_old_mill.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "node_lunar_herb": {
       "status": "temp_existing",
@@ -1454,7 +1586,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/node_lunar_herb.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "node_rune_dust": {
       "status": "temp_existing",
@@ -1475,7 +1607,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/node_rune_dust.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "node_glow_mushroom": {
       "status": "temp_existing",
@@ -1496,7 +1628,7 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/node_glow_mushroom.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "node_amber_resin": {
       "status": "temp_existing",
@@ -1517,127 +1649,112 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/node_amber_resin.webp",
-      "note": "Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук»."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
-    "prop_tower_portal": {
-      "status": "placeholder",
+    "node_silver_dew": {
+      "status": "temp_existing",
       "category": "prop",
-      "path": "assets/v2/props/prop_tower_portal.webp",
-      "displayW": 104,
-      "displayH": 138,
-      "sourceW": 208,
-      "sourceH": 276,
+      "path": "assets/sprites/moon_plant_01.webp",
+      "displayW": 60,
+      "displayH": 56,
+      "sourceW": 120,
+      "sourceH": 106,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Портал в Башню испытаний",
+      "label": "Узел: Серебряная роса (moon_plant_01.webp)",
       "hitbox": {
-        "w": 68,
-        "h": 26,
+        "w": 36,
+        "h": 16,
         "offsetY": 0
       },
-      "note": "Станция Хижины: вход в Башню 1–25+."
+      "replacePath": "assets/v2/props/node_silver_dew.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
-    "prop_arena_gate": {
-      "status": "placeholder",
+    "node_lunar_shard": {
+      "status": "temp_existing",
       "category": "prop",
-      "path": "assets/v2/props/prop_arena_gate.webp",
-      "displayW": 104,
-      "displayH": 128,
-      "sourceW": 208,
-      "sourceH": 256,
+      "path": "assets/sprites/field_crystal.webp",
+      "displayW": 58,
+      "displayH": 68,
+      "sourceW": 176,
+      "sourceH": 220,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Вход на Арену",
+      "label": "Узел: Лунный осколок (field_crystal.webp)",
       "hitbox": {
-        "w": 68,
-        "h": 26,
+        "w": 40,
+        "h": 18,
         "offsetY": 0
       },
-      "note": "Станция Хижины: арка Арены."
+      "replacePath": "assets/v2/props/node_lunar_shard.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
-    "prop_investigation_wall": {
-      "status": "placeholder",
+    "node_mill_pollen": {
+      "status": "temp_existing",
       "category": "prop",
-      "path": "assets/v2/props/prop_investigation_wall.webp",
-      "displayW": 96,
-      "displayH": 86,
-      "sourceW": 192,
-      "sourceH": 172,
+      "path": "assets/sprites/flower_white_01.webp",
+      "displayW": 58,
+      "displayH": 54,
+      "sourceW": 96,
+      "sourceH": 92,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Стена расследования / Гримуар",
+      "label": "Узел: Мельничная пыльца (flower_white_01.webp)",
       "hitbox": {
-        "w": 70,
-        "h": 24,
+        "w": 36,
+        "h": 16,
         "offsetY": 0
       },
-      "note": "Станция Хижины: улики «Чужой печати» со светящейся нитью."
+      "replacePath": "assets/v2/props/node_mill_pollen.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
-    "prop_cottage_exterior": {
-      "status": "placeholder",
+    "node_night_bloom": {
+      "status": "temp_existing",
       "category": "prop",
-      "path": "assets/v2/props/prop_cottage_exterior.webp",
-      "displayW": 280,
-      "displayH": 260,
-      "sourceW": 560,
-      "sourceH": 520,
+      "path": "assets/sprites/flower_purple_01.webp",
+      "displayW": 60,
+      "displayH": 58,
+      "sourceW": 96,
+      "sourceH": 92,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Крыльцо и фасад Хижины",
+      "label": "Узел: Ночной цвет (flower_purple_01.webp)",
       "hitbox": {
-        "w": 220,
-        "h": 54,
+        "w": 36,
+        "h": 16,
         "offsetY": 0
       },
-      "note": "Стартовая сцена 0–60 с: окно с котлом и дверь."
-    },
-    "prop_old_mill": {
-      "status": "placeholder",
-      "category": "prop",
-      "path": "assets/v2/props/prop_old_mill.webp",
-      "displayW": 260,
-      "displayH": 336,
-      "sourceW": 520,
-      "sourceH": 672,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Старая мельница (здание)",
-      "hitbox": {
-        "w": 170,
-        "h": 56,
-        "offsetY": 0
-      },
-      "note": "Поляна 4 (280% H ≈ 336 px, компактный хитбокс фундамента)."
+      "replacePath": "assets/v2/props/node_night_bloom.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_paper_bird": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "prop",
-      "path": "assets/v2/props/prop_paper_bird.webp",
-      "displayW": 46,
-      "displayH": 38,
+      "path": "assets/sprites/life_bird_1.webp",
+      "displayW": 44,
+      "displayH": 34,
       "sourceW": 92,
-      "sourceH": 76,
+      "sourceH": 68,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Бумажная птица (записка)",
+      "label": "Птичка-вестник дел (life_bird_1.webp)",
       "hitbox": {
         "w": 0,
         "h": 0,
         "offsetY": 0
       },
-      "note": "Прилетает к крыльцу с короткими необязательными делами."
+      "replacePath": "assets/v2/props/prop_paper_bird.webp",
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_spirit_tracks": {
       "status": "placeholder",
@@ -1659,86 +1776,6 @@
       },
       "note": "Проявляются волной «Взгляда сквозь морок»."
     },
-    "node_silver_dew": {
-      "status": "placeholder",
-      "category": "prop",
-      "path": "assets/v2/props/node_silver_dew.webp",
-      "displayW": 58,
-      "displayH": 54,
-      "sourceW": 116,
-      "sourceH": 108,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Серебряная роса",
-      "hitbox": {
-        "w": 36,
-        "h": 16,
-        "offsetY": 0
-      },
-      "note": "Ресурс Поляны 3 (Зеркальный пруд)."
-    },
-    "node_lunar_shard": {
-      "status": "placeholder",
-      "category": "prop",
-      "path": "assets/v2/props/node_lunar_shard.webp",
-      "displayW": 60,
-      "displayH": 62,
-      "sourceW": 120,
-      "sourceH": 124,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Лунный осколок",
-      "hitbox": {
-        "w": 40,
-        "h": 18,
-        "offsetY": 0
-      },
-      "note": "Ресурс Поляны 3–4."
-    },
-    "node_mill_pollen": {
-      "status": "placeholder",
-      "category": "prop",
-      "path": "assets/v2/props/node_mill_pollen.webp",
-      "displayW": 60,
-      "displayH": 56,
-      "sourceW": 120,
-      "sourceH": 112,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Мельничная пыльца",
-      "hitbox": {
-        "w": 38,
-        "h": 18,
-        "offsetY": 0
-      },
-      "note": "Ресурс Поляны 4 (Старая мельница)."
-    },
-    "node_night_bloom": {
-      "status": "placeholder",
-      "category": "prop",
-      "path": "assets/v2/props/node_night_bloom.webp",
-      "displayW": 60,
-      "displayH": 62,
-      "sourceW": 120,
-      "sourceH": 124,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Ночной цвет",
-      "hitbox": {
-        "w": 38,
-        "h": 18,
-        "offsetY": 0
-      },
-      "note": "Особый ресурс Поляны 4 при выборе уговора с духом."
-    },
     "icon_gift_fire": {
       "status": "temp_existing",
       "category": "icon",
@@ -1753,7 +1790,7 @@
       ],
       "label": "Стихия: Огонь",
       "replacePath": "assets/v2/icons/spells/icon_gift_fire.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_gift_ice": {
       "status": "temp_existing",
@@ -1769,7 +1806,311 @@
       ],
       "label": "Стихия: Лёд",
       "replacePath": "assets/v2/icons/spells/icon_gift_ice.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_gift_astral": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_telekinesis.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Астрал",
+      "replacePath": "assets/v2/icons/spells/icon_gift_astral.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_gift_whirlwind": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_cold_heart.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Вихрь",
+      "replacePath": "assets/v2/icons/spells/icon_gift_whirlwind.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_sight_sense": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_inspect.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Взгляд сквозь морок",
+      "replacePath": "assets/v2/icons/spells/icon_sight_sense.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_smoke": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_stable.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Дымовая склянка",
+      "replacePath": "assets/v2/icons/potions/icon_pot_smoke.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_fury_spark": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_fire.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Искра Ярости",
+      "replacePath": "assets/v2/icons/potions/icon_pot_fury_spark.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_lunar_water": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_mana.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лунная вода",
+      "replacePath": "assets/v2/icons/potions/icon_pot_lunar_water.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_frost_vial": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_brittle.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Флакон Стужи",
+      "replacePath": "assets/v2/icons/potions/icon_pot_frost_vial.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_fire_nectar": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_warm.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Горючий нектар",
+      "replacePath": "assets/v2/icons/potions/icon_pot_fire_nectar.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_pot_second_breath": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_life.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Второе Дыхание",
+      "replacePath": "assets/v2/icons/potions/icon_pot_second_breath.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_det_insight": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_astral_lens.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Настой Прозрения",
+      "replacePath": "assets/v2/icons/potions/icon_det_insight.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_det_truth": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_drop.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Капли Правды",
+      "replacePath": "assets/v2/icons/potions/icon_det_truth.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_det_sleep_mist": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_potion_guard.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сонный туман",
+      "replacePath": "assets/v2/icons/potions/icon_det_sleep_mist.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_det_cleanse": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_compound.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Очищающий отвар",
+      "replacePath": "assets/v2/icons/potions/icon_det_cleanse.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_ember": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_ember.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Уголёк очага",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_ember.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_frost": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_amulet_frost.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Осколок инея",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_frost.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_pendulum": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_amulet_lunar.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лунный маятник",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_pendulum.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_oak": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_amulet_forest.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Корень дуба",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_oak.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_eye": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_amulet_focus.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Око чародея",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_eye.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "icon_amu_clover": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_heart.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Клевер удачи",
+      "replacePath": "assets/v2/icons/amulets/icon_amu_clover.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_lunar_herb": {
       "status": "temp_existing",
@@ -1785,7 +2126,7 @@
       ],
       "label": "Лунная трава",
       "replacePath": "assets/v2/icons/resources/icon_res_lunar_herb.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_rune_dust": {
       "status": "temp_existing",
@@ -1801,7 +2142,7 @@
       ],
       "label": "Руническая пыль",
       "replacePath": "assets/v2/icons/resources/icon_res_rune_dust.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_glow_mushroom": {
       "status": "temp_existing",
@@ -1817,7 +2158,7 @@
       ],
       "label": "Светящийся гриб",
       "replacePath": "assets/v2/icons/resources/icon_res_glow_mushroom.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_amber_resin": {
       "status": "temp_existing",
@@ -1833,7 +2174,7 @@
       ],
       "label": "Янтарная смола",
       "replacePath": "assets/v2/icons/resources/icon_res_amber_resin.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_lunar_shard": {
       "status": "temp_existing",
@@ -1849,7 +2190,7 @@
       ],
       "label": "Лунный осколок",
       "replacePath": "assets/v2/icons/resources/icon_res_lunar_shard.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_cur_coins": {
       "status": "temp_existing",
@@ -1865,7 +2206,7 @@
       ],
       "label": "Монеты",
       "replacePath": "assets/v2/icons/currency/icon_cur_coins.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_cur_sapphires": {
       "status": "temp_existing",
@@ -1881,292 +2222,23 @@
       ],
       "label": "Сапфиры",
       "replacePath": "assets/v2/icons/currency/icon_cur_sapphires.webp",
-      "note": "Временная иконка из povelitel-tayn. Привести к стилю v2.0."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
-    "icon_gift_astral": {
-      "status": "placeholder",
-      "category": "icon_spells",
-      "path": "assets/v2/icons/spells/icon_gift_astral.webp",
+    "icon_cur_moon_energy": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/lunar_flame_01.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 144,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Астрал",
-      "note": "Заклинание героя: Астрал (Раздел 7.4)."
-    },
-    "icon_gift_whirlwind": {
-      "status": "placeholder",
-      "category": "icon_spells",
-      "path": "assets/v2/icons/spells/icon_gift_whirlwind.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Вихрь",
-      "note": "Заклинание героя: Вихрь (Раздел 7.4)."
-    },
-    "icon_sight_sense": {
-      "status": "placeholder",
-      "category": "icon_spells",
-      "path": "assets/v2/icons/spells/icon_sight_sense.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Взгляд сквозь морок",
-      "note": "Кнопка бесплатного чутья мага в мире."
-    },
-    "icon_pot_smoke": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_smoke.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Дымовая склянка",
-      "note": "Боевое зелье: 100% уклонение отряду (3 с)."
-    },
-    "icon_pot_fury_spark": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_fury_spark.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Искра Ярости",
-      "note": "Боевое зелье: +2 Искры магии."
-    },
-    "icon_pot_lunar_water": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_lunar_water.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Лунная вода",
-      "note": "Боевое зелье: снятие щитов и баффов со всех врагов."
-    },
-    "icon_pot_frost_vial": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_frost_vial.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Флакон Стужи",
-      "note": "Боевое зелье: заморозка 2.5 с + срыв телеграфа + Иней."
-    },
-    "icon_pot_fire_nectar": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_fire_nectar.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Горючий нектар",
-      "note": "Боевое зелье: Жар на всех врагов."
-    },
-    "icon_pot_second_breath": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_pot_second_breath.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Второе Дыхание",
-      "note": "Высшее боевое зелье: 4 с бессмертия (1 HP) +50% урона заклинаний."
-    },
-    "icon_det_insight": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_det_insight.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Настой Прозрения",
-      "note": "Детективное зелье: невидимые следы и печати."
-    },
-    "icon_det_truth": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_det_truth.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Капли Правды",
-      "note": "Детективное зелье: разоблачение в мирных делах."
-    },
-    "icon_det_sleep_mist": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_det_sleep_mist.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Сонный туман",
-      "note": "Детективное зелье: усыпить стража или ослабить босса."
-    },
-    "icon_det_cleanse": {
-      "status": "placeholder",
-      "category": "icon_potions",
-      "path": "assets/v2/icons/potions/icon_det_cleanse.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Очищающий отвар",
-      "note": "Детективное зелье: снять порчу с объекта."
-    },
-    "icon_amu_ember": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_ember.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Уголёк очага",
-      "note": "Амулет: +урон Огнём и горением."
-    },
-    "icon_amu_frost": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_frost.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Осколок инея",
-      "note": "Амулет: +урон по целям с Инеем / Заморозкой."
-    },
-    "icon_amu_pendulum": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_pendulum.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Лунный маятник",
-      "note": "Амулет: ускорение регена Искр магии."
-    },
-    "icon_amu_oak": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_oak.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Корень дуба",
-      "note": "Амулет: щит в начале волны + HP танку."
-    },
-    "icon_amu_eye": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_eye.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Око чародея",
-      "note": "Амулет: CRIT и урон базовой атаки героя."
-    },
-    "icon_amu_clover": {
-      "status": "placeholder",
-      "category": "icon_amulets",
-      "path": "assets/v2/icons/amulets/icon_amu_clover.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Клевер удачи",
-      "note": "Амулет: общий урон + шанс доп. трофея."
+      "label": "Лунная сила",
+      "replacePath": "assets/v2/icons/currency/icon_cur_moon_energy.webp",
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "icon_res_silver_dew": {
       "status": "placeholder",
@@ -2227,21 +2299,6 @@
       ],
       "label": "Звёздная пыль",
       "note": "Конвертация осколков сверх 6★."
-    },
-    "icon_cur_moon_energy": {
-      "status": "placeholder",
-      "category": "icon_currency",
-      "path": "assets/v2/icons/currency/icon_cur_moon_energy.webp",
-      "displayW": 64,
-      "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Лунная сила",
-      "note": "Энергия доп. фарма и рейдов (120 макс.)."
     },
     "icon_token_lunar": {
       "status": "placeholder",
@@ -2369,15 +2426,15 @@
       "path": "assets/ui/craft-medallion-rounded.webp",
       "displayW": 72,
       "displayH": 72,
-      "sourceW": 256,
-      "sourceH": 256,
+      "sourceW": 384,
+      "sourceH": 384,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Бронзовый медальон нижней панели",
       "replacePath": "assets/v2/ui/ui_medallion_bronze.webp",
-      "note": "Временный UI-ассет из povelitel-tayn."
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "ui_portrait_frame": {
       "status": "temp_existing",
@@ -2393,7 +2450,151 @@
       ],
       "label": "Рамка портрета героя",
       "replacePath": "assets/v2/ui/ui_portrait_frame.webp",
-      "note": "Временный UI-ассет из povelitel-tayn."
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_squad": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/ui/craft-bag.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Отряд",
+      "replacePath": "assets/v2/ui/ui_icon_squad.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_cauldron": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_alchemy.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Котёл",
+      "replacePath": "assets/v2/ui/ui_icon_cauldron.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_grimoire": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/ui/craft-journal.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Гримуар / Дела",
+      "replacePath": "assets/v2/ui/ui_icon_grimoire.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_map": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/world-map/marker-forest-v2.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Карта / Поляны",
+      "replacePath": "assets/v2/ui/ui_icon_map.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_arena": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_fight.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Арена",
+      "replacePath": "assets/v2/ui/ui_icon_arena.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_crown": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_rating.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Корона / Рейтинг",
+      "replacePath": "assets/v2/ui/ui_icon_crown.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_archmage": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_core.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Статус Архимага",
+      "replacePath": "assets/v2/ui/ui_icon_archmage.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_tower": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_seal.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Башня испытаний",
+      "replacePath": "assets/v2/ui/ui_icon_tower.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
+    },
+    "ui_icon_shop": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_bank.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок: Магазин",
+      "replacePath": "assets/v2/ui/ui_icon_shop.webp",
+      "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "ui_panel_oak_9s": {
       "status": "placeholder",
@@ -2671,141 +2872,6 @@
       "label": "Рамка ранга: Золотой",
       "note": "Ранг Котла Золотой (#F59B42)."
     },
-    "ui_icon_arena": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_arena.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Арена",
-      "note": "Быстрая кнопка и вкладка Арены."
-    },
-    "ui_icon_crown": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_crown.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Корона / Рейтинг",
-      "note": "Гонка первой недели и Топ-1."
-    },
-    "ui_icon_archmage": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_archmage.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Статус Архимага",
-      "note": "VIP 1–12 в HUD и таблицах лидеров."
-    },
-    "ui_icon_tower": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_tower.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Башня испытаний",
-      "note": "Переход в Башню 1–25+."
-    },
-    "ui_icon_shop": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_shop.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Магазин",
-      "note": "Витрина магазина и Заезжий торговец."
-    },
-    "ui_icon_cauldron": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_cauldron.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Котёл",
-      "note": "Нижний медальон HUD: Котёл."
-    },
-    "ui_icon_squad": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_squad.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Отряд",
-      "note": "Нижний медальон HUD: Отряд и Амулеты."
-    },
-    "ui_icon_grimoire": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_grimoire.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Гримуар / Дела",
-      "note": "Нижний медальон HUD: Гримуар и Доска дел."
-    },
-    "ui_icon_map": {
-      "status": "placeholder",
-      "category": "ui",
-      "path": "assets/v2/ui/ui_icon_map.webp",
-      "displayW": 48,
-      "displayH": 48,
-      "sourceW": 96,
-      "sourceH": 96,
-      "pivot": [
-        0.5,
-        0.5
-      ],
-      "label": "Значок: Карта / Поляны",
-      "note": "Нижний медальон HUD: Карта и Башня."
-    },
     "vfx_bolt_stage1": {
       "status": "placeholder",
       "category": "vfx",
@@ -2925,6 +2991,666 @@
       ],
       "label": "Вспышка рун Алтаря",
       "note": "Вспышка призыва Лунного/Звёздного Алтаря."
+    },
+    "tile_grass": {
+      "status": "ready",
+      "category": "terrain",
+      "path": "assets/sprites/grass_ground_01.webp",
+      "displayW": 256,
+      "displayH": 256,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Тайл лесной травы v1",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "tile_dirt": {
+      "status": "ready",
+      "category": "terrain",
+      "path": "assets/sprites/dirt_path_01.webp",
+      "displayW": 192,
+      "displayH": 192,
+      "sourceW": 384,
+      "sourceH": 384,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Тайл земляной тропы v1",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "tile_stone": {
+      "status": "ready",
+      "category": "terrain",
+      "path": "assets/sprites/stone_path_01.webp",
+      "displayW": 192,
+      "displayH": 192,
+      "sourceW": 384,
+      "sourceH": 384,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Тайл каменной мостовой v1",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "tile_water": {
+      "status": "ready",
+      "category": "terrain",
+      "path": "assets/sprites/swamp_water_01.webp",
+      "displayW": 192,
+      "displayH": 192,
+      "sourceW": 384,
+      "sourceH": 384,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Тайл лесной воды v1",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "tile_grave": {
+      "status": "ready",
+      "category": "terrain",
+      "path": "assets/sprites/grave_ground_01.webp",
+      "displayW": 256,
+      "displayH": 256,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Тайл сумеречной травы v1",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_bush_1": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/bush_01.webp",
+      "displayW": 82,
+      "displayH": 70,
+      "sourceW": 160,
+      "sourceH": 136,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Куст 1",
+      "hitbox": {
+        "w": 46,
+        "h": 18,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_bush_2": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/bush_02.webp",
+      "displayW": 78,
+      "displayH": 66,
+      "sourceW": 160,
+      "sourceH": 136,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Куст 2",
+      "hitbox": {
+        "w": 44,
+        "h": 18,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_flower_purple": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/flower_purple_01.webp",
+      "displayW": 44,
+      "displayH": 42,
+      "sourceW": 96,
+      "sourceH": 92,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сиреневые цветы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_flower_white": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/flower_white_01.webp",
+      "displayW": 44,
+      "displayH": 42,
+      "sourceW": 96,
+      "sourceH": 92,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Белые цветы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_campfire": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/campfire_01.webp",
+      "displayW": 66,
+      "displayH": 58,
+      "sourceW": 128,
+      "sourceH": 112,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Костёр",
+      "hitbox": {
+        "w": 42,
+        "h": 20,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_lantern_1": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/lantern_01.webp",
+      "displayW": 30,
+      "displayH": 102,
+      "sourceW": 50,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Садовый фонарь",
+      "hitbox": {
+        "w": 20,
+        "h": 14,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_lantern_2": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/lantern_02.webp",
+      "displayW": 54,
+      "displayH": 106,
+      "sourceW": 100,
+      "sourceH": 200,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Кованый фонарь",
+      "hitbox": {
+        "w": 24,
+        "h": 16,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_birch": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/birch_01.webp",
+      "displayW": 120,
+      "displayH": 270,
+      "sourceW": 180,
+      "sourceH": 440,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Берёза",
+      "hitbox": {
+        "w": 36,
+        "h": 22,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_reeds": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/reeds_01.webp",
+      "displayW": 64,
+      "displayH": 70,
+      "sourceW": 128,
+      "sourceH": 140,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Камыш у пруда",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_rock_small": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/rock_small_01.webp",
+      "displayW": 54,
+      "displayH": 44,
+      "sourceW": 112,
+      "sourceH": 94,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лесной камень",
+      "hitbox": {
+        "w": 36,
+        "h": 18,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_rock_medium": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/rock_medium_01.webp",
+      "displayW": 92,
+      "displayH": 70,
+      "sourceW": 200,
+      "sourceH": 154,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Валун",
+      "hitbox": {
+        "w": 66,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_mush_red": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/mushroom_red_01.webp",
+      "displayW": 48,
+      "displayH": 36,
+      "sourceW": 104,
+      "sourceH": 78,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Красные грибы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_mush_brown": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/mushrooms_brown_01.webp",
+      "displayW": 56,
+      "displayH": 44,
+      "sourceW": 120,
+      "sourceH": 92,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лесные грибы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_bridge": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/wooden_bridge_01.webp",
+      "displayW": 148,
+      "displayH": 118,
+      "sourceW": 360,
+      "sourceH": 290,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Деревянный мостик",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "decor_signpost": {
+      "status": "ready",
+      "category": "decor",
+      "path": "assets/sprites/signpost_01.webp",
+      "displayW": 52,
+      "displayH": 88,
+      "sourceW": 106,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Указатель тропы",
+      "hitbox": {
+        "w": 26,
+        "h": 16,
+        "offsetY": 0
+      },
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_bird_1": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_bird_1.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 92,
+      "sourceH": 68,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Птица (кадр 1)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_bird_2": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_bird_2.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 92,
+      "sourceH": 68,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Птица (кадр 2)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_bird_3": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_bird_3.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 92,
+      "sourceH": 68,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Птица (кадр 3)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_rabbit_1": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_rabbit_1.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 120,
+      "sourceH": 84,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Заяц (кадр 1)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_rabbit_2": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_rabbit_2.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 120,
+      "sourceH": 84,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Заяц (кадр 2)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_rabbit_3": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_rabbit_3.webp",
+      "displayW": 44,
+      "displayH": 32,
+      "sourceW": 120,
+      "sourceH": 84,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Заяц (кадр 3)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_squirrel_1": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_squirrel_1.webp",
+      "displayW": 44,
+      "displayH": 34,
+      "sourceW": 124,
+      "sourceH": 96,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Белка (кадр 1)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_squirrel_2": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_squirrel_2.webp",
+      "displayW": 44,
+      "displayH": 34,
+      "sourceW": 124,
+      "sourceH": 96,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Белка (кадр 2)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_squirrel_3": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_squirrel_3.webp",
+      "displayW": 44,
+      "displayH": 34,
+      "sourceW": 124,
+      "sourceH": 96,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Белка (кадр 3)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "life_leaf": {
+      "status": "ready",
+      "category": "wildlife",
+      "path": "assets/sprites/life_leaf.webp",
+      "displayW": 18,
+      "displayH": 12,
+      "sourceW": 36,
+      "sourceH": 24,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Падающий осенний лист",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_marker_forest": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/marker-forest-v2.webp",
+      "displayW": 56,
+      "displayH": 56,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Метка: Лунный лес",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_marker_city": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/marker-city-v2.webp",
+      "displayW": 56,
+      "displayH": 56,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Метка: Ведьмин городок",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_marker_grove": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/marker-grove-v2.webp",
+      "displayW": 56,
+      "displayH": 56,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Метка: Стеклянная роща",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_marker_frostwood": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/marker-frostwood-v2.webp",
+      "displayW": 56,
+      "displayH": 56,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Метка: Морозный бор",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_marker_graveyard": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/marker-graveyard-v2.webp",
+      "displayW": 56,
+      "displayH": 56,
+      "sourceW": 512,
+      "sourceH": 512,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Метка: Старая мельница",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "map_current_ribbon": {
+      "status": "ready",
+      "category": "ui_map",
+      "path": "assets/world-map/current-ribbon-v2.webp",
+      "displayW": 84,
+      "displayH": 30,
+      "sourceW": 512,
+      "sourceH": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лента текущей локации",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "ui_victory_witch": {
+      "status": "ready",
+      "category": "ui_victory",
+      "path": "assets/ui/victory/hero-witch.webp",
+      "displayW": 360,
+      "displayH": 144,
+      "sourceW": 1983,
+      "sourceH": 793,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Герб победы (Ведьма)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "ui_victory_warlock": {
+      "status": "ready",
+      "category": "ui_victory",
+      "path": "assets/ui/victory/hero-warlock.webp",
+      "displayW": 360,
+      "displayH": 144,
+      "sourceW": 1983,
+      "sourceH": 793,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Герб победы (Колдун)",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "ui_victory_panel": {
+      "status": "ready",
+      "category": "ui_victory",
+      "path": "assets/ui/victory/panel.webp",
+      "displayW": 360,
+      "displayH": 420,
+      "sourceW": 1161,
+      "sourceH": 1355,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Деревянная рама победы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "ui_victory_button": {
+      "status": "ready",
+      "category": "ui_victory",
+      "path": "assets/ui/victory/button.webp",
+      "displayW": 260,
+      "displayH": 86,
+      "sourceW": 2172,
+      "sourceH": 724,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка победы",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "ui_victory_xp": {
+      "status": "ready",
+      "category": "ui_victory",
+      "path": "assets/ui/victory/experience.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 1254,
+      "sourceH": 1254,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка опыта/награды",
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
     }
   }
 }

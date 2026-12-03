@@ -170,19 +170,22 @@ def build_catalog():
             shape="hero_cast",
             note="Опциональная боевая поза каста (Раздел 2 ТЗ v2.0).",
         )
+        hero_victory_src = "assets/ui/victory/hero-witch.webp" if prefix == "hero_witch" else "assets/ui/victory/hero-warlock.webp"
+        with Image.open(PUBLIC / hero_victory_src) as im:
+            hvw, hvh = im.size
         add(
             f"{prefix}_portrait",
-            status="placeholder",
+            status="temp_existing",
             category="portrait",
-            path=f"assets/v2/portraits/{prefix}_portrait.webp",
+            path=hero_victory_src,
+            replace_path=f"assets/v2/portraits/{prefix}_portrait.webp",
             display_w=128,
             display_h=128,
+            source_w=hvw,
+            source_h=hvh,
             pivot=(0.5, 0.5),
             label=f"Портрет: {title}",
-            color=PALETTE["oak"],
-            accent=PALETTE["bronze"],
-            shape="portrait",
-            note="Портрет главного героя для HUD мира и диалогов.",
+            note="Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар).",
         )
 
     add(
@@ -199,185 +202,270 @@ def build_catalog():
         note="Готовая обложка из povelitel-tayn.",
     )
 
+    def img_size(rel_path: str):
+        with Image.open(PUBLIC / rel_path) as im:
+            return im.size
+
     # ------------------------------------------------------------------
-    # 2. ФОНЫ (Слой 0, 1080×1920 = 2× для 540×960, 9:16)
+    # 2. ФОНЫ (Слой 0, 1080×1920 = 2× для 540×960, 9:16) — гибрид v1+v2
     # ------------------------------------------------------------------
+    existing_backgrounds = {
+        "bg_hub_cottage": "assets/city-rooms/coven-v1.webp",
+        "bg_combat_mill": "assets/city-rooms/warehouse_a-v1.webp",
+        "bg_combat_tower": "assets/chapter2/arena_lab.webp",
+        "bg_combat_arena": "assets/chapter2/arena_duel.webp",
+        "bg_world_map": "assets/world-map/world-map-v2.webp",
+    }
     backgrounds = [
-        ("bg_hub_cottage", "Хижина (Слой 0: пол/двор)", PALETTE["oak"], PALETTE["carpet"], "Чистая база без запечённых Котла/Алтаря/мебели."),
-        ("bg_glade_1", "Поляна 1: Светлячковая опушка", PALETTE["spruce"], PALETTE["moss"], "Слой 0 без деревьев, трав и преград."),
-        ("bg_glade_2", "Поляна 2: Грибная тропа", PALETTE["moss"], PALETTE["amber"], "Слой 0 с лесной тропой под грибы и терновник."),
-        ("bg_glade_3", "Поляна 3: Зеркальный пруд", PALETTE["spruce"], PALETTE["ice"], "Слой 0 вокруг зеркального пруда."),
+        ("bg_hub_cottage", "Хижина (Слой 0: пол/двор)", PALETTE["oak"], PALETTE["carpet"], "Уютный интерьер ковена из v1 (coven-v1.webp)."),
+        ("bg_glade_1", "Поляна 1: Светлячковая опушка", PALETTE["spruce"], PALETTE["moss"], "Слой 0 (на сцене рендерится живой тайловый террейн v1)."),
+        ("bg_glade_2", "Поляна 2: Грибная тропа", PALETTE["moss"], PALETTE["amber"], "Слой 0 (на сцене рендерится живой тайловый террейн v1)."),
+        ("bg_glade_3", "Поляна 3: Зеркальный пруд", PALETTE["spruce"], PALETTE["ice"], "Слой 0 (на сцене рендерится живой тайловый террейн v1 + пруд)."),
         ("bg_glade_4_dusk", "Поляна 4: Старая мельница (сумерки)", PALETTE["wine"], PALETTE["shadow"], "Состояние до морального выбора."),
         ("bg_glade_4_bright", "Поляна 4: Старая мельница (светлая)", PALETTE["moss"], PALETTE["magic_amber"], "Преображённая поляна после изгнания духа."),
         ("bg_glade_4_pact", "Поляна 4: Старая мельница (уговор)", PALETTE["spruce"], PALETTE["lilac"], "Ночное состояние поляны при союзе с духом (Ночной цвет)."),
-        ("bg_combat_forest", "Арена боя: Лунный лес", PALETTE["spruce"], PALETTE["moss"], "Боевой фон Полян 1–3."),
-        ("bg_combat_mill", "Арена боя: Старая мельница", PALETTE["oak"], PALETTE["amber"], "Боевой фон Поляны 4 и Жадного Мельника."),
-        ("bg_combat_tower", "Арена боя: Башня испытаний", PALETTE["shadow"], PALETTE["astral"], "Боевой фон этажей Башни 1–25+."),
-        ("bg_combat_arena", "Арена боя: Соревновательная Арена", PALETTE["wine"], PALETTE["bronze"], "Боевой фон асинхронной Арены."),
-        ("bg_world_map", "Карта Лунного края v2.0", PALETTE["oak"], PALETTE["cobble"], "Поляны 1–4 + туманные Ведьмин городок, Стеклянная роща, Облачная башня, Ковен."),
+        ("bg_combat_forest", "Арена боя: Лунный лес", PALETTE["spruce"], PALETTE["moss"], "Боевой фон Полян 1–3 (достраивается живыми тайлами и деревьями v1)."),
+        ("bg_combat_mill", "Арена боя: Старая мельница", PALETTE["oak"], PALETTE["amber"], "Боевой фон Поляны 4 и Жадного Мельника (warehouse_a-v1.webp)."),
+        ("bg_combat_tower", "Арена боя: Башня испытаний", PALETTE["shadow"], PALETTE["astral"], "Боевой фон этажей Башни 1–25+ (arena_lab.webp)."),
+        ("bg_combat_arena", "Арена боя: Соревновательная Арена", PALETTE["wine"], PALETTE["bronze"], "Боевой фон асинхронной Арены (arena_duel.webp)."),
+        ("bg_world_map", "Карта Лунного края v2.0", PALETTE["oak"], PALETTE["cobble"], "Иллюстрированная карта Лунного края из v1 (world-map-v2.webp)."),
     ]
     for key, label, col, acc, note in backgrounds:
-        add(
-            key,
-            status="placeholder",
-            category="background",
-            path=f"assets/v2/backgrounds/{key}.webp",
-            display_w=540,
-            display_h=960,
-            source_w=1080,
-            source_h=1920,
-            pivot=(0.5, 0.5),
-            label=label,
-            color=col,
-            accent=acc,
-            shape="background",
-            note=note,
-        )
+        repl = f"assets/v2/backgrounds/{key}.webp"
+        if key in existing_backgrounds:
+            src = existing_backgrounds[key]
+            sw, sh = img_size(src)
+            add(
+                key,
+                status="temp_existing",
+                category="background",
+                path=src,
+                replace_path=repl,
+                display_w=540,
+                display_h=960,
+                source_w=sw,
+                source_h=sh,
+                pivot=(0.5, 0.5),
+                label=label,
+                note=note,
+            )
+        else:
+            add(
+                key,
+                status="placeholder",
+                category="background",
+                path=repl,
+                display_w=540,
+                display_h=960,
+                source_w=1080,
+                source_h=1920,
+                pivot=(0.5, 0.5),
+                label=label,
+                color=col,
+                accent=acc,
+                shape="background",
+                note=note,
+            )
 
     # ------------------------------------------------------------------
     # 3. 7 ФАМИЛЬЯРОВ (5 базовых + 2 Мифических: idle, pass/ult, icon)
     # ------------------------------------------------------------------
+    existing_familiars = {
+        "fam_ash_wolf": "assets/monster-redesign/14.webp",
+        "fam_mirror_lynx": "assets/monster-redesign/19.webp",
+    }
     familiars = [
         ("fam_badger", "Моховой Барсук", 96, 96, PALETTE["moss"], PALETTE["cobble"], "Танк (Поляна 1). Эталон стиля v2.0."),
         ("fam_fox", "Искра-Лиса", 92, 90, PALETTE["amber"], PALETTE["fire"], "Урон (Поляна 2). Сухие искры."),
         ("fam_owl", "Лунная Сова", 88, 92, PALETTE["spruce"], PALETTE["ice"], "Поддержка (Поляна 3). Лунная метка + хил."),
         ("fam_raven", "Инеевый Ворон", 92, 94, PALETTE["ice"], PALETTE["spruce"], "Контроль (Поляна 4). Иней."),
         ("fam_hedgehog", "Тёрновый Ёж (Спорик)", 86, 84, PALETTE["carpet"], PALETTE["lilac"], "Брузер (1-й призыв Алтаря). Облако спор."),
-        ("fam_ash_wolf", "Пепельный Волк (Миф.)", 132, 126, PALETTE["wine"], PALETTE["fire"], "Мифический (Неделя 1). Тлеющий пепел + возрождение."),
-        ("fam_mirror_lynx", "Зеркальная Рысь (Миф.)", 128, 122, PALETTE["astral"], PALETTE["ice"], "Мифический (Неделя 2). Кража щита + зеркало."),
+        ("fam_ash_wolf", "Пепельный Волк (Миф.)", 132, 108, PALETTE["wine"], PALETTE["fire"], "Мифический (Неделя 1). Готовый арт волка из monster-redesign/14.webp."),
+        ("fam_mirror_lynx", "Зеркальная Рысь (Миф.)", 128, 104, PALETTE["astral"], PALETTE["ice"], "Мифический (Неделя 2). Готовый арт из monster-redesign/19.webp."),
     ]
     for fid, name, dw, dh, col, acc, note in familiars:
-        add(
-            f"{fid}_idle",
-            status="placeholder",
-            category="familiar",
-            path=f"assets/v2/familiars/{fid}_idle.webp",
-            display_w=dw,
-            display_h=dh,
-            pivot=(0.5, 1.0),
-            hitbox={"w": round(dw * 0.55), "h": 22, "offsetY": 0},
-            label=f"{name} (стойка)",
-            color=col,
-            accent=acc,
-            shape="familiar",
-            note=note,
-        )
-        add(
-            f"{fid}_pass",
-            status="placeholder",
-            category="familiar",
-            path=f"assets/v2/familiars/{fid}_pass.webp",
-            display_w=round(dw * 1.15),
-            display_h=round(dh * 1.1),
-            pivot=(0.5, 1.0),
-            label=f"{name} (пас/приём)",
-            color=acc,
-            accent=PALETTE["magic_amber"],
-            shape="familiar_pass",
-            note=f"Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как {fid}_ult).",
-        )
-        add(
-            f"{fid}_icon",
-            status="placeholder",
-            category="icon_familiar",
-            path=f"assets/v2/familiars/{fid}_icon.webp",
-            display_w=64,
-            display_h=64,
-            pivot=(0.5, 0.5),
-            label=name,
-            color=col,
-            accent=acc,
-            shape="portrait",
-            note=f"Портрет-иконка {name} для отряда, Алтаря и HUD боя.",
-        )
+        if fid in existing_familiars:
+            src = existing_familiars[fid]
+            sw, sh = img_size(src)
+            add(
+                f"{fid}_idle",
+                status="temp_existing",
+                category="familiar",
+                path=src,
+                replace_path=f"assets/v2/familiars/{fid}_idle.webp",
+                display_w=dw,
+                display_h=dh,
+                source_w=sw,
+                source_h=sh,
+                pivot=(0.5, 1.0),
+                hitbox={"w": round(dw * 0.55), "h": 22, "offsetY": 0},
+                label=f"{name} (стойка)",
+                note=note,
+            )
+            add(
+                f"{fid}_pass",
+                status="temp_existing",
+                category="familiar",
+                path=src,
+                replace_path=f"assets/v2/familiars/{fid}_pass.webp",
+                display_w=round(dw * 1.12),
+                display_h=round(dh * 1.12),
+                source_w=sw,
+                source_h=sh,
+                pivot=(0.5, 1.0),
+                label=f"{name} (пас/приём)",
+                note=f"Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как {fid}_ult).",
+            )
+            add(
+                f"{fid}_icon",
+                status="temp_existing",
+                category="icon_familiar",
+                path=src,
+                replace_path=f"assets/v2/familiars/{fid}_icon.webp",
+                display_w=64,
+                display_h=64,
+                source_w=sw,
+                source_h=sh,
+                pivot=(0.5, 0.5),
+                label=name,
+                note=f"Портрет-иконка {name} из monster-redesign.",
+            )
+        else:
+            add(
+                f"{fid}_idle",
+                status="placeholder",
+                category="familiar",
+                path=f"assets/v2/familiars/{fid}_idle.webp",
+                display_w=dw,
+                display_h=dh,
+                pivot=(0.5, 1.0),
+                hitbox={"w": round(dw * 0.55), "h": 22, "offsetY": 0},
+                label=f"{name} (стойка)",
+                color=col,
+                accent=acc,
+                shape="familiar",
+                note=note,
+            )
+            add(
+                f"{fid}_pass",
+                status="placeholder",
+                category="familiar",
+                path=f"assets/v2/familiars/{fid}_pass.webp",
+                display_w=round(dw * 1.15),
+                display_h=round(dh * 1.1),
+                pivot=(0.5, 1.0),
+                label=f"{name} (пас/приём)",
+                color=acc,
+                accent=PALETTE["magic_amber"],
+                shape="familiar_pass",
+                note=f"Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как {fid}_ult).",
+            )
+            add(
+                f"{fid}_icon",
+                status="placeholder",
+                category="icon_familiar",
+                path=f"assets/v2/familiars/{fid}_icon.webp",
+                display_w=64,
+                display_h=64,
+                pivot=(0.5, 0.5),
+                label=name,
+                color=col,
+                accent=acc,
+                shape="portrait",
+                note=f"Портрет-иконка {name} для отряда, Алтаря и HUD боя.",
+            )
 
     # ------------------------------------------------------------------
-    # 4. ВРАГИ И БОСС (4 базовых/элита + Жадный Мельник)
+    # 4. ВРАГИ И БОСС (4 базовых/элита + Жадный Мельник — monster-redesign v1)
     # ------------------------------------------------------------------
     enemies = [
-        ("enemy_briar", "Колючий куст-воришка", 92, 96, PALETTE["moss"], PALETTE["wine"], "Поляна 1, Башня 1–8."),
-        ("enemy_stump", "Лесной пень-громила", 116, 120, PALETTE["oak"], PALETTE["moss"], "Поляна 2, Башня 4–18."),
-        ("enemy_wisp", "Болотный огонёк", 96, 110, PALETTE["spruce"], PALETTE["astral"], "Поляна 3, Башня 8–22."),
-        ("enemy_golem", "Мельничный голем (Элита)", 136, 150, PALETTE["cobble"], PALETTE["amber"], "Поляна 4, Башня 12–25."),
+        ("enemy_briar", "Колючий куст-воришка", "assets/monster-redesign/03.webp", 104, 118, "Поляна 1, Башня 1–8 (monster-redesign/03.webp)."),
+        ("enemy_stump", "Лесной пень-громила", "assets/monster-redesign/04.webp", 122, 138, "Поляна 2, Башня 4–18 (monster-redesign/04.webp)."),
+        ("enemy_wisp", "Болотный огонёк", "assets/monster-redesign/16.webp", 106, 122, "Поляна 3, Башня 8–22 (monster-redesign/16.webp)."),
+        ("enemy_golem", "Мельничный голем (Элита)", "assets/monster-redesign/18.webp", 142, 152, "Поляна 4, Башня 12–25 (monster-redesign/18.webp)."),
     ]
-    for eid, name, dw, dh, col, acc, note in enemies:
+    for eid, name, src, dw, dh, note in enemies:
+        sw, sh = img_size(src)
         add(
             f"{eid}_idle",
-            status="placeholder",
+            status="temp_existing",
             category="enemy",
-            path=f"assets/v2/enemies/{eid}_idle.webp",
+            path=src,
+            replace_path=f"assets/v2/enemies/{eid}_idle.webp",
             display_w=dw,
             display_h=dh,
+            source_w=sw,
+            source_h=sh,
             pivot=(0.5, 1.0),
-            hitbox={"w": round(dw * 0.6), "h": 26, "offsetY": 0},
+            hitbox={"w": round(dw * 0.58), "h": 26, "offsetY": 0},
             label=name,
-            color=col,
-            accent=acc,
-            shape="enemy",
             note=note,
         )
         add(
             f"{eid}_icon",
-            status="placeholder",
+            status="temp_existing",
             category="icon_enemy",
-            path=f"assets/v2/enemies/{eid}_icon.webp",
+            path=src,
+            replace_path=f"assets/v2/enemies/{eid}_icon.webp",
             display_w=64,
             display_h=64,
+            source_w=sw,
+            source_h=sh,
             pivot=(0.5, 0.5),
             label=name,
-            color=col,
-            accent=acc,
-            shape="portrait",
             note=f"Иконка бестиария / предбоя: {name}.",
         )
 
+    boss_src = "assets/monster-redesign/05.webp"
+    bsw, bsh = img_size(boss_src)
     add(
         "boss_miller_idle",
-        status="placeholder",
+        status="temp_existing",
         category="boss",
-        path="assets/v2/enemies/boss_miller_idle.webp",
-        display_w=190,
+        path=boss_src,
+        replace_path="assets/v2/enemies/boss_miller_idle.webp",
+        display_w=185,
         display_h=215,
+        source_w=bsw,
+        source_h=bsh,
         pivot=(0.5, 1.0),
         hitbox={"w": 110, "h": 40, "offsetY": 0},
         label="Жадный Мельник (Босс)",
-        color=PALETTE["wine"],
-        accent=PALETTE["amber"],
-        shape="boss",
-        note="Босс Поляны 4 (155% H ≈ 215 px) и Башни Эт. 15/25.",
+        note="Босс Поляны 4 (monster-redesign/05.webp) и Башни Эт. 15/25.",
     )
     add(
         "boss_miller_telegraph",
-        status="placeholder",
+        status="temp_existing",
         category="boss",
-        path="assets/v2/enemies/boss_miller_telegraph.webp",
-        display_w=205,
+        path=boss_src,
+        replace_path="assets/v2/enemies/boss_miller_telegraph.webp",
+        display_w=200,
         display_h=225,
+        source_w=bsw,
+        source_h=bsh,
         pivot=(0.5, 1.0),
         label="Жадный Мельник (Удар Жернова)",
-        color=PALETTE["danger"],
-        accent=PALETTE["magic_amber"],
-        shape="boss",
         note="Замах телеграфа 2.0 с перед «Ударом Жернова».",
     )
     add(
         "boss_miller_icon",
-        status="placeholder",
+        status="temp_existing",
         category="icon_enemy",
-        path="assets/v2/enemies/boss_miller_icon.webp",
+        path=boss_src,
+        replace_path="assets/v2/enemies/boss_miller_icon.webp",
         display_w=64,
         display_h=64,
+        source_w=bsw,
+        source_h=bsh,
         pivot=(0.5, 0.5),
         label="Жадный Мельник",
-        color=PALETTE["wine"],
-        accent=PALETTE["danger"],
-        shape="portrait",
         note="Портрет босса для диалогов, предбоя и Гримуара.",
     )
 
     # ------------------------------------------------------------------
-    # 5. NPC (Кот-хранитель + Заезжий торговец)
+    # 5. NPC (Кот-хранитель + Заезжий торговец — готовый арт v1)
     # ------------------------------------------------------------------
+    csw, csh = img_size("assets/sprites/cat_01.webp")
     add(
         "npc_cat_keeper",
         status="temp_existing",
@@ -386,55 +474,57 @@ def build_catalog():
         replace_path="assets/v2/npcs/npc_cat_keeper.webp",
         display_w=72,
         display_h=52,
-        source_w=108,
-        source_h=76,
+        source_w=csw,
+        source_h=csh,
         pivot=(0.5, 1.0),
         hitbox={"w": 36, "h": 18, "offsetY": 0},
         label="Кот-хранитель",
-        note="Временный спрайт из povelitel-tayn (Раздел 2). Заменить единым стилем v2.0.",
+        note="Готовый спрайт из povelitel-tayn (Раздел 2).",
     )
     add(
         "portrait_cat_keeper",
-        status="placeholder",
+        status="temp_existing",
         category="portrait",
-        path="assets/v2/portraits/portrait_cat_keeper.webp",
+        path="assets/sprites/cat_01.webp",
+        replace_path="assets/v2/portraits/portrait_cat_keeper.webp",
         display_w=128,
         display_h=128,
+        source_w=csw,
+        source_h=csh,
         pivot=(0.5, 0.5),
         label="Портрет: Кот-хранитель",
-        color=PALETTE["oak"],
-        accent=PALETTE["magic_amber"],
-        shape="portrait",
-        note="Ехидный Кот-хранитель для диалогов (первые 60 с и подсказки).",
+        note="Готовый спрайт Кота из povelitel-tayn для диалогов.",
     )
+    msw, msh = img_size("assets/sprites/npc_merchant.webp")
     add(
         "npc_trader",
-        status="placeholder",
+        status="temp_existing",
         category="npc",
-        path="assets/v2/npcs/npc_trader.webp",
-        display_w=86,
-        display_h=118,
+        path="assets/sprites/npc_merchant.webp",
+        replace_path="assets/v2/npcs/npc_trader.webp",
+        display_w=74,
+        display_h=110,
+        source_w=msw,
+        source_h=msh,
         pivot=(0.5, 1.0),
         hitbox={"w": 42, "h": 22, "offsetY": 0},
         label="Заезжий торговец",
-        color=PALETTE["amber"],
-        accent=PALETTE["bronze"],
-        shape="entity",
-        note="Ежедневная лавка в Хижине (3 слота + обмен лишних трав).",
+        note="Готовый спрайт торговца из povelitel-tayn (npc_merchant.webp).",
     )
+    pmsw, pmsh = img_size("assets/sprites/portrait_merchant.webp")
     add(
         "portrait_trader",
-        status="placeholder",
+        status="temp_existing",
         category="portrait",
-        path="assets/v2/portraits/portrait_trader.webp",
+        path="assets/sprites/portrait_merchant.webp",
+        replace_path="assets/v2/portraits/portrait_trader.webp",
         display_w=128,
         display_h=128,
+        source_w=pmsw,
+        source_h=pmsh,
         pivot=(0.5, 0.5),
         label="Портрет: Заезжий торговец",
-        color=PALETTE["amber"],
-        accent=PALETTE["bronze"],
-        shape="portrait",
-        note="Портрет торговца для вкладки магазина.",
+        note="Готовый портрет торговца из povelitel-tayn.",
     )
 
     # ------------------------------------------------------------------
@@ -454,14 +544,23 @@ def build_catalog():
         ("prop_tree_autumn_2", "assets/sprites/tree_autumn_02.webp", "assets/v2/props/prop_tree_autumn_2.webp", 170, 260, {"w": 42, "h": 24, "offsetY": 0}, "Осеннее дерево 2 (215% H, хитбокс по стволу)"),
         ("prop_tree_dark_1", "assets/sprites/tree_dark_01.webp", "assets/v2/props/prop_tree_dark_1.webp", 185, 280, {"w": 46, "h": 24, "offsetY": 0}, "Хвойное/тёмное дерево 1 (233% H)"),
         ("prop_tree_dark_2", "assets/sprites/tree_dark_02.webp", "assets/v2/props/prop_tree_dark_2.webp", 175, 270, {"w": 44, "h": 24, "offsetY": 0}, "Хвойное/тёмное дерево 2 (225% H)"),
+        ("prop_tower_portal", "assets/sprites/ancient_gate_01.webp", "assets/v2/props/prop_tower_portal.webp", 104, 114, {"w": 66, "h": 26, "offsetY": 0}, "Портал в Башню испытаний (ancient_gate_01.webp)"),
+        ("prop_arena_gate", "assets/city-final/duel_circle-v1.webp", "assets/v2/props/prop_arena_gate.webp", 92, 62, {"w": 0, "h": 0, "offsetY": 0}, "Круг Арены (duel_circle-v1.webp)"),
+        ("prop_investigation_wall", "assets/sprites/bookshelf_01.webp", "assets/v2/props/prop_investigation_wall.webp", 98, 86, {"w": 70, "h": 24, "offsetY": 0}, "Стена расследования / Гримуар (bookshelf_01.webp)"),
+        ("prop_cottage_exterior", "assets/city-final/coven_exterior-v1.webp", "assets/v2/props/prop_cottage_exterior.webp", 310, 264, {"w": 240, "h": 52, "offsetY": 0}, "Крыльцо и фасад Хижины (coven_exterior-v1.webp)"),
+        ("prop_old_mill", "assets/city-final/warehouse_a_exterior-v1.webp", "assets/v2/props/prop_old_mill.webp", 310, 190, {"w": 220, "h": 54, "offsetY": 0}, "Старая мельница (warehouse_a_exterior-v1.webp)"),
         ("node_lunar_herb", "assets/sprites/moon_herb_01.webp", "assets/v2/props/node_lunar_herb.webp", 56, 52, {"w": 36, "h": 16, "offsetY": 0}, "Узел: Лунная трава"),
         ("node_rune_dust", "assets/sprites/rune_sigil_01.webp", "assets/v2/props/node_rune_dust.webp", 64, 44, {"w": 42, "h": 18, "offsetY": 0}, "Узел: Руническая пыль"),
         ("node_glow_mushroom", "assets/sprites/mushroom_blue_01.webp", "assets/v2/props/node_glow_mushroom.webp", 54, 50, {"w": 36, "h": 16, "offsetY": 0}, "Узел: Светящийся гриб"),
         ("node_amber_resin", "assets/sprites/resin_log_01.webp", "assets/v2/props/node_amber_resin.webp", 74, 56, {"w": 54, "h": 22, "offsetY": 0}, "Узел: Янтарная смола"),
+        ("node_silver_dew", "assets/sprites/moon_plant_01.webp", "assets/v2/props/node_silver_dew.webp", 60, 56, {"w": 36, "h": 16, "offsetY": 0}, "Узел: Серебряная роса (moon_plant_01.webp)"),
+        ("node_lunar_shard", "assets/sprites/field_crystal.webp", "assets/v2/props/node_lunar_shard.webp", 58, 68, {"w": 40, "h": 18, "offsetY": 0}, "Узел: Лунный осколок (field_crystal.webp)"),
+        ("node_mill_pollen", "assets/sprites/flower_white_01.webp", "assets/v2/props/node_mill_pollen.webp", 58, 54, {"w": 36, "h": 16, "offsetY": 0}, "Узел: Мельничная пыльца (flower_white_01.webp)"),
+        ("node_night_bloom", "assets/sprites/flower_purple_01.webp", "assets/v2/props/node_night_bloom.webp", 60, 58, {"w": 36, "h": 16, "offsetY": 0}, "Узел: Ночной цвет (flower_purple_01.webp)"),
+        ("prop_paper_bird", "assets/sprites/life_bird_1.webp", "assets/v2/props/prop_paper_bird.webp", 44, 34, {"w": 0, "h": 0, "offsetY": 0}, "Птичка-вестник дел (life_bird_1.webp)"),
     ]
     for key, src, repl, dw, dh, hb, label in temp_props:
-        with Image.open(PUBLIC / src) as im:
-            sw, sh = im.size
+        sw, sh = img_size(src)
         add(
             key,
             status="temp_existing",
@@ -475,21 +574,11 @@ def build_catalog():
             pivot=(0.5, 1.0),
             hitbox=hb,
             label=label,
-            note="Временная заготовка из povelitel-tayn (Раздел 2). Заменить артом стиля «Моховой Барсук».",
+            note="Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
         )
 
     placeholder_props = [
-        ("prop_tower_portal", "Портал в Башню испытаний", 104, 138, {"w": 68, "h": 26, "offsetY": 0}, PALETTE["astral"], PALETTE["magic_amber"], "Станция Хижины: вход в Башню 1–25+."),
-        ("prop_arena_gate", "Вход на Арену", 104, 128, {"w": 68, "h": 26, "offsetY": 0}, PALETTE["wine"], PALETTE["bronze"], "Станция Хижины: арка Арены."),
-        ("prop_investigation_wall", "Стена расследования / Гримуар", 96, 86, {"w": 70, "h": 24, "offsetY": 0}, PALETTE["oak"], PALETTE["magic_amber"], "Станция Хижины: улики «Чужой печати» со светящейся нитью."),
-        ("prop_cottage_exterior", "Крыльцо и фасад Хижины", 280, 260, {"w": 220, "h": 54, "offsetY": 0}, PALETTE["oak"], PALETTE["magic_amber"], "Стартовая сцена 0–60 с: окно с котлом и дверь."),
-        ("prop_old_mill", "Старая мельница (здание)", 260, 336, {"w": 170, "h": 56, "offsetY": 0}, PALETTE["oak"], PALETTE["cobble"], "Поляна 4 (280% H ≈ 336 px, компактный хитбокс фундамента)."),
-        ("prop_paper_bird", "Бумажная птица (записка)", 46, 38, {"w": 0, "h": 0, "offsetY": 0}, PALETTE["rank_white"], PALETTE["bronze"], "Прилетает к крыльцу с короткими необязательными делами."),
         ("prop_spirit_tracks", "Призрачные следы", 90, 48, {"w": 0, "h": 0, "offsetY": 0}, PALETTE["ice"], PALETTE["astral"], "Проявляются волной «Взгляда сквозь морок»."),
-        ("node_silver_dew", "Узел: Серебряная роса", 58, 54, {"w": 36, "h": 16, "offsetY": 0}, PALETTE["ice"], PALETTE["rank_white"], "Ресурс Поляны 3 (Зеркальный пруд)."),
-        ("node_lunar_shard", "Узел: Лунный осколок", 60, 62, {"w": 40, "h": 18, "offsetY": 0}, PALETTE["astral"], PALETTE["ice"], "Ресурс Поляны 3–4."),
-        ("node_mill_pollen", "Узел: Мельничная пыльца", 60, 56, {"w": 38, "h": 18, "offsetY": 0}, PALETTE["magic_amber"], PALETTE["amber"], "Ресурс Поляны 4 (Старая мельница)."),
-        ("node_night_bloom", "Узел: Ночной цвет", 60, 62, {"w": 38, "h": 18, "offsetY": 0}, PALETTE["lilac"], PALETTE["astral"], "Особый ресурс Поляны 4 при выборе уговора с духом."),
     ]
     for key, label, dw, dh, hb, col, acc, note in placeholder_props:
         add(
@@ -514,6 +603,25 @@ def build_catalog():
     temp_icons = [
         ("icon_gift_fire", "assets/sprites/icon_fire.webp", "assets/v2/icons/spells/icon_gift_fire.webp", "Стихия: Огонь"),
         ("icon_gift_ice", "assets/sprites/icon_ice.webp", "assets/v2/icons/spells/icon_gift_ice.webp", "Стихия: Лёд"),
+        ("icon_gift_astral", "assets/sprites/icon_telekinesis.webp", "assets/v2/icons/spells/icon_gift_astral.webp", "Стихия: Астрал"),
+        ("icon_gift_whirlwind", "assets/sprites/icon_cold_heart.webp", "assets/v2/icons/spells/icon_gift_whirlwind.webp", "Стихия: Вихрь"),
+        ("icon_sight_sense", "assets/sprites/icon_inspect.webp", "assets/v2/icons/spells/icon_sight_sense.webp", "Взгляд сквозь морок"),
+        ("icon_pot_smoke", "assets/sprites/icon_potion_stable.webp", "assets/v2/icons/potions/icon_pot_smoke.webp", "Дымовая склянка"),
+        ("icon_pot_fury_spark", "assets/sprites/icon_potion_fire.webp", "assets/v2/icons/potions/icon_pot_fury_spark.webp", "Искра Ярости"),
+        ("icon_pot_lunar_water", "assets/sprites/icon_potion_mana.webp", "assets/v2/icons/potions/icon_pot_lunar_water.webp", "Лунная вода"),
+        ("icon_pot_frost_vial", "assets/sprites/icon_potion_brittle.webp", "assets/v2/icons/potions/icon_pot_frost_vial.webp", "Флакон Стужи"),
+        ("icon_pot_fire_nectar", "assets/sprites/icon_potion_warm.webp", "assets/v2/icons/potions/icon_pot_fire_nectar.webp", "Горючий нектар"),
+        ("icon_pot_second_breath", "assets/sprites/icon_potion_life.webp", "assets/v2/icons/potions/icon_pot_second_breath.webp", "Второе Дыхание"),
+        ("icon_det_insight", "assets/sprites/icon_astral_lens.webp", "assets/v2/icons/potions/icon_det_insight.webp", "Настой Прозрения"),
+        ("icon_det_truth", "assets/sprites/icon_drop.webp", "assets/v2/icons/potions/icon_det_truth.webp", "Капли Правды"),
+        ("icon_det_sleep_mist", "assets/sprites/icon_potion_guard.webp", "assets/v2/icons/potions/icon_det_sleep_mist.webp", "Сонный туман"),
+        ("icon_det_cleanse", "assets/sprites/icon_compound.webp", "assets/v2/icons/potions/icon_det_cleanse.webp", "Очищающий отвар"),
+        ("icon_amu_ember", "assets/sprites/icon_ember.webp", "assets/v2/icons/amulets/icon_amu_ember.webp", "Уголёк очага"),
+        ("icon_amu_frost", "assets/sprites/icon_amulet_frost.webp", "assets/v2/icons/amulets/icon_amu_frost.webp", "Осколок инея"),
+        ("icon_amu_pendulum", "assets/sprites/icon_amulet_lunar.webp", "assets/v2/icons/amulets/icon_amu_pendulum.webp", "Лунный маятник"),
+        ("icon_amu_oak", "assets/sprites/icon_amulet_forest.webp", "assets/v2/icons/amulets/icon_amu_oak.webp", "Корень дуба"),
+        ("icon_amu_eye", "assets/sprites/icon_amulet_focus.webp", "assets/v2/icons/amulets/icon_amu_eye.webp", "Око чародея"),
+        ("icon_amu_clover", "assets/sprites/icon_heart.webp", "assets/v2/icons/amulets/icon_amu_clover.webp", "Клевер удачи"),
         ("icon_res_lunar_herb", "assets/sprites/icon_moon_herb.webp", "assets/v2/icons/resources/icon_res_lunar_herb.webp", "Лунная трава"),
         ("icon_res_rune_dust", "assets/sprites/icon_dust.webp", "assets/v2/icons/resources/icon_res_rune_dust.webp", "Руническая пыль"),
         ("icon_res_glow_mushroom", "assets/sprites/icon_mushroom.webp", "assets/v2/icons/resources/icon_res_glow_mushroom.webp", "Светящийся гриб"),
@@ -521,10 +629,10 @@ def build_catalog():
         ("icon_res_lunar_shard", "assets/sprites/icon_shard.webp", "assets/v2/icons/resources/icon_res_lunar_shard.webp", "Лунный осколок"),
         ("icon_cur_coins", "assets/sprites/icon_coin.webp", "assets/v2/icons/currency/icon_cur_coins.webp", "Монеты"),
         ("icon_cur_sapphires", "assets/sprites/icon_sapphire.webp", "assets/v2/icons/currency/icon_cur_sapphires.webp", "Сапфиры"),
+        ("icon_cur_moon_energy", "assets/sprites/lunar_flame_01.webp", "assets/v2/icons/currency/icon_cur_moon_energy.webp", "Лунная сила"),
     ]
     for key, src, repl, label in temp_icons:
-        with Image.open(PUBLIC / src) as im:
-            sw, sh = im.size
+        sw, sh = img_size(src)
         add(
             key,
             status="temp_existing",
@@ -537,40 +645,16 @@ def build_catalog():
             source_h=sh,
             pivot=(0.5, 0.5),
             label=label,
-            note="Временная иконка из povelitel-tayn. Привести к стилю v2.0.",
+            note="Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта).",
         )
 
     placeholder_icons = [
-        # Стихии v2.0 + Взгляд сквозь морок
-        ("icon_gift_astral", "spells", "Астрал", PALETTE["astral"], PALETTE["rank_white"], "icon_spell", "Заклинание героя: Астрал (Раздел 7.4)."),
-        ("icon_gift_whirlwind", "spells", "Вихрь", PALETTE["spruce"], PALETTE["ice"], "icon_spell", "Заклинание героя: Вихрь (Раздел 7.4)."),
-        ("icon_sight_sense", "spells", "Взгляд сквозь морок", PALETTE["magic_amber"], PALETTE["astral"], "icon_spell", "Кнопка бесплатного чутья мага в мире."),
-        # 6 боевых зелий
-        ("icon_pot_smoke", "potions", "Дымовая склянка", PALETTE["spruce"], PALETTE["rank_white"], "icon_potion", "Боевое зелье: 100% уклонение отряду (3 с)."),
-        ("icon_pot_fury_spark", "potions", "Искра Ярости", PALETTE["fire"], PALETTE["magic_amber"], "icon_potion", "Боевое зелье: +2 Искры магии."),
-        ("icon_pot_lunar_water", "potions", "Лунная вода", PALETTE["ice"], PALETTE["rank_white"], "icon_potion", "Боевое зелье: снятие щитов и баффов со всех врагов."),
-        ("icon_pot_frost_vial", "potions", "Флакон Стужи", PALETTE["rank_blue"], PALETTE["ice"], "icon_potion", "Боевое зелье: заморозка 2.5 с + срыв телеграфа + Иней."),
-        ("icon_pot_fire_nectar", "potions", "Горючий нектар", PALETTE["amber"], PALETTE["fire"], "icon_potion", "Боевое зелье: Жар на всех врагов."),
-        ("icon_pot_second_breath", "potions", "Второе Дыхание", PALETTE["rank_gold"], PALETTE["danger"], "icon_potion", "Высшее боевое зелье: 4 с бессмертия (1 HP) +50% урона заклинаний."),
-        # 4 детективных зелья
-        ("icon_det_insight", "potions", "Настой Прозрения", PALETTE["astral"], PALETTE["magic_amber"], "icon_potion", "Детективное зелье: невидимые следы и печати."),
-        ("icon_det_truth", "potions", "Капли Правды", PALETTE["ice"], PALETTE["magic_amber"], "icon_potion", "Детективное зелье: разоблачение в мирных делах."),
-        ("icon_det_sleep_mist", "potions", "Сонный туман", PALETTE["lilac"], PALETTE["spruce"], "icon_potion", "Детективное зелье: усыпить стража или ослабить босса."),
-        ("icon_det_cleanse", "potions", "Очищающий отвар", PALETTE["rank_green"], PALETTE["rank_white"], "icon_potion", "Детективное зелье: снять порчу с объекта."),
-        # 6 амулетов билда
-        ("icon_amu_ember", "amulets", "Уголёк очага", PALETTE["fire"], PALETTE["amber"], "icon_amulet", "Амулет: +урон Огнём и горением."),
-        ("icon_amu_frost", "amulets", "Осколок инея", PALETTE["ice"], PALETTE["rank_blue"], "icon_amulet", "Амулет: +урон по целям с Инеем / Заморозкой."),
-        ("icon_amu_pendulum", "amulets", "Лунный маятник", PALETTE["astral"], PALETTE["magic_amber"], "icon_amulet", "Амулет: ускорение регена Искр магии."),
-        ("icon_amu_oak", "amulets", "Корень дуба", PALETTE["moss"], PALETTE["oak"], "icon_amulet", "Амулет: щит в начале волны + HP танку."),
-        ("icon_amu_eye", "amulets", "Око чародея", PALETTE["lilac"], PALETTE["magic_amber"], "icon_amulet", "Амулет: CRIT и урон базовой атаки героя."),
-        ("icon_amu_clover", "amulets", "Клевер удачи", PALETTE["emerald"], PALETTE["rank_gold"], "icon_amulet", "Амулет: общий урон + шанс доп. трофея."),
         # Недостающие ресурсы мира
         ("icon_res_silver_dew", "resources", "Серебряная роса", PALETTE["ice"], PALETTE["rank_white"], "icon_resource", "Ресурс Поляны 3."),
         ("icon_res_mill_pollen", "resources", "Мельничная пыльца", PALETTE["magic_amber"], PALETTE["amber"], "icon_resource", "Ресурс Поляны 4."),
         ("icon_res_night_bloom", "resources", "Ночной цвет", PALETTE["lilac"], PALETTE["astral"], "icon_resource", "Особый ресурс Поляны 4 (союз с духом)."),
         # Валюты и жетоны
         ("icon_cur_star_dust", "currency", "Звёздная пыль", PALETTE["astral"], PALETTE["magic_amber"], "icon_resource", "Конвертация осколков сверх 6★."),
-        ("icon_cur_moon_energy", "currency", "Лунная сила", PALETTE["ice"], PALETTE["astral"], "icon_resource", "Энергия доп. фарма и рейдов (120 макс.)."),
         ("icon_token_lunar", "currency", "Лунный жетон", PALETTE["rank_blue"], PALETTE["rank_white"], "icon_token", "Жетон призыва Лунного Алтаря."),
         ("icon_token_star", "currency", "Звёздный жетон", PALETTE["rank_gold"], PALETTE["astral"], "icon_token", "Жетон призыва Звёздного Алтаря (Мифические)."),
         # Иконки «пасов» (меток состояния над врагами в бою)
@@ -600,34 +684,35 @@ def build_catalog():
     # ------------------------------------------------------------------
     # 8. UI 9-SLICE, РАМКИ РАНГОВ, ИСКРЫ МАГИИ И ЗНАЧКИ v2.0
     # ------------------------------------------------------------------
-    add(
-        "ui_medallion_bronze",
-        status="temp_existing",
-        category="ui",
-        path="assets/ui/craft-medallion-rounded.webp",
-        replace_path="assets/v2/ui/ui_medallion_bronze.webp",
-        display_w=72,
-        display_h=72,
-        source_w=256,
-        source_h=256,
-        pivot=(0.5, 0.5),
-        label="Бронзовый медальон нижней панели",
-        note="Временный UI-ассет из povelitel-tayn.",
-    )
-    add(
-        "ui_portrait_frame",
-        status="temp_existing",
-        category="ui",
-        path="assets/ui/craft-portrait.webp",
-        replace_path="assets/v2/ui/ui_portrait_frame.webp",
-        display_w=76,
-        display_h=76,
-        source_w=256,
-        source_h=256,
-        pivot=(0.5, 0.5),
-        label="Рамка портрета героя",
-        note="Временный UI-ассет из povelitel-tayn.",
-    )
+    temp_ui_existing = [
+        ("ui_medallion_bronze", "assets/ui/craft-medallion-rounded.webp", "assets/v2/ui/ui_medallion_bronze.webp", 72, 72, "Бронзовый медальон нижней панели"),
+        ("ui_portrait_frame", "assets/ui/craft-portrait.webp", "assets/v2/ui/ui_portrait_frame.webp", 76, 76, "Рамка портрета героя"),
+        ("ui_icon_squad", "assets/ui/craft-bag.webp", "assets/v2/ui/ui_icon_squad.webp", 48, 48, "Значок: Отряд"),
+        ("ui_icon_cauldron", "assets/sprites/icon_alchemy.webp", "assets/v2/ui/ui_icon_cauldron.webp", 48, 48, "Значок: Котёл"),
+        ("ui_icon_grimoire", "assets/ui/craft-journal.webp", "assets/v2/ui/ui_icon_grimoire.webp", 48, 48, "Значок: Гримуар / Дела"),
+        ("ui_icon_map", "assets/world-map/marker-forest-v2.webp", "assets/v2/ui/ui_icon_map.webp", 48, 48, "Значок: Карта / Поляны"),
+        ("ui_icon_arena", "assets/sprites/icon_fight.webp", "assets/v2/ui/ui_icon_arena.webp", 48, 48, "Значок: Арена"),
+        ("ui_icon_crown", "assets/sprites/icon_rating.webp", "assets/v2/ui/ui_icon_crown.webp", 48, 48, "Значок: Корона / Рейтинг"),
+        ("ui_icon_archmage", "assets/sprites/icon_core.webp", "assets/v2/ui/ui_icon_archmage.webp", 48, 48, "Значок: Статус Архимага"),
+        ("ui_icon_tower", "assets/sprites/icon_seal.webp", "assets/v2/ui/ui_icon_tower.webp", 48, 48, "Значок: Башня испытаний"),
+        ("ui_icon_shop", "assets/sprites/icon_bank.webp", "assets/v2/ui/ui_icon_shop.webp", 48, 48, "Значок: Магазин"),
+    ]
+    for key, src, repl, dw, dh, label in temp_ui_existing:
+        sw, sh = img_size(src)
+        add(
+            key,
+            status="temp_existing",
+            category="ui",
+            path=src,
+            replace_path=repl,
+            display_w=dw,
+            display_h=dh,
+            source_w=sw,
+            source_h=sh,
+            pivot=(0.5, 0.5),
+            label=label,
+            note="Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта).",
+        )
 
     ui_9s = [
         ("ui_panel_oak_9s", "Панель: Тёмный дуб (9-slice)", 128, 128, PALETTE["oak"], PALETTE["bronze"], [36, 36, 36, 36], "Основное окно HTML/CSS поверх Canvas."),
@@ -665,15 +750,6 @@ def build_catalog():
         ("ui_rank_frame_blue", "Рамка ранга: Синий", 80, 80, PALETTE["rank_blue"], PALETTE["oak"], "ui_frame", "Ранг Котла Синий (#4DA3F5)."),
         ("ui_rank_frame_purple", "Рамка ранга: Фиолетовый", 80, 80, PALETTE["rank_purple"], PALETTE["oak"], "ui_frame", "Ранг Котла Фиолетовый (#A86BF5)."),
         ("ui_rank_frame_gold", "Рамка ранга: Золотой", 80, 80, PALETTE["rank_gold"], PALETTE["oak"], "ui_frame", "Ранг Котла Золотой (#F59B42)."),
-        ("ui_icon_arena", "Значок: Арена", 48, 48, PALETTE["wine"], PALETTE["bronze"], "icon_badge", "Быстрая кнопка и вкладка Арены."),
-        ("ui_icon_crown", "Значок: Корона / Рейтинг", 48, 48, PALETTE["rank_gold"], PALETTE["magic_amber"], "icon_badge", "Гонка первой недели и Топ-1."),
-        ("ui_icon_archmage", "Значок: Статус Архимага", 48, 48, PALETTE["astral"], PALETTE["rank_gold"], "icon_badge", "VIP 1–12 в HUD и таблицах лидеров."),
-        ("ui_icon_tower", "Значок: Башня испытаний", 48, 48, PALETTE["astral"], PALETTE["ice"], "icon_badge", "Переход в Башню 1–25+."),
-        ("ui_icon_shop", "Значок: Магазин", 48, 48, PALETTE["emerald"], PALETTE["rank_gold"], "icon_badge", "Витрина магазина и Заезжий торговец."),
-        ("ui_icon_cauldron", "Значок: Котёл", 48, 48, PALETTE["carpet"], PALETTE["magic_amber"], "icon_badge", "Нижний медальон HUD: Котёл."),
-        ("ui_icon_squad", "Значок: Отряд", 48, 48, PALETTE["amber"], PALETTE["bronze"], "icon_badge", "Нижний медальон HUD: Отряд и Амулеты."),
-        ("ui_icon_grimoire", "Значок: Гримуар / Дела", 48, 48, PALETTE["oak"], PALETTE["magic_amber"], "icon_badge", "Нижний медальон HUD: Гримуар и Доска дел."),
-        ("ui_icon_map", "Значок: Карта / Поляны", 48, 48, PALETTE["spruce"], PALETTE["bronze"], "icon_badge", "Нижний медальон HUD: Карта и Башня."),
     ]
     for key, label, dw, dh, col, acc, shape, note in ui_misc:
         add(
@@ -718,6 +794,74 @@ def build_catalog():
             accent=acc,
             shape=shape,
             note=note,
+        )
+
+    # ------------------------------------------------------------------
+    # 10. ГИБРИД v1+v2 — ЖИВОЙ МИР (ТАЙЛЫ, ДЕКОР, ЖИВНОСТЬ, КАРТА, ПОБЕДА)
+    # ------------------------------------------------------------------
+    living_world_ready = [
+        # Бесшовные тайлы земли и троп
+        ("tile_grass", "terrain", "assets/sprites/grass_ground_01.webp", 256, 256, (0.5, 0.5), None, "Тайл лесной травы v1"),
+        ("tile_dirt", "terrain", "assets/sprites/dirt_path_01.webp", 192, 192, (0.5, 0.5), None, "Тайл земляной тропы v1"),
+        ("tile_stone", "terrain", "assets/sprites/stone_path_01.webp", 192, 192, (0.5, 0.5), None, "Тайл каменной мостовой v1"),
+        ("tile_water", "terrain", "assets/sprites/swamp_water_01.webp", 192, 192, (0.5, 0.5), None, "Тайл лесной воды v1"),
+        ("tile_grave", "terrain", "assets/sprites/grave_ground_01.webp", 256, 256, (0.5, 0.5), None, "Тайл сумеречной травы v1"),
+        # Природный декор
+        ("decor_bush_1", "decor", "assets/sprites/bush_01.webp", 82, 70, (0.5, 1.0), {"w": 46, "h": 18, "offsetY": 0}, "Куст 1"),
+        ("decor_bush_2", "decor", "assets/sprites/bush_02.webp", 78, 66, (0.5, 1.0), {"w": 44, "h": 18, "offsetY": 0}, "Куст 2"),
+        ("decor_flower_purple", "decor", "assets/sprites/flower_purple_01.webp", 44, 42, (0.5, 1.0), None, "Сиреневые цветы"),
+        ("decor_flower_white", "decor", "assets/sprites/flower_white_01.webp", 44, 42, (0.5, 1.0), None, "Белые цветы"),
+        ("decor_campfire", "decor", "assets/sprites/campfire_01.webp", 66, 58, (0.5, 1.0), {"w": 42, "h": 20, "offsetY": 0}, "Костёр"),
+        ("decor_lantern_1", "decor", "assets/sprites/lantern_01.webp", 30, 102, (0.5, 1.0), {"w": 20, "h": 14, "offsetY": 0}, "Садовый фонарь"),
+        ("decor_lantern_2", "decor", "assets/sprites/lantern_02.webp", 54, 106, (0.5, 1.0), {"w": 24, "h": 16, "offsetY": 0}, "Кованый фонарь"),
+        ("decor_birch", "decor", "assets/sprites/birch_01.webp", 120, 270, (0.5, 1.0), {"w": 36, "h": 22, "offsetY": 0}, "Берёза"),
+        ("decor_reeds", "decor", "assets/sprites/reeds_01.webp", 64, 70, (0.5, 1.0), None, "Камыш у пруда"),
+        ("decor_rock_small", "decor", "assets/sprites/rock_small_01.webp", 54, 44, (0.5, 1.0), {"w": 36, "h": 18, "offsetY": 0}, "Лесной камень"),
+        ("decor_rock_medium", "decor", "assets/sprites/rock_medium_01.webp", 92, 70, (0.5, 1.0), {"w": 66, "h": 26, "offsetY": 0}, "Валун"),
+        ("decor_mush_red", "decor", "assets/sprites/mushroom_red_01.webp", 48, 36, (0.5, 1.0), None, "Красные грибы"),
+        ("decor_mush_brown", "decor", "assets/sprites/mushrooms_brown_01.webp", 56, 44, (0.5, 1.0), None, "Лесные грибы"),
+        ("decor_bridge", "decor", "assets/sprites/wooden_bridge_01.webp", 148, 118, (0.5, 1.0), None, "Деревянный мостик"),
+        ("decor_signpost", "decor", "assets/sprites/signpost_01.webp", 52, 88, (0.5, 1.0), {"w": 26, "h": 16, "offsetY": 0}, "Указатель тропы"),
+        # Живой мир (птицы, зайцы, белки, листья)
+        ("life_bird_1", "wildlife", "assets/sprites/life_bird_1.webp", 44, 32, (0.5, 0.5), None, "Птица (кадр 1)"),
+        ("life_bird_2", "wildlife", "assets/sprites/life_bird_2.webp", 44, 32, (0.5, 0.5), None, "Птица (кадр 2)"),
+        ("life_bird_3", "wildlife", "assets/sprites/life_bird_3.webp", 44, 32, (0.5, 0.5), None, "Птица (кадр 3)"),
+        ("life_rabbit_1", "wildlife", "assets/sprites/life_rabbit_1.webp", 44, 32, (0.5, 1.0), None, "Заяц (кадр 1)"),
+        ("life_rabbit_2", "wildlife", "assets/sprites/life_rabbit_2.webp", 44, 32, (0.5, 1.0), None, "Заяц (кадр 2)"),
+        ("life_rabbit_3", "wildlife", "assets/sprites/life_rabbit_3.webp", 44, 32, (0.5, 1.0), None, "Заяц (кадр 3)"),
+        ("life_squirrel_1", "wildlife", "assets/sprites/life_squirrel_1.webp", 44, 34, (0.5, 1.0), None, "Белка (кадр 1)"),
+        ("life_squirrel_2", "wildlife", "assets/sprites/life_squirrel_2.webp", 44, 34, (0.5, 1.0), None, "Белка (кадр 2)"),
+        ("life_squirrel_3", "wildlife", "assets/sprites/life_squirrel_3.webp", 44, 34, (0.5, 1.0), None, "Белка (кадр 3)"),
+        ("life_leaf", "wildlife", "assets/sprites/life_leaf.webp", 18, 12, (0.5, 0.5), None, "Падающий осенний лист"),
+        # Маркеры иллюстрированной карты мира v1
+        ("map_marker_forest", "ui_map", "assets/world-map/marker-forest-v2.webp", 56, 56, (0.5, 0.5), None, "Метка: Лунный лес"),
+        ("map_marker_city", "ui_map", "assets/world-map/marker-city-v2.webp", 56, 56, (0.5, 0.5), None, "Метка: Ведьмин городок"),
+        ("map_marker_grove", "ui_map", "assets/world-map/marker-grove-v2.webp", 56, 56, (0.5, 0.5), None, "Метка: Стеклянная роща"),
+        ("map_marker_frostwood", "ui_map", "assets/world-map/marker-frostwood-v2.webp", 56, 56, (0.5, 0.5), None, "Метка: Морозный бор"),
+        ("map_marker_graveyard", "ui_map", "assets/world-map/marker-graveyard-v2.webp", 56, 56, (0.5, 0.5), None, "Метка: Старая мельница"),
+        ("map_current_ribbon", "ui_map", "assets/world-map/current-ribbon-v2.webp", 84, 30, (0.5, 0.5), None, "Лента текущей локации"),
+        # Экран победы v1
+        ("ui_victory_witch", "ui_victory", "assets/ui/victory/hero-witch.webp", 360, 144, (0.5, 0.5), None, "Герб победы (Ведьма)"),
+        ("ui_victory_warlock", "ui_victory", "assets/ui/victory/hero-warlock.webp", 360, 144, (0.5, 0.5), None, "Герб победы (Колдун)"),
+        ("ui_victory_panel", "ui_victory", "assets/ui/victory/panel.webp", 360, 420, (0.5, 0.5), None, "Деревянная рама победы"),
+        ("ui_victory_button", "ui_victory", "assets/ui/victory/button.webp", 260, 86, (0.5, 0.5), None, "Кнопка победы"),
+        ("ui_victory_xp", "ui_victory", "assets/ui/victory/experience.webp", 48, 48, (0.5, 0.5), None, "Иконка опыта/награды"),
+    ]
+    for key, cat, src, dw, dh, piv, hb, label in living_world_ready:
+        sw, sh = img_size(src)
+        add(
+            key,
+            status="ready",
+            category=cat,
+            path=src,
+            display_w=dw,
+            display_h=dh,
+            source_w=sw,
+            source_h=sh,
+            pivot=piv,
+            hitbox=hb,
+            label=label,
+            note="Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
         )
 
     return assets

@@ -49,21 +49,11 @@ export class HubScene extends Phaser.Scene {
     audioAnchors.setMusicTheme('forest');
 
     this.stage = new WorldStage(this, {
-      bgKey: 'bg_glade_1',
-      terrain: {
-        groundTile: 'tile_grass',
-        clearings: [
-          { tile: 'tile_dirt', x: 270, y: 545, rx: 168, ry: 95 },
-          { tile: 'tile_dirt', x: 270, y: 695, rx: 120, ry: 72 },
-        ],
-        paths: [
-          { tile: 'tile_dirt', width: 92, points: [[270, 440], [270, 620], [270, 880]] },
-        ],
-      },
+      bgKey: 'bg_porch_twilight',
       wildlife: true,
       fireflyCount: 16,
       walkBounds: { minX: 48, maxX: 492, minY: 460, maxY: 790 },
-      heroStart: { x: 240, y: 690 },
+      heroStart: { x: 223, y: 705 },
       heroGender: gameState.data.heroGender,
     });
 
@@ -84,6 +74,8 @@ export class HubScene extends Phaser.Scene {
     });
 
     // Живое окружение крыльца: деревья, кусты, цветы, костёр, фонарь
+    this.stage.addProp({ texture: 'prop_tree_dark_2', x: 28, y: 267, sway: true, collides: false });
+    this.stage.addProp({ texture: 'prop_tree_autumn_2', x: 517, y: 276, sway: true, collides: false });
     this.stage.addProp({ texture: 'prop_tree_dark_1', x: 52, y: 475, sway: true });
     this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 490, y: 495, sway: true });
     this.stage.addProp({ texture: 'decor_birch', x: 486, y: 780, sway: true, collides: false });
@@ -94,6 +86,8 @@ export class HubScene extends Phaser.Scene {
     this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 682, glowColor: 0xff6b2b, glowAlpha: 0.24 });
     this.stage.addProp({ texture: 'decor_lantern_1', x: 404, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false });
     this.stage.addProp({ texture: 'decor_signpost', x: 94, y: 775, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 455, y: 747, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 40, y: 808, collides: false });
 
     // Кот-хранитель у крыльца справа
     this.cat = this.stage.addProp({
@@ -144,7 +138,10 @@ export class HubScene extends Phaser.Scene {
           speaker: 'Кот-хранитель',
           portrait: line.portrait,
           text: line.text,
-          hint: 'Нажми на знак Огня над кустом терновника!',
+          hint: 'Освободи Барсука: примени Огонь к терновнику.',
+          ctaLabel: 'Огонь',
+          ctaIcon: 'icon_gift_fire',
+          onCta: () => this._burnBrambleAndStartTutorial(ui),
         });
       });
 

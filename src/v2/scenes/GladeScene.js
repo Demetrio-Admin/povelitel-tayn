@@ -495,6 +495,8 @@ export class GladeScene extends Phaser.Scene {
       });
     }
 
+    if (this.gladeId === 'glade_1') this._addBakerHearth(ui);
+
     // Скрытая улика «Чужая печать» — проявляется по «Взгляду сквозь морок»
     if (layout.hiddenSeal && !gameState.data.worldState.alienSealsFound.includes(layout.hiddenSeal.id)) {
       this.stage.addProp({
@@ -579,6 +581,43 @@ export class GladeScene extends Phaser.Scene {
     });
     this.events.once('shutdown', () => {
       if (this.unsub) this.unsub();
+    });
+  }
+
+  _addBakerHearth(ui) {
+    const caseId = 'case_hearth_ember';
+    const completed = gameState.data.casesCompleted.includes(caseId);
+    const x = 533;
+    const y = 1101;
+    const addLit = () => this.stage.addProp({
+      id: 'baker_hearth_lit', texture: 'decor_campfire', x, y,
+      displayW: 76, displayH: 74, glowColor: 0xffb05c,
+      glowAlpha: 0.29, badgeText: 'Очаг горит', collides: false,
+    });
+    if (completed) {
+      addLit();
+      return;
+    }
+    this.stage.addProp({
+      id: 'baker_hearth', texture: 'prop_baker_hearth', x, y,
+      displayW: 52, displayH: 84, badgeText: 'Погасший очаг',
+      badgeIcon: 'icon_gift_fire', badgeColor: 0xe59d66, collides: false,
+      onInteract: (prop) => ui?.showDialogue({
+        speaker: 'Кот-хранитель',
+        portrait: 'portrait_cat_keeper',
+        text: 'У пекаря опять погас очаг. Здесь поможет Огонь.',
+        ctaLabel: 'Разжечь',
+        ctaIcon: 'icon_gift_fire',
+        onCta: () => {
+          const result = gameState.completeCase(caseId);
+          if (!result.ok || prop.removed) return;
+          audioAnchors.playSpellCast('spell_fire');
+          this.stage.spawnBurst(x, y - 25, 0xffae5c, 21);
+          this.stage.removeProp(prop);
+          addLit();
+          ui?.showToast('Очаг снова горит. Награда за дело получена.');
+        },
+      }),
     });
   }
 

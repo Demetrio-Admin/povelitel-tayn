@@ -239,14 +239,10 @@ export class UIController {
     const isOnboarding = s.onboardingStep < 4;
     const portraitKey = s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait';
     const hc = s.habitChecklist;
-    const nextHabit = !isOnboarding
-      ? (!hc.firstSummon
-          ? 'Цель: зайди в Алтарь Призыва — там ждёт бесплатный Спорик!'
-          : !hc.firstCauldron
-            ? 'Цель: свари 1-й постоянный отвар в Котле Возвышения!'
-            : !hc.firstHeroAtk
-              ? 'Цель: усиль базовую атаку героя в Котле (вкладка «Сила магии»)!'
-              : null)
+    const nextHabit = isOnboarding ? null
+      : !hc.firstSummon ? ['Первый спутник', 'Призови Спорика в Алтаре.', 'open-altar', 'К алтарю']
+      : !hc.firstCauldron ? ['Первый отвар', 'Свари постоянный отвар в Котле.', 'open-cauldron', 'К котлу']
+      : !hc.firstHeroAtk ? ['Сила магии', 'Усиль базовую атаку героя.', 'open-magic-power', 'Усилить']
       : null;
 
     const activeOffers = gameState.getActiveTriggerOffers();
@@ -254,13 +250,13 @@ export class UIController {
     const notice = s.arena.pendingNotice;
 
     return `
-      <div class="v2-top-bar">
+      <div class="v2-top-bar${isOnboarding ? ' v2-top-intro' : ''}">
         <div class="v2-top-row">
           <button class="v2-hero-chip v2-interactive" data-act="open-squad" title="Отряд и профиль">
             <img class="v2-hero-avatar" src="${assetUrl(portraitKey)}" alt="" />
             <div class="v2-hero-meta">
               <span class="v2-hero-name">${esc(s.nickname)}</span>
-              <span class="v2-power-badge">⚔ Мощь ${gameState.squadPower} • VIP ${s.archmageLevel}</span>
+              <span class="v2-power-badge">${isOnboarding ? 'Лунный край' : `⚔ Мощь ${gameState.squadPower}${s.archmageLevel ? ` · Архимаг ${s.archmageLevel}` : ''}`}</span>
             </div>
           </button>
           <div class="v2-currencies v2-interactive">
@@ -276,10 +272,10 @@ export class UIController {
             ${!isOnboarding ? `
               <button class="v2-mini-btn accent" data-act="open-arena">Арена</button>
               <button class="v2-mini-btn" data-act="open-shop">Магазин</button>` : ''}
-            <button class="v2-mini-btn" style="min-width:38px;padding:4px 6px;" data-act="toggle-mute" title="Звук">${audioAnchors.muted ? '🔇' : '🔊'}</button>
+            <button class="v2-mini-btn" data-act="toggle-mute" aria-label="${audioAnchors.muted ? 'Включить звук' : 'Выключить звук'}" title="Звук">${audioAnchors.muted ? '🔇' : '🔊'}</button>
           </div>
         </div>
-        ${nextHabit ? `<div class="v2-goal-strip v2-interactive"><span><b>1–3 мин:</b> ${esc(nextHabit)}</span></div>` : ''}
+        ${nextHabit ? `<div class="v2-goal-strip v2-interactive"><span><b>${nextHabit[0]}</b><span>${nextHabit[1]}</span></span><button class="v2-mini-btn" data-act="${nextHabit[2]}">${nextHabit[3]}</button></div>` : ''}
         ${!isOnboarding && notice ? `
           <div class="v2-alert-banner v2-interactive">
             <span>⚔ ${esc(notice.by)} обогнал вас на Арене (#${notice.oldRank}→#${notice.newRank})!</span>
@@ -291,10 +287,10 @@ export class UIController {
         ${this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : ''}
       </div>
 
-      <button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
+      ${(!isOnboarding || s.onboardingStep >= 2) ? `<button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
         <img src="${assetUrl('icon_sight_sense')}" alt="" />
         <span>Взгляд</span>
-      </button>
+      </button>` : ''}
 
       ${!isOnboarding ? `
         <div class="v2-bottom-dock v2-interactive">
@@ -324,7 +320,7 @@ export class UIController {
     if (!this.dialogue) return '';
     const d = this.dialogue;
     return `
-      <div class="v2-dialogue v2-interactive">
+      <div class="v2-dialogue v2-interactive${gameState.data.onboardingStep < 4 ? ' is-intro' : ''}" role="region" aria-label="Реплика персонажа">
         <img src="${assetUrl(d.portrait || 'portrait_cat_keeper')}" alt="" />
         <div class="v2-dialogue-body">
           <div class="v2-dialogue-name">${esc(d.speaker)}</div>
@@ -332,8 +328,8 @@ export class UIController {
           ${d.hint ? `<div class="v2-dialogue-hint">${esc(d.hint)}</div>` : ''}
         </div>
         ${d.ctaLabel
-          ? `<button class="v2-btn emerald" data-act="dlg-cta">${esc(d.ctaLabel)}</button>`
-          : `<button class="v2-close-btn" data-act="dlg-close">✕</button>`}
+          ? `<button class="v2-btn v2-dialogue-cta${d.ctaIcon ? ' is-spell' : ''}" data-act="dlg-cta">${d.ctaIcon ? `<img src="${assetUrl(d.ctaIcon)}" alt="" />` : ''}${esc(d.ctaLabel)}</button>`
+          : `<button class="v2-close-btn" data-act="dlg-close" aria-label="Закрыть реплику">✕</button>`}
       </div>
     `;
   }
@@ -1148,17 +1144,30 @@ export class UIController {
   _grimoireBodyHtml() {
     const s = gameState.data;
     if (this.grimoireTab === 'seals') {
-      const found = s.worldState.alienSealsFound;
+      const clues = [
+        ['seal_porch_01', 'Крыльцо Хижины'],
+        ['seal_glade_1', 'Светлячковая опушка'],
+        ['seal_glade_2', 'Грибная тропа'],
+        ['seal_glade_3', 'Зеркальный пруд'],
+        ['seal_glade_4', 'Старая мельница'],
+      ];
+      const found = new Set(s.worldState.alienSealsFound);
+      const count = clues.filter(([id]) => found.has(id)).length;
       return `
-        <div class="v2-card">
-          <div class="v2-row">
-            <b>Расследование «Чужая печать»</b>
-            <span class="v2-tag-chip">${found.length} / 5 улик</span>
+        <section class="v2-card v2-investigation" aria-labelledby="v2-seal-title">
+          <div class="v2-investigation-lead">
+            <img src="${assetUrl('prop_alien_seal')}" alt="" />
+            <div>
+              <h2 id="v2-seal-title">Чужая печать</h2>
+              <span>${count} / ${clues.length} улик</span>
+            </div>
           </div>
-          <div class="v2-muted">Используйте «Взгляд сквозь морок» на Полянах 1–4, чтобы найти все печати и протянуть светящуюся нить к Ведьминому городку.</div>
-          ${found.map((id) => `<div class="v2-tag-chip">✓ ${esc(id)}</div>`).join('') || '<div class="v2-muted">Улик пока нет.</div>'}
-          ${found.length >= 4 ? `<div class="v2-card" style="border-color:var(--astral)"><b>✦ Светящаяся нить сошлась!</b><div class="v2-muted">Все печати указывают на Ведьмин городок (Глава 2).</div></div>` : ''}
-        </div>
+          <p>Кто-то пометил Хижину. Используй «Взгляд сквозь морок» на полянах, чтобы проявить следы.</p>
+          <ul class="v2-clue-list">
+            ${clues.map(([id, name]) => `<li class="${found.has(id) ? 'is-found' : ''}"><span aria-hidden="true">${found.has(id) ? '✦' : '◇'}</span>${name}<small>${found.has(id) ? 'Найдена' : 'Не найдена'}</small></li>`).join('')}
+          </ul>
+          ${count === clues.length ? '<p class="v2-seal-result"><b>Светящаяся нить сошлась.</b> Все печати указывают на Ведьмин городок.</p>' : ''}
+        </section>
       `;
     }
 
@@ -1168,6 +1177,7 @@ export class UIController {
         const hasSpell = !c.requiresSpell || s.unlockedSpells.includes(c.requiresSpell);
         const hasPot = !c.requiresPotion || gameState.itemQty(c.requiresPotion) >= 1;
         const can = !done && hasSpell && hasPot;
+        const inWorld = c.id === 'case_hearth_ember';
         const reqLabel = c.requiresPotion
           ? `Нужно зелье: ${ITEM_NAMES[c.requiresPotion]} (${gameState.itemQty(c.requiresPotion)}/1)`
           : `Нужна стихия: ${balanceConfig.spells[c.requiresSpell]?.name}`;
@@ -1181,7 +1191,9 @@ export class UIController {
             <div class="v2-muted">${esc(reqLabel)} • Награда: ${Object.entries(c.rewards).map(([k, v]) => `${ITEM_NAMES[k] || k} +${v}`).join(', ')}</div>
             ${!done ? `
               <div class="v2-row">
-                <button class="v2-mini-btn ${can ? 'emerald' : ''}" data-complete-case="${c.id}" ${can ? '' : 'disabled'}>Выполнить дело</button>
+                ${inWorld
+                  ? `<button class="v2-mini-btn accent" data-hearth-travel="${c.glade}" ${can ? '' : 'disabled'}>К погасшему очагу</button>`
+                  : `<button class="v2-mini-btn ${can ? 'emerald' : ''}" data-complete-case="${c.id}" ${can ? '' : 'disabled'}>Выполнить дело</button>`}
                 ${!hasPot && c.requiresPotion ? `<button class="v2-mini-btn" data-act="go-brew-potions">Сварить в Котле →</button>` : ''}
               </div>` : ''}
           </div>
@@ -1465,7 +1477,11 @@ export class UIController {
     const on = (sel, fn) => this.root.querySelector(sel)?.addEventListener('click', fn);
     on('[data-act="sight"]', () => this.worldCtx?.onSight?.());
     on('[data-act="open-squad"]', () => this.openModal('squad'));
-    on('[data-act="open-cauldron"]', () => this.openModal('cauldron'));
+    this.root.querySelectorAll('[data-act="open-cauldron"]').forEach((el) => {
+      el.addEventListener('click', () => this.openModal('cauldron'));
+    });
+    on('[data-act="open-altar"]', () => this.openModal('altar', { tab: 'lunar' }));
+    on('[data-act="open-magic-power"]', () => this.openModal('cauldron', { tab: 'power' }));
     on('[data-act="open-grimoire"]', () => this.openModal('grimoire'));
     on('[data-act="open-map"]', () => this.openModal('map_tower'));
     on('[data-act="open-arena"]', () => this.openModal('arena'));
@@ -1805,6 +1821,15 @@ export class UIController {
     });
 
     // Гримуар и Дела
+    this.root.querySelector('[data-hearth-travel]')?.addEventListener('click', (e) => {
+      const glade = e.currentTarget.dataset.hearthTravel;
+      this.closeModal();
+      if (gameState.data.worldState.currentLocation === glade) {
+        this.showToast('Очаг стоит справа от тропы, недалеко от входа.');
+      } else {
+        this.worldCtx?.onTravel?.(glade);
+      }
+    });
     this.root.querySelectorAll('[data-complete-case]').forEach((el) => {
       el.addEventListener('click', () => {
         const res = gameState.completeCase(el.dataset.completeCase);

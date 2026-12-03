@@ -404,10 +404,13 @@ export class WorldStage {
 
   _createBadge(x, y, text, colorHex, iconKey = null) {
     const container = this.scene.add.container(x, y).setDepth(LAYER.BADGE);
-    const pillW = Math.max(58, (text ? text.length * 8.5 : 0) + (iconKey ? 34 : 20));
-    const pill = this.scene.add.rectangle(0, 0, pillW, 28, 0x26160e, 0.92)
-      .setStrokeStyle(2, colorHex, 0.95);
-    container.add(pill);
+    const pillW = Math.max(62, (text ? text.length * 8.5 : 0) + (iconKey ? 34 : 20));
+    container.setSize(pillW, 32);
+    const plate = this.scene.add.graphics();
+    plate.fillStyle(0x17121c, 0.98).fillRoundedRect(-pillW / 2, -16, pillW, 32, 11);
+    plate.lineStyle(2, 0xbc955f, 0.95).strokeRoundedRect(-pillW / 2, -16, pillW, 32, 11);
+    plate.lineStyle(1, colorHex, 0.45).strokeRoundedRect(-pillW / 2 + 3, -13, pillW - 6, 26, 8);
+    container.add(plate);
     let tx = 0;
     if (iconKey && this.scene.textures.exists(iconKey)) {
       const ic = this.scene.add.image(-pillW / 2 + 16, 0, iconKey).setDisplaySize(22, 22);
@@ -438,6 +441,9 @@ export class WorldStage {
     const sorted = this.props.filter((p) => !p.removed && p.onInteract).sort((a, b) => b.y - a.y);
     for (const p of sorted) {
       if (p.hiddenUntilSight && this.sightRevealSec <= 0) continue;
+      if (p.badge?.alpha > 0.5 &&
+          Math.abs(px - p.badge.x) <= Math.max(30, p.badge.width / 2) &&
+          Math.abs(py - p.badge.y) <= 23) return p;
       const hitW = Math.max(58, p.dw * 0.95);
       const hitH = Math.max(58, p.dh * 1.05);
       const topY = p.flatGround ? p.y - hitH / 2 - 22 : p.y - hitH - 20;

@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
+import { installSpellArt, SPELL_ART_KEYS } from '../ui/spellArt.js';
 
 const WALK_SHEETS = [
   'hero_witch_walk_down',
@@ -69,7 +70,7 @@ export class BootScene extends Phaser.Scene {
     }
 
     for (const [key, entry] of Object.entries(manifest.assets)) {
-      if (key === 'ui_welcome_cover') continue;
+      if (key === 'ui_welcome_cover' || SPELL_ART_KEYS.has(key)) continue;
       if (WALK_SHEETS.includes(key)) {
         this.load.spritesheet(key, entry.path, { frameWidth: 166, frameHeight: 240 });
       } else {
@@ -80,6 +81,7 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     audioAnchors.installUnlock();
+    installSpellArt(this.textures);
     this._registerWalkAnims();
 
     const loc = gameState.data.worldState.currentLocation;

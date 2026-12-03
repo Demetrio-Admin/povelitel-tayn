@@ -61,7 +61,7 @@ async function run() {
   if (SHOT_DIR) fs.mkdirSync(SHOT_DIR, { recursive: true });
 
   const { server, port } = await startStaticServer(DIST);
-  const execPath = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
+  const execPath = process.env.V2_CHROME_BIN || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
   const browser = await chromium.launch({
     headless: true,
     executablePath: execPath || undefined,
@@ -97,7 +97,11 @@ async function run() {
 
     // 2. Тап по терновнику (x=315/540, y=620/960 внутри #v2-frame) -> спасение Барсука -> учебный бой
     const frameBox = await page.locator('#v2-frame').boundingBox();
-    await page.mouse.click(frameBox.x + frameBox.width * (315 / 540), frameBox.y + frameBox.height * (615 / 960));
+    assert.ok(Math.abs(frameBox.width / frameBox.height - 9 / 16) < 0.003, 'Рамка должна сохранять 9:16');
+    assert.equal(await page.locator('[data-act="sight"]').count(), 0, 'До улики не отвлекаем Взглядом');
+    const fireAction = page.getByRole('button', { name: 'Огонь', exact: true });
+    assert.ok((await fireAction.boundingBox()).height >= 48, 'Мобильная цель применения Огня — не менее 48 px');
+    await fireAction.tap();
 
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('CombatScene'), null, { timeout: 8000 });
     const badgerUnlocked = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_badger.unlocked);
@@ -131,33 +135,51 @@ async function run() {
     await page.click('[data-act="dlg-cta"]');
     await page.waitForSelector('.v2-bottom-dock', { timeout: 5000 });
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '03_hub_cottage.png') });
+    await page.getByRole('button', { name: 'Гримуар', exact: true }).tap();
+    const investigation = page.getByRole('region', { name: 'Чужая печать' });
+    assert.match(await investigation.innerText(), /1 \/ 5 улик/);
+    assert.equal(await investigation.locator('.is-found').count(), 1);
+    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '03b_grimoire.png') });
+    await page.click('[data-act="close-modal"]');
     console.log('  ✓ 35–60 с: Взгляд сквозь морок -> Чужая печать -> открыта Хижина');
 
     // 5. 1:00–3:00: Алтарь (Спорик) -> Котёл (слот 0 + Атака Ст.2) -> Поляна 1
-    await page.evaluate(() => window.__koldovstvoV2.ui.openModal('altar'));
+    await page.getByRole('button', { name: 'К алтарю', exact: true }).tap();
     await page.click('[data-act="summon-lunar"]');
     const sporik = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_hedgehog.unlocked);
     assert.equal(sporik, true, '1-й призыв Алтаря обязан выдать Спорика');
     await page.click('[data-act="close-modal"]');
 
-    await page.click('[data-act="open-cauldron"]');
+    await page.getByRole('button', { name: 'К котлу', exact: true }).tap();
     await page.click('[data-brew-slot="0"]');
-    await page.click('[data-tab="power"]');
+    await page.click('[data-act="close-modal"]');
+    await page.getByRole('button', { name: 'Усилить', exact: true }).tap();
     await page.click('[data-act="upgrade-hero-atk"]');
     const atkStage = await page.evaluate(() => window.__koldovstvoV2.state.data.heroAtkStage);
     assert.equal(atkStage, 2, 'Базовая атака героя должна вырасти до Ступени 2');
     await page.click('[data-act="close-modal"]');
     console.log('  ✓ 1:00–3:00: Спорик призван, отвар Котла сварен, атака Ст.2');
 
-    // 6. Переход на Поляну 1 и тап-ходьба
-    await page.click('[data-act="open-map"]');
-    await page.click('[data-travel="glade_1"]');
+    // 6. Доска дел -> Светлячковая опушка -> подход и применение Огня к очагу.
+    await page.getByRole('button', { name: 'Гримуар', exact: true }).tap();
+    await page.getByRole('button', { name: 'Доска дел', exact: true }).tap();
+    await page.getByRole('button', { name: 'К погасшему очагу', exact: true }).tap();
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 5000 });
-    await page.waitForTimeout(450);
-    await page.mouse.click(frameBox.x + frameBox.width * 0.35, frameBox.y + frameBox.height * 0.62);
-    await page.waitForTimeout(550);
+    const target = await page.evaluate(() => {
+      const scene = window.__koldovstvoV2.game.scene.getScene('GladeScene');
+      const p = scene.stage.props.find(x => x.id === 'baker_hearth');
+      return { x: p.x - scene.cameras.main.scrollX, y: p.y - scene.cameras.main.scrollY - 38 };
+    });
+    await page.touchscreen.tap(frameBox.x + frameBox.width * target.x / 540, frameBox.y + frameBox.height * target.y / 960);
+    await page.getByRole('button', { name: 'Разжечь', exact: true }).tap({ timeout: 5000 });
+    assert.ok(await page.evaluate(() => window.__koldovstvoV2.state.data.casesCompleted.includes('case_hearth_ember')));
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '04_glade_1.png') });
-    console.log('  ✓ Поляна 1 (Светлячковая опушка) загружена, 4 слоя и тап-ходьба работают');
+    console.log('  ✓ На Светлячковой опушке персонаж подошёл и разжёг очаг.');
+
+    await page.goto(`http://127.0.0.1:${port}/v2.html`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'));
+    assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.data.heroAtkStage), 2, 'Вход без reset сохраняет прогресс');
+    assert.ok(await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('GladeScene').stage.props.some(p => p.id === 'baker_hearth_lit')), 'Очаг остается разожжённым');
 
     assert.deepEqual(failed404, [], `Обнаружены 404 ассеты: ${failed404.join(', ')}`);
     assert.deepEqual(errors, [], `Обнаружены ошибки браузера: ${errors.join('; ')}`);

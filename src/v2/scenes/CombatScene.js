@@ -80,13 +80,10 @@ export class CombatScene extends Phaser.Scene {
           ? 'bg_combat_mill'
           : 'bg_combat_forest';
 
-    if (bgKey === 'bg_combat_forest' && this.textures.exists('tile_grass')) {
-      this._buildForestCombatArena();
-    } else {
-      this.add.image(WORLD_W / 2, WORLD_H / 2, bgKey)
-        .setDisplaySize(WORLD_W, WORLD_H)
-        .setDepth(0);
-    }
+    this.add.image(WORLD_W / 2, WORLD_H / 2, bgKey)
+      .setDisplaySize(WORLD_W, WORLD_H)
+      .setDepth(0);
+    if (bgKey === 'bg_combat_forest') this._addForestFireflies();
 
     // Сборка спецификации боя для CombatEngine
     const seed = (Date.now() & 0x7fffffff) || 1337;
@@ -174,82 +171,7 @@ export class CombatScene extends Phaser.Scene {
     this._syncCombatHud();
   }
 
-  _buildForestCombatArena() {
-    this.add.tileSprite(WORLD_W / 2, WORLD_H / 2, WORLD_W, WORLD_H, 'tile_grass')
-      .setTileScale(0.56)
-      .setDepth(0);
-
-    // Мягкая овальная полянка боя из tile_dirt
-    if (typeof document !== 'undefined' && this.textures.exists('tile_dirt')) {
-      const texKey = `v2_combat_clearing_${Date.now()}`;
-      const canvasTex = this.textures.createCanvas(texKey, 270, 480);
-      if (canvasTex) {
-        const ctx = canvasTex.getContext();
-        const src = this.textures.get('tile_dirt').getSourceImage();
-        const pat = src ? ctx.createPattern(src, 'repeat') : null;
-        if (pat) {
-          if (pat.setTransform && typeof DOMMatrix !== 'undefined') {
-            pat.setTransform(new DOMMatrix().scale(0.36, 0.36));
-          }
-          ctx.save();
-          ctx.globalAlpha = 0.28;
-          ctx.fillStyle = 'rgba(32, 22, 12, 0.78)';
-          ctx.beginPath();
-          ctx.ellipse(135, 278, 124, 120, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          ctx.save();
-          ctx.globalAlpha = 0.65;
-          ctx.fillStyle = pat;
-          ctx.beginPath();
-          ctx.ellipse(135, 278, 118, 114, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          ctx.save();
-          ctx.globalAlpha = 0.96;
-          ctx.fillStyle = pat;
-          ctx.beginPath();
-          ctx.ellipse(135, 278, 110, 106, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        canvasTex.refresh();
-        this.add.image(WORLD_W / 2, WORLD_H / 2, texKey)
-          .setDisplaySize(WORLD_W, WORLD_H)
-          .setDepth(1);
-        this.events.once('shutdown', () => {
-          if (this.textures.exists(texKey)) this.textures.remove(texKey);
-        });
-      }
-    }
-
-    // Обрамление лесной арены живыми деревьями, кустами, цветами и фонарём из v1
-    const edgeProps = [
-      { key: 'prop_tree_dark_1', x: 52, y: 300, w: 185, h: 275, d: 3 },
-      { key: 'prop_tree_autumn_1', x: 205, y: 268, w: 175, h: 255, d: 2 },
-      { key: 'prop_tree_dark_2', x: 350, y: 270, w: 175, h: 260, d: 2 },
-      { key: 'prop_tree_autumn_2', x: 492, y: 305, w: 180, h: 268, d: 3 },
-      { key: 'decor_bush_1', x: 56, y: 360, w: 86, h: 74, d: 4 },
-      { key: 'decor_bush_2', x: 484, y: 368, w: 82, h: 70, d: 4 },
-      { key: 'decor_lantern_2', x: 272, y: 318, w: 50, h: 98, d: 4 },
-      { key: 'decor_flower_purple', x: 145, y: 365, w: 42, h: 40, d: 4 },
-      { key: 'decor_flower_white', x: 398, y: 362, w: 42, h: 40, d: 4 },
-      { key: 'decor_rock_small', x: 468, y: 745, w: 54, h: 44, d: 4 },
-      { key: 'decor_bush_2', x: 52, y: 760, w: 84, h: 70, d: 4 },
-    ];
-    for (const p of edgeProps) {
-      if (!this.textures.exists(p.key)) continue;
-      this.add.image(p.x, p.y, p.key)
-        .setOrigin(0.5, 1)
-        .setDisplaySize(p.w, p.h)
-        .setDepth(p.d);
-    }
-
-    // Тёплое сияние фонаря и лесные светлячки
-    const glow = this.add.ellipse(272, 268, 120, 70, 0xffbe55, 0.22).setDepth(5);
-    this.tweens.add({ targets: glow, alpha: { from: 0.14, to: 0.28 }, duration: 1500, yoyo: true, repeat: -1 });
+  _addForestFireflies() {
     for (let i = 0; i < 10; i++) {
       const fx = 36 + Math.random() * (WORLD_W - 72);
       const fy = 180 + Math.random() * 540;

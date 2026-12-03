@@ -479,20 +479,38 @@
       "label": "Поляна 4: Старая мельница (уговор)",
       "note": "Ночное состояние поляны при союзе с духом (Ночной цвет)."
     },
-    "bg_combat_forest": {
-      "status": "placeholder",
+    "prop_baker_hearth": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/sprites/torch_01.webp",
+      "displayW": 52,
+      "displayH": 84,
+      "pivot": [0.5, 1],
+      "label": "Погасший очаг пекаря"
+    },
+    "bg_porch_twilight": {
+      "status": "ready",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_combat_forest.webp",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1080,
-      "sourceH": 1920,
-      "pivot": [
-        0.5,
-        0.5
-      ],
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [0.5, 0.5],
+      "label": "Крыльцо: сумеречная тропа",
+      "note": "Слой земли без объектов: Хижина, терновник, деревья и герой отдельные."
+    },
+    "bg_combat_forest": {
+      "status": "ready",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_combat_forest_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [0.5, 0.5],
       "label": "Арена боя: Лунный лес",
-      "note": "Боевой фон Полян 1–3 (достраивается живыми тайлами и деревьями v1)."
+      "note": "Живописная площадка без вшитых юнитов, теней и HUD."
     },
     "bg_combat_mill": {
       "status": "temp_existing",
@@ -559,9 +577,9 @@
       "note": "Иллюстрированная карта Лунного края из v1 (world-map-v2.webp)."
     },
     "fam_badger_idle": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_badger_idle.webp",
+      "path": "assets/v2/familiars/fam_badger_idle_painted.webp",
       "displayW": 96,
       "displayH": 96,
       "sourceW": 192,
@@ -594,9 +612,9 @@
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_badger_ult)."
     },
     "fam_badger_icon": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_badger_icon.webp",
+      "path": "assets/v2/familiars/fam_badger_icon_painted.webp",
       "displayW": 64,
       "displayH": 64,
       "sourceW": 128,
@@ -609,13 +627,13 @@
       "note": "Портрет-иконка Моховой Барсук для отряда, Алтаря и HUD боя."
     },
     "fam_fox_idle": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_fox_idle.webp",
+      "path": "assets/chapter3/companion_fox.webp",
       "displayW": 92,
       "displayH": 90,
-      "sourceW": 184,
-      "sourceH": 180,
+      "sourceW": 470,
+      "sourceH": 324,
       "pivot": [
         0.5,
         1.0
@@ -644,13 +662,13 @@
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_fox_ult)."
     },
     "fam_fox_icon": {
-      "status": "placeholder",
+      "status": "temp_existing",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_fox_icon.webp",
+      "path": "assets/chapter3/icon_companion_fox.webp",
       "displayW": 64,
       "displayH": 64,
       "sourceW": 128,
-      "sourceH": 128,
+      "sourceH": 103,
       "pivot": [
         0.5,
         0.5
@@ -659,9 +677,9 @@
       "note": "Портрет-иконка Искра-Лиса для отряда, Алтаря и HUD боя."
     },
     "fam_owl_idle": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_owl_idle.webp",
+      "path": "assets/v2/familiars/fam_owl_idle_painted.webp",
       "displayW": 88,
       "displayH": 92,
       "sourceW": 176,
@@ -694,9 +712,9 @@
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_owl_ult)."
     },
     "fam_owl_icon": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_owl_icon.webp",
+      "path": "assets/v2/familiars/fam_owl_icon_painted.webp",
       "displayW": 64,
       "displayH": 64,
       "sourceW": 128,
@@ -709,9 +727,9 @@
       "note": "Портрет-иконка Лунная Сова для отряда, Алтаря и HUD боя."
     },
     "fam_raven_idle": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_raven_idle.webp",
+      "path": "assets/v2/familiars/fam_raven_idle_painted.webp",
       "displayW": 92,
       "displayH": 94,
       "sourceW": 184,
@@ -744,9 +762,9 @@
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_raven_ult)."
     },
     "fam_raven_icon": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_raven_icon.webp",
+      "path": "assets/v2/familiars/fam_raven_icon_painted.webp",
       "displayW": 64,
       "displayH": 64,
       "sourceW": 128,
@@ -759,9 +777,9 @@
       "note": "Портрет-иконка Инеевый Ворон для отряда, Алтаря и HUD боя."
     },
     "fam_hedgehog_idle": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_hedgehog_idle.webp",
+      "path": "assets/v2/familiars/fam_hedgehog_idle_painted.webp",
       "displayW": 86,
       "displayH": 84,
       "sourceW": 172,
@@ -794,9 +812,9 @@
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_hedgehog_ult)."
     },
     "fam_hedgehog_icon": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_hedgehog_icon.webp",
+      "path": "assets/v2/familiars/fam_hedgehog_icon_painted.webp",
       "displayW": 64,
       "displayH": 64,
       "sourceW": 128,

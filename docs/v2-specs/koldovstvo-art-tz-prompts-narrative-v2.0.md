@@ -1,9 +1,9 @@
 # Колдовство — Арт-ТЗ, промпт-пак и нарратив v2.0 (для ChatGPT и Claude Code)
 
-- Статус документа: Утверждённый рабочий пакет (полностью заменяет Арт-ТЗ v1.1 и синхронизирован с «Колдовство — Единое ТЗ v2.0»).
-- Версия: 2.0
+- Статус документа: Утверждённый и синхронизированный с кодом рабочий пакет (версия `2.0.1`: все пути файлов 1-в-1 соответствуют `config/assets.manifest.json` — 169 ассетов: `13` готовых `lunar-v1` + обложка, `29` временных `temp_existing` с указанием целевого `replacePath` и `127` сгенерированных WebP-заглушек в `public/assets/v2/`).
+- Версия: 2.0.1 (синхронизировано с `config/assets.manifest.json` и `tools/art/gen-v2-placeholders.py`)
 - Дата: 2 декабря 2026
-- Разделение ролей: ChatGPT генерирует графику строго по слоям и промптам этого документа; Claude Code собирает слоёный ортографический мир, HTML/CSS UI, контракт config/assets.manifest.json и подключает готовые тексты config/content.config.json.
+- Разделение ролей: ChatGPT генерирует графику строго по слоям и промптам этого документа и сохраняет файлы по точным путям из таблиц ниже; после замены заглушек целостность проверяется командой `python3 tools/art/gen-v2-placeholders.py --check`.
 
 ## Раздел 1. Визуальный эталон, BASE_STYLE и экономия за счёт старого репозитория
 
@@ -24,9 +24,9 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 ### 1.3. Что НЕ рисуем с нуля (перенос из репозитория povelitel-tayn)
 
-- Главные герои (Ведьма и Колдун): забираем готовые ракурсы (166×240) и 8-кадровые листы ходьбы (1328×240) из public/assets/heroes/lunar-v1/ + экран выбора welcome-cover-lunar-v2.webp. В ChatGPT для них можно дорисовать только динамичную позу каста в бою (hero_witch_cast.webp и hero_warlock_cast.webp), если понадобится усилить эффект заклинания.
-- Шрифты: локальные Philosopher (заголовки, кнопки, имена) и PT Sans (цифры, статы, таймеры) из public/assets/licenses/.
-- Временные заглушки для Спринтов 1–2: пока пакеты ChatGPT в работе, Claude Code может временно подхватить из public/assets/sprites/ спрайты котла, алтаря, сундука, доски, терновника, воды/льда, печатей и кота через assets.manifest.json, а затем заменить их на чистые WebP без правки кода.
+- Главные герои (Ведьма и Колдун): забираем готовые ракурсы (166×240) и 8-кадровые листы ходьбы (1328×240) из `public/assets/heroes/lunar-v1/` + экран выбора `welcome-cover-lunar-v2.webp` (13 файлов со статусом `ready`). В ChatGPT для них можно дорисовать 2 боевые позы каста (`heroes/hero_witch_cast.webp` и `heroes/hero_warlock_cast.webp`) и 2 портрета (`portraits/hero_witch_portrait.webp`, `portraits/hero_warlock_portrait.webp`).
+- Шрифты: локальные Philosopher (заголовки, кнопки, имена) и PT Sans (цифры, статы, таймеры) из `@fontsource/philosopher` и `@fontsource/pt-sans` (`public/assets/licenses/`).
+- Временные спрайты (`temp_existing`, 29 шт.): сейчас игра берёт из `public/assets/sprites/` и `public/assets/ui/` кота, котёл, алтарь, сундук, доску, терновник, ручей/лёд, печать, 4 дерева, 4 базовых узла, 9 иконок и 2 UI-рамки. Когда нарисуете их замену в стиле «Мохового Барсука», просто положите файл по пути `replacePath` из `config/assets.manifest.json` и поменяйте его `path` и `status: "ready"`.
 
 ### 1.4. Технические требования к файлам и 4-слойный мир
 
@@ -34,88 +34,93 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 - Вырезка: генерировать на ровном однотонном светло-сером нейтральном фоне без градиента и без падающей тени на земле.
 - 4 слоя ходильного мира:
 1. Слой 0 — чистая ортографическая подложка земли/пола (без запечённых деревьев, станций, камней и трав).
-2. Слой 1 — контактные тени (рисует движок).
-3. Слой 2 — отдельные спрайты с pivot = (0.5, 1.0), хитбоксом по основанию и динамическим Y-sorting.
+2. Слой 1 — контактные тени (рисует движок `WorldRenderer.js`).
+3. Слой 2 — отдельные спрайты с `pivot = (0.5, 1.0)`, хитбоксом по основанию и динамическим Y-sorting.
 4. Слой 3 — ореолы света, пар над котлом, светлячки, волна «Взгляда сквозь морок».
 
 ## Раздел 2. Контракт ассетов и сетка масштаба (логический экран 540×960)
 
-Структура папок: public/assets/v2/ → подпапки backgrounds/, props/, nodes/, heroes/, familiars/, enemies/, icons/, ui/, vfx/.
+Фактическая структура папок в `public/assets/v2/` (1-в-1 с `config/assets.manifest.json`):
+`backgrounds/`, `props/`, `heroes/`, `portraits/`, `npcs/`, `familiars/`, `enemies/`, `icons/` (`amulets/`, `currency/`, `potions/`, `resources/`, `spells/`, `tags/`), `ui/`, `vfx/`.
 
 Единая сетка пропорций от роста главного героя H (120 px в мире, 140 px в бою):
 
-- Главный герой: 96×120 в мире (lunar-v1), 112×140 в бою.
+- Главный герой: 83×120 в мире (`lunar-v1`), 97×140 в бою.
 - Базовые фамильяры (5 шт.): 65–85% H (88–106 px).
 - Мифические фамильяры (2 шт.): 95–110% H (118–136 px — крупнее и величественнее обычных, сразу читаются на Арене).
 - Обычные враги: 75–100% H (96–132 px); элита (Мельничный голем): 125% H (146 px); босс Жадный Мельник: 155% H (215 px).
 - Станции и мебель (Котёл, Алтарь, Доска, сундук): строго до пояса героя — 50–65% H (64–104 px).
-- Деревья и Старая мельница: 220–320% H (220–320 px), хитбокс только по стволу/фундаменту.
+- Деревья и Старая мельница: 220–320% H (185–240+ px), хитбокс только по стволу/фундаменту.
 
-## Раздел 3. Слой 0 — Ортографические фоны локаций и боевые арены (10 файлов, 1080×1920)
+## Раздел 3. Слой 0 — Ортографические фоны локаций и боевые арены (12 файлов в `public/assets/v2/`, 1080×1920)
 
-| Файл | Назначение | Ракурс и требования |
+| Файл (`public/assets/v2/...`) | Назначение | Ракурс и требования |
 | --- | --- | --- |
 | backgrounds/bg_hub_cottage.webp | Хижина-хаб (коробка комнаты) | Ортография 3/4. Тёмный дубовый пол до краёв, плоский изумрудно-золотой ковёр по центру, окна и полки строго в стенах. Пол полностью ПУСТОЙ. |
-| backgrounds/bg_glade_01.webp | Поляна 1 «Светлячковая опушка» | Ортография 3/4. Мшистая трава, широкая тропа из тёплого камня/земли, кромка леса только по периметру. Центр свободный. |
-| backgrounds/bg_glade_02.webp | Поляна 2 «Грибная тропа» | Ортография 3/4. Осенняя лесная тропа, янтарный мох, опавшие листья, спокойный фон под яркие грибы-пропсы. |
-| backgrounds/bg_glade_03.webp | Поляна 3 «Зеркальный пруд» | Ортография 3/4. Тихий голубовато-бирюзовый пруд, каменистый берег и плоский деревянный мостик, широкий обход вокруг. |
-| backgrounds/bg_glade_04_cursed.webp | Поляна 4 «Старая мельница» (до финала) | Ортография 3/4. Сумеречный каменный двор с лёгкой дымкой пыльцы, пустое место под спрайт мельницы вверху. |
-| backgrounds/bg_glade_04_restored.webp | Поляна 4 «Старая мельница» (после финала) | Та же геометрия 1-в-1, но тёплый золотой закат, распустившиеся сиреневые цветы (при союзе с духом движок добавляет мягкое лунное свечение и Ночной цвет). |
-| backgrounds/arena_moon_forest.webp | Боевая арена: Лунный лес | 2.5D боковой ракурс. Ровная лесная площадка в нижней-средней трети (под отряд 1+3 слева и врагов справа), фонари и светлячки в глубине. |
-| backgrounds/arena_mill.webp | Боевая арена: Двор мельницы | 2.5D боковой ракурс. Каменный двор перед гигантским колесом мельницы, открытый центр под босса. |
-| backgrounds/arena_tower.webp | Боевая арена: Башня испытаний | 2.5D боковой ракурс. Каменный рунический зал с арочными окнами, свечами и сапфировым лунным светом. |
-| backgrounds/arena_pvp.webp | Боевая арена: Зал Дуэльной Арены | 2.5D боковой ракурс. Парадный круглый ведьминский двор/зал с античными золотыми рунами на каменном полу, факелами и знамёнами на заднем плане. |
+| backgrounds/bg_glade_1.webp | Поляна 1 «Светлячковая опушка» | Ортография 3/4. Мшистая трава, широкая тропа из тёплого камня/земли, кромка леса только по периметру. Центр свободный. |
+| backgrounds/bg_glade_2.webp | Поляна 2 «Грибная тропа» | Ортография 3/4. Осенняя лесная тропа, янтарный мох, опавшие листья, спокойный фон под яркие грибы-пропсы. |
+| backgrounds/bg_glade_3.webp | Поляна 3 «Зеркальный пруд» | Ортография 3/4. Тихий голубовато-бирюзовый пруд, каменистый берег и плоский деревянный мостик, широкий обход вокруг. |
+| backgrounds/bg_glade_4_dusk.webp | Поляна 4 «Старая мельница» (до финала) | Ортография 3/4. Сумеречный каменный двор с лёгкой дымкой пыльцы, пустое место под спрайт мельницы вверху. |
+| backgrounds/bg_glade_4_bright.webp | Поляна 4 (выбор «Изгнать духа») | Та же геометрия 1-в-1, но тёплый золотой светлый день и распустившиеся цветы. |
+| backgrounds/bg_glade_4_pact.webp | Поляна 4 (выбор «Уговор с духом») | Та же геометрия 1-в-1, мягкое лунно-сиреневое сияние под узлы Ночного цвета. |
+| backgrounds/bg_combat_forest.webp | Боевая арена: Лунный лес | 2.5D боковой ракурс. Ровная лесная площадка в нижней-средней трети (под отряд 1+3 слева и врагов справа), фонари и светлячки в глубине. |
+| backgrounds/bg_combat_mill.webp | Боевая арена: Двор мельницы | 2.5D боковой ракурс. Каменный двор перед гигантским колесом мельницы, открытый центр под босса. |
+| backgrounds/bg_combat_tower.webp | Боевая арена: Башня испытаний | 2.5D боковой ракурс. Каменный рунический зал с арочными окнами, свечами и сапфировым лунным светом. |
+| backgrounds/bg_combat_arena.webp | Боевая арена: Зал Дуэльной Арены | 2.5D боковой ракурс. Парадный круглый ведьминский двор/зал с античными золотыми рунами на каменном полу, факелами и знамёнами на заднем плане. |
+| backgrounds/bg_world_map.webp | Карта Лунного края | Иллюстрированная карта Полян 1–4 с туманом будущих глав (Ведьмин городок, Стеклянная роща, Облачная башня). |
 
 Готовые промпты (Слой 0):
 
-- Хижина (bg_hub_cottage.webp): [BASE_STYLE]. Full-bleed edge-to-edge vertical 9:16 orthographic top-down 3/4 RPG interior room shell of a cozy witch cottage hub, strictly parallel orthographic RPG camera matching the Bank interior reference (NO vanishing-point corridor distortion), warm dark oak wooden floorboards extending seamlessly to all four edges, flat ornate emerald-and-gold woven runner rug strictly centered vertically, leaded-glass arched window and built-in herb shelves flush against back and side walls, warm golden sconces. Completely empty walkable floor: NO cauldron, NO altar, NO tables, NO chests, NO characters, NO HUD, NO text.
-- Поляна 1 (bg_glade_01.webp): [BASE_STYLE]. Full-bleed edge-to-edge vertical 9:16 orthographic top-down 3/4 RPG walkable ground map of an enchanting sunlit Moonlit Forest clearing, strictly parallel orthographic RPG camera matching the garden reference, soft lower-contrast warm mossy grass, wide curving worn-sandstone and dirt walking path from bottom to top, tiny flat wildflowers and fallen autumn leaves, dense spruce and autumn forest border ONLY along outer edges. Clean playable ground layer: NO freestanding trees, NO boulders, NO props in the middle, NO characters, NO HUD, NO text.
-- Боевая Арена PvP (arena_pvp.webp): [BASE_STYLE]. Full-bleed vertical 9:16 mobile 2.5D side-view fantasy RPG PvP arena background of a grand enchanted witch dueling courtyard at twilight, ancient stone floor inlaid with subtle glowing antique-gold runic circle across the lower-middle third for a 4-hero squad on the left and rival squad on the right, warm golden braziers, carved stone arches and deep plum banners in the background. Uncluttered battle floor, NO characters, NO monsters, NO HUD, NO text.
+- Хижина (`backgrounds/bg_hub_cottage.webp`): [BASE_STYLE]. Full-bleed edge-to-edge vertical 9:16 orthographic top-down 3/4 RPG interior room shell of a cozy witch cottage hub, strictly parallel orthographic RPG camera matching the Bank interior reference (NO vanishing-point corridor distortion), warm dark oak wooden floorboards extending seamlessly to all four edges, flat ornate emerald-and-gold woven runner rug strictly centered vertically, leaded-glass arched window and built-in herb shelves flush against back and side walls, warm golden sconces. Completely empty walkable floor: NO cauldron, NO altar, NO tables, NO chests, NO characters, NO HUD, NO text.
+- Поляна 1 (`backgrounds/bg_glade_1.webp`): [BASE_STYLE]. Full-bleed edge-to-edge vertical 9:16 orthographic top-down 3/4 RPG walkable ground map of an enchanting sunlit Moonlit Forest clearing, strictly parallel orthographic RPG camera matching the garden reference, soft lower-contrast warm mossy grass, wide curving worn-sandstone and dirt walking path from bottom to top, tiny flat wildflowers and fallen autumn leaves, dense spruce and autumn forest border ONLY along outer edges. Clean playable ground layer: NO freestanding trees, NO boulders, NO props in the middle, NO characters, NO HUD, NO text.
+- Боевая Арена PvP (`backgrounds/bg_combat_arena.webp`): [BASE_STYLE]. Full-bleed vertical 9:16 mobile 2.5D side-view fantasy RPG PvP arena background of a grand enchanted witch dueling courtyard at twilight, ancient stone floor inlaid with subtle glowing antique-gold runic circle across the lower-middle third for a 4-hero squad on the left and rival squad on the right, warm golden braziers, carved stone arches and deep plum banners in the background. Uncluttered battle floor, NO characters, NO monsters, NO HUD, NO text.
 
-## Раздел 4. Слой 2 — Станции, полевые преграды и узлы ресурсов (26 файлов, RGBA WebP)
+## Раздел 4. Слой 2 — Станции, полевые преграды и узлы ресурсов (`public/assets/v2/props/`, RGBA WebP)
 
-Все спрайты: pivot = (0.5, 1.0). Хитбокс — только у твёрдых объектов.
+Все спрайты: `pivot = (0.5, 1.0)`. Хитбокс — только у твёрдых объектов. Объекты с пометкой `(temp)` сейчас подхватываются из `public/assets/sprites/` и имеют целевой путь замены `replacePath` в таблице ниже.
 
-| Файл | Объект | Логич. W×H | Хитбокс W×H | Назначение в v2.0 |
+| Файл (`public/assets/v2/...`) | Объект | Логич. W×H | Хитбокс W×H | Назначение в v2.0 |
 | --- | --- | --- | --- | --- |
-| props/prop_cauldron.webp | Котёл Возвышения и зелий | 96×92 | 72×34 | Станция Хижины (Возвышение + 10 зелий) |
-| props/prop_altar.webp | Алтарь Призыва | 100×104 | 76×36 | Станция Хижины (Лунный и Звёздный Алтари) |
+| props/prop_cauldron.webp (temp) | Котёл Возвышения и зелий | 96×92 | 72×34 | Станция Хижины (Возвышение + 10 зелий) |
+| props/prop_altar_summon.webp (temp) | Алтарь Призыва | 100×104 | 76×36 | Станция Хижины (Лунный и Звёздный Алтари) |
 | props/prop_tower_portal.webp | Портал в Башню испытаний | 120×140 | 88×30 | Вход в Башню 1–25+ у верхней стены Хижины |
-| props/prop_arena_banner.webp | Знамя / Арка Арены | 96×124 | 64×28 | Вход на Арену и Гонку первой недели в Хижине |
-| props/prop_notice_board.webp | Доска поручений у крыльца | 84×96 | 64×24 | Короткие дела (бумажные птицы и 2–3 записки) |
-| props/prop_bramble_cursed.webp | Проклятый терновник (Огонь) | 110×86 | 92×40 | Преграда у крыльца (0–15 с) и на Поляне 2; сжигается Огнём |
-| props/prop_hot_spring.webp | Горячий проклятый ключ (Лёд) | 116×72 | 96×48 | Преграда к тайнику на Поляне 1; замораживается Льдом |
-| props/prop_frozen_spring.webp | Замороженный переход (после Льда) | 116×72 | Нет | Проходимый ледяной мостик поверх ключа |
-| props/prop_alien_seal.webp | Улика «Чужая печать» | 68×64 | Нет | Светящийся выжженный знак, проявляется «Взглядом сквозь морок» |
-| props/prop_chest_closed.webp / open | Сундук (закрыт / открыт) | 72×68 | 58×28 | Тайники за преградами на полянах |
-| props/prop_tree_spruce / amber / plum / lilac | 4 сказочных дерева | 180×240 | 42×24 | Декор и Y-sorting перекрытия полян |
-| props/prop_lantern.webp | Кованый фонарь | 56×136 | 24×16 | Тёплый акцент света |
-| props/prop_boulder_moss.webp | Мшистый валун с рунами | 96×78 | 76×34 | Разбивка силуэта полян |
-| props/prop_mushroom_lamp.webp | Грибной фонарь | 80×96 | 44×24 | Оживление Поляны 2 |
-| props/prop_mill_building.webp | Старая мельница | 300×320 | 220×90 | Доминанта Поляны 4 |
-| nodes/node_lunar_herb.webp | Узел: Лунная трава | 56×52 | Нет | Поляна 1–2 |
-| nodes/node_rune_dust.webp | Узел: Руническая пыль | 54×48 | Нет | Поляна 1, 3 |
-| nodes/node_glow_mushroom.webp | Узел: Светящийся гриб | 56×54 | Нет | Поляна 2 |
-| nodes/node_amber_resin.webp | Узел: Янтарная смола | 64×52 | Нет | Поляна 2 |
-| nodes/node_lunar_shard.webp | Узел: Лунный осколок | 56×58 | Нет | Поляна 3–4 |
-| nodes/node_silver_dew.webp | Узел: Серебряная роса | 54×50 | Нет | Поляна 3–4 |
-| nodes/node_mill_pollen.webp | Узел: Мельничная пыльца | 58×52 | Нет | Поляна 4 |
-| nodes/node_night_bloom.webp | Узел: Ночной цвет | 56×54 | Нет | Поляна 4 (появляется при выборе «Уговор с духом») |
+| props/prop_arena_gate.webp | Знамя / Арка Арены | 96×124 | 64×28 | Вход на Арену и Гонку первой недели в Хижине |
+| props/prop_investigation_wall.webp | Стена расследования / Гримуар | 110×96 | 80×24 | Стена улик «Чужой печати» в Хижине |
+| props/prop_notice_board.webp (temp) | Доска поручений у крыльца | 84×96 | 64×24 | Короткие дела (бумажные птицы и 2–3 записки) |
+| props/prop_paper_bird.webp | Бумажная птица поручений | 42×36 | Нет | Парит у Доски дел при активных поручениях |
+| props/prop_cottage_exterior.webp | Фасад и крыльцо Хижины | 320×260 | 260×48 | Сцена первых 60 секунд на крыльце |
+| props/prop_bramble_cursed.webp (temp) | Проклятый терновник (Огонь) | 110×86 | 92×40 | Преграда у крыльца (0–15 с) и на Поляне 2; сжигается Огнём |
+| props/prop_hot_spring.webp (temp) | Горячий проклятый ключ (Лёд) | 116×72 | 96×48 | Преграда к тайнику на Поляне 1; замораживается Льдом |
+| props/prop_frozen_spring.webp (temp) | Замороженный переход (после Льда) | 116×72 | Нет | Проходимый ледяной мостик поверх ключа |
+| props/prop_alien_seal.webp (temp) | Улика «Чужая печать» | 68×64 | Нет | Светящийся выжженный знак, проявляется «Взглядом сквозь морок» |
+| props/prop_spirit_tracks.webp | Призрачные следы / выход с поляны | 88×54 | Нет | Следы чужой печати и переходы Хижина ↔ Поляны |
+| props/prop_chest_closed.webp / prop_chest_open.webp (temp) | Сундук (закрыт / открыт) | 72×68 | 58×28 | Тайники за преградами на полянах |
+| props/prop_tree_dark_1..2 / prop_tree_autumn_1..2 (temp) | 4 сказочных дерева | 180×240 | 42×24 | Декор и Y-sorting перекрытия полян |
+| props/prop_old_mill.webp | Старая мельница | 185×170 | 155×42 | Доминанта Поляны 4 (интерактив моральной развилки) |
+| props/node_lunar_herb.webp (temp) | Узел: Лунная трава | 56×52 | Нет | Поляна 1 |
+| props/node_rune_dust.webp (temp) | Узел: Руническая пыль | 54×48 | Нет | Поляна 1 |
+| props/node_glow_mushroom.webp (temp) | Узел: Светящийся гриб | 56×54 | Нет | Поляна 2 |
+| props/node_amber_resin.webp (temp) | Узел: Янтарная смола | 64×52 | Нет | Поляна 2 |
+| props/node_lunar_shard.webp | Узел: Лунный осколок | 56×58 | Нет | Поляна 3 |
+| props/node_silver_dew.webp | Узел: Серебряная роса | 54×50 | Нет | Поляна 3 |
+| props/node_mill_pollen.webp | Узел: Мельничная пыльца | 58×52 | Нет | Поляна 4 |
+| props/node_night_bloom.webp | Узел: Ночной цвет | 56×54 | Нет | Поляна 4 (появляется при выборе «Уговор с духом») |
 
 Новые промпты v2.0 (полевые преграды и объекты):
 
-- Проклятый терновник (prop_bramble_cursed.webp): [BASE_STYLE]. Isolated standalone 2D RPG prop sprite of a dense tangled thicket of cursed dark-plum thorny bramble vines with faint glowing violet-crimson runes woven through the thorns, orthographic top-down 3/4 RPG perspective, crisp readable silhouette with subtle dark outline, centered with base near bottom edge, isolated on flat solid light-grey background for alpha cutout, NO baked ground shadow, NO text.
-- Доска поручений (prop_notice_board.webp): [BASE_STYLE]. Isolated standalone 2D RPG prop sprite of a cozy carved dark-oak witch notice board with a tiny mossy shingled roof, pinned parchment notes and a small folded white paper bird perched on top, orthographic top-down 3/4 perspective, waist-to-chest height scale, isolated on flat solid light-grey background, NO baked ground shadow, NO text.
-- Улика «Чужая печать» (prop_alien_seal.webp): [BASE_STYLE]. Isolated standalone 2D RPG floor decal sprite of an eerie glowing violet-amber arcane seal scorched into mossy flagstones, intricate mysterious crescent-and-eye rune pattern, orthographic top-down 3/4 view, isolated on flat solid dark background for additive/alpha overlay, NO text.
-- Ночной цвет (node_night_bloom.webp): [BASE_STYLE]. Isolated standalone 2D RPG pickup node sprite of a rare enchanted midnight-blue and glowing silver-violet moonflower blossom surrounded by tiny floating stardust motes, orthographic 3/4 view, isolated on flat solid light-grey background, NO ground shadow, NO text.
+- Проклятый терновник (`props/prop_bramble_cursed.webp`): [BASE_STYLE]. Isolated standalone 2D RPG prop sprite of a dense tangled thicket of cursed dark-plum thorny bramble vines with faint glowing violet-crimson runes woven through the thorns, orthographic top-down 3/4 RPG perspective, crisp readable silhouette with subtle dark outline, centered with base near bottom edge, isolated on flat solid light-grey background for alpha cutout, NO baked ground shadow, NO text.
+- Доска поручений (`props/prop_notice_board.webp`): [BASE_STYLE]. Isolated standalone 2D RPG prop sprite of a cozy carved dark-oak witch notice board with a tiny mossy shingled roof, pinned parchment notes and a small folded white paper bird perched on top, orthographic top-down 3/4 perspective, waist-to-chest height scale, isolated on flat solid light-grey background, NO baked ground shadow, NO text.
+- Улика «Чужая печать» (`props/prop_alien_seal.webp`): [BASE_STYLE]. Isolated standalone 2D RPG floor decal sprite of an eerie glowing violet-amber arcane seal scorched into mossy flagstones, intricate mysterious crescent-and-eye rune pattern, orthographic top-down 3/4 view, isolated on flat solid dark background for additive/alpha overlay, NO text.
+- Ночной цвет (`props/node_night_bloom.webp`): [BASE_STYLE]. Isolated standalone 2D RPG pickup node sprite of a rare enchanted midnight-blue and glowing silver-violet moonflower blossom surrounded by tiny floating stardust motes, orthographic 3/4 view, isolated on flat solid light-grey background, NO ground shadow, NO text.
 
 ## Раздел 5. Персонажи, 7 фамильяров (5 базовых + 2 Мифических) и враги
 
-### 5.1. Главные герои, Кот-хранитель и Босс
+### 5.1. Главные герои, Кот-хранитель, Торговец и Босс
 
-- Ведьма и Колдун: готовые ассеты из povelitel-tayn/public/assets/heroes/lunar-v1/. При желании дорисовать 2 боевые позы каста (hero_witch_cast.webp, hero_warlock_cast.webp, 112×140).
-- Кот-хранитель (npc_cat_idle.webp 68×68, npc_cat_portrait.webp 128×128): дымчато-чёрный пушистый кот с золотым медальоном и ехидным янтарным взглядом.
-- Жадный Мельник (boss_miller_idle.webp, telegraph, attack, portrait; смотрят ВЛЕВО, 200×215): сказочный великан-мельник в богатом кафтане в золотой пыльце с гигантским руническим жерновом.
+- Ведьма и Колдун: готовые ассеты из `public/assets/heroes/lunar-v1/` + позы каста (`heroes/hero_witch_cast.webp`, `heroes/hero_warlock_cast.webp`) и портреты (`portraits/hero_witch_portrait.webp`, `portraits/hero_warlock_portrait.webp`).
+- Кот-хранитель (`npcs/npc_cat_keeper.webp` (temp `cat_01.webp`), `portraits/portrait_cat_keeper.webp` 128×128): дымчато-чёрный пушистый кот с золотым медальоном и ехидным янтарным взглядом.
+- Заезжий торговец (`npcs/npc_trader.webp`, `portraits/portrait_trader.webp` 128×128): уютный странствующий лавочник с рюкзаком трав и фонарём.
+- Жадный Мельник (`enemies/boss_miller_idle.webp`, `enemies/boss_miller_telegraph.webp`, `enemies/boss_miller_icon.webp`; смотрят ВЛЕВО, 200×215): сказочный великан-мельник в богатом кафтане в золотой пыльце с гигантским руническим жерновом.
 
 ### 5.2. Все 7 фамильяров (по 3 файла на зверя: *_idle.webp, *_pass.webp, *_icon.webp; смотрят ВПРАВО)
 
@@ -152,26 +157,22 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 ## Раздел 6. Иконки, UI-кит v2.0 (HTML/CSS поверх Canvas) и VFX
 
-### 6.1. Полный реестр иконок (128×128 px, WebP)
+### 6.1. Полный реестр иконок (128×128 px, WebP в `public/assets/v2/icons/...`)
 
-- 8 ресурсов мира: icon_res_lunar_herb, rune_dust, glow_mushroom, amber_resin, lunar_shard, silver_dew, mill_pollen, night_bloom (Ночной цвет).
-- 4 стихии героя: icon_gift_fire (Огонь), icon_gift_ice (Лёд), icon_gift_astral (Астрал — светящийся фиолетовый глаз/кристалл), icon_gift_whirlwind (Вихрь — изумрудно-серебряный вихрь с листьями).
-- 6 боевых зелий: icon_pot_smoke (пузатая серо-лиловая склянка с клубами дыма), icon_pot_fury_spark (огранённый флакон с прыгающими золотыми искрами), icon_pot_lunar_water (полумесячный сосуд с серебристо-голубой водой), icon_pot_frost_vial (сосуд в инее с синим ледяным ядром), icon_pot_fire_nectar (флакон с густой пылающей янтарной смолой), icon_pot_second_breath (роскошный золотой фиал с алым сердцем-огнём и крылышками из бронзы).
-- 4 детективных зелья: icon_det_insight (фиолетовый флакон-линза с глазом прозрения), icon_det_truth (прозрачная каплевидная склянка с золотым светом), icon_det_sleep_mist (флакон с сиреневым сонным облачком и звёздочкой), icon_det_cleanse (изумрудно-золотой кувшинчик с травяным листком).
-- 6 амулетов билда: icon_amulet_ember, frost, pendulum, oak, eye, clover.
-- Валюты и жетоны (6 шт.): icon_coin, icon_sapphire, icon_moon_energy, icon_token_lunar (Лунный жетон), icon_token_star (Звёздный жетон), icon_star_dust (Звёздная пыль).
-- Отвары Котла Возвышения: 18 базовых (Белый/Зелёный/Синий) + 12 старших (Фиолетовый/Золотой) — можно начинать с 18 иконок и дополнить Фиолетовый/Золотой в Пакете 3.
+- 8 ресурсов мира (`icons/resources/`): `icon_res_lunar_herb.webp` (temp), `icon_res_rune_dust.webp` (temp), `icon_res_glow_mushroom.webp` (temp), `icon_res_amber_resin.webp` (temp), `icon_res_lunar_shard.webp` (temp), `icon_res_silver_dew.webp`, `icon_res_mill_pollen.webp`, `icon_res_night_bloom.webp` (Ночной цвет).
+- 4 стихии героя и Чутьё (`icons/spells/`): `icon_gift_fire.webp` (temp), `icon_gift_ice.webp` (temp), `icon_gift_astral.webp` (Астрал — светящийся фиолетовый глаз/кристалл), `icon_gift_whirlwind.webp` (Вихрь — изумрудно-серебряный вихрь с листьями), `icon_sight_sense.webp` (Взгляд сквозь морок — глаз-фонарь).
+- 6 боевых зелий (`icons/potions/`): `icon_pot_smoke.webp`, `icon_pot_fury_spark.webp`, `icon_pot_lunar_water.webp`, `icon_pot_frost_vial.webp`, `icon_pot_fire_nectar.webp`, `icon_pot_second_breath.webp`.
+- 4 детективных зелья (`icons/potions/`): `icon_det_insight.webp`, `icon_det_truth.webp`, `icon_det_sleep_mist.webp`, `icon_det_cleanse.webp`.
+- 6 амулетов билда (`icons/amulets/`): `icon_amu_ember.webp`, `icon_amu_frost.webp`, `icon_amu_pendulum.webp`, `icon_amu_oak.webp`, `icon_amu_eye.webp`, `icon_amu_clover.webp`.
+- Валюты и жетоны (`icons/currency/`, 6 шт.): `icon_cur_coins.webp` (temp), `icon_cur_sapphires.webp` (temp), `icon_cur_moon_energy.webp`, `icon_token_lunar.webp` (Лунный жетон), `icon_token_star.webp` (Звёздный жетон), `icon_cur_star_dust.webp` (Звёздная пыль).
+- Значки «пасов» над врагами (`icons/tags/`, 64×64): `tag_frost.webp`, `tag_heat.webp`, `tag_spores.webp`, `tag_lunar_mark.webp`, `tag_knockdown.webp`, `tag_mirror.webp`.
 
-### 6.2. Обновлённый UI-кит v2.0 (HTML/CSS поверх Canvas)
+### 6.2. Обновлённый UI-кит и VFX v2.0 (`public/assets/v2/ui/` и `vfx/`)
 
-К базовым 22 элементам 9-slice из Арт-ТЗ v1.1 (ui_panel_wood, ui_panel_parchment, ui_ribbon_header, ui_dialog_box, ui_currency_pill, ui_medallion_frame, ui_btn_gold, ui_btn_emerald, ui_btn_dark, ui_btn_close, рамки Белый/Зелёный/Синий/Фиолетовый и звёздочка) добавляются элементы v2.0:
-
-- ui/ui_spark_empty.webp и ui/ui_spark_full.webp (64×64) — погасшая бронзовая ячейка и горящая янтарно-золотая Искра магии для нижней панели боя (3–4 шт. над кнопками).
-- ui/ui_tag_frost.webp, ui/ui_tag_heat.webp, ui/ui_tag_spores.webp, ui_tag_lunar.webp, ui_tag_knockdown.webp, ui_tag_mirror.webp (64×64) — крупные, мгновенно читаемые иконки «пасов» над головами врагов.
-- ui/ui_slot_rank_gold.webp (128×128) — резная золотая рамка Золотого ранга Котла и Легендарных амулетов.
-- ui/ui_aura_6star.webp (256×256) — мягкое золотое руническое сияние позади спутника 6★ Абсолюта.
-- ui/ui_icon_sense.webp (96×96) — медальон кнопки «Взгляд сквозь морок» (светящийся глаз-фонарь).
-- ui/ui_icon_arena.webp, ui/ui_icon_crown.webp, ui/ui_icon_archmage.webp (96×96) — значки Арены, Гонки первой недели и Статуса Архимага.
+- 9-slice панели, кнопки и рамки (`ui/`): `ui_panel_oak_9s.webp`, `ui_panel_parchment_9s.webp`, `ui_btn_emerald_9s.webp`, `ui_btn_bronze_9s.webp`, `ui_btn_gold_9s.webp`, `ui_bar_frame_9s.webp`, `ui_medallion_bronze.webp` (temp), `ui_portrait_frame.webp` (temp).
+- Искры, звёзды, рамки рангов и аура (`ui/`): `ui_spark_empty.webp`, `ui_spark_full.webp`, `ui_star_empty.webp`, `ui_star_full.webp`, `ui_aura_6star_gold.webp`, `ui_rank_frame_white.webp`, `ui_rank_frame_green.webp`, `ui_rank_frame_blue.webp`, `ui_rank_frame_purple.webp`, `ui_rank_frame_gold.webp`.
+- Значки экранов (`ui/`): `ui_icon_squad.webp`, `ui_icon_cauldron.webp`, `ui_icon_grimoire.webp`, `ui_icon_map.webp`, `ui_icon_tower.webp`, `ui_icon_arena.webp`, `ui_icon_crown.webp`, `ui_icon_archmage.webp`, `ui_icon_shop.webp`.
+- Боевые и мировые VFX (`vfx/`): `vfx_bolt_stage1.webp`, `vfx_bolt_stage5.webp`, `vfx_bolt_stage10.webp`, `vfx_bolt_stage30_homing.webp`, `vfx_telegraph_circle.webp`, `vfx_sight_wave.webp`, `vfx_reaction_burst.webp`, `vfx_summon_flash.webp`.
 
 Промпт ChatGPT для иконок 10 зелий (делать по 1–2 штуки за раз):
 
@@ -187,7 +188,7 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 ## Раздел 7. Нарратив и готовые тексты (config/content.config.json)
 
-Все тексты написаны по правилу «короткие реплики как в мессенджере» — максимум 1–2 живые фразы за раз, с юмором Кота-хранителя, ясной детективной интригой и без стен текста.
+Все тексты написаны по правилу «короткие реплики как в мессенджере» — максимум 1–2 живые фразы за раз, с юмором Кота-хранителя, ясной детективной интригой и без стен текста. (Примечание синхронизации v2.0.1: базовые реплики и 4 дела уже подключены в `config/content.config.json`; расширенные реплики Раздела 7.1–7.5 ниже — утверждённый эталон для переноса на этапе полировки контента.)
 
 ### 7.1. Первые 60 секунд и минуты 1–3 (Онбординг)
 
@@ -239,8 +240,8 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 Две карточки выбора на экране (без «неправильного» ответа):
 
-1. «Изгнать духа силой» — Поляна станет светлой и мирной. Награда сразу: +1 200 монет, Редкий амулет, 30 сапфиров.
-2. «Снять печать и заключить уговор» — Дух станет тихим союзником. На поляне навсегда появятся кусты редкого Ночного цвета (упрощают варку Эликсира Второго Дыхания для Арены).
+1. «Изгнать духа силой» — Поляна станет светлой и мирной (`bg_glade_4_bright.webp`). Награда сразу: +1 200 монет, Редкий амулет «Корень дуба», 30 сапфиров.
+2. «Снять печать и заключить уговор» — Дух станет тихим союзником (`bg_glade_4_pact.webp`). На поляне навсегда появятся кусты редкого Ночного цвета (+3 каждые 12 ч для варки Эликсира Второго Дыхания).
 
 Финал главы (крючок незакрытого вопроса):
 
@@ -258,21 +259,21 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 - Пробный бой и подарок 30/50 осколков Пепельного Волка (День 1–2): Кот: «Видел, как он рванул?! Часть его силы уже у тебя — 30 осколков из 50. Осталось совсем чуть-чуть, чтобы позвать его навсегда.»
 - Поражение при HP врага < 15% («почти победил»): Заголовок: «Не хватило самую малость!» Текст: «У врага осталось всего {X}% здоровья. Один Флакон Стужи или пара уровней амулета решат этот бой!» Кнопки: В Котёл / Набор «Реванш».
-- Потеря места на Арене перед 20:00: Баннер: «{Имя} потеснил вас с {N}-го места на Арене! До выдачи наград в 20:00 осталось {M} мин.» Кнопка: Вернуть место.
+- Потеря места на Арене перед 20:00 МСК: Баннер: «{Имя} потеснил вас с {N}-го места на Арене! До выдачи наград в 20:00 осталось {M} мин.» Кнопка: Вернуть место.
 - В 5 шагах от гаранта Звёздного Алтаря: «Звёздный зов почти созрел — до гарантированного Мифического зверя всего {K} призывов!»
 
-## Раздел 8. Очерёдность генерации арта в ChatGPT (4 удобных пакета под спринты)
+## Раздел 8. Очерёдность генерации арта в ChatGPT (4 пакета с точными именами файлов из манифеста)
 
-Не нужно рисовать все картинки разом — генерируй строго под текущий спринт Claude Code:
+Не нужно рисовать все картинки разом — заменяйте заглушки пакетами прямо в `public/assets/v2/` (после каждого пакета проверка `python3 tools/art/gen-v2-placeholders.py --check`):
 
-1. Пакет 1 — «Живые первые 60 секунд» (под Спринт 2, ~18 файлов):
-- Фоны: bg_hub_cottage, bg_glade_01, arena_moon_forest.
-- Пропсы и узлы: prop_cauldron, prop_altar, prop_tower_portal, prop_notice_board, prop_bramble_cursed, prop_alien_seal, prop_tree_spruce, prop_tree_amber, prop_lantern, node_lunar_herb, node_rune_dust.
-- Персонажи: npc_cat (idle + portrait), чистая вырезка fam_badger (+ pass + icon), enemy_briar (idle + attack). (Герои уже готовы в lunar-v1!)
-- Базовый UI: ui_panel_wood, ui_btn_gold, ui_btn_emerald, ui_btn_close, ui_dialog_box, ui_currency_pill, ui_medallion_frame, ui_spark_empty, ui_spark_full, ui_icon_sense, icon_gift_fire.
-2. Пакет 2 — «Котёл, Алтарь, Зелья и Башня» (под Спринт 3):
-- arena_tower, fam_hedgehog (Спорик), enemy_stump, enemy_wisp, icon_gift_ice, 6 боевых зелий, 6 амулетов, 18 отваров Котла (Белый/Зелёный/Синий), 6 значков «пасов» над врагами, рамки рангов (Белый–Золотой), 5 VFX эволюции выстрела.
-3. Пакет 3 — «Арена, Мифические и Магазин» (под Спринт 4):
-- arena_pvp, prop_arena_banner, Пепельный Волк (fam_ash_wolf ×3), Зеркальная Рысь (fam_mirror_lynx ×3), ui_aura_6star, ui_icon_arena, ui_icon_crown, ui_icon_archmage, icon_token_lunar, icon_token_star, icon_star_dust.
-4. Пакет 4 — «Поляны 2–4, Жадный Мельник и Детектив» (под Спринт 5):
-- bg_glade_02, bg_glade_03, bg_glade_04_cursed и restored, arena_mill, prop_mill_building, prop_hot_spring / frozen_spring, prop_mushroom_lamp, prop_chest (closed/open), node_night_bloom и остальные узлы, fam_fox, fam_owl, fam_raven, enemy_golem, boss_miller (×4), 4 детективных зелья, icon_gift_astral, icon_gift_whirlwind.
+1. Пакет 1 — «Живые первые 60 секунд» (главный приоритет, сразу оживляет старт и Хижину):
+- Фоны (`backgrounds/`): `bg_hub_cottage.webp`, `bg_glade_1.webp`, `bg_combat_forest.webp`.
+- Пропсы (`props/`): `prop_cottage_exterior.webp`, `prop_cauldron.webp`, `prop_altar_summon.webp`, `prop_tower_portal.webp`, `prop_investigation_wall.webp`, `prop_notice_board.webp`, `prop_bramble_cursed.webp`, `prop_alien_seal.webp`, `prop_spirit_tracks.webp`.
+- Персонажи и портреты: `portraits/hero_witch_portrait.webp`, `portraits/hero_warlock_portrait.webp`, `portraits/portrait_cat_keeper.webp`, `familiars/fam_badger_{idle,pass,icon}.webp`, `enemies/enemy_briar_{idle,icon}.webp`.
+- UI и иконки: `ui/ui_spark_{empty,full}.webp`, `icons/spells/icon_sight_sense.webp`, `ui/ui_icon_{squad,cauldron,grimoire,map}.webp`, `vfx/vfx_reaction_burst.webp`.
+2. Пакет 2 — «Котёл, Алтарь, Зелья и Башня»:
+- `backgrounds/bg_combat_tower.webp`, `familiars/fam_hedgehog_{idle,pass,icon}.webp`, `enemies/enemy_stump_{idle,icon}.webp`, `enemies/enemy_wisp_{idle,icon}.webp`, 6 боевых зелий (`icons/potions/icon_pot_*.webp`), 6 амулетов (`icons/amulets/icon_amu_*.webp`), 6 значков «пасов» (`icons/tags/tag_*.webp`), рамки рангов (`ui/ui_rank_frame_*.webp`), VFX выстрелов (`vfx/vfx_bolt_*.webp`).
+3. Пакет 3 — «Арена, Мифические и Магазин»:
+- `backgrounds/bg_combat_arena.webp`, `props/prop_arena_gate.webp`, `familiars/fam_ash_wolf_{idle,pass,icon}.webp`, `familiars/fam_mirror_lynx_{idle,pass,icon}.webp`, `ui/ui_aura_6star_gold.webp`, `ui/ui_icon_{arena,crown,archmage,shop,tower}.webp`, `icons/currency/{icon_token_lunar,icon_token_star,icon_cur_star_dust,icon_cur_moon_energy}.webp`.
+4. Пакет 4 — «Поляны 2–4, Жадный Мельник, Торговец и Детектив»:
+- `backgrounds/{bg_glade_2,bg_glade_3,bg_glade_4_dusk,bg_glade_4_bright,bg_glade_4_pact,bg_combat_mill,bg_world_map}.webp`, `props/{prop_old_mill,prop_paper_bird,node_silver_dew,node_lunar_shard,node_mill_pollen,node_night_bloom}.webp`, `npcs/npc_trader.webp`, `portraits/portrait_trader.webp`, `familiars/{fam_fox,fam_owl,fam_raven}_{idle,pass,icon}.webp`, `enemies/enemy_golem_{idle,icon}.webp`, `enemies/boss_miller_{idle,telegraph,icon}.webp`, 4 детективных зелья (`icons/potions/icon_det_*.webp`), `icons/spells/{icon_gift_astral,icon_gift_whirlwind}.webp`.

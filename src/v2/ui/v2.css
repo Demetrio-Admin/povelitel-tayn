@@ -98,7 +98,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px 4px;
+  padding: 8px 8px 4px;
   background: linear-gradient(180deg, rgba(31, 20, 14, 0.92) 0%, rgba(31, 20, 14, 0.55) 75%, transparent 100%);
 }
 
@@ -106,28 +106,32 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
 }
 
 .v2-hero-chip {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   background: linear-gradient(180deg, var(--oak), var(--oak-deep));
   border: 1.5px solid var(--bronze);
   border-radius: 26px;
-  padding: 3px 10px 3px 3px;
-  min-height: 48px;
+  padding: 3px 8px 3px 3px;
+  min-height: 46px;
+  min-width: 0;
   color: var(--rank-white);
   cursor: pointer;
 }
 
 .v2-hero-avatar {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
   border-radius: 50%;
   border: 2px solid var(--bronze);
   object-fit: cover;
+  object-position: 50% 44%;
   background: var(--oak-deep);
 }
 
@@ -136,45 +140,52 @@ html, body {
   flex-direction: column;
   align-items: flex-start;
   line-height: 1.15;
+  min-width: 0;
 }
 
 .v2-hero-name {
   font-family: var(--font-head);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--rank-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 112px;
 }
 
 .v2-power-badge {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--magic-amber);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .v2-currencies {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 .v2-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: rgba(38, 22, 14, 0.92);
   border: 1px solid rgba(212, 164, 76, 0.72);
   border-radius: 14px;
-  padding: 4px 8px;
-  font-size: 12px;
+  padding: 3px 6px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--rank-white);
   white-space: nowrap;
 }
 
 .v2-pill img {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   object-fit: contain;
 }
 
@@ -819,4 +830,141 @@ html, body {
   color: var(--danger);
   font-weight: 700;
 }
+
+/* --- ГИБРИД v1+v2: ЭКРАН ПОБЕДЫ И ИЛЛЮСТРИРОВАННАЯ КАРТА МИРА --- */
+
+.v2-modal-victory {
+  border-color: var(--magic-amber);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.82), 0 0 28px rgba(255, 190, 85, 0.32);
+}
+
+.v2-victory-crest-wrap {
+  display: flex;
+  justify-content: center;
+  margin: -4px 0 -2px;
+}
+
+.v2-victory-crest {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
+}
+
+.v2-victory-card-inner {
+  border-color: rgba(255, 190, 85, 0.72);
+  background: linear-gradient(180deg, rgba(54, 32, 20, 0.9), rgba(24, 15, 10, 0.88));
+}
+
+.v2-victory-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v2-victory-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 190, 85, 0.14);
+  border: 1px solid rgba(255, 190, 85, 0.55);
+  font-size: 12px;
+  color: var(--rank-white);
+}
+
+.v2-victory-chip b {
+  color: var(--magic-amber);
+}
+
+.v2-worldmap-canvas {
+  position: relative;
+  width: 100%;
+  height: 224px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--bronze);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: var(--oak-deep);
+}
+
+.v2-worldmap-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.v2-map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  z-index: 2;
+}
+
+.v2-map-pin img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+  transition: transform 0.15s ease;
+}
+
+.v2-map-pin.open:active img {
+  transform: scale(0.92);
+}
+
+.v2-map-pin.here img {
+  transform: scale(1.16);
+  filter: drop-shadow(0 0 8px rgba(255, 190, 85, 0.95));
+}
+
+.v2-map-pin.locked {
+  opacity: 0.52;
+  filter: grayscale(0.75);
+  cursor: default;
+}
+
+.v2-map-pin.future {
+  opacity: 0.44;
+}
+
+.v2-pin-label {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--rank-white);
+  background: rgba(24, 15, 10, 0.88);
+  border: 1px solid rgba(212, 164, 76, 0.72);
+  border-radius: 8px;
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+.v2-map-pin.here .v2-pin-label {
+  border-color: var(--magic-amber);
+  color: var(--magic-amber);
+}
+
+.v2-pin-dot {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rank-green);
+  border: 1.5px solid var(--shadow);
+}
+
 

@@ -29,23 +29,59 @@ const ITEM_SHORT_NAMES = {
   night_bloom: 'Ночного цвета',
 };
 
+const GLADE_W = 960;
+const GLADE_H = 1520;
+
 const GLADE_LAYOUTS = {
   glade_1: {
     bgKey: 'bg_glade_1',
+    music: 'forest',
     title: 'Поляна 1 — Светлячковая опушка',
-    heroStart: { x: 270, y: 760 },
+    heroStart: { x: 480, y: 1210 },
+    fireflyCount: 28,
+    fireflyColor: 0xffcf5a,
+    terrain: {
+      groundTile: 'tile_grass',
+      clearings: [
+        { tile: 'tile_dirt', x: 485, y: 840, rx: 165, ry: 115 },
+        { tile: 'tile_dirt', x: 480, y: 1230, rx: 135, ry: 90 },
+        { tile: 'tile_dirt', x: 730, y: 440, rx: 110, ry: 85 },
+      ],
+      paths: [
+        { tile: 'tile_dirt', width: 92, points: [[480, 1410], [470, 1140], [505, 860], [460, 560], [340, 440]] },
+        { tile: 'tile_dirt', width: 74, points: [[505, 820], [640, 720], [720, 560], [745, 430]] },
+      ],
+    },
     trees: [
-      { texture: 'prop_tree_dark_1', x: 74, y: 390 },
-      { texture: 'prop_tree_autumn_1', x: 462, y: 410 },
-      { texture: 'prop_tree_dark_2', x: 92, y: 690 },
-      { texture: 'prop_tree_autumn_2', x: 454, y: 675 },
+      { texture: 'prop_tree_dark_1', x: 118, y: 390 },
+      { texture: 'prop_tree_autumn_1', x: 848, y: 400 },
+      { texture: 'decor_birch', x: 240, y: 520 },
+      { texture: 'prop_tree_dark_2', x: 112, y: 780 },
+      { texture: 'prop_tree_autumn_2', x: 860, y: 760 },
+      { texture: 'decor_birch', x: 785, y: 1090 },
+      { texture: 'prop_tree_autumn_1', x: 136, y: 1160 },
+      { texture: 'prop_tree_dark_1', x: 842, y: 1320 },
+      { texture: 'prop_tree_dark_2', x: 185, y: 1410 },
+    ],
+    decor: [
+      { texture: 'decor_campfire', x: 356, y: 1138, glowColor: 0xff6b2b, glowAlpha: 0.24 },
+      { texture: 'decor_lantern_1', x: 416, y: 1315, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false },
+      { texture: 'decor_lantern_2', x: 562, y: 920, glowColor: 0xffbe55, glowAlpha: 0.2, collides: false },
+      { texture: 'decor_bush_1', x: 235, y: 1045, sway: true, collides: false },
+      { texture: 'decor_bush_2', x: 720, y: 960, sway: true, collides: false },
+      { texture: 'decor_bush_1', x: 645, y: 520, sway: true, collides: false },
+      { texture: 'decor_flower_purple', x: 365, y: 925, sway: true, collides: false },
+      { texture: 'decor_flower_white', x: 610, y: 1160, sway: true, collides: false },
+      { texture: 'decor_flower_purple', x: 575, y: 650, sway: true, collides: false },
+      { texture: 'decor_rock_small', x: 295, y: 710, collides: false },
+      { texture: 'decor_rock_medium', x: 690, y: 805 },
     ],
     nodes: [
-      { id: 'herb_1', texture: 'node_lunar_herb', x: 145, y: 545, label: 'Лунная трава', reward: { lunar_herb: 3, coins: 35 } },
-      { id: 'herb_2', texture: 'node_lunar_herb', x: 395, y: 560, label: 'Лунная трава', reward: { lunar_herb: 3, coins: 35 } },
-      { id: 'dust_1', texture: 'node_rune_dust', x: 190, y: 395, label: 'Руническая пыль', reward: { rune_dust: 4, coins: 50 } },
+      { id: 'herb_1', texture: 'node_lunar_herb', x: 335, y: 1015, label: 'Лунная трава', reward: { lunar_herb: 3, coins: 35 } },
+      { id: 'herb_2', texture: 'node_lunar_herb', x: 642, y: 985, label: 'Лунная трава', reward: { lunar_herb: 3, coins: 35 } },
+      { id: 'dust_1', texture: 'node_rune_dust', x: 345, y: 585, label: 'Руническая пыль', reward: { rune_dust: 4, coins: 50 } },
     ],
-    guard: { id: 'guard_1', texture: 'enemy_briar_idle', x: 278, y: 495, label: 'Куст-воришка (Бой)' },
+    guard: { id: 'guard_1', texture: 'enemy_briar_idle', x: 492, y: 790, label: 'Куст-воришка (Бой)' },
     barrier: {
       id: 'hot_spring_1',
       texture: 'prop_hot_spring',
@@ -56,85 +92,197 @@ const GLADE_LAYOUTS = {
       badgeIcon: 'icon_gift_ice',
       color: 0x4fc3f7,
       solvedText: 'Ручей скован Льдом! +15 сапф.',
-      x: 382,
-      y: 355,
-      chest: { x: 412, y: 285 },
+      x: 720,
+      y: 565,
+      chest: { x: 755, y: 428 },
     },
-    hiddenSeal: { id: 'seal_glade_1', x: 155, y: 640 },
+    hiddenSeal: { id: 'seal_glade_1', x: 270, y: 865 },
   },
 
   glade_2: {
     bgKey: 'bg_glade_2',
+    music: 'forest',
     title: 'Поляна 2 — Грибная тропа',
-    heroStart: { x: 270, y: 760 },
+    heroStart: { x: 480, y: 1210 },
+    fireflyCount: 24,
+    fireflyColor: 0xffb347,
+    terrain: {
+      groundTile: 'tile_grass',
+      groundTint: 0xeedfc4,
+      clearings: [
+        { tile: 'tile_dirt', x: 485, y: 800, rx: 165, ry: 115 },
+        { tile: 'tile_dirt', x: 480, y: 1230, rx: 130, ry: 88 },
+      ],
+      paths: [
+        { tile: 'tile_dirt', width: 88, points: [[480, 1410], [450, 1110], [520, 810], [455, 530], [720, 520]] },
+      ],
+    },
     trees: [
-      { texture: 'prop_tree_autumn_1', x: 76, y: 375 },
-      { texture: 'prop_tree_dark_2', x: 468, y: 395 },
-      { texture: 'prop_tree_autumn_2', x: 86, y: 685 },
-      { texture: 'prop_tree_dark_1', x: 458, y: 670 },
+      { texture: 'prop_tree_autumn_1', x: 122, y: 380 },
+      { texture: 'prop_tree_dark_2', x: 846, y: 390 },
+      { texture: 'prop_tree_autumn_2', x: 114, y: 785 },
+      { texture: 'prop_tree_dark_1', x: 854, y: 790 },
+      { texture: 'prop_tree_autumn_1', x: 145, y: 1170 },
+      { texture: 'prop_tree_autumn_2', x: 836, y: 1245 },
+      { texture: 'decor_birch', x: 315, y: 430 },
+    ],
+    decor: [
+      { texture: 'decor_mush_red', x: 375, y: 1125, sway: true, collides: false },
+      { texture: 'decor_mush_brown', x: 590, y: 1090, sway: true, collides: false },
+      { texture: 'decor_mush_red', x: 645, y: 745, sway: true, collides: false },
+      { texture: 'decor_mush_brown', x: 265, y: 690, sway: true, collides: false },
+      { texture: 'decor_lantern_2', x: 412, y: 1300, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false },
+      { texture: 'decor_campfire', x: 610, y: 1165, glowColor: 0xff6b2b, glowAlpha: 0.24 },
+      { texture: 'decor_bush_2', x: 230, y: 950, sway: true, collides: false },
+      { texture: 'decor_bush_1', x: 745, y: 940, sway: true, collides: false },
+      { texture: 'decor_rock_medium', x: 315, y: 745 },
+      { texture: 'decor_flower_white', x: 550, y: 635, sway: true, collides: false },
     ],
     nodes: [
-      { id: 'mush_1', texture: 'node_glow_mushroom', x: 148, y: 550, label: 'Светящийся гриб', reward: { glow_mushroom: 4, coins: 55 } },
-      { id: 'mush_2', texture: 'node_glow_mushroom', x: 392, y: 585, label: 'Светящийся гриб', reward: { glow_mushroom: 4, coins: 55 } },
-      { id: 'resin_1', texture: 'node_amber_resin', x: 175, y: 390, label: 'Янтарная смола', reward: { amber_resin: 4, coins: 65 } },
+      { id: 'mush_1', texture: 'node_glow_mushroom', x: 340, y: 1015, label: 'Светящийся гриб', reward: { glow_mushroom: 4, coins: 55 } },
+      { id: 'mush_2', texture: 'node_glow_mushroom', x: 650, y: 940, label: 'Светящийся гриб', reward: { glow_mushroom: 4, coins: 55 } },
+      { id: 'resin_1', texture: 'node_amber_resin', x: 325, y: 580, label: 'Янтарная смола', reward: { amber_resin: 4, coins: 65 } },
     ],
-    guard: { id: 'guard_2', texture: 'enemy_stump_idle', x: 275, y: 485, label: 'Лесной пень (Бой • Лиса)' },
+    guard: { id: 'guard_2', texture: 'enemy_stump_idle', x: 490, y: 755, label: 'Лесной пень (Бой • Лиса)' },
     barrier: {
       id: 'bramble_2',
       texture: 'prop_bramble_cursed',
-      solvedTexture: null, // сгорает полностью
+      solvedTexture: null,
       requiresSpell: 'spell_fire',
       badge: 'Нужен Огонь',
       readyBadge: 'Сжечь Огнём!',
       badgeIcon: 'icon_gift_fire',
       color: 0xff6b2b,
       solvedText: 'Тайник открыт! Амулет «Уголёк очага» + 15 сапф.',
-      x: 388,
-      y: 365,
-      chest: { x: 416, y: 295 },
+      x: 718,
+      y: 560,
+      chest: { x: 755, y: 426 },
     },
-    hiddenSeal: { id: 'seal_glade_2', x: 158, y: 642 },
+    hiddenSeal: { id: 'seal_glade_2', x: 275, y: 855 },
   },
 
   glade_3: {
     bgKey: 'bg_glade_3',
+    music: 'grove',
     title: 'Поляна 3 — Зеркальный пруд',
-    heroStart: { x: 270, y: 760 },
+    heroStart: { x: 480, y: 1210 },
+    fireflyCount: 30,
+    fireflyColor: 0x7fe8ff,
+    terrain: {
+      groundTile: 'tile_grass',
+      groundTint: 0xd4ecea,
+      clearings: [
+        { tile: 'tile_dirt', x: 480, y: 1230, rx: 135, ry: 85 },
+        { tile: 'tile_dirt', x: 495, y: 505, rx: 145, ry: 95 },
+      ],
+      paths: [
+        { tile: 'tile_dirt', width: 84, points: [[480, 1410], [480, 1080], [285, 920], [275, 630], [495, 505]] },
+        { tile: 'tile_dirt', width: 78, points: [[480, 1080], [690, 920], [700, 620], [495, 505]] },
+      ],
+      ponds: [
+        { tile: 'tile_water', x: 495, y: 775, rx: 165, ry: 115 },
+      ],
+    },
     trees: [
-      { texture: 'prop_tree_dark_1', x: 70, y: 385 },
-      { texture: 'prop_tree_dark_2', x: 468, y: 385 },
-      { texture: 'prop_tree_autumn_2', x: 84, y: 685 },
-      { texture: 'prop_tree_autumn_1', x: 462, y: 685 },
+      { texture: 'prop_tree_dark_1', x: 118, y: 390 },
+      { texture: 'prop_tree_dark_2', x: 845, y: 395 },
+      { texture: 'decor_birch', x: 150, y: 790 },
+      { texture: 'decor_birch', x: 825, y: 785 },
+      { texture: 'prop_tree_autumn_2', x: 142, y: 1185 },
+      { texture: 'prop_tree_autumn_1', x: 830, y: 1225 },
+    ],
+    decor: [
+      { texture: 'decor_bridge', x: 495, y: 925, collides: false, flatGround: true },
+      { texture: 'decor_reeds', x: 345, y: 785, sway: true, swayAmp: 3, collides: false },
+      { texture: 'decor_reeds', x: 640, y: 765, sway: true, swayAmp: 3, collides: false },
+      { texture: 'decor_reeds', x: 410, y: 690, sway: true, swayAmp: 3, collides: false },
+      { texture: 'decor_lantern_1', x: 412, y: 1300, glowColor: 0x7fe8ff, glowAlpha: 0.24, collides: false },
+      { texture: 'decor_lantern_2', x: 605, y: 545, glowColor: 0x7fe8ff, glowAlpha: 0.24, collides: false },
+      { texture: 'decor_flower_white', x: 350, y: 1095, sway: true, collides: false },
+      { texture: 'decor_flower_purple', x: 615, y: 1070, sway: true, collides: false },
+      { texture: 'decor_rock_small', x: 675, y: 845, collides: false },
     ],
     nodes: [
-      { id: 'dew_1', texture: 'node_silver_dew', x: 145, y: 530, label: 'Серебряная роса', reward: { silver_dew: 4, coins: 85 } },
-      { id: 'dew_2', texture: 'node_silver_dew', x: 398, y: 545, label: 'Серебряная роса', reward: { silver_dew: 4, coins: 85 } },
-      { id: 'shard_1', texture: 'node_lunar_shard', x: 365, y: 375, label: 'Лунный осколок', reward: { lunar_shard: 4, coins: 100 } },
+      { id: 'dew_1', texture: 'node_silver_dew', x: 300, y: 995, label: 'Серебряная роса', reward: { silver_dew: 4, coins: 85 } },
+      { id: 'dew_2', texture: 'node_silver_dew', x: 682, y: 945, label: 'Серебряная роса', reward: { silver_dew: 4, coins: 85 } },
+      { id: 'shard_1', texture: 'node_lunar_shard', x: 678, y: 525, label: 'Лунный осколок', reward: { lunar_shard: 4, coins: 100 } },
     ],
-    guard: { id: 'guard_3', texture: 'enemy_wisp_idle', x: 270, y: 475, label: 'Болотный огонёк (Бой • Сова + Лёд)' },
+    guard: { id: 'guard_3', texture: 'enemy_wisp_idle', x: 495, y: 515, label: 'Болотный огонёк (Бой • Сова + Лёд)' },
     barrier: null,
-    hiddenSeal: { id: 'seal_glade_3', x: 165, y: 395 },
+    hiddenSeal: { id: 'seal_glade_3', x: 278, y: 575 },
   },
 
   glade_4: {
     bgKey: 'bg_glade_4_dusk',
+    music: 'grove',
     title: 'Поляна 4 — Старая мельница',
-    heroStart: { x: 270, y: 705 },
+    heroStart: { x: 480, y: 1185 },
+    fireflyCount: 32,
+    fireflyColor: 0xd4a44c,
+    terrainByChoice: {
+      dusk: {
+        groundTile: 'tile_grave',
+        clearings: [
+          { tile: 'tile_stone', x: 480, y: 675, rx: 220, ry: 165 },
+          { tile: 'tile_stone', x: 480, y: 1210, rx: 135, ry: 90 },
+        ],
+        paths: [
+          { tile: 'tile_stone', width: 96, points: [[480, 1400], [480, 1080], [480, 740]] },
+        ],
+        overlayShade: 'rgba(22, 12, 28, 0.14)',
+      },
+      exile: {
+        groundTile: 'tile_grass',
+        groundTint: 0xf7f0d8,
+        clearings: [
+          { tile: 'tile_stone', x: 480, y: 675, rx: 220, ry: 165 },
+          { tile: 'tile_stone', x: 480, y: 1210, rx: 135, ry: 90 },
+        ],
+        paths: [
+          { tile: 'tile_stone', width: 96, points: [[480, 1400], [480, 1080], [480, 740]] },
+        ],
+      },
+      pact: {
+        groundTile: 'tile_grass',
+        groundTint: 0xbcb0e8,
+        clearings: [
+          { tile: 'tile_stone', x: 480, y: 675, rx: 220, ry: 165 },
+          { tile: 'tile_stone', x: 480, y: 1210, rx: 135, ry: 90 },
+        ],
+        paths: [
+          { tile: 'tile_stone', width: 96, points: [[480, 1400], [480, 1080], [480, 740]] },
+        ],
+        overlayShade: 'rgba(42, 24, 72, 0.18)',
+      },
+    },
     trees: [
-      { texture: 'prop_tree_dark_2', x: 64, y: 425 },
-      { texture: 'prop_tree_autumn_1', x: 476, y: 425 },
-      { texture: 'prop_tree_dark_1', x: 70, y: 700 },
-      { texture: 'prop_tree_autumn_2', x: 472, y: 695 },
+      { texture: 'prop_tree_dark_2', x: 118, y: 455 },
+      { texture: 'prop_tree_autumn_1', x: 842, y: 455 },
+      { texture: 'prop_tree_dark_1', x: 120, y: 865 },
+      { texture: 'prop_tree_autumn_2', x: 846, y: 860 },
+      { texture: 'prop_tree_dark_2', x: 155, y: 1235 },
+      { texture: 'prop_tree_autumn_1', x: 825, y: 1245 },
+    ],
+    decor: [
+      { texture: 'decor_lantern_2', x: 325, y: 540, glowColor: 0xffbe55, glowAlpha: 0.25, collides: false },
+      { texture: 'decor_lantern_2', x: 635, y: 540, glowColor: 0xffbe55, glowAlpha: 0.25, collides: false },
+      { texture: 'decor_lantern_1', x: 412, y: 1290, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false },
+      { texture: 'decor_campfire', x: 625, y: 1110, glowColor: 0xff6b2b, glowAlpha: 0.24 },
+      { texture: 'decor_bush_1', x: 235, y: 650, sway: true, collides: false },
+      { texture: 'decor_bush_2', x: 735, y: 655, sway: true, collides: false },
+      { texture: 'decor_flower_purple', x: 350, y: 1090, sway: true, collides: false },
+      { texture: 'decor_flower_white', x: 605, y: 845, sway: true, collides: false },
+      { texture: 'decor_rock_medium', x: 255, y: 1020 },
     ],
     nodes: [
-      { id: 'pollen_1', texture: 'node_mill_pollen', x: 178, y: 560, label: 'Мельничная пыльца', reward: { mill_pollen: 3, coins: 120 } },
-      { id: 'pollen_2', texture: 'node_mill_pollen', x: 356, y: 575, label: 'Мельничная пыльца', reward: { mill_pollen: 3, coins: 120 } },
+      { id: 'pollen_1', texture: 'node_mill_pollen', x: 330, y: 945, label: 'Мельничная пыльца', reward: { mill_pollen: 3, coins: 120 } },
+      { id: 'pollen_2', texture: 'node_mill_pollen', x: 635, y: 955, label: 'Мельничная пыльца', reward: { mill_pollen: 3, coins: 120 } },
     ],
-    pactNode: { id: 'night_bloom_1', texture: 'node_night_bloom', x: 368, y: 462, label: 'Ночной цвет (Уговор)', reward: { night_bloom: 3, coins: 90 } },
-    millProp: { id: 'old_mill', texture: 'prop_old_mill', x: 265, y: 428, displayW: 185, displayH: 170 },
-    guard: { id: 'guard_4', texture: 'boss_miller_idle', x: 270, y: 545, label: 'Жадный Мельник (БОСС)' },
+    pactNode: { id: 'night_bloom_1', texture: 'node_night_bloom', x: 660, y: 665, label: 'Ночной цвет (Уговор)', reward: { night_bloom: 3, coins: 90 } },
+    millProp: { id: 'old_mill', texture: 'prop_old_mill', x: 480, y: 520, displayW: 344, displayH: 206 },
+    guard: { id: 'guard_4', texture: 'boss_miller_idle', x: 480, y: 745, label: 'Жадный Мельник (БОСС)' },
     barrier: null,
-    hiddenSeal: { id: 'seal_glade_4', x: 168, y: 650 },
+    hiddenSeal: { id: 'seal_glade_4', x: 290, y: 815 },
   },
 };
 
@@ -155,21 +303,33 @@ export class GladeScene extends Phaser.Scene {
       || balanceConfig.worldAndEnergy.glades[0];
     const gladeMeta = contentConfig.glades[this.gladeId] || contentConfig.glades.glade_1;
 
+    audioAnchors.setMusicTheme(layout.music || 'forest');
+
     // 3 визуальных состояния Поляны 4 в зависимости от моральной развилки
     let bgKey = layout.bgKey;
+    let terrain = layout.terrain;
+    let fireflyColor = layout.fireflyColor || 0xffbe55;
     if (this.gladeId === 'glade_4') {
       const ch = gameState.data.worldState.chapterChoice;
       bgKey = ch === 'exile' ? 'bg_glade_4_bright' : ch === 'pact' ? 'bg_glade_4_pact' : 'bg_glade_4_dusk';
+      terrain = layout.terrainByChoice[ch || 'dusk'] || layout.terrainByChoice.dusk;
+      fireflyColor = ch === 'exile' ? 0xffe072 : ch === 'pact' ? 0xb58aff : 0xd4a44c;
     }
 
     this.stage = new WorldStage(this, {
       bgKey,
-      walkBounds: { minX: 44, maxX: 496, minY: 255, maxY: 815 },
+      worldW: GLADE_W,
+      worldH: GLADE_H,
+      terrain,
+      wildlife: true,
+      fireflyCount: layout.fireflyCount || 24,
+      fireflyColor,
+      walkBounds: { minX: 72, maxX: GLADE_W - 72, minY: 230, maxY: GLADE_H - 120 },
       heroStart: layout.heroStart,
       heroGender: gameState.data.heroGender,
     });
 
-    // Деревья (Слой 2 — крупная крона 220–240% H, компактный хитбокс строго по стволу)
+    // Деревья (Слой 2 — крупная крона, компактный хитбокс строго по стволу)
     for (const t of layout.trees) {
       this.stage.addProp({
         texture: t.texture,
@@ -177,6 +337,11 @@ export class GladeScene extends Phaser.Scene {
         y: t.y,
         sway: true,
       });
+    }
+
+    // Природный декор v1 (костры, фонари, кусты, цветы, грибы, камни, камыш, мостик)
+    for (const d of layout.decor || []) {
+      this.stage.addProp(d);
     }
 
     // Старая мельница на Поляне 4
@@ -191,7 +356,7 @@ export class GladeScene extends Phaser.Scene {
         y: layout.millProp.y,
         displayW: layout.millProp.displayW,
         displayH: layout.millProp.displayH,
-        hitbox: { w: 155, h: 42, offsetY: 0 },
+        hitbox: { w: 230, h: 52, offsetY: 0 },
         glowColor: bossDefeated && !ch ? 0xffbe55 : ch === 'pact' ? 0x9b6bff : ch === 'exile' ? 0x5ec46a : null,
         badgeText: bossDefeated && !ch
           ? 'Решить судьбу Мельницы!'
@@ -299,7 +464,7 @@ export class GladeScene extends Phaser.Scene {
       });
     }
 
-    // Страж / Босс поляны
+    // Страж / Босс поляны (живописные монстры из monster-redesign)
     const g = layout.guard;
     if (g && !defeatedMap[g.id]) {
       this.stage.addProp({
@@ -358,13 +523,14 @@ export class GladeScene extends Phaser.Scene {
       });
     }
 
-    // Обратный выход в Хижину (внизу центр)
+    // Обратный указатель тропы в Хижину (внизу центр)
     this.stage.addProp({
       id: 'back_to_hub',
-      texture: 'prop_spirit_tracks',
-      x: 270,
-      y: 795,
-      flatGround: true,
+      texture: 'decor_signpost',
+      x: 480,
+      y: 1345,
+      displayW: 50,
+      displayH: 82,
       glowColor: 0xd4a44c,
       badgeText: '← В Хижину',
       badgeColor: 0xd4a44c,
@@ -397,7 +563,6 @@ export class GladeScene extends Phaser.Scene {
       onStartCombat: (spec) => this.scene.start('CombatScene', spec),
     });
 
-    // Автооткрытие моральной развилки после победы над Жадным Мельником
     if (
       this.gladeId === 'glade_4'
       && (this.openMillChoiceOnEnter || defeatedMap.guard_4)

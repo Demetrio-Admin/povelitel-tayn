@@ -1,9 +1,9 @@
 # Колдовство — Арт-ТЗ, промпт-пак и нарратив v2.0 (для ChatGPT и Claude Code)
 
-- Статус документа: Утверждённый и синхронизированный с кодом рабочий пакет (версия `2.0.1`: все пути файлов 1-в-1 соответствуют `config/assets.manifest.json` — 169 ассетов: `13` готовых `lunar-v1` + обложка, `29` временных `temp_existing` с указанием целевого `replacePath` и `127` сгенерированных WebP-заглушек в `public/assets/v2/`).
-- Версия: 2.0.1 (синхронизировано с `config/assets.manifest.json` и `tools/art/gen-v2-placeholders.py`)
-- Дата: 2 декабря 2026
-- Разделение ролей: ChatGPT генерирует графику строго по слоям и промптам этого документа и сохраняет файлы по точным путям из таблиц ниже; после замены заглушек целостность проверяется командой `python3 tools/art/gen-v2-placeholders.py --check`.
+- Статус документа: Утверждённый и синхронизированный с кодом рабочий пакет (версия `2.0.2`, гибрид v1 + v2: `config/assets.manifest.json` содержит 210 ассетов — `54` готовых `ready` из `lunar-v1` + живого мира v1, `95` живописных ассетов v1 `temp_existing` с сохранённым целевым `replacePath` под будущую замену из ChatGPT и `61` WebP-заглушку `placeholder` в `public/assets/v2/`).
+- Версия: 2.0.2 (синхронизировано с `config/assets.manifest.json` и `tools/art/gen-v2-placeholders.py`)
+- Дата: 3 декабря 2026
+- Разделение ролей: ChatGPT генерирует графику строго по слоям и промптам этого документа и сохраняет файлы по точным путям из таблиц ниже (`replacePath` в манифесте); после замены целостность проверяется командой `python3 tools/art/gen-v2-placeholders.py --check`.
 
 ## Раздел 1. Визуальный эталон, BASE_STYLE и экономия за счёт старого репозитория
 
@@ -22,21 +22,22 @@
 Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textures (carved dark wood, mossy stone, lush jewel-toned foliage, woven fabrics, glowing amber magic), clean readable silhouettes with subtle delicate dark ink outlines and soft rim lighting so objects feel solid and distinct from the ground, warm golden lantern light contrasting with deep cozy velvety shadows, rich saturated enchanted fairytale palette (spruce teal, mossy green, autumn amber, wine burgundy, lilac blossoms, dark oak, antique gold), no flat cartoon, no children's book thick black outlines, no 3D plastic render, no photorealism, no anime, no UI, no text.
 ```
 
-### 1.3. Что НЕ рисуем с нуля (перенос из репозитория povelitel-tayn)
+### 1.3. Что НЕ рисуем с нуля (перенос из репозитория povelitel-tayn — гибрид v1 + v2)
 
-- Главные герои (Ведьма и Колдун): забираем готовые ракурсы (166×240) и 8-кадровые листы ходьбы (1328×240) из `public/assets/heroes/lunar-v1/` + экран выбора `welcome-cover-lunar-v2.webp` (13 файлов со статусом `ready`). В ChatGPT для них можно дорисовать 2 боевые позы каста (`heroes/hero_witch_cast.webp` и `heroes/hero_warlock_cast.webp`) и 2 портрета (`portraits/hero_witch_portrait.webp`, `portraits/hero_warlock_portrait.webp`).
+- Главные герои (Ведьма и Колдун): забираем готовые ракурсы (166×240) и 8-кадровые листы ходьбы (1328×240) из `public/assets/heroes/lunar-v1/`, экран загрузки `welcome-cover-lunar-v2.webp`, бесшовные тайлы живого мира (`grass_ground_01`, `dirt_path_01`, `stone_path_01`, `swamp_water_01`, `grave_ground_01`), природный декор (`bush_01..02`, цветы, костёр, фонари, берёза, грибы, камни, мостик, камыш, указатель), живую природу (`life_bird_1..3`, `life_rabbit_1..3`, `life_squirrel_1..3`, `life_leaf`), маркеры карты мира (`world-map/marker-*-v2.webp`) и гербы экрана победы (`ui/victory/hero-*.webp`) — всего `54` готовых файла со статусом `ready`.
 - Шрифты: локальные Philosopher (заголовки, кнопки, имена) и PT Sans (цифры, статы, таймеры) из `@fontsource/philosopher` и `@fontsource/pt-sans` (`public/assets/licenses/`).
-- Временные спрайты (`temp_existing`, 29 шт.): сейчас игра берёт из `public/assets/sprites/` и `public/assets/ui/` кота, котёл, алтарь, сундук, доску, терновник, ручей/лёд, печать, 4 дерева, 4 базовых узла, 9 иконок и 2 UI-рамки. Когда нарисуете их замену в стиле «Мохового Барсука», просто положите файл по пути `replacePath` из `config/assets.manifest.json` и поменяйте его `path` и `status: "ready"`.
+- Живописные ассеты v1 с резервом на замену (`temp_existing`, 95 шт.): интерьер Хижины `coven-v1.webp`, боевые арены `arena_duel.webp` / `arena_lab.webp` / `warehouse_a-v1.webp`, карта `world-map-v2.webp`, фасад Хижины `coven_exterior-v1.webp`, Старая мельница `warehouse_a_exterior-v1.webp`, враги/босс/мифики из `monster-redesign/`, торговец `npc_merchant.webp`, кот, станции (`ancient_gate_01`, `bookshelf_01`, `duel_circle-v1`, `cauldron_01`, `lunar_altar_01`), иконки зелий, амулетов и медальонов нижней панели (`craft-bag`, `icon_alchemy`, `craft-journal`, `marker-forest-v2`, `icon_inspect`). Для каждого из них в `config/assets.manifest.json` сохранён точный `replacePath` под будущую 1-в-1 замену артом из ChatGPT.
+- Первоочередные файлы для генерации в ChatGPT (`placeholder`, 61 шт.): 5 базовых фамильяров (Барсук, Лиса, Сова, Ворон, Спорик), иконки «пасов», VFX-вспышки и 9-slice UI-плашки.
 
-### 1.4. Технические требования к файлам и 4-слойный мир
+### 1.4. Технические требования к файлам и гибридный 4-слойный мир
 
 - Формат: WebP 2× от логического размера (сцена 540×960 → фоны 1080×1920, качество 88–92; спрайты — RGBA с чистой альфой и отступом 4 px).
 - Вырезка: генерировать на ровном однотонном светло-сером нейтральном фоне без градиента и без падающей тени на земле.
-- 4 слоя ходильного мира:
-1. Слой 0 — чистая ортографическая подложка земли/пола (без запечённых деревьев, станций, камней и трав).
+- Гибридный 4-слойный мир: компактная 1-экранная Хижина (`540×960`) и просторные Поляны 1–4 (`960×1520` с плавным следованием камеры `cameras.main.startFollow`):
+1. Слой 0 — интерьер Хижины (`coven-v1.webp`) либо бесшовный тайловый террейн v1 с органическими тропами и прудом.
 2. Слой 1 — контактные тени (рисует движок `WorldRenderer.js`).
 3. Слой 2 — отдельные спрайты с `pivot = (0.5, 1.0)`, хитбоксом по основанию и динамическим Y-sorting.
-4. Слой 3 — ореолы света, пар над котлом, светлячки, волна «Взгляда сквозь морок».
+4. Слой 3 — ореолы света, пар над котлом, светлячки, живые птицы/зайцы/белки/листья/рябь, волна «Взгляда сквозь морок».
 
 ## Раздел 2. Контракт ассетов и сетка масштаба (логический экран 540×960)
 

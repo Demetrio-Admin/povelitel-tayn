@@ -6,8 +6,10 @@
 const CELL = 20;
 
 export function findPath(start, goal, obstacles = [], bounds = { minX: 36, maxX: 504, minY: 210, maxY: 840 }, heroRadius = 15) {
-  const cols = Math.ceil(540 / CELL);
-  const rows = Math.ceil(960 / CELL);
+  const gridW = Math.max(540, Math.ceil((bounds.maxX || 540) + 40));
+  const gridH = Math.max(960, Math.ceil((bounds.maxY || 960) + 40));
+  const cols = Math.ceil(gridW / CELL);
+  const rows = Math.ceil(gridH / CELL);
   const clampX = (x) => Math.max(bounds.minX, Math.min(bounds.maxX, x));
   const clampY = (y) => Math.max(bounds.minY, Math.min(bounds.maxY, y));
 
@@ -72,9 +74,10 @@ export function findPath(start, goal, obstacles = [], bounds = { minX: 36, maxX:
     [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414],
   ];
 
+  const maxIter = Math.max(2200, Math.ceil(cols * rows * 1.8));
   let iter = 0;
   let found = false;
-  while (open.size && iter++ < 2200) {
+  while (open.size && iter++ < maxIter) {
     let curK = -1;
     let curF = Infinity;
     for (const [k, f] of open) {

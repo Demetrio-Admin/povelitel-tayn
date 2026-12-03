@@ -46,33 +46,56 @@ export class HubScene extends Phaser.Scene {
   }
 
   _buildOnboardingPorch(step, ui) {
+    audioAnchors.setMusicTheme('forest');
+
     this.stage = new WorldStage(this, {
       bgKey: 'bg_glade_1',
+      terrain: {
+        groundTile: 'tile_grass',
+        clearings: [
+          { tile: 'tile_dirt', x: 270, y: 545, rx: 168, ry: 95 },
+          { tile: 'tile_dirt', x: 270, y: 695, rx: 120, ry: 72 },
+        ],
+        paths: [
+          { tile: 'tile_dirt', width: 92, points: [[270, 440], [270, 620], [270, 880]] },
+        ],
+      },
+      wildlife: true,
+      fireflyCount: 16,
       walkBounds: { minX: 48, maxX: 492, minY: 460, maxY: 790 },
       heroStart: { x: 240, y: 690 },
       heroGender: gameState.data.heroGender,
     });
 
-    // Крыльцо и фасад Хижины сверху (в окне мерцает котёл)
+    // Крыльцо и фасад Хижины сверху (живописный фасад из v1 coven_exterior-v1.webp)
     this.cottage = this.stage.addProp({
       id: 'cottage',
       texture: 'prop_cottage_exterior',
       x: 270,
-      y: 445,
-      displayW: 320,
-      displayH: 260,
-      hitbox: { w: 260, h: 48, offsetY: 0 },
+      y: 455,
+      displayW: 332,
+      displayH: 282,
+      hitbox: { w: 255, h: 48, offsetY: 0 },
       glowColor: 0xffbe55,
+      glowAlpha: 0.14,
       onInteract: step >= 3 ? () => this._enterCottage() : null,
       badgeText: step >= 3 ? 'Войти в Хижину' : null,
       badgeColor: 0x5ec46a,
     });
 
-    // Окружение: деревья по краям
-    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 56, y: 480, sway: true });
-    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 486, y: 500, sway: true });
+    // Живое окружение крыльца: деревья, кусты, цветы, костёр, фонарь
+    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 52, y: 475, sway: true });
+    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 490, y: 495, sway: true });
+    this.stage.addProp({ texture: 'decor_birch', x: 486, y: 780, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 82, y: 556, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_2', x: 468, y: 618, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 130, y: 582, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_white', x: 174, y: 510, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 682, glowColor: 0xff6b2b, glowAlpha: 0.24 });
+    this.stage.addProp({ texture: 'decor_lantern_1', x: 404, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false });
+    this.stage.addProp({ texture: 'decor_signpost', x: 94, y: 775, collides: false });
 
-    // Кот-хранитель на заборе справа
+    // Кот-хранитель у крыльца справа
     this.cat = this.stage.addProp({
       id: 'cat',
       texture: 'npc_cat_keeper',
@@ -92,7 +115,7 @@ export class HubScene extends Phaser.Scene {
     });
 
     if (step === 0) {
-      // Барсук барахтается в терновнике прямо у крыльца
+      // Барсук барахтается в терновнике прямо у крыльца (точные координаты совместимы с E2E)
       this.badger = this.stage.addProp({
         id: 'trapped_badger',
         texture: 'fam_badger_idle',
@@ -115,7 +138,6 @@ export class HubScene extends Phaser.Scene {
         onInteract: () => this._burnBrambleAndStartTutorial(ui),
       });
 
-      // Через 0.5 с Кот бросает ровно 4 слова
       this.time.delayedCall(450, () => {
         const line = contentConfig.onboarding60s[1];
         ui?.showDialogue({
@@ -135,10 +157,8 @@ export class HubScene extends Phaser.Scene {
         onStartCombat: (spec) => this.scene.start('CombatScene', spec),
       });
     } else if (step === 1) {
-      // Если перезагрузились после спасения Барсука, сразу запускаем учебный бой
       this._spawnTutorialBriarAndFight(ui);
     } else if (step === 2) {
-      // 35–60 с: спасённый Барсук рядом, на месте боя светится «Чужая печать», пульсирует «Взгляд сквозь морок»
       this.stage.addProp({ texture: 'fam_badger_idle', x: 168, y: 690, bob: true });
       this.alienSeal = this.stage.addProp({
         id: 'seal_porch',
@@ -201,7 +221,6 @@ export class HubScene extends Phaser.Scene {
     ui?.hideDialogue();
     audioAnchors.playSpellCast('spell_fire');
 
-    // Вспышка Огня + искры + лёгкая тряска экрана (Раздел 3.1)
     const bx = this.bramble.x;
     const by = this.bramble.y - 36;
     const flash = this.add.image(bx, by, 'vfx_reaction_burst')
@@ -221,7 +240,6 @@ export class HubScene extends Phaser.Scene {
     this.stage.removeProp(this.bramble);
     gameState.completeRescueBadger();
 
-    // Барсук отряхивается и перебегает на сторону героя
     if (this.badger) {
       this.tweens.add({
         targets: [this.badger.sprite, this.badger.shadow],
@@ -298,21 +316,26 @@ export class HubScene extends Phaser.Scene {
   }
 
   _buildFullHub(ui) {
+    audioAnchors.setMusicTheme('city');
+
+    // Компактная уютная 1-экранная Хижина 540×960 поверх живописного интерьера coven-v1.webp
     this.stage = new WorldStage(this, {
       bgKey: 'bg_hub_cottage',
-      walkBounds: { minX: 46, maxX: 494, minY: 270, maxY: 815 },
-      heroStart: { x: 270, y: 650 },
+      fireflyCount: 16,
+      fireflyColor: 0xffcf6e,
+      walkBounds: { minX: 46, maxX: 494, minY: 280, maxY: 815 },
+      heroStart: { x: 270, y: 655 },
       heroGender: gameState.data.heroGender,
     });
 
     const hc = gameState.data.habitChecklist;
 
-    // 1. Котёл Возвышения и варки зелий (левый центр, с паром!)
+    // 1. Котёл Возвышения и зелий (левый центр у камина, с живым паром)
     this.stage.addProp({
       id: 'station_cauldron',
       texture: 'prop_cauldron',
-      x: 130,
-      y: 445,
+      x: 118,
+      y: 486,
       steam: true,
       glowColor: !hc.firstCauldron ? 0x5ec46a : 0xffbe55,
       badgeText: !hc.firstCauldron ? 'Котёл • Сварить!' : 'Котёл',
@@ -320,49 +343,52 @@ export class HubScene extends Phaser.Scene {
       onInteract: () => ui?.openModal('cauldron'),
     });
 
-    // 2. Алтарь Призыва (правый центр — светится золотом до 1-го призыва Спорика или пока доступен Пробник Волка)
+    // 2. Алтарь Призыва (правый центр)
     const trialAvailable = hc.firstSummon && !gameState.data.mythicTrialDone;
     this.stage.addProp({
       id: 'station_altar',
       texture: 'prop_altar_summon',
-      x: 410,
-      y: 445,
+      x: 422,
+      y: 486,
       glowColor: !hc.firstSummon || trialAvailable ? 0xf59b42 : 0x9b6bff,
       badgeText: !hc.firstSummon ? 'Алтарь • 1-й призыв!' : trialAvailable ? 'Алтарь • Волк!' : 'Алтарь',
       badgeColor: !hc.firstSummon || trialAvailable ? 0xf59b42 : 0x9b6bff,
       onInteract: () => ui?.openModal('altar', { tab: trialAvailable ? 'star' : 'lunar' }),
     });
 
-    // 3. Стена расследования / Гримуар (верх центр)
+    // 3. Книжный шкаф / Гримуар расследования (верх центр)
     this.stage.addProp({
       id: 'station_wall',
       texture: 'prop_investigation_wall',
       x: 270,
-      y: 360,
+      y: 356,
       glowColor: 0x9b6bff,
       badgeText: 'Гримуар',
       badgeColor: 0x9b6bff,
       onInteract: () => ui?.openModal('grimoire'),
     });
 
-    // 4. Портал в Башню испытаний (верх лево)
+    // 4. Древние врата в Башню испытаний (верх лево)
     this.stage.addProp({
       id: 'station_tower',
       texture: 'prop_tower_portal',
       x: 96,
-      y: 344,
+      y: 360,
       glowColor: 0x9b6bff,
       badgeText: 'Башня',
       badgeColor: 0x9b6bff,
       onInteract: () => ui?.openModal('map_tower', { tab: 'tower' }),
     });
 
-    // 5. Вход на Арену (верх право)
+    // 5. Золотой дуэльный круг Арены на полу (верх право)
     this.stage.addProp({
       id: 'station_arena',
       texture: 'prop_arena_gate',
-      x: 444,
-      y: 344,
+      x: 436,
+      y: 374,
+      displayW: 94,
+      displayH: 60,
+      flatGround: true,
       glowColor: 0xd4a44c,
       badgeText: `Арена #${gameState.data.arena.rankPos}`,
       badgeColor: 0xd4a44c,
@@ -374,8 +400,8 @@ export class HubScene extends Phaser.Scene {
     this.stage.addProp({
       id: 'station_board',
       texture: 'prop_notice_board',
-      x: 95,
-      y: 635,
+      x: 92,
+      y: 650,
       glowColor: openCases > 0 ? 0xffbe55 : null,
       badgeText: openCases > 0 ? `Дела (${openCases})` : 'Дела',
       badgeColor: 0xd4a44c,
@@ -386,30 +412,30 @@ export class HubScene extends Phaser.Scene {
         id: 'paper_bird',
         texture: 'prop_paper_bird',
         x: 132,
-        y: 590,
+        y: 602,
         bob: true,
         collides: false,
       });
     }
 
-    // 7. Заезжий торговец (справа внизу)
+    // 7. Заезжий торговец (живописный спрайт из v1 справа внизу)
     this.stage.addProp({
       id: 'station_trader',
       texture: 'npc_trader',
-      x: 445,
-      y: 635,
+      x: 446,
+      y: 652,
       bob: true,
       badgeText: 'Торговец',
       badgeColor: 0xc87a42,
       onInteract: () => ui?.openModal('shop', { tab: 'trader' }),
     });
 
-    // 8. Кот-хранитель рядом с героем + спасённый Барсук
+    // 8. Кот-хранитель и Моховой Барсук на ковре
     this.stage.addProp({
       id: 'hub_cat',
       texture: 'npc_cat_keeper',
-      x: 200,
-      y: 560,
+      x: 196,
+      y: 576,
       bob: true,
       onInteract: () => {
         ui?.showDialogue({
@@ -424,17 +450,18 @@ export class HubScene extends Phaser.Scene {
       },
     });
     if (gameState.data.units.fam_badger.unlocked) {
-      this.stage.addProp({ texture: 'fam_badger_idle', x: 345, y: 570, bob: true });
+      this.stage.addProp({ texture: 'fam_badger_idle', x: 344, y: 584, bob: true });
     }
 
     // 9. Выход на Поляны (снизу центр)
     const anyHarvestReady = gameState.data.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
     this.stage.addProp({
       id: 'exit_glade_1',
-      texture: 'prop_spirit_tracks',
+      texture: 'decor_signpost',
       x: 270,
-      y: 785,
-      flatGround: true,
+      y: 798,
+      displayW: 48,
+      displayH: 76,
       glowColor: anyHarvestReady ? 0xffbe55 : 0x5ec46a,
       badgeText: anyHarvestReady ? 'Поляны • Урожай!' : 'На Поляну 1 →',
       badgeColor: anyHarvestReady ? 0xffbe55 : 0x5ec46a,

@@ -220,8 +220,9 @@ export class DailySystem {
   huntInfo(gladeId) {
     const g = dailyConfig.hunt.glades[gladeId];
     if (!g) return null;
-    const recommended = Math.round(this.huntRecommendedPower(g.level));
-    return { gladeId, level: g.level, cost: dailyConfig.hunt.energyCost, recommended, quick: this.squadPower >= recommended * dailyConfig.hunt.quickPowerRatio };
+    const level = g.level + (this.depthLevelBonus?.(gladeId) || 0);
+    const recommended = Math.round(this.huntRecommendedPower(level));
+    return { gladeId, level, cost: dailyConfig.hunt.energyCost, recommended, quick: this.squadPower >= recommended * dailyConfig.hunt.quickPowerRatio };
   }
 
   /** Добыча Охоты по выбранной цели. */
@@ -241,7 +242,7 @@ export class DailySystem {
     if (!g) return null;
     const glade = this.cfg.worldAndEnergy.glades.find((x) => x.id === gladeId);
     return {
-      mode: 'hunt', gladeId, huntTarget: target, enemies: glade.waves[0], tier: 'common', enemyLevel: g.level,
+      mode: 'hunt', gladeId, huntTarget: target, enemies: glade.waves[0], tier: 'common', enemyLevel: g.level + (this.depthLevelBonus?.(gladeId) || 0),
       title: `Охота: ${dailyConfig.hunt.targets[target]?.label || ''}`, returnScene: 'HubScene',
     };
   }
@@ -262,6 +263,9 @@ export class DailySystem {
     if (!c.ok) return c;
     this.data.moonEnergy -= dailyConfig.hunt.energyCost;
     const loot = this.huntLoot(gladeId, target);
+    // Этап 7: глубина сна множит добычу Охоты
+    const mult = this.depthLootMult?.(gladeId) || 1;
+    if (mult !== 1) for (const k of Object.keys(loot)) loot[k] = Math.round(loot[k] * mult);
     this._grantDaily(loot);
     this.bumpDaily('hunts', 1);
     for (const k of Object.keys(loot)) if (dailyConfig.garden.seeds[k]) this._learnSeed(k);
@@ -271,7 +275,7 @@ export class DailySystem {
 
   /** Быстрая охота: отряд в полтора раза сильнее — сразу добыча, без боя. */
   quickHunt(gladeId, target) {
-    const recommended = this.huntRecommendedPower(dailyConfig.hunt.glades[gladeId]?.level || 1);
+    const recommended = this.huntRecommendedPower((dailyConfig.hunt.glades[gladeId]?.level || 1) + (this.depthLevelBonus?.(gladeId) || 0));
     if (this.squadPower < recommended * dailyConfig.hunt.quickPowerRatio) return { ok: false, reason: 'too_weak' };
     return this.resolveHunt(gladeId, target);
   }

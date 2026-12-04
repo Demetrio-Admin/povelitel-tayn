@@ -2279,7 +2279,31 @@
         "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]]
       }
     ],
-    "floorLevelBonus": 2
+    "floorLevelBonus": 2,
+    "maxFloor": 100,
+    "bossEvery": 5,
+    "deep": {
+      "rules": "Этап 7: этажи 26–100. Шаблон по кругу, кошмары по кривой уровней со свойствами этажа (первый в волне), каждый 5-й этаж — босс.",
+      "templates": [
+        [["enemy_golem", "enemy_wisp", "enemy_dream_moth"], ["enemy_golem", "enemy_wisp", "enemy_stump"]],
+        [["enemy_stump", "enemy_wisp", "enemy_wisp"], ["enemy_golem", "enemy_dream_moth", "enemy_wisp"]],
+        [["enemy_golem", "enemy_golem", "enemy_wisp"], ["enemy_stump", "enemy_wisp", "enemy_dream_moth"]],
+        [["enemy_dream_moth", "enemy_wisp", "enemy_briar"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]]
+      ],
+      "traitCycle": [["shielded"], ["fast"], ["thorny"], ["furious"], ["healing", "shielded"], ["explosive"], ["fast", "furious"]],
+      "bosses": ["boss_miller", "guardian_thornmother"]
+    }
+  },
+  "rift": {
+    "rules": "Этап 7: Разломы сна (дизайн 15.2). Уровень L: кошмары уровня baseLevel + levelStep·(L−1), в конце босс на bossBonus выше. Свойства недели — на первом в каждой волне и на боссе.",
+    "baseLevel": 10,
+    "levelStep": 2,
+    "bossBonus": 12,
+    "packs": [
+      [["enemy_stump", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_dream_moth"]],
+      [["enemy_golem", "enemy_briar", "enemy_wisp"], ["enemy_stump", "enemy_dream_moth", "enemy_wisp"]]
+    ],
+    "bosses": ["guardian_thornmother", "boss_miller"]
   },
   "altars": {
     "lunar": {
@@ -3125,6 +3149,7 @@
     "rules": "Дизайн v3.3, раздел 10. Уровень кошмара = этаж Башни: одна кривая во всех режимах (+13% силы за уровень, после 25-го положе). Ступени: обычный, матёрый, вожак. Свойства меняют бой без нового арта.",
     "levelCurve": {
       "softAfter": 25,
+      "powerGrowthAfter": 1.1,
       "hpGrowthAfter": 1.12,
       "atkGrowthAfter": 1.08,
       "towerFloorOffset": 5,

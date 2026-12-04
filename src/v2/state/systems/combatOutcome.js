@@ -59,6 +59,9 @@ export class CombatOutcomeSystem {
       if (meta.guardId) {
         const gMap = (this.data.worldState.defeatedGuards[meta.gladeId] ||= {});
         gMap[meta.guardId] = true;
+        // Этап 7: страж сюжета идёт в «Лучшую победу»
+        const cg = chapter1.glades.find((x) => x.id === meta.gladeId);
+        if (cg) this.recordVictory?.(cg.guard.level, `страж: ${glade?.name || meta.gladeId}`, cg.guard.template);
       }
       if (!this.data.worldState.masteredGlades.includes(meta.gladeId)) {
         this.data.worldState.masteredGlades.push(meta.gladeId);
@@ -88,29 +91,12 @@ export class CombatOutcomeSystem {
         else this.addItem(k, v);
       }
     } else if (meta.mode === 'tower') {
-      const floor = meta.floor || 1;
-      if (floor > this.data.maxTowerFloor) {
-        this.data.maxTowerFloor = floor;
-        const base = this.cfg.tower.floorRewardBase;
-        rewards = {
-          coins: Math.round(base.coins * (1 + (floor - 1) * 0.15)),
-          rune_dust: base.rune_dust + Math.floor(floor / 5),
-          sapphires: base.sapphires,
-        };
-        const ms = this.cfg.tower.milestoneRewards[String(floor)];
-        if (ms) {
-          if (ms.sapphires) rewards.sapphires += ms.sapphires;
-          if (ms.lunarTokens) rewards.lunar_token = (rewards.lunar_token || 0) + ms.lunarTokens;
-          if (ms.starTokens) rewards.star_token = (rewards.star_token || 0) + ms.starTokens;
-          if (ms.unlocksSpell) this.unlockSpell(ms.unlocksSpell);
-          if (ms.amulet) this.grantAmulet(ms.amulet.id, ms.amulet.rarity);
-        }
-        for (const [k, v] of Object.entries(rewards)) {
-          if (k === 'coins') this.data.coins += v;
-          else if (k === 'sapphires') this.data.sapphires += v;
-          else this.addItem(k, v);
-        }
-      }
+      // Этап 7: 100 этажей, вехи без амулетов, дневник Ткача, «Лучшая победа» за босса
+      rewards = this.claimTowerFloor(meta.floor || 1);
+    } else if (meta.mode === 'leader') {
+      rewards = this.resolveLeader(meta);
+    } else if (meta.mode === 'rift') {
+      rewards = this.resolveRift(meta);
     }
 
     // Опыт за победу (этап 2): по уровню кошмаров, слабые враги дают 10%

@@ -102,6 +102,9 @@ export class CombatScene extends Phaser.Scene {
       enemyLevel: data.enemyLevel ?? null,
       guardLevel: data.guardLevel ?? null,
       huntTarget: data.huntTarget || null,
+      depth: data.depth || null,
+      riftLevel: data.riftLevel || null,
+      riftTraits: data.riftTraits || null,
       prepDone: !!data.prepDone,
     };
   }
@@ -126,7 +129,9 @@ export class CombatScene extends Phaser.Scene {
     this._makeGlyphTextures();
 
     const bgKey = this.meta.mode === 'tower'
-      ? 'bg_combat_tower'
+      ? (this.meta.floor > 25 ? 'bg_combat_tower_deep' : 'bg_combat_tower')
+      : this.meta.mode === 'rift'
+        ? 'bg_combat_rift'
       : this.meta.mode === 'arena'
         ? 'bg_combat_arena'
         : this.meta.gladeId === 'glade_4'

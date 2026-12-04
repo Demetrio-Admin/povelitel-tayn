@@ -2,8 +2,8 @@
 /**
  * tools/balance/v2-economy-model.mjs — модель экономики v2 по дням (этап 2, пересчёт на этапах 3, 7, 8).
  *
- * Игрок день за днём: доход (урожай полян 2 раза в день, рейды на всю Лунную энергию, первые
- * прохождения Башни), опыт за бои, траты на самое дешёвое улучшение (ячейка ранга или ступень атаки
+ * Игрок день за днём: доход (этап 7: Охота за энергию, обход зон с группами кошмаров, задания дня,
+ * просьбы жителей и каравай — вместо урожая по расписанию и рейдов; первые прохождения Башни), опыт за бои, траты на самое дешёвое улучшение (ячейка ранга или ступень атаки
  * героя), сюжет (следующая поляна — если отряд её проходит), потолок Башни настоящим боем.
  * Правила экономики из плана: рост виден, перекача нет (фамильяр ≤ герой, слабые враги дают 10%),
  * цены растут быстрее дохода. Цели: глава 1 за 7–10 дней, Башня 18–19 на 7-й день без покупок.
@@ -20,10 +20,19 @@ import { simulateCombat, calcSquadPower } from '../../engine/combatSim.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 
+const daily = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/daily.json'), 'utf8'));
+
 export const PROFILES = {
-  f2p: { label: 'Без покупок', raidsPerDay: 18, bonusCoinsPerDay: 0, famLevelLag: 2, extraStars: 0, wolf: false, },
-  payer: { label: 'Платящий ~3 000 ₽/нед.', raidsPerDay: 30, bonusCoinsPerDay: 2500, famLevelLag: 0, extraStars: 1, wolf: true },
+  f2p: { label: 'Без покупок', huntsPerDay: 18, zoneFightsPerDay: 10, bonusCoinsPerDay: 0, famLevelLag: 2, extraStars: 0, wolf: false, },
+  payer: { label: 'Платящий ~3 000 ₽/нед.', huntsPerDay: 30, zoneFightsPerDay: 10, bonusCoinsPerDay: 2500, famLevelLag: 0, extraStars: 1, wolf: true },
 };
+
+/** Монеты «дел дня» после Поляны 1: задания, сундук, просьбы жителей, каравай. */
+function dailyChoresCoins() {
+  const tasks = daily.tasks.pool.slice(0, daily.tasks.perDay).reduce((a, t) => a + (t.reward.coins || 0), 0);
+  const req = daily.requests.pool.reduce((a, r) => a + (r.reward.coins || 0), 0) / daily.requests.pool.length * daily.requests.perDay;
+  return Math.round(tasks + req + (daily.karavai.reward.coins || 0));
+}
 
 function xpToNext(cfg, level) {
   return Math.round(cfg.levels.xpBase * Math.pow(Math.max(1, level), cfg.levels.xpExponent));
@@ -76,20 +85,21 @@ export function runEconomyModel(cfg, chapter, profileId = 'f2p', days = 10) {
   const heroAtkCost = () => Math.round(cfg.heroProgression.baseCoinCost * Math.pow(cfg.heroProgression.coinCostGrowth, st.atkStage - 1));
 
   for (let day = 1; day <= days; day++) {
-    // --- Доход дня ---
-    const open = glades.slice(0, Math.max(1, st.mastered));
-    const harvest = 2 * open.reduce((s, g) => s + (st.mastered ? g.harvest.coins : 0), 0);
-    // Рейды: сколько реально успевает игрок за 2–3 захода в день (энергии хватает на ~40)
-    const raids = P.raidsPerDay;
+    // --- Доход дня (этап 7: Охота, обход зон, дела дня) ---
     const best = glades[Math.max(0, st.mastered - 1)];
-    const raidCoins = raids * best.raid.coins;
-    const income = harvest + raidCoins + P.bonusCoinsPerDay;
-    st.coins += income;
-
-    // --- Опыт: рейды + сюжетные бои; уровень кошмаров — верх текущей поляны главы ---
     const ch = chapter.glades[Math.min(st.mastered, chapter.glades.length - 1)];
     const enemyLevel = ch.levels[1];
-    const fights = raids + 6;
+    const hunts = st.mastered ? P.huntsPerDay : 0;
+    const huntCoins = hunts * (daily.hunt.glades[best.id]?.coins || 0);
+    // Группа зоны: 20 + 8·ур.·2 кошмара (zones.resolveZoneGroup); уровень — середина текущей поляны
+    const zoneLvl = Math.round((ch.levels[0] + ch.levels[1]) / 2);
+    const zoneCoins = P.zoneFightsPerDay * (20 + 8 * zoneLvl * 2);
+    const chores = st.mastered ? dailyChoresCoins() : 0;
+    const income = huntCoins + zoneCoins + chores + P.bonusCoinsPerDay;
+    st.coins += income;
+
+    // --- Опыт: Охота, обход зон и сюжетные бои; уровень кошмаров — верх текущей поляны главы ---
+    const fights = hunts + P.zoneFightsPerDay + 6;
     for (let f = 0; f < fights; f++) {
       st.heroXp += combatXp(cfg, st.heroLevel, enemyLevel, 2);
       while (st.heroXp >= xpToNext(cfg, st.heroLevel)) { st.heroXp -= xpToNext(cfg, st.heroLevel); st.heroLevel += 1; }
@@ -133,9 +143,9 @@ export function runEconomyModel(cfg, chapter, profileId = 'f2p', days = 10) {
 
     // --- Башня: потолок настоящим боем, первые прохождения дают монеты ---
     let f = st.tower;
-    while (f < 40 && winRate(cfg, { mode: 'tower', floor: f + 1, playerSquad: squad(day) }) >= 0.5) {
+    while (f < (cfg.tower.maxFloor || 40) && winRate(cfg, { mode: 'tower', floor: f + 1, playerSquad: squad(day) }) >= 0.5) {
       f += 1;
-      st.coins += Math.round(cfg.tower.floorRewardBase.coins * (1 + (f - 1) * 0.15));
+      st.coins += Math.round(cfg.tower.floorRewardBase.coins * (1 + (Math.min(f, 40) - 1) * 0.15) + Math.max(0, f - 40) * 20);
     }
     st.tower = f;
 

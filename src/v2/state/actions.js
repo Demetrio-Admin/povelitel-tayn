@@ -42,6 +42,11 @@ export const ACTIONS = {
   garden_harvest: { rpc: 'claim_world_and_case', op: 'garden_harvest', run: (s, p) => s.harvestBed(p.bed) },
   claim_karavai: { rpc: 'claim_world_and_case', op: 'karavai', run: (s) => s.claimKaravai() },
 
+  // Этап 7: рост без сюжета (growth.js) — Башня, глубина сна, Разломы
+  read_diary_page: { rpc: 'claim_world_and_case', op: 'diary_page', run: (s, p) => s.readDiaryPage(p.floor) },
+  tower_shop_buy: { rpc: 'shop_purchase_and_claim', op: 'tower_shop', run: (s, p) => s.buyTowerShop(p.offerId) },
+  set_depth: { rpc: 'claim_world_and_case', op: 'set_depth', run: (s, p) => s.setDepth(p.gladeId, p.depth) },
+
   // Котёл, ступени, звёзды, зелья
   brew_slot: { rpc: 'cauldron_craft_and_ascend', op: 'brew_slot', run: (s, p) => s.brewCauldronSlot(p.unitId, p.slotIdx) },
   ascend: { rpc: 'cauldron_craft_and_ascend', op: 'ascend', run: (s, p) => s.ascendUnit(p.unitId) },

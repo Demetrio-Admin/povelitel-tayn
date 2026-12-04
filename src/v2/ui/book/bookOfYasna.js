@@ -171,6 +171,7 @@ function heroHtml(ui) {
   }).join('');
   return `
     ${heroLevelHtml()}
+    ${ui.profileBodyHtml?.() || ''}
     <div class="v2-card"><b>Силы</b>
       <div class="v2-powers">
         <div class="v2-power is-open"><img src="${assetUrl('icon_sight_sense')}" alt="" /><b>Взгляд</b><span>открыт</span></div>

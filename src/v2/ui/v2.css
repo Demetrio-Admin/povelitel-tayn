@@ -1576,3 +1576,33 @@ html, body {
 .v2-reward-chip { display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 8px; background: rgba(212, 164, 76, 0.22); font-size: 11px; font-weight: 700; }
 .v2-reward-chip.is-short { background: rgba(255, 90, 90, 0.2); }
 .v2-well-odds .v2-row { font-size: 12px; }
+
+/* --- Этап 7: Башня 100, дневник Ткача, глубина сна, Разломы, профиль и рейтинг --- */
+.v2-floors { display: flex; flex-direction: column; gap: 4px; }
+.v2-floor { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(155, 107, 255, 0.1); border: 1px solid rgba(155, 107, 255, 0.25); }
+.v2-floor.is-cleared { opacity: 0.6; }
+.v2-floor.is-next { border-color: #5ec46a; box-shadow: 0 0 10px rgba(94, 196, 106, 0.4); opacity: 1; }
+.v2-floor.is-boss .v2-floor-n { background: #9b3b4e; }
+.v2-floor-n { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #4a3a7a; font-weight: 800; flex: none; }
+.v2-floor-info { flex: 1; font-size: 12px; }
+.v2-diary-pages { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.v2-diary-page { min-width: 38px; height: 38px; border-radius: 8px; border: 1px solid rgba(212, 164, 76, 0.5); background: rgba(246, 232, 200, 0.9); color: #5a3b1a; font: inherit; font-weight: 800; cursor: pointer; }
+.v2-diary-page.is-locked { background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.4); cursor: default; }
+.v2-diary-page.is-new { box-shadow: 0 0 8px #ffcf5a; }
+.v2-diary { display: flex; align-items: center; justify-content: center; }
+.v2-diary-sheet { width: min(90%, 420px); display: flex; flex-direction: column; gap: 8px; color: #3a2412; }
+.v2-diary-sheet p { margin: 0; font-style: italic; line-height: 1.4; }
+.v2-diary-art { width: 100%; max-height: 120px; object-fit: contain; }
+.v2-depth { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.v2-depth-btn { min-width: 32px; height: 30px; border-radius: 8px; border: 1px solid rgba(159, 200, 255, 0.5); background: rgba(20, 28, 48, 0.7); color: #dfe9ff; font: inherit; font-weight: 800; cursor: pointer; }
+.v2-depth-btn.active { background: #4a6fb5; border-color: #9fc8ff; }
+.v2-depth-btn:disabled { opacity: 0.35; cursor: default; }
+.v2-rift-traits { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; margin-top: 4px; }
+.v2-trait-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 8px; background: rgba(255, 90, 90, 0.18); font-size: 11px; }
+.v2-trait-chip img { width: 16px; height: 16px; object-fit: contain; }
+.v2-profile-best { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.v2-profile-best img { width: 48px; height: 48px; object-fit: contain; }
+.v2-profile-best div { display: flex; flex-direction: column; }
+.v2-titles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.v2-rating-row { display: grid; grid-template-columns: 28px 1fr 56px 52px; gap: 4px; padding: 3px 0; font-size: 12px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.v2-rating-row.is-me { background: rgba(212, 164, 76, 0.25); border-radius: 6px; font-weight: 800; }

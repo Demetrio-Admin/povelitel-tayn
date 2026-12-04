@@ -7,6 +7,10 @@ import { mskDateInfo } from './time.js';
 import { SAVE_VERSION } from './save.js';
 import { createSeededArenaRoster } from './systems/arena.js';
 
+import { newUnitRecord } from './systems/familiars.js';
+
+const FAMILIAR_IDS = balanceConfig.familiars.order;
+
 export function createInitialState(guestUser = null) {
   const msk = mskDateInfo();
   return {
@@ -41,15 +45,12 @@ export function createInitialState(guestUser = null) {
     },
     mythicTrialDone: false,
     mythicGiftClaimed: false,
+    // Герой: уровень без предела (этап 2). Фамильяры — все 16 из familiars.order, открываются по ходу игры.
+    heroLevel: 1,
+    heroXp: 0,
     units: {
-      hero: { id: 'hero', unlocked: true, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: null, shards: 0 },
-      fam_badger: { id: 'fam_badger', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_fox: { id: 'fam_fox', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_owl: { id: 'fam_owl', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_raven: { id: 'fam_raven', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_hedgehog: { id: 'fam_hedgehog', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_ash_wolf: { id: 'fam_ash_wolf', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
-      fam_mirror_lynx: { id: 'fam_mirror_lynx', unlocked: false, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: 1, shards: 0 },
+      hero: { id: 'hero', unlocked: true, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: null, shards: 0, level: 1, xp: 0 },
+      ...Object.fromEntries(FAMILIAR_IDS.map((id) => [id, newUnitRecord(id)])),
     },
     inventory: {
       lunar_herb: 0,

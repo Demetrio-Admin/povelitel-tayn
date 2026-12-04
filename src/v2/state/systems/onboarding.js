@@ -71,7 +71,7 @@ export class OnboardingSystem {
 
   completeRescueBadger() {
     if (this.data.onboardingStep >= 1) return false;
-    this.data.units.fam_badger.unlocked = true;
+    this.unlockFamiliar('fam_badger');
     if (!this.data.squadSlots.includes('fam_badger')) {
       this.data.squadSlots.push('fam_badger');
     }

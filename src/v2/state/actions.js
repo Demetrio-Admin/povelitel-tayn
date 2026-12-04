@@ -24,6 +24,8 @@ export const ACTIONS = {
   promote_star: { rpc: 'cauldron_craft_and_ascend', op: 'promote_star', run: (s, p) => s.promoteFamiliarStar(p.unitId) },
   queue_potion: { rpc: 'cauldron_craft_and_ascend', op: 'queue_potion', run: (s, p) => s.brewPotion(p.potionId, p) },
   claim_potion: { rpc: 'cauldron_craft_and_ascend', op: 'claim_potion', run: (s, p) => s.claimBrewJob(p.jobId) },
+  craft_treat: { rpc: 'cauldron_craft_and_ascend', op: 'craft_treat', run: (s, p) => s.craftTreat(p.treatId) },
+  feed_treat: { rpc: 'cauldron_craft_and_ascend', op: 'feed_treat', run: (s, p) => s.feedTreat(p.unitId, p.treatId) },
   upgrade_amulet: { rpc: 'cauldron_craft_and_ascend', op: 'upgrade_amulet', run: (s, p) => s.upgradeAmulet(p.amuletId) },
 
   // Призыв

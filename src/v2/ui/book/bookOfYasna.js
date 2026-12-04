@@ -12,6 +12,7 @@ import contentConfig from '../../../../config/content.config.json';
 import { getRankDef } from '../../../../engine/combatSim.js';
 import { gameState } from '../../state/GameState.js';
 import { ITEM_NAMES, SPELL_ICONS, assetUrl, esc, isStandIn } from '../uiKit.js';
+import { bindFamiliarCard, elementBadge, familiarCardHtml, heroLevelHtml } from './familiarCard.js';
 
 const BOOK = contentConfig.bookOfYasna;
 
@@ -23,7 +24,7 @@ const POWER_LOCKS = {
   spell_astral: 'Откроется: Башня снов, этаж 15',
 };
 
-const FAMILIAR_ORDER = ['fam_badger', 'fam_hedgehog', 'fam_fox', 'fam_owl', 'fam_raven', 'fam_ash_wolf', 'fam_mirror_lynx'];
+const FAMILIAR_ORDER = balanceConfig.familiars.order;
 
 function tabIcon(key, label) {
   return isStandIn(key)
@@ -64,8 +65,9 @@ function storyHtml(ui) {
   `;
 }
 
-function familiarsHtml() {
+function familiarsHtml(ui) {
   const s = gameState.data;
+  if (ui?.famCard && s.units[ui.famCard]) return familiarCardHtml(ui.famCard);
   const combatPotIds = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat');
   const cards = FAMILIAR_ORDER.filter((fid) => s.units[fid]).map((fid) => {
     const u = s.units[fid];
@@ -79,9 +81,10 @@ function familiarsHtml() {
     }
     return `
       <div class="v2-fam-card ${inSquad ? 'in-squad' : ''} rank-${u.rank}">
-        <img src="${assetUrl(`${fid}_icon`)}" alt="" />
+        <button class="v2-fam-open" data-fam-card="${fid}" aria-label="Карточка: ${esc(def.name)}"><img src="${assetUrl(`${fid}_icon`)}" alt="" /></button>
         <div class="v2-fam-card-body">
-          <b>${esc(def.name)}</b>
+          <b>${esc(def.name)}</b>${elementBadge(fid)}
+          ${u.unlocked ? `<span class="v2-muted">Ур. ${u.level || 1}</span>` : ''}
           ${u.unlocked
             ? `<span class="v2-fam-stars">${'★'.repeat(u.stars)}<i>${'★'.repeat(6 - u.stars)}</i></span><span class="v2-muted">${esc(getRankDef(balanceConfig, u.rank).name)} ранг</span>`
             : `<span class="v2-muted">Осколки ${u.shards}/${needShards}</span>`}
@@ -97,6 +100,7 @@ function familiarsHtml() {
   return `
     <div class="v2-card">
       <div class="v2-row"><b>Отряд ${s.squadSlots.length}/${s.squadFamiliarCap}</b><span class="v2-tag-chip">Сила ${gameState.squadPower}</span></div>
+      ${gameState.activeBondsList.length ? `<div class="v2-bonds-line">Связки: ${gameState.activeBondsList.map((b) => `<span class="v2-tag-chip emerald">${esc(b.name)}</span>`).join(' ')}</div>` : ''}
       <div class="v2-muted">Заклинания в бой (до 2):</div>
       <div class="v2-subtabs">
         ${Object.entries(balanceConfig.spells).filter(([sid]) => s.unlockedSpells.includes(sid)).map(([sid, sp]) => {
@@ -166,6 +170,7 @@ function heroHtml(ui) {
     </div>`;
   }).join('');
   return `
+    ${heroLevelHtml()}
     <div class="v2-card"><b>Силы</b>
       <div class="v2-powers">
         <div class="v2-power is-open"><img src="${assetUrl('icon_sight_sense')}" alt="" /><b>Взгляд</b><span>открыт</span></div>
@@ -234,9 +239,14 @@ export function bookHtml(ui) {
 }
 
 export function bindBook(ui) {
+  ui.root.querySelectorAll('[data-fam-card]').forEach((el) => {
+    el.addEventListener('click', () => { ui.famCard = el.dataset.famCard; ui.playClick(); ui.render(); });
+  });
+  if (ui.famCard) bindFamiliarCard(ui);
   ui.root.querySelectorAll('[data-book-tab]').forEach((el) => {
     el.addEventListener('click', () => {
       ui.bookTab = el.dataset.bookTab;
+      ui.famCard = null;
       ui.playClick();
       ui.render();
     });

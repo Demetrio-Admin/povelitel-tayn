@@ -19,6 +19,7 @@ export class SquadStatsSystem {
       hero: {
         rank: d.units.hero.rank,
         atkStage: d.heroAtkStage,
+        level: d.heroLevel || 1,
         cauldronSlots: d.units.hero.cauldronSlots,
       },
       spells: d.activeSpells.slice(0, 2),
@@ -29,6 +30,7 @@ export class SquadStatsSystem {
           id,
           rank: d.units[id].rank,
           stars: d.units[id].stars || 1,
+          level: Math.min(d.units[id].level || 1, d.heroLevel || 1),
           cauldronSlots: d.units[id].cauldronSlots,
         })),
       amulets: d.amulets.filter((a) => a.equipped),

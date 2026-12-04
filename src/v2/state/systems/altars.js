@@ -40,8 +40,10 @@ export class AltarsSystem {
 
         if (this.data.altars.lunarPulls === 1) {
           const fid = cfgAltar.firstSummonUnit;
-          this.data.units[fid].unlocked = true;
-          this.data.units[fid].stars = Math.max(1, this.data.units[fid].stars || 1);
+          this.unlockFamiliar(fid);
+          // Первый призыв открывает второе место в отряде (этап 2)
+          if (this.data.squadFamiliarCap < 2) this.data.squadFamiliarCap = 2;
+          if (!this.data.squadSlots.includes(fid) && this.data.squadSlots.length < this.data.squadFamiliarCap) this.data.squadSlots.push(fid);
           this.data.habitChecklist.firstSummon = true;
           this.data.altars.lunarPity = 0;
           this.activateTriggerOffer('boost');
@@ -51,8 +53,7 @@ export class AltarsSystem {
           const fid = baseIds[this.data.altars.lunarPulls % baseIds.length];
           const wasUnlocked = this.data.units[fid].unlocked;
           if (!wasUnlocked) {
-            this.data.units[fid].unlocked = true;
-            this.data.units[fid].stars = 1;
+            this.unlockFamiliar(fid);
             this.activateTriggerOffer('boost');
           } else {
             totalDust += this.addFamiliarShards(fid, 20).dustGained;
@@ -63,7 +64,7 @@ export class AltarsSystem {
           if (r < 6) {
             const fid = baseIds[Math.floor(Math.random() * baseIds.length)];
             const wasUnlocked = this.data.units[fid].unlocked;
-            if (!wasUnlocked) { this.data.units[fid].unlocked = true; this.data.units[fid].stars = 1; this.activateTriggerOffer('boost'); }
+            if (!wasUnlocked) { this.unlockFamiliar(fid); this.activateTriggerOffer('boost'); }
             else totalDust += this.addFamiliarShards(fid, 20).dustGained;
             drops.push({ kind: 'familiar', unitId: fid, shards: 20, isNew: !wasUnlocked });
           } else if (r < 40) {
@@ -98,8 +99,7 @@ export class AltarsSystem {
           this.data.altars.starPity = 0;
           const wasUnlocked = this.data.units[bannerUnit].unlocked;
           if (!wasUnlocked) {
-            this.data.units[bannerUnit].unlocked = true;
-            this.data.units[bannerUnit].stars = 1;
+            this.unlockFamiliar(bannerUnit);
             this.activateTriggerOffer('boost');
           } else {
             totalDust += this.addFamiliarShards(bannerUnit, 50).dustGained;

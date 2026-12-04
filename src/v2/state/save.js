@@ -8,7 +8,7 @@
  */
 
 export const SAVE_KEY = 'koldovstvo_v2_save_v1';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Вложенные объекты, которые дополняются полями нового сохранения (новые ключи получают значения по умолчанию). */
 const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist'];
@@ -16,6 +16,13 @@ const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', '
 export const MIGRATIONS = {
   // 0 → 1: сохранения прототипа до введения версии. Форма данных та же, только появляется saveVersion.
   1: (d) => d,
+  // 1 → 2 (этап 2): уровни героя и фамильяров. Старые фамильяры получают уровень 1, новые 9 —
+  // записи по умолчанию из base.units (подмешиваются ниже через MERGED_OBJECTS).
+  2: (d) => {
+    const units = {};
+    for (const [id, u] of Object.entries(d.units || {})) units[id] = { level: 1, xp: 0, ...u };
+    return { heroLevel: 1, heroXp: 0, ...d, units };
+  },
 };
 
 /** Переводит разобранное сохранение любой известной версии в текущую. Возвращает null, если сохранение негодное. */

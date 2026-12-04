@@ -32,12 +32,13 @@ const runEngine = (spec) => {
   return e;
 };
 
-test('Digest контрольных боёв не изменился после появления событий показа', () => {
-  // Значения сняты на сборке до событий показа (ветка этапа 1). При сознательной смене баланса обновить.
+test('Digest контрольных боёв закреплён', () => {
+  // События показа не входят в digest. Значения сняты с правилами «Цепочка реакций» и «Срыв хода»;
+  // прежние (до правил) проверяет tests/v2-combat-rules-test.mjs. При сознательной смене баланса обновить.
   const pinned = [
-    [{ mode: 'glade', gladeId: 'glade_2', seed: 4242, controlMode: 'manual_ai', playerSquad: squadA }, '41ec6984'],
+    [{ mode: 'glade', gladeId: 'glade_2', seed: 4242, controlMode: 'manual_ai', playerSquad: squadA }, '86aea020'],
     [{ mode: 'glade', gladeId: 'glade_1', seed: 4242, controlMode: 'auto', playerSquad: squadA }, 'f34a9b2c'],
-    [{ mode: 'glade', gladeId: 'glade_1', tutorial: true, seed: 4242, controlMode: 'manual_ai', playerSquad: squadA }, 'b3c1b6dc'],
+    [{ mode: 'glade', gladeId: 'glade_1', tutorial: true, seed: 4242, controlMode: 'manual_ai', playerSquad: squadA }, '4c5a4d2b'],
   ];
   for (const [spec, digest] of pinned) {
     assert.equal(simulateCombat(cfg, spec).digest, digest, `${spec.gladeId}/${spec.controlMode}`);

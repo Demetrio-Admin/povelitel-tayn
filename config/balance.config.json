@@ -17,6 +17,8 @@
     "sparkRegenSec": 2.5,
     "firstPassDelayPct": 0.65,
     "consumeTagOnReaction": true,
+    "reactionChain": { "windowSec": 4.0, "bonusPct": [0, 0.08, 0.15] },
+    "reactionCancelsMove": { "leadSec": 1.5 },
     "critMultiplier": 1.5,
     "armorConstant": 100,
     "burnAtkPctPerSec": 0.18,

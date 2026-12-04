@@ -377,7 +377,11 @@ export class CombatEngine {
       telegraphsDodged: 0,
       potionsUsed: 0,
       sparksSpent: 0,
+      movesCancelled: 0,
+      bestChain: 0,
     };
+    // Цепочка реакций по сторонам: номер реакции в цепочке и время последней
+    this.rxChain = { player: { n: 0, lastT: -1e9 }, enemy: { n: 0, lastT: -1e9 } };
 
     this.finished = false;
     this.victory = false;
@@ -673,8 +677,11 @@ export class CombatEngine {
     const dmgBoost = 1 + (hero.spellDmgBonusSec > 0 ? hero.spellDmgBonusPct : 0);
     const rxMatch = this._findReaction(spellId, primary);
     const rx = rxMatch?.reaction || null;
+    const chain = rx ? this._advanceReactionChain(side) : 0;
+    const chainCfg = this.cfg.combat.reactionChain;
+    const chainBonus = chainCfg ? (chainCfg.bonusPct[Math.min(chain, chainCfg.bonusPct.length) - 1] || 0) : 0;
     const rxMult = rx
-      ? rx.dmgMult * (1 + (hero.reactionBonusPct || 0) + (rxMatch.tagMeta?.reactionAmpPct || 0))
+      ? rx.dmgMult * (1 + (hero.reactionBonusPct || 0) + (rxMatch.tagMeta?.reactionAmpPct || 0)) * (1 + chainBonus)
       : 1.0;
 
     if (rx) {
@@ -685,7 +692,7 @@ export class CombatEngine {
         this.stats.reactionsTriggered += 1;
         this.stats.reactionCounts[rx.id] = (this.stats.reactionCounts[rx.id] || 0) + 1;
       }
-      this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'reaction', id: rx.id, name: rx.name, side, target: primary.id, slot: primary.slotIdx, tag: rxMatch.matchedTag });
+      this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'reaction', id: rx.id, name: rx.name, side, target: primary.id, slot: primary.slotIdx, tag: rxMatch.matchedTag, chain, chainBonus });
     }
 
     // Определение списка целей заклинания/реакции
@@ -747,6 +754,9 @@ export class CombatEngine {
       }
     }
 
+    // Реакция за миг до хода врага срывает этот ход
+    if (rx && primary.alive) this._cancelImminentMove(primary, side);
+
     // «Добивание»: отброс в задний ряд + оглушение заднего ряда на 2 с
     if (rx?.knockbackToBackline) {
       if (primary.alive) primary.knockedBack = true;
@@ -761,6 +771,47 @@ export class CombatEngine {
       this.recordedActions.push({ t: +this.time.toFixed(1), type: 'spell', id: spellId, targetIdx: primary.slotIdx });
     }
     return true;
+  }
+
+  _moveImminent(u) {
+    const lead = this.cfg.combat.reactionCancelsMove?.leadSec;
+    if (!lead) return false;
+    return (u.specialTimer != null && u.specialTimer <= lead)
+      || (u.telegraphTimer != null && u.telegraphRemaining <= 0 && u.telegraphTimer <= lead);
+  }
+
+  /** Номер реакции в цепочке стороны: следующая реакция в окне windowSec продолжает цепочку. */
+  _advanceReactionChain(side) {
+    const cfg = this.cfg.combat.reactionChain;
+    const ch = this.rxChain[side];
+    if (!cfg) return 1;
+    ch.n = this.time - ch.lastT <= cfg.windowSec ? Math.min(ch.n + 1, cfg.bonusPct.length) : 1;
+    ch.lastT = this.time;
+    if (side === 'player') this.stats.bestChain = Math.max(this.stats.bestChain, ch.n);
+    return ch.n;
+  }
+
+  /**
+   * Срыв хода: если до спецудара или начала телеграфа цели осталось не больше leadSec, реакция
+   * отменяет этот ход, следующий наступит через resetPct от обычного интервала.
+   * Уже начатый телеграф сбивают только Лёд и Флакон Стужи.
+   */
+  _cancelImminentMove(target, side) {
+    const cfg = this.cfg.combat.reactionCancelsMove;
+    if (!cfg) return;
+    let move = null;
+    if (!this._moveImminent(target)) return;
+    if (target.specialTimer != null && target.specialTimer <= cfg.leadSec) {
+      const sp = target.defConfig.special;
+      target.specialTimer = sp.intervalSec * (cfg.resetPct ?? 1);
+      move = sp.atkMult ? 'strike' : 'shield';
+    } else if (target.telegraphTimer != null && target.telegraphRemaining <= 0 && target.telegraphTimer <= cfg.leadSec) {
+      target.telegraphTimer = target.defConfig.telegraph.intervalSec * (cfg.resetPct ?? 1);
+      move = 'telegraph';
+    }
+    if (!move) return;
+    if (side === 'player') this.stats.movesCancelled += 1;
+    this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'cancel', side: target.side, slot: target.slotIdx, unit: target.id, move });
   }
 
   usePotion(potionId, targetIdx = null) {
@@ -1115,6 +1166,8 @@ export class CombatEngine {
         if (m.reaction.aoe) score *= Math.min(2.5, foes.length);
         if (m.reaction.id === 'veil_strip' && f.shield > 0) score *= 2.0;
         if (m.reaction.id === 'armor_shatter' && (f.isBoss || f.def >= 30)) score *= 1.5;
+        // Умный игрок бьёт реакцией того, кто вот-вот ударит: ход сорвётся
+        if (this._moveImminent(f)) score *= 1.4;
         if (!best || score > best.score) best = { sid, targetIdx: f.slotIdx, score };
       }
     }

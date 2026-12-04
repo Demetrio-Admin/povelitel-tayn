@@ -690,6 +690,13 @@ export class CombatScene extends Phaser.Scene {
         const dmgEv = this._findReactionDamage(ev);
         const label = dmgEv ? `${ev.name}  ${dmgEv.amt}` : ev.name;
         this._spawnFloatingText(Phaser.Math.Clamp(bx, 120, WORLD_W - 120), (v ? v.headY : 380) - 30, `${label}!`, color, 30, { pop: true, hold: 350, rise: 34, duration: 700 });
+        if (ev.side === 'player' && ev.chain >= 2) {
+          const pct = Math.round((ev.chainBonus || 0) * 100);
+          const txt = `${VIEW.chain.label.replace('{n}', ev.chain)}${pct ? `  +${pct}%` : ''}`;
+          // Цепочка — по центру над полем боя, не поверх названия реакции
+          this._spawnFloatingText(WORLD_W / 2, 238, txt, '#ffd36e', 26, { pop: true, hold: 420, rise: 18, duration: 700 });
+          this._tipOnce('chain', VIEW.tips.chain.replace('{sec}', balanceConfig.combat.reactionChain?.windowSec ?? 4));
+        }
       } else if (ev.type === 'pass') {
         this._showPass(ev);
       } else if (ev.type === 'special') {
@@ -711,6 +718,17 @@ export class CombatScene extends Phaser.Scene {
         audioAnchors.playClueChime();
         const v = this._viewFor('enemy', ev.slot);
         this._spawnFloatingText(v ? v.baseX : WORLD_W * 0.68, v ? v.headY - 34 : 375, 'Прервано!', '#8fd8ff', 26, { pop: true, hold: 250 });
+      } else if (ev.type === 'cancel') {
+        const v = this._viewFor(ev.side, ev.slot);
+        if (!v) continue;
+        audioAnchors.playClueChime();
+        const ring = this.add.circle(v.baseX, v.headY, 18).setStrokeStyle(5, 0x8fd8ff, 1).setDepth(702);
+        this.tweens.add({ targets: ring, scale: 2.4, alpha: 0, duration: 420, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+        // Подпись после всплывающего названия реакции и выше него
+        this.time.delayedCall(260, () => {
+          this._spawnFloatingText(Phaser.Math.Clamp(v.baseX, 110, WORLD_W - 110), v.headY - 66, VIEW.cancel.label, '#8fd8ff', 24, { pop: true, hold: 300 });
+        });
+        if (ev.side === 'enemy') this._tipOnce('cancel', VIEW.tips.cancel);
       } else if (ev.type === 'telegraph_start') {
         const v = this._viewFor(ev.side, ev.slot);
         const name = VIEW.intents[ev.unit]?.name || 'Опасность';
@@ -726,7 +744,14 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
-  /** Урон реакции приходит событием dmg сразу после события reaction. */
+  /** Разовая подсказка в полосе тренера (флаг в сохранении): объясняет правило в момент, когда оно сработало. */
+  _tipOnce(id, text) {
+    if (this.meta.mode === 'tutorial' || !gameState.markCombatTip(id)) return;
+    this.coachFlashText = text;
+    this.time.delayedCall(3400, () => { if (this.coachFlashText === text) this.coachFlashText = null; });
+  }
+
+  /** Урон реакции приходит событием dmg сразу после события реакции. */
   _findReactionDamage(rxEv) {
     for (let i = this.lastEventIdx; i < this.engine.events.length; i++) {
       const e = this.engine.events[i];
@@ -864,16 +889,21 @@ export class CombatScene extends Phaser.Scene {
       : it.kind === 'shield' ? 0x4fc3f7
         : isStatus ? 0xffd36e
           : hexToInt(VIEW.tags[it.tag]?.color);
-    v.intentBg.setPosition(x, v.headY).setSize(w, 30).setStrokeStyle(2, border, 1);
+    // Ход можно сорвать: до него не больше leadSec, а по врагу готова реакция — золотая рамка и «сбей!»
+    const lead = balanceConfig.combat.reactionCancelsMove?.leadSec || 0;
+    const knock = !isStatus && !it.active && it.kind !== 'pass' && it.sec <= lead && v.rxRing.visible;
+    it.knock = knock;
+    v.intentBg.setPosition(x, v.headY).setSize(w, 30).setStrokeStyle(knock ? 3 : 2, knock ? 0xffd36e : border, 1);
     v.intentBg.setFillStyle(it.active ? 0x5a1414 : 0x1f140e, 0.94);
     v.intentIcon.setPosition(x - w / 2 + 16, v.headY);
     v.intentText.setPosition(x - w / 2 + 30, v.headY);
     if (v.intentName.visible) {
-      const nm = it.blind ? `${it.name}: ${VIEW.status.blind.toLowerCase()}` : it.name;
+      const nm = it.blind ? `${it.name}: ${VIEW.status.blind.toLowerCase()}` : it.knock ? `${it.name} — ${VIEW.cancel.knockHint}` : it.name;
       if (v.intentName.text !== nm) v.intentName.setText(nm);
       const half = v.intentName.width / 2 + EDGE;
       v.intentName.setPosition(Phaser.Math.Clamp(x, half, WORLD_W - half), v.headY - 27);
-      v.intentName.setColor(it.blind ? '#d8e6ee' : '#ffb3aa');
+      v.intentName.setColor(it.blind ? '#d8e6ee' : it.knock ? '#ffd36e' : '#ffb3aa');
+      v.intentName.setScale(it.knock ? 1.18 + 0.05 * Math.sin(this.time.now / 90) : 1);
     }
     // Срочность: за секунду до удара значок подрагивает
     const urgent = !isStatus && it.sec < 1;
@@ -1066,6 +1096,13 @@ export class CombatScene extends Phaser.Scene {
       speedMult: this.speedMult,
       spells: e.playerSpells,
       readyReactions,
+      chain: (() => {
+        const cc = balanceConfig.combat.reactionChain;
+        const ch = e.rxChain?.player;
+        if (!cc || !ch || ch.n < 1) return null;
+        const left = cc.windowSec - (e.time - ch.lastT);
+        return left > 0 ? { n: ch.n, next: Math.min(ch.n + 1, cc.bonusPct.length), left, pct: Math.round((left / cc.windowSec) * 100) } : null;
+      })(),
       potions: e.playerPotions,
       potionsUsed: e.potionsUsedCount,
       isTutorial: this.meta.mode === 'tutorial',
@@ -1088,7 +1125,7 @@ export class CombatScene extends Phaser.Scene {
   _pickDefeatHint(result) {
     const hints = contentConfig.defeatSmartHints;
     const by = (c) => hints.find((h) => h.condition === c);
-    if (this.telegraphHits > 0 && result.stats.telegraphsInterrupted === 0 && result.stats.telegraphsDodged === 0) {
+    if (this.telegraphHits > 0 && !result.stats.telegraphsInterrupted && !result.stats.telegraphsDodged && !result.stats.movesCancelled) {
       return by('telegraph_killed')?.text;
     }
     if (this.engine.enemies.some((x) => x.alive && x.shield > 0)) return by('enemy_shielded')?.text;

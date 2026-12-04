@@ -493,6 +493,25 @@ html, body {
   background: linear-gradient(90deg, var(--fire), var(--magic-amber));
 }
 
+/* Цепочка реакций: подпись и тающая полоска окна */
+.v2-chain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 78px;
+  padding: 2px 8px 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 211, 110, 0.55);
+  background: rgba(31, 20, 14, 0.85);
+  animation: v2-pop-in 0.18s ease-out;
+}
+.v2-chain[hidden] { display: none; }
+.v2-chain b { font: 700 12px/1.1 "PT Sans", sans-serif; color: #f5ebd6; }
+.v2-chain.hot b { color: #ffd36e; }
+.v2-chain i { display: block; width: 100%; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.v2-chain i span { display: block; height: 100%; background: #ffd36e; }
+
 .v2-action-deck {
   display: flex;
   justify-content: center;

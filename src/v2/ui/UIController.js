@@ -443,6 +443,7 @@ export class UIController {
         <div class="v2-sparks-row">
           ${sparksHtml}
           <div class="v2-spark-meter"><span data-ref="spark-fill" style="width:0%"></span></div>
+          <div class="v2-chain" data-ref="chain" role="status" hidden><b data-ref="chain-n"></b><i><span data-ref="chain-fill"></span></i></div>
         </div>
         <div class="v2-action-deck">
           ${spellsHtml}
@@ -508,6 +509,19 @@ export class UIController {
     });
     const sparkFill = host.querySelector('[data-ref="spark-fill"]');
     if (sparkFill) sparkFill.style.width = `${Math.round(st.sparkProgress * 100)}%`;
+
+    // Цепочка реакций: сколько уже подряд и сколько осталось до конца окна
+    const chainEl = host.querySelector('[data-ref="chain"]');
+    if (chainEl) {
+      chainEl.hidden = !st.chain;
+      if (st.chain) {
+        const label = contentConfig.combatView.chain.hud.replace('{n}', st.chain.n);
+        const nEl = chainEl.querySelector('[data-ref="chain-n"]');
+        if (nEl.textContent !== label) nEl.textContent = label;
+        chainEl.querySelector('[data-ref="chain-fill"]').style.width = `${st.chain.pct}%`;
+        chainEl.classList.toggle('hot', st.chain.n >= 2);
+      }
+    }
 
     const famStrip = host.querySelector('[data-ref="fam-strip"]');
     if (famStrip) {
@@ -679,6 +693,8 @@ export class UIController {
         });
       const st = result.stats;
       if (st.telegraphsInterrupted) rxChips.push(`<span class="v2-rx-chip" style="--rx:#8fd8ff">Прервано <b>×${st.telegraphsInterrupted}</b></span>`);
+      if (st.movesCancelled) rxChips.push(`<span class="v2-rx-chip" style="--rx:#8fd8ff">Сорвано ходов <b>×${st.movesCancelled}</b></span>`);
+      if (st.bestChain >= 2) rxChips.push(`<span class="v2-rx-chip" style="--rx:#ffd36e">Лучшая цепочка <b>×${st.bestChain}</b></span>`);
       if (st.telegraphsDodged) rxChips.push(`<span class="v2-rx-chip" style="--rx:#d8e6ee">Уклонение <b>×${st.telegraphsDodged}</b></span>`);
       const breakdownHtml = rxChips.length ? `<div class="v2-rx-chips">${rxChips.join('')}</div>` : '';
 

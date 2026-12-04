@@ -31,6 +31,17 @@ export const ACTIONS = {
   free_cocoon: { rpc: 'claim_world_and_case', op: 'free_cocoon', run: (s, p) => s.freeCocoon(p.zoneId, p.familiarId) },
   awaken_glade: { rpc: 'claim_world_and_case', op: 'awaken_glade', run: (s, p) => s.awakenGladeRitual(p.gladeId) },
 
+  // Этап 6: каждый день — Лавка Фрола, Охота, задания дня, просьбы, огород, каравай (daily.js)
+  frol_buy: { rpc: 'shop_purchase_and_claim', op: 'frol_buy', run: (s, p) => s.buyFrolOffer(p.offerId) },
+  frol_refresh: { rpc: 'shop_purchase_and_claim', op: 'frol_refresh', run: (s) => s.refreshFrolShelf() },
+  quick_hunt: { rpc: 'start_and_verify_combat', op: 'quick_hunt', run: (s, p) => s.quickHunt(p.gladeId, p.target) },
+  claim_daily_task: { rpc: 'claim_world_and_case', op: 'daily_task', run: (s, p) => s.claimDailyTask(p.taskId) },
+  claim_daily_chest: { rpc: 'claim_world_and_case', op: 'daily_chest', run: (s) => s.claimDailyChest() },
+  fulfill_request: { rpc: 'claim_world_and_case', op: 'request', run: (s, p) => s.fulfillRequest(p.requestId) },
+  garden_plant: { rpc: 'claim_world_and_case', op: 'garden_plant', run: (s, p) => s.plantSeed(p.bed, p.herb) },
+  garden_harvest: { rpc: 'claim_world_and_case', op: 'garden_harvest', run: (s, p) => s.harvestBed(p.bed) },
+  claim_karavai: { rpc: 'claim_world_and_case', op: 'karavai', run: (s) => s.claimKaravai() },
+
   // Котёл, ступени, звёзды, зелья
   brew_slot: { rpc: 'cauldron_craft_and_ascend', op: 'brew_slot', run: (s, p) => s.brewCauldronSlot(p.unitId, p.slotIdx) },
   ascend: { rpc: 'cauldron_craft_and_ascend', op: 'ascend', run: (s, p) => s.ascendUnit(p.unitId) },

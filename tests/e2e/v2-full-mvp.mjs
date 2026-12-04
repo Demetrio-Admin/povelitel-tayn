@@ -155,7 +155,9 @@ async function run() {
       gs.data.worldState.defeatedGuards.glade_4 = { guard_4: true };
       window.__koldovstvoV2.ui.openModal('map_tower', { tab: 'map' });
     });
-    await page.click('[data-harvest-glade="glade_1"]');
+    // Этап 6: рейды и урожай по расписанию заменены Охотой за энергию.
+    await page.waitForSelector('[data-open-hunt="glade_1"]', { timeout: 4000 });
+    if (await page.locator('[data-raid-glade]').count()) throw new Error('рейды должны исчезнуть с карты');
     await page.click('[data-travel="glade_4"]');
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 6000 });
     await page.waitForSelector('[data-mill-choice="pact"]', { timeout: 4000 });

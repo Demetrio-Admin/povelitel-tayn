@@ -2293,9 +2293,22 @@
       "pool": [
         { "kind": "base_familiar_full", "shards": 20, "weight": 6 },
         { "kind": "base_familiar_shards", "shards": 5, "weight": 34 },
-        { "kind": "amulet_common_or_rare", "weight": 15 },
+        { "kind": "treat", "weight": 15, "note": "Этап 6: амулеты спрятаны — вместо них лакомство" },
         { "kind": "resource_bundle", "qty": 5, "weight": 30 },
         { "kind": "combat_potion", "minQty": 1, "maxQty": 2, "weight": 15 }
+      ],
+      "familiarPool": [
+        "fam_badger",
+        "fam_hedgehog",
+        "fam_fox",
+        "fam_owl",
+        "fam_raven",
+        "fam_stone_turtle",
+        "fam_herb_toad",
+        "fam_ivy_squirrel",
+        "fam_ember_salamander",
+        "fam_snow_ermine",
+        "fam_shadow_bat"
       ]
     },
     "star": {

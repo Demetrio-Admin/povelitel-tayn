@@ -47,6 +47,7 @@ export class GuideSystem {
     const d = this.data;
     const tabs = ['story', 'familiars'];
     if (this.prologueDone && contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
+    if (this.dailyOpen) tabs.push('tasks');
     tabs.push('herbal');
     if (d.onboardingStep >= 2) tabs.push('bestiary');
     tabs.push('hero', 'settings');

@@ -99,7 +99,7 @@ export class ZoneSystem {
     if (node.coins) this.data.coins += node.coins;
     this.zoneState(zoneId).nodes[nodeId] = now;
     if (golden) (this.data.goldenHerbarium ||= {})[node.herb] = (this.data.goldenHerbarium[node.herb] || 0) + 1;
-    this._emit('zone_harvest', { zoneId, nodeId, qty, golden });
+    this._emit('zone_harvest', { zoneId, nodeId, herb: node.herb, qty, golden });
     return { ok: true, reward: { [node.herb]: qty, ...(node.coins ? { coins: node.coins } : {}) }, golden };
   }
 

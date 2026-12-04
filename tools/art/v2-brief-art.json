@@ -1638,6 +1638,140 @@
           "displayH": 64
         }
       }
+    ],
+    "s6": [
+      {
+        "key": "prop_garden_bed",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Огород: грядки у Хижины (пустые и с ростками)",
+        "standIn": "decor_bush_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 60
+        }
+      },
+      {
+        "key": "prop_garden_bed_ripe",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Огород: созревшие грядки",
+        "standIn": "decor_flower_white",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 60
+        }
+      },
+      {
+        "key": "prop_hunt_trail",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Тропа Охоты: столб с когтями и фонарём",
+        "standIn": "decor_signpost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 74
+        }
+      },
+      {
+        "key": "prop_karavai",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Каравай Тихона на рушнике",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 46
+        }
+      },
+      {
+        "key": "ui_frol_shelf",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Полка Лавки Фрола (фон 6 ячеек)",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 600,
+          "displayH": 300
+        }
+      },
+      {
+        "key": "npc_frol",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Фрол на лодке у причала",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "portrait_frol",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Фрола",
+        "standIn": "portrait_trader",
+        "spec": {
+          "size": 256,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "icon_item_treat_honey_cake",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: медовый пряник",
+        "standIn": "icon_res_amber_resin",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_treat_berry_pie",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: ягодный пирог",
+        "standIn": "icon_res_glow_mushroom",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_treat_moon_cream",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: лунная сметанка",
+        "standIn": "icon_res_silver_dew",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_lunar_token",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Жетон Колодца",
+        "standIn": "icon_res_lunar_shard",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
     ]
   }
 }

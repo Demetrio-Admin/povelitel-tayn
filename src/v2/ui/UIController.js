@@ -26,6 +26,8 @@ import { bindBook, bookHtml } from './book/bookOfYasna.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
+import { DAILY } from '../state/systems/daily.js';
+import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
 
 export class UIController {
   constructor(rootEl) {
@@ -570,6 +572,11 @@ export class UIController {
   // Модальные окна
   // -------------------------------------------------------------------------
 
+  /** Закладка «Задания» в Книге (этап 6). */
+  tasksBodyHtml() {
+    return tasksHtml();
+  }
+
   _modalHtml() {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
@@ -580,6 +587,9 @@ export class UIController {
     if (name === 'summon_reveal') return this._summonRevealHtml(opts);
     if (name === 'well_choice') return wellChoiceHtml(opts);
     if (name === 'brew_recipe') return brewRecipeHtml(opts);
+    if (name === 'frol') return frolHtml();
+    if (name === 'hunt') return huntHtml();
+    if (name === 'garden') return gardenHtml(this);
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -923,7 +933,6 @@ export class UIController {
     }
 
     if (this.altarTab === 'lunar') {
-      const isFirst = s.altars.lunarPulls === 0;
       const tokens = gameState.itemQty('lunar_token');
       const can1 = tokens >= 1 || s.sapphires >= lunar.singleSapphires;
       const can10 = tokens >= 10 || s.sapphires >= lunar.tenSapphires;
@@ -934,9 +943,9 @@ export class UIController {
         <div class="v2-card">
           <div class="v2-row">
             <b>Лунный Алтарь</b>
-            <span class="v2-tag-chip">${isFirst ? '1-й призыв: Спорик 100%' : `До гаранта: ${pityLeft}`}</span>
+            <span class="v2-tag-chip">До гарантии: ${pityLeft}</span>
           </div>
-          <div class="v2-progress-track"><div class="v2-progress-fill" style="width:${isFirst ? 100 : Math.round((s.altars.lunarPity / lunar.pityInterval) * 100)}%"></div></div>
+          <div class="v2-progress-track"><div class="v2-progress-fill" style="width:${Math.round((s.altars.lunarPity / lunar.pityInterval) * 100)}%"></div></div>
           <div class="v2-muted">Жетонов: <b>${tokens}</b> • Сапфиры: <b>${s.sapphires}</b></div>
           <div class="v2-row">
             <button class="v2-btn gold" style="flex:1" data-act="summon-lunar" ${can1 ? '' : 'disabled'}>
@@ -947,10 +956,7 @@ export class UIController {
             </button>
           </div>
         </div>
-        <div class="v2-card">
-          <b>Шансы Лунного Алтаря</b>
-          <div class="v2-muted">6% — полный базовый фамильяр (20 оск.) • 34% — 5 оск. • 15% — Амулет (Обычный/Редкий) • 30% — ресурсы • 15% — боевые зелья. Каждый 10-й призыв — 100% полный фамильяр!</div>
-        </div>
+        ${wellOddsHtml()}
       `;
     }
 
@@ -1238,14 +1244,10 @@ export class UIController {
                   ? `<button class="v2-mini-btn accent" data-travel="${g.id}">Войти</button>`
                   : `<span class="v2-muted">Пройдите Поляну ${idx}</span>`}
               </div>
-              <div class="v2-muted">Урожай 12ч: ${esc(harvestList)}${g.id === 'glade_4' && s.worldState.chapterChoice === 'pact' ? ' + Ночной цвет ×3' : ''}</div>
+              <div class="v2-muted">Охота: ${esc(harvestList)}</div>
               ${mastered ? `
                 <div class="v2-subtabs">
-                  <button class="v2-mini-btn ${harvestReady ? 'emerald' : ''}" data-harvest-glade="${g.id}" ${harvestReady ? '' : 'disabled'}>
-                    ${harvestReady ? '🌿 Собрать урожай' : 'Урожай собран (08/20 МСК)'}
-                  </button>
-                  <button class="v2-mini-btn" data-raid-glade="${g.id}" ${s.moonEnergy >= 6 ? '' : 'disabled'}>Рейд (6⚡)</button>
-                  ${g.bossRaid ? `<button class="v2-mini-btn accent" data-boss-raid="${g.id}" ${s.moonEnergy >= 12 && bossLeft > 0 ? '' : 'disabled'}>Босс-рейд (${bossLeft}/${maxBossRaids} • 12⚡)</button>` : ''}
+                  <button class="v2-mini-btn emerald" data-open-hunt="${g.id}">Охота (${DAILY.hunt.energyCost}⚡)</button>
                 </div>` : ''}
             </div>
           `;
@@ -1661,6 +1663,7 @@ export class UIController {
     if (this.modal.name === 'prep') bindPrep(this);
     if (this.modal.name === 'pause_card') bindPauseCard(this);
     bindStoryUi(this);
+    bindDailyUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 
@@ -1862,6 +1865,9 @@ export class UIController {
         this.showToast(`Собран урожай с ${res.collected.length} полян!`);
       }
       this.render();
+    });
+    this.root.querySelectorAll('[data-open-hunt]').forEach((el) => {
+      el.addEventListener('click', () => this.openModal('hunt'));
     });
     this.root.querySelectorAll('[data-harvest-glade]').forEach((el) => {
       el.addEventListener('click', () => {

@@ -6434,6 +6434,193 @@
       "replacePath": "assets/v2/enemies/guardian_thornmother_icon.webp",
       "brief": "s5",
       "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается enemy_briar_icon."
+    },
+    "prop_garden_bed": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bush_01.webp",
+      "displayW": 82,
+      "displayH": 70,
+      "sourceW": 160,
+      "sourceH": 136,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Огород: грядки у Хижины (пустые и с ростками)",
+      "replacePath": "assets/v2/props/prop_garden_bed.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_bush_1."
+    },
+    "prop_garden_bed_ripe": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/flower_white_01.webp",
+      "displayW": 44,
+      "displayH": 42,
+      "sourceW": 96,
+      "sourceH": 92,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Огород: созревшие грядки",
+      "replacePath": "assets/v2/props/prop_garden_bed_ripe.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_flower_white."
+    },
+    "prop_hunt_trail": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/signpost_01.webp",
+      "displayW": 52,
+      "displayH": 88,
+      "sourceW": 106,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Тропа Охоты: столб с когтями и фонарём",
+      "replacePath": "assets/v2/props/prop_hunt_trail.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_signpost."
+    },
+    "prop_karavai": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_chest_closed.webp",
+      "displayW": 68,
+      "displayH": 61,
+      "sourceW": 204,
+      "sourceH": 184,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Каравай Тихона на рушнике",
+      "replacePath": "assets/v2/props/prop_karavai.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается prop_chest_closed."
+    },
+    "ui_frol_shelf": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bookshelf_01.webp",
+      "displayW": 98,
+      "displayH": 86,
+      "sourceW": 300,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Полка Лавки Фрола (фон 6 ячеек)",
+      "replacePath": "assets/v2/props/ui_frol_shelf.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается prop_investigation_wall."
+    },
+    "npc_frol": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Фрол на лодке у причала",
+      "replacePath": "assets/v2/props/npc_frol.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается npc_trader."
+    },
+    "portrait_frol": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Фрола",
+      "replacePath": "assets/v2/portraits/portrait_frol.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается portrait_trader."
+    },
+    "icon_item_treat_honey_cake": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_amber_resin.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лакомство: медовый пряник",
+      "replacePath": "assets/v2/icons/icon_item_treat_honey_cake.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается icon_res_amber_resin."
+    },
+    "icon_item_treat_berry_pie": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_glow_mushroom.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лакомство: ягодный пирог",
+      "replacePath": "assets/v2/icons/icon_item_treat_berry_pie.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается icon_res_glow_mushroom."
+    },
+    "icon_item_treat_moon_cream": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_silver_dew.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лакомство: лунная сметанка",
+      "replacePath": "assets/v2/icons/icon_item_treat_moon_cream.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается icon_res_silver_dew."
+    },
+    "icon_item_lunar_token": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_lunar_shard.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Жетон Колодца",
+      "replacePath": "assets/v2/icons/icon_item_lunar_token.webp",
+      "brief": "s6",
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается icon_res_lunar_shard."
     }
   }
 }

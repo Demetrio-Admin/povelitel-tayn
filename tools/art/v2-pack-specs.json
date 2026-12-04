@@ -222,5 +222,18 @@
     {"kind": "sprite", "key": "guardian_thornmother_attack", "folder": "enemies", "category": "enemy", "label": "Матушка-Терновница (удар)", "sourceH": 300, "displayH": 150},
     {"kind": "sprite", "key": "guardian_thornmother_hit", "folder": "enemies", "category": "enemy", "label": "Матушка-Терновница (ранена)", "sourceH": 300, "displayH": 150},
     {"kind": "portrait", "key": "guardian_thornmother_icon", "folder": "enemies", "category": "icon", "label": "Иконка: Матушка-Терновница", "size": 192, "displayH": 64}
+  ],
+  "s6": [
+    {"kind": "sprite", "key": "prop_garden_bed", "folder": "props", "category": "prop", "label": "Огород: грядки у Хижины (пустые и с ростками)", "sourceH": 300, "displayH": 60},
+    {"kind": "sprite", "key": "prop_garden_bed_ripe", "folder": "props", "category": "prop", "label": "Огород: созревшие грядки", "sourceH": 300, "displayH": 60},
+    {"kind": "sprite", "key": "prop_hunt_trail", "folder": "props", "category": "prop", "label": "Тропа Охоты: столб с когтями и фонарём", "sourceH": 300, "displayH": 74},
+    {"kind": "sprite", "key": "prop_karavai", "folder": "props", "category": "prop", "label": "Каравай Тихона на рушнике", "sourceH": 300, "displayH": 46},
+    {"kind": "sprite", "key": "ui_frol_shelf", "folder": "props", "category": "prop", "label": "Полка Лавки Фрола (фон 6 ячеек)", "sourceH": 600, "displayH": 300},
+    {"kind": "sprite", "key": "npc_frol", "folder": "props", "category": "prop", "label": "Фрол на лодке у причала", "sourceH": 300, "displayH": 120},
+    {"kind": "portrait", "key": "portrait_frol", "folder": "portraits", "category": "portrait", "label": "Портрет Фрола", "size": 256, "displayH": 96},
+    {"kind": "portrait", "key": "icon_item_treat_honey_cake", "folder": "icons", "category": "icon", "label": "Лакомство: медовый пряник", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_item_treat_berry_pie", "folder": "icons", "category": "icon", "label": "Лакомство: ягодный пирог", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_item_treat_moon_cream", "folder": "icons", "category": "icon", "label": "Лакомство: лунная сметанка", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_item_lunar_token", "folder": "icons", "category": "icon", "label": "Жетон Колодца", "size": 192, "displayH": 64}
   ]
 }

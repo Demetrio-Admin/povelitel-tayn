@@ -1,0 +1,76 @@
+{
+  "rules": "Этап 6 «Каждый день» (дизайн v3.3: 10.6, 12.4, 13.5, 16.3, 16.9, 17.1). Всё открывается после стража Поляны 1. Сутки — по МСК. Числа временные: настраиваем на этапе 10 (экономика).",
+  "unlockGlade": "glade_1",
+  "frol": {
+    "title": "Лавка Фрола",
+    "shelfSize": 6,
+    "refreshSapphires": [20, 40, 80],
+    "pools": {
+      "forest": { "kind": "shards", "rarities": ["common"], "qty": [5, 8], "price": { "coins": 260 }, "limit": 2 },
+      "shop_rare": { "kind": "shards", "rarities": ["rare"], "qty": [5, 6], "price": { "coins": 640 }, "limit": 1 },
+      "shop_legend": { "kind": "shards", "rarities": ["legendary"], "qty": [3, 4], "price": { "sapphires": 90 }, "limit": 1 },
+      "mythic": { "kind": "shards", "units": ["fam_ash_wolf", "fam_mirror_lynx"], "qty": [3, 3], "price": { "sapphires": 140 }, "limit": 1 },
+      "rank_item": { "kind": "item", "items": ["rune_dust", "glow_mushroom", "amber_resin", "silver_dew"], "qty": [4, 6], "price": { "coins": 180 }, "limit": 3 },
+      "treat": { "kind": "item", "items": ["treat_honey_cake", "treat_berry_pie"], "qty": [1, 2], "price": { "coins": 220 }, "limit": 2 },
+      "token": { "kind": "item", "items": ["lunar_token"], "qty": [1, 1], "price": { "sapphires": 120 }, "limit": 1 }
+    },
+    "shelfPlan": ["forest", "forest", "shop_rare", "rank_item", "treat", "mythic"],
+    "altPlan": ["forest", "rank_item", "shop_legend", "rank_item", "token", "mythic"]
+  },
+  "hunt": {
+    "energyCost": 6,
+    "quickPowerRatio": 1.5,
+    "targets": {
+      "herbs": { "label": "Травы поляны", "icon": "icon_res_lunar_herb" },
+      "shards": { "label": "Осколки лесных фамильяров", "icon": "fam_badger_icon" },
+      "items": { "label": "Части предметов ранга", "icon": "icon_res_rune_dust" }
+    },
+    "glades": {
+      "glade_1": { "herbs": { "lunar_herb": 6, "silver_dew": 2 }, "items": { "rune_dust": 4, "amber_resin": 2 }, "shards": ["fam_badger", "fam_hedgehog"], "coins": 60, "level": 4 },
+      "glade_2": { "herbs": { "glow_mushroom": 5, "amber_resin": 3 }, "items": { "rune_dust": 5, "glow_mushroom": 3 }, "shards": ["fam_fox", "fam_hedgehog"], "coins": 90, "level": 10 },
+      "glade_3": { "herbs": { "silver_dew": 5, "lunar_shard": 2 }, "items": { "rune_dust": 6, "lunar_shard": 2 }, "shards": ["fam_owl", "fam_raven"], "coins": 120, "level": 16 },
+      "glade_4": { "herbs": { "mill_pollen": 5, "lunar_shard": 2 }, "items": { "rune_dust": 8, "mill_pollen": 3 }, "shards": ["fam_raven", "fam_fox"], "coins": 160, "level": 22 }
+    },
+    "shardQty": 3
+  },
+  "tasks": {
+    "perDay": 7,
+    "pool": [
+      { "id": "herbs", "label": "Собрать травы", "counter": "herbs", "need": 20, "reward": { "coins": 80 } },
+      { "id": "kills", "label": "Победить кошмаров", "counter": "kills", "need": 10, "reward": { "coins": 100 } },
+      { "id": "brews", "label": "Сварить зелья", "counter": "brews", "need": 3, "reward": { "rune_dust": 3 } },
+      { "id": "summon", "label": "Призыв в Колодце", "counter": "summons", "need": 1, "reward": { "coins": 60 } },
+      { "id": "hunt", "label": "Сходить на Охоту", "counter": "hunts", "need": 2, "reward": { "lunar_herb": 4 } },
+      { "id": "treat", "label": "Угостить фамильяра", "counter": "treats", "need": 1, "reward": { "coins": 60 } },
+      { "id": "request", "label": "Выполнить просьбу жителя", "counter": "requests", "need": 1, "reward": { "sapphires": 5 } },
+      { "id": "garden", "label": "Собрать урожай огорода", "counter": "garden", "need": 1, "reward": { "coins": 50 } },
+      { "id": "chests", "label": "Открыть сундук на поляне", "counter": "chests", "need": 1, "reward": { "rune_dust": 2 } }
+    ],
+    "chest": { "lunar_token": 1, "sapphires": 10, "moonEnergy": 30 }
+  },
+  "requests": {
+    "perDay": 3,
+    "pool": [
+      { "id": "tikhon_warmth", "who": "Тихон", "portrait": "portrait_tikhon", "text": "Тихону нужно 2 Отвара тепла", "need": { "det_warmth": 2 }, "reward": { "coins": 160, "fam_badger_shards": 3 } },
+      { "id": "tikhon_herbs", "who": "Тихон", "portrait": "portrait_tikhon", "text": "Тихону нужны лунные травы для теста", "need": { "lunar_herb": 6 }, "reward": { "coins": 120, "fam_hedgehog_shards": 3 } },
+      { "id": "mitya_dew", "who": "Митя", "portrait": "portrait_mitya", "text": "Мите нужна роса — умыться перед ярмаркой", "need": { "silver_dew": 3 }, "reward": { "coins": 110, "fam_badger_shards": 3 } },
+      { "id": "mitya_mushroom", "who": "Митя", "portrait": "portrait_mitya", "text": "Мите нужны светогрибы для фонарика", "need": { "glow_mushroom": 3 }, "reward": { "coins": 130, "fam_hedgehog_shards": 3 } },
+      { "id": "tikhon_resin", "who": "Тихон", "portrait": "portrait_tikhon", "text": "Тихону нужна смола — подмазать заслонку", "need": { "amber_resin": 3 }, "reward": { "coins": 140, "lunar_token": 1 } },
+      { "id": "mitya_dust", "who": "Митя", "portrait": "portrait_mitya", "text": "Мите нужна рунная пыль для «волшебного» рисунка", "need": { "rune_dust": 4 }, "reward": { "coins": 150, "fam_badger_shards": 3 } }
+    ]
+  },
+  "garden": {
+    "baseBeds": 4,
+    "bedsPerGlade": 1,
+    "maxBeds": 8,
+    "seeds": {
+      "lunar_herb": { "hours": 4, "yield": 5 },
+      "silver_dew": { "hours": 5, "yield": 3 },
+      "glow_mushroom": { "hours": 6, "yield": 3 },
+      "amber_resin": { "hours": 6, "yield": 3 },
+      "lunar_shard": { "hours": 8, "yield": 2 },
+      "mill_pollen": { "hours": 8, "yield": 2 }
+    }
+  },
+  "karavai": { "case": "case_hearth_ember", "reward": { "coins": 60, "moonEnergy": 15, "treat_honey_cake": 1 } }
+}

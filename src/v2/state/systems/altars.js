@@ -25,7 +25,7 @@ export class AltarsSystem {
     else if (hasTokens) this.addItem(tokenKey, -count);
     else this.data.sapphires -= gemPrice;
 
-    const baseIds = ['fam_badger', 'fam_fox', 'fam_owl', 'fam_raven', 'fam_hedgehog'];
+    const baseIds = (isLunar && cfgAltar.familiarPool) || ['fam_badger', 'fam_fox', 'fam_owl', 'fam_raven', 'fam_hedgehog'];
     const amuIds = Object.keys(this.cfg.amulets.catalog);
     const bannerUnit = this.cfg.altars.star.rotation[this.data.altars.starBannerIdx % this.cfg.altars.star.rotation.length];
     const drops = [];
@@ -60,23 +60,27 @@ export class AltarsSystem {
           }
           drops.push({ kind: 'familiar', unitId: fid, shards: 20, isNew: !wasUnlocked });
         } else {
-          const r = Math.random() * 100;
-          if (r < 6) {
+          // Этап 6: шансы Колодца — из конфига (их же видно на экране призыва, 16.9)
+          const kind = this._wellRollKind(Math.random());
+          if (kind === 'base_familiar_full') {
             const fid = baseIds[Math.floor(Math.random() * baseIds.length)];
             const wasUnlocked = this.data.units[fid].unlocked;
             if (!wasUnlocked) { this.unlockFamiliar(fid); this.activateTriggerOffer('boost'); }
             else totalDust += this.addFamiliarShards(fid, 20).dustGained;
             drops.push({ kind: 'familiar', unitId: fid, shards: 20, isNew: !wasUnlocked });
-          } else if (r < 40) {
+          } else if (kind === 'base_familiar_shards') {
             const fid = baseIds[Math.floor(Math.random() * baseIds.length)];
             totalDust += this.addFamiliarShards(fid, 5).dustGained;
             drops.push({ kind: 'shards', unitId: fid, shards: 5 });
-          } else if (r < 55) {
+          } else if (kind === 'treat') {
+            this.addItem('treat_honey_cake', 1);
+            drops.push({ kind: 'resource', itemId: 'treat_honey_cake', qty: 1 });
+          } else if (kind === 'amulet_common_or_rare') {
             const aid = amuIds[Math.floor(Math.random() * amuIds.length)];
             const rarity = Math.random() < 0.35 ? 'rare' : 'common';
             this.grantAmulet(aid, rarity);
             drops.push({ kind: 'amulet', amuletId: aid, rarity });
-          } else if (r < 85) {
+          } else if (kind === 'resource_bundle') {
             this.addItem('rune_dust', 5);
             drops.push({ kind: 'resource', itemId: 'rune_dust', qty: 5 });
           } else {
@@ -139,6 +143,29 @@ export class AltarsSystem {
 
     this._emit('summon', { altarType, count, drops, totalDust });
     return { ok: true, drops, drop: drops[0], totalDust };
+  }
+
+  /** Шансы Колодца по весам `altars.lunar.pool`: [{ kind, pct }] — для экрана призыва (16.9). */
+  get wellOdds() {
+    const pool = this.cfg.altars.lunar.pool;
+    const total = pool.reduce((a, p) => a + p.weight, 0);
+    return pool.map((p) => ({ kind: p.kind, pct: Math.round((p.weight / total) * 1000) / 10 }));
+  }
+
+  /** До гарантии Колодца: сколько призывов осталось до полного фамильяра. */
+  get wellPityLeft() {
+    return this.cfg.altars.lunar.pityInterval - (this.data.altars.lunarPity || 0);
+  }
+
+  _wellRollKind(u) {
+    const pool = this.cfg.altars.lunar.pool;
+    const total = pool.reduce((a, p) => a + p.weight, 0);
+    let r = u * total;
+    for (const p of pool) {
+      if (r < p.weight) return p.kind;
+      r -= p.weight;
+    }
+    return pool[pool.length - 1].kind;
   }
 
   // Сохраняем совместимость с Спринтом 2

@@ -12,6 +12,12 @@ import storyConfig from '../../../../config/chapter1/story.json' with { type: 'j
 
 export const STORY = storyConfig;
 
+/** Все дела главы с уликами и подозреваемыми: дело пекаря (этап 5) и дела 2–4 (этап 8). */
+export const STORY_CASES = [{ ...storyConfig.case, no: 1, title: 'Погасший очаг пекаря', glade: 'glade_1', ask: 'Кто украл огонь?', verdictFlag: 'verdict_done' }, ...(storyConfig.moreCases || [])];
+export const caseById = (id) => STORY_CASES.find((c) => c.id === id) || null;
+export const caseOfClue = (clueId) => STORY_CASES.find((c) => c.clues.includes(clueId)) || null;
+export const verdictFlagOf = (c) => c.verdictFlag || `verdict_${c.id}`;
+
 /** Строка реплики для героя: { witch, warlock } или «{ведьма|колдун}» внутри строки. */
 export function lineFor(text, gender = 'witch') {
   if (text && typeof text === 'object') return text[gender] || text.witch || '';
@@ -50,6 +56,8 @@ export class StorySystem {
     if (c.unit) return !!d.units[c.unit]?.unlocked;
     if (c.guard) return Object.values(d.worldState.defeatedGuards || {}).some((g) => g?.[c.guard]);
     if (c.case) return d.casesCompleted.includes(c.case);
+    if (c.millChoice) return !!d.worldState.chapterChoice;
+    if (c.secret) return !!d.worldState.openedSecrets?.[c.secret];
     return false;
   }
 
@@ -149,23 +157,52 @@ export class StorySystem {
     const seal = storyConfig.clues[clueId].seal;
     if (seal && !this.data.worldState.alienSealsFound.includes(seal)) this.data.worldState.alienSealsFound.push(seal);
     this._emit('story_clue', { clueId });
-    return { ok: true, clueId, count: this.story.clues.length, total: storyConfig.case.clues.length };
+    const c = caseOfClue(clueId);
+    const count = c ? c.clues.filter((x) => this.story.clues.includes(x)).length : this.story.clues.length;
+    return { ok: true, clueId, count, total: c ? c.clues.length : storyConfig.case.clues.length };
+  }
+
+  /** Улики дела (по умолчанию — дело пекаря). */
+  caseCluesOf(caseId = storyConfig.case.id) {
+    const c = caseById(caseId);
+    return (c?.clues || []).map((id) => ({ id, ...storyConfig.clues[id], found: this.story.clues.includes(id) }));
   }
 
   get caseClues() {
-    return storyConfig.case.clues.map((id) => ({ id, ...storyConfig.clues[id], found: this.story.clues.includes(id) }));
+    return this.caseCluesOf(storyConfig.case.id);
+  }
+
+  caseVerdict(caseId) {
+    const c = caseById(caseId);
+    return c ? this.storyFlag(verdictFlagOf(c)) : false;
   }
 
   /** Выбор виновника: доступен, когда найдены все три улики. Неверный ответ — реплика кота, можно ещё раз. */
-  chooseSuspect(suspectId) {
-    const s = storyConfig.case.suspects.find((x) => x.id === suspectId);
+  chooseSuspect(suspectId, caseId = storyConfig.case.id) {
+    const c = caseById(caseId);
+    if (!c) return { ok: false, reason: 'unknown_case' };
+    const s = c.suspects.find((x) => x.id === suspectId);
     if (!s) return { ok: false, reason: 'unknown' };
-    if (this.storyFlag('verdict_done')) return { ok: false, reason: 'already' };
-    if (!storyConfig.case.clues.every((c) => this.story.clues.includes(c))) return { ok: false, reason: 'clues' };
+    const flag = verdictFlagOf(c);
+    if (this.storyFlag(flag)) return { ok: false, reason: 'already' };
+    if (!c.clues.every((x) => this.story.clues.includes(x))) return { ok: false, reason: 'clues' };
     if (!s.correct) return { ok: true, correct: false, line: s.line };
-    this.story.verdict = suspectId;
-    this.setStoryFlag('verdict_done');
+    if (c.id === storyConfig.case.id) this.story.verdict = suspectId;
+    else (this.story.verdicts ||= {})[c.id] = suspectId;
+    this.setStoryFlag(flag);
     return { ok: true, correct: true, line: s.line };
+  }
+
+  /** Дела 2–4 закрываются у жителя в деревне: нужен верный виновник и зелье дела. */
+  closeStoryCase(caseId) {
+    const c = caseById(caseId);
+    if (!c || c.id === storyConfig.case.id) return { ok: false, reason: 'unknown' };
+    if (this.data.casesCompleted.includes(c.id)) return { ok: false, reason: 'completed' };
+    if (!this.caseVerdict(c.id)) return { ok: false, reason: 'verdict' };
+    if (c.potion && this.itemQty(c.potion) < 1) return { ok: false, reason: 'potion', potion: c.potion };
+    const r = this.completeCase(c.id);
+    if (r.ok) r.line = c.closeLine;
+    return r;
   }
 
   /** Печь Тихона: уголёк Терновницы и верный виновник закрывают дело. */
@@ -177,6 +214,24 @@ export class StorySystem {
     const r = this.completeCase(caseId);
     if (r.ok) this.addItem(storyConfig.case.ember, -1);
     return r;
+  }
+
+  // --- Поляны 2–4: фамильяр в янтаре, в отражении, в ледяной клетке (этап 8) ---
+
+  /** Освободить фамильяра сюжетного объекта зоны (story.kind === 'free'). */
+  freeZoneFamiliar(zoneId, zoneStory) {
+    const st = zoneStory;
+    if (!st || st.kind !== 'free') return { ok: false, reason: 'unknown' };
+    if (this.data.units[st.familiar]?.unlocked) return { ok: false, reason: 'freed' };
+    const req = st.requires || {};
+    if (req.spell && !this.data.unlockedSpells.includes(req.spell)) return { ok: false, reason: 'requires', spell: req.spell };
+    this.unlockFamiliar(st.familiar);
+    if (st.cap) this.data.squadFamiliarCap = Math.max(st.cap, this.data.squadFamiliarCap);
+    if (!this.data.squadSlots.includes(st.familiar) && this.data.squadSlots.length < this.data.squadFamiliarCap) {
+      this.data.squadSlots.push(st.familiar);
+    }
+    this._emit('familiar_freed', { zoneId, familiarId: st.familiar });
+    return { ok: true, familiarId: st.familiar };
   }
 
   // --- Поляна 1: кокон, ритуал ---
@@ -204,6 +259,7 @@ export class StorySystem {
     if (ws.awakenedGlades.includes(gladeId)) return { ok: false, reason: 'already' };
     ws.awakenedGlades.push(gladeId);
     if (gladeId === 'glade_1') this.setStoryFlag('ritual_done');
+    else this.setStoryFlag(`ritual_${gladeId}`);
     this._emit('glade_awakened', { gladeId });
     return { ok: true };
   }

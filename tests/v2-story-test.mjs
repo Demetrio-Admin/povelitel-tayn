@@ -133,7 +133,7 @@ test('Кокон в 1А: без Отвара тепла не открыть, с 
 
 test('Сюжет Поляны 1 целиком: шаги закрываются, двор становится дневным', () => {
   const gs = fresh('after_glade_1');
-  assert.equal(gs.storyStep, null);
+  assert.equal(gs.storyStep.id, 'g2_enter', 'после Поляны 1 — Грибная тропа (этап 8)');
   assert.ok(gs.data.worldState.awakenedGlades.includes('glade_1'));
   assert.equal(gs.storyFlag('ritual_done'), true);
   assert.equal(gs.features.tower, true, 'Башня снов проступила в Колодце');

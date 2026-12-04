@@ -9,7 +9,8 @@
 import Phaser from 'phaser';
 import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
-import { STORY } from '../state/systems/story.js';
+import { STORY, STORY_CASES, caseById } from '../state/systems/story.js';
+import { ITEM_NAMES } from '../ui/uiKit.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WorldStage, LAYER } from '../world/WorldRenderer.js';
 import { travelTo } from './travel.js';
@@ -87,6 +88,36 @@ export class VillageScene extends Phaser.Scene {
       });
     }
 
+    // Этап 8: жители дел 2–4 (Агафья, Савва, колодец) и Гордей после главы
+    for (const c of STORY_CASES.slice(1)) {
+      if (!s.worldState.gladesUnlocked.includes(c.glade)) continue;
+      const pos = V[c.closeAt];
+      if (!pos) continue;
+      const isWell = c.closeAt === 'village_well';
+      const tex = isWell ? 'prop_village_well' : `npc_${c.closeAt}`;
+      const prop = this.stage.addProp({
+        id: c.closeAt, texture: manifest.assets[tex] ? tex : 'npc_tikhon', x: pos.x, y: pos.y, bob: !isWell,
+        glowColor: s.casesCompleted.includes(c.id) ? null : 0xffbe55,
+        badgeText: s.casesCompleted.includes(c.id) ? null : isWell ? 'Колодец' : STORY.speakers[c.closeAt]?.name, badgeColor: 0xffbe55,
+        onInteract: () => this._onCaseNpc(c.id),
+      });
+      this.caseProps ||= {};
+      this.caseProps[c.closeAt] = prop;
+    }
+    if (s.casesCompleted.includes('case_poisoned_well') && V.gordey) {
+      this.stage.addProp({
+        id: 'npc_gordey', texture: manifest.assets.npc_gordey ? 'npc_gordey' : 'npc_tikhon', x: V.gordey.x, y: V.gordey.y, bob: true,
+        onInteract: () => say('gordey', 'Я молол сны людей… Простите. Теперь мелю только муку. Честно.'),
+      });
+    }
+    // Ярмарка на площади, когда закрыты все дела главы (14.2)
+    if (STORY_CASES.every((c) => s.casesCompleted.includes(c.id))) {
+      for (let i = 0; i < 6; i++) {
+        this.add.circle(60 + i * 84, 420 + (i % 2) * 16, 9, [0xff6b6b, 0xffcf5a, 0x8ff0a4, 0x9fc8ff][i % 4], 0.85).setDepth(LAYER.ATMOS);
+      }
+      if (gameState.takeStoryLine('chapter_fair')) say('matryona', STORY.chapterEnd.line.text);
+    }
+
     // Окна загораются с каждым раскрытым делом (14.2)
     const lit = s.casesCompleted.length;
     for (let i = 0; i < Math.min(4, lit); i++) {
@@ -111,11 +142,38 @@ export class VillageScene extends Phaser.Scene {
       onStartCombat: (spec) => this.scene.start('CombatScene', spec),
     });
 
-    if (step?.scene === 'village') this._showTapHint(oven.x, oven.y - 70);
+    const focusProp = step?.scene === 'village' && step.focus !== 'oven' ? this.caseProps?.[step.focus] : null;
+    if (focusProp) this._showTapHint(focusProp.x, focusProp.y - 70);
+    else if (step?.scene === 'village') this._showTapHint(oven.x, oven.y - 70);
     else if (step?.scene?.startsWith('glade_')) this._showTapHint(exitGlade.x, exitGlade.y - 60);
     if (step?.id === 'v1_village' && gameState.takeStoryLine('village_enter')) {
       say('tikhon', 'Вот она, печь. Дрова горят, а тепла нет. Глянь Взглядом!');
     }
+  }
+
+  /** Житель дела 2–4: улики → виновник в Книге → зелье дела закрывает дело здесь. */
+  _onCaseNpc(caseId) {
+    const ui = this.ui;
+    const c = caseById(caseId);
+    const who = c.closeAt === 'village_well' ? 'cat' : c.closeAt;
+    const say = (w, text, extra = {}) => ui?.showDialogue({ ...gameState.storyLine({ who: w, text }), ...extra });
+    if (gameState.data.casesCompleted.includes(c.id)) return say(who, c.closeLine);
+    if (!gameState.caseVerdict(c.id)) {
+      const enter = STORY.gladeLines?.[c.glade]?.enter;
+      return say(who, enter && who !== 'cat' ? enter.text : `${c.ask} Найди улики на поляне и реши в Книге.`);
+    }
+    const pot = ITEM_NAMES[c.potion] || c.potion;
+    if (gameState.itemQty(c.potion) < 1) return say('cat', `Виновник ясен. Теперь нужен ${pot}: свари в Котле.`);
+    say('cat', `${pot} готов. Отдай — и дело закрыто.`, {
+      ctaLabel: pot, ctaIcon: `icon_${c.potion}`,
+      onCta: () => {
+        const r = gameState.act('close_story_case', { caseId: c.id });
+        if (!r?.ok) return;
+        audioAnchors.playVictoryCoins?.();
+        say(who, c.closeLine);
+        this.time.delayedCall(1600, () => this.scene.restart());
+      },
+    });
   }
 
   _onOven(prop) {

@@ -245,6 +245,13 @@ export class CombatScene extends Phaser.Scene {
         onBack: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) }),
       });
     }
+    // Этап 8: новая сила сразу в деле — первый бой после стража Пруда и Мельника (дизайн 8.3)
+    if (!this.paused) {
+      const spells = gameState.data.unlockedSpells;
+      const tip = spells.includes('spell_ice') && !gameState.data.combatTips?.power_ice ? ['power_ice', 'Лёд: заморозь огонёк, пока не взорвался. Жар + Лёд = Клубы пара!']
+        : spells.includes('spell_whirlwind') && !gameState.data.combatTips?.power_whirlwind ? ['power_whirlwind', 'Вихрь сдувает мучную пыль и сбивает с ног. Попробуй!'] : null;
+      if (tip) this.time.delayedCall(1200, () => this._tipOnce(tip[0], tip[1]));
+    }
   }
 
   _quickWin() {

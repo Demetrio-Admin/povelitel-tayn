@@ -150,12 +150,15 @@ export class WorldSystem {
     if (g.secret.requiresSpell && !this.data.unlockedSpells.includes(g.secret.requiresSpell)) {
       return { ok: false, reason: `spell:${g.secret.requiresSpell}` };
     }
+    if (g.secret.requiresItem && this.itemQty(g.secret.requiresItem) < 1) return { ok: false, reason: `item:${g.secret.requiresItem}` };
     this.data.worldState.openedSecrets[gladeId] = true;
     const rew = g.secret.rewards || {};
-    if (rew.sapphires) this.data.sapphires += rew.sapphires;
-    if (rew.coins) this.data.coins += rew.coins;
-    if (rew.rune_dust) this.addItem('rune_dust', rew.rune_dust);
-    if (rew.amulet) this.grantAmulet(rew.amulet, 'common');
+    for (const [k, v] of Object.entries(rew)) {
+      if (k === 'sapphires') this.data.sapphires += v;
+      else if (k === 'coins') this.data.coins += v;
+      else if (k === 'amulet') this.grantAmulet(v, 'common');
+      else this.addItem(k, v);
+    }
     this._emit('glade_secret', { gladeId, rewards: rew });
     return { ok: true, rewards: rew };
   }
@@ -171,7 +174,8 @@ export class WorldSystem {
       const ex = this.cfg.worldAndEnergy.glades[3].moralChoice.exile;
       this.data.coins += ex.coins;
       this.data.sapphires += ex.sapphires;
-      this.grantAmulet(ex.amulet.id, ex.amulet.rarity);
+      // Этап 8: амулеты убраны (решение 2 плана) — вместо амулета пыль на ранги
+      this.addItem('rune_dust', 12);
     }
     this._emit('mill_choice', { choice });
     return { ok: true, choice };

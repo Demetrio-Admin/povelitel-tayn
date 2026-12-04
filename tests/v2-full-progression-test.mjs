@@ -198,7 +198,8 @@ await test('7. Поляны 1–4, 12-ч урожай + VIP 1 Сбор всех,
   // Тайники Полян 1 и 2
   assert.equal(gs.openGladeSecret('glade_1').ok, true);
   assert.equal(gs.openGladeSecret('glade_2').ok, true);
-  assert.ok(gs.data.amulets.some((a) => a.id === 'amu_ember'));
+  // Этап 8: тайник Поляны 2 под облаком спор — за Вихрь, без амулета
+  assert.ok(gs.itemQty('amber_resin') >= 6);
 
   // Моральная развилка Старой мельницы: Уговор -> Ночной цвет ×3 в 12-ч урожае
   assert.equal(gs.chooseMillOutcome('pact').ok, true);

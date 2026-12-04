@@ -14,6 +14,7 @@ import { travelTo } from './travel.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WorldStage, LAYER } from '../world/WorldRenderer.js';
 import { STORY } from '../state/systems/story.js';
+import chapter1 from '../../../config/chapter1/chapter.json';
 import { ZONES } from '../state/systems/zones.js';
 import { herbUses } from '../ui/book/bookOfYasna.js';
 import { ITEM_NAMES } from '../ui/uiKit.js';
@@ -101,8 +102,20 @@ export class ZoneScene extends Phaser.Scene {
       gameState.act('story_flag', { flag: 'glade_entered' });
       ui?.showDialogue({ ...gameState.storyLine(STORY.steps.find((st) => st.id === 'g1_cocoon').lines[0]) });
     }
+    // Этап 8: первая строка поляны, строка после стража, возврат к тайнику и выбор Мельника
+    const GL = STORY.gladeLines?.[z.glade];
+    const guardDown = gameState.data.worldState.masteredGlades.includes(z.glade);
+    if (GL?.enter && gameState.takeStoryLine(`enter_${z.glade}`)) ui?.showDialogue(gameState.storyLine(GL.enter));
+    else if (GL?.guardDown && guardDown && z.story.kind === 'guard' && gameState.takeStoryLine(`guard_down_${z.glade}`)) ui?.showDialogue(gameState.storyLine(GL.guardDown));
+    if (z.glade === 'glade_4' && gameState.data.worldState.defeatedGuards.glade_4?.guard_4 && !gameState.data.worldState.chapterChoice) {
+      this.time.delayedCall(300, () => ui?.openModal('mill_choice'));
+    }
+    this.unsub = gameState.subscribe((_st, evt) => {
+      if (evt === 'mill_choice') this.time.delayedCall(200, () => this.scene.restart({ zoneId: this.zoneId, entry: 'stay' }));
+    });
+    this.events.once('shutdown', () => this.unsub?.());
 
-    const gladeTitle = 'Светлячковая опушка';
+    const gladeTitle = gameState.cfg.worldAndEnergy.glades.find((g) => g.id === z.glade)?.name || 'Светлячковая опушка';
     ui?.setMode('world', {
       scene: this,
       locationTitle: `${gladeTitle}: ${z.title}${awake ? '' : ' (спит)'}`,
@@ -269,7 +282,8 @@ export class ZoneScene extends Phaser.Scene {
     this.storyProps = {};
     if (s.kind === 'guard') {
       const defeated = !!gameState.data.worldState.defeatedGuards[z.glade]?.[s.id];
-      const guardTex = z.glade === 'glade_1' ? 'guardian_thornmother_idle' : 'enemy_briar_idle';
+      const tpl = chapter1.glades.find((g) => g.id === z.glade)?.guard.template;
+      const guardTex = tpl && manifest.assets[`${tpl}_idle`] ? `${tpl}_idle` : 'enemy_briar_idle';
       if (!defeated) {
         this.storyProps.guard = this.stage.addProp({
           id: s.id, texture: guardTex, x: s.x, y: s.y, bob: true,
@@ -288,22 +302,9 @@ export class ZoneScene extends Phaser.Scene {
         });
       }
     } else if (s.kind === 'heart') {
-      const awake = gameState.zoneAwake(this.zoneId);
-      const guardDown = gameState.data.worldState.masteredGlades.includes(z.glade);
-      this.storyProps.heart = this.stage.addProp({
-        id: s.id, texture: awake ? 'prop_heart_oak_awake' : 'prop_heart_oak_sleep', x: s.x, y: s.y,
-        glowColor: awake ? 0xffcf5a : guardDown ? 0xffbe55 : 0x9fc8ff,
-        badgeText: awake ? 'Сердце поляны бьётся' : guardDown ? 'Пробудить Сердце' : s.label, badgeColor: awake ? 0xffcf5a : 0x9fc8ff,
-        onInteract: () => {
-          if (awake) return cat('Проснулась. Слышишь? Это светлячки так храпят.');
-          if (!guardDown) return cat('Сердце спит. Его держит та колючая дама в чаще.');
-          ui?.showDialogue({
-            speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: 'Положи ладонь на кору. Тепло вернётся само.',
-            ctaLabel: 'Ритуал пробуждения',
-            onCta: () => this._ritual(z),
-          });
-        },
-      });
+      this._addHeart(z, s, ui);
+    } else if (s.kind === 'free') {
+      this._addFree(z, s, ui);
     } else if (s.kind === 'cocoon') {
       const freed = !!gameState.data.units[s.familiar]?.unlocked;
       this.storyProps.cocoon = this.stage.addProp({
@@ -331,6 +332,15 @@ export class ZoneScene extends Phaser.Scene {
         },
       });
     }
+    if (z.heart) this._addHeart(z, z.heart, ui);
+    for (const c of z.clues || []) {
+      if (story.clues.includes(c.id)) continue;
+      this.storyProps[`clue:${c.id}`] = this.stage.addProp({
+        id: c.id, texture: manifest.assets[c.tex] ? c.tex : 'prop_alien_seal', x: c.x, y: c.y, flatGround: true, hiddenUntilSight: true,
+        glowColor: 0x9b6bff, badgeText: c.label, badgeColor: 0x9b6bff,
+        onInteract: (prop) => this._takeClue(c.id, prop),
+      });
+    }
     if (z.seal && !story.clues.includes('clue_seal_stone')) {
       this.storyProps.seal = this.stage.addProp({
         id: z.seal.id, texture: 'prop_alien_seal', x: z.seal.x, y: z.seal.y, flatGround: true, hiddenUntilSight: true,
@@ -338,20 +348,90 @@ export class ZoneScene extends Phaser.Scene {
         onInteract: (prop) => this._takeClue('clue_seal_stone', prop),
       });
     }
-    if (z.barrier) {
-      const b = z.barrier;
-      const opened = !!gameState.data.worldState.openedSecrets[z.glade];
-      const hasIce = gameState.data.unlockedSpells.includes('spell_ice');
-      this.stage.addProp({
-        id: b.id, texture: opened ? 'prop_frozen_spring' : 'prop_hot_spring', x: b.x, y: b.y, flatGround: opened,
-        glowColor: opened ? null : 0x4fc3f7, badgeText: opened ? null : hasIce ? 'Заморозить Льдом!' : 'Нужен Лёд', badgeColor: 0x4fc3f7,
-        onInteract: opened ? null : () => {
-          if (!hasIce) { cat('Горячий ключ. За ним что-то блестит. Вернёмся, когда будет Лёд.'); return; }
-          if (gameState.openGladeSecret(z.glade).ok) this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
-        },
-      });
-      this.stage.addProp({ id: 'secret_chest', texture: opened ? 'prop_chest_open' : 'prop_chest_closed', x: b.chest.x, y: b.chest.y, glowColor: opened ? null : 0xffbe55 });
-    }
+    if (z.barrier) this._addBarrier(z, cat);
+  }
+
+  /** Тайник с возвратом (9.3): Лёд на П1, Вихрь на П2, Астрал на П3, ключ Ковена на П4. */
+  _addBarrier(z, cat) {
+    const b = z.barrier;
+    const opened = !!gameState.data.worldState.openedSecrets[z.glade];
+    const req = b.requires || { spell: 'spell_ice' };
+    const can = req.spell ? gameState.data.unlockedSpells.includes(req.spell) : gameState.itemQty(req.item) > 0;
+    const legacy = !b.tex;
+    const tex = legacy ? (opened ? 'prop_frozen_spring' : 'prop_hot_spring') : (opened ? b.texOpen : b.tex);
+    const spellName = req.spell ? gameState.cfg.spells[req.spell]?.name : null;
+    this.storyProps.barrier = this.stage.addProp({
+      id: b.id, texture: manifest.assets[tex] ? tex : 'prop_hot_spring', x: b.x, y: b.y, flatGround: opened, hiddenUntilSight: !!b.sight && !opened,
+      glowColor: opened ? null : 0x4fc3f7, badgeText: opened ? null : can ? (legacy ? 'Заморозить Льдом!' : `${b.label}: ${spellName || 'открыть'}!`) : (legacy ? 'Нужен Лёд' : `${b.label}: ${b.hint}`), badgeColor: 0x4fc3f7,
+      onInteract: opened ? null : () => {
+        if (!can) {
+          cat(legacy ? 'Горячий ключ. За ним что-то блестит. Вернёмся, когда будет Лёд.' : `${b.label}. ${b.hint}. Новые силы дают стражи сюжета.`);
+          return;
+        }
+        if (gameState.openGladeSecret(z.glade).ok) {
+          audioAnchors.playSpellCast(req.spell || 'spell_astral');
+          this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
+        }
+      },
+    });
+    this.stage.addProp({ id: 'secret_chest', texture: opened ? 'prop_chest_open' : 'prop_chest_closed', x: b.chest.x, y: b.chest.y, glowColor: opened ? null : 0xffbe55 });
+  }
+
+  /** Сердце поляны: спит, пока жив страж; потом — ритуал пробуждения. */
+  _addHeart(z, h, ui) {
+    const cat = (text) => ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text });
+    const awake = gameState.zoneAwake(this.zoneId);
+    const guardDown = gameState.data.worldState.masteredGlades.includes(z.glade);
+    const base = h.tex || 'prop_heart_oak';
+    const tex = `${base}_${awake ? 'awake' : 'sleep'}`;
+    this.storyProps.heart = this.stage.addProp({
+      id: h.id, texture: manifest.assets[tex] ? tex : (awake ? 'prop_heart_oak_awake' : 'prop_heart_oak_sleep'), x: h.x, y: h.y,
+      glowColor: awake ? 0xffcf5a : guardDown ? 0xffbe55 : 0x9fc8ff,
+      badgeText: awake ? 'Сердце поляны бьётся' : guardDown ? 'Пробудить Сердце' : h.label, badgeColor: awake ? 0xffcf5a : 0x9fc8ff,
+      onInteract: () => {
+        if (awake) return cat('Проснулась. Слышишь? Это светлячки так храпят.');
+        if (!guardDown) return cat('Сердце спит. Его держит страж этой поляны.');
+        if (z.glade === 'glade_4' && !gameState.data.worldState.chapterChoice) return this.ui?.openModal('mill_choice');
+        ui?.showDialogue({
+          speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: 'Положи ладонь. Тепло вернётся само.',
+          ctaLabel: 'Ритуал пробуждения',
+          onCta: () => this._ritual(z),
+        });
+      },
+    });
+  }
+
+  /** Фамильяр полян 2–4: в янтаре (Огонь), в отражении (Взгляд), в ледяной клетке (Лёд). */
+  _addFree(z, s, ui) {
+    const freed = !!gameState.data.units[s.familiar]?.unlocked;
+    const GL = STORY.gladeLines?.[z.glade] || {};
+    const cat = (text) => ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text });
+    const tex = freed ? s.texOpen : s.tex;
+    this.storyProps.free = this.stage.addProp({
+      id: s.id, texture: manifest.assets[tex] ? tex : `${s.familiar}_idle`, x: s.x, y: s.y, hiddenUntilSight: !!s.sight && !freed,
+      tint: freed ? undefined : 0xbfe6ff, glowColor: freed ? null : 0x9b6bff, badgeText: freed ? null : s.label, badgeColor: 0x9b6bff,
+      onInteract: freed ? null : () => {
+        const req = s.requires || {};
+        if (req.spell && !gameState.data.unlockedSpells.includes(req.spell)) return cat(GL.freeHint || 'Пока не выйдет.');
+        const spellName = req.spell ? gameState.cfg.spells[req.spell]?.name : 'Взгляд';
+        ui?.showDialogue({
+          speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: GL.freeHint || 'Освободи его.',
+          ctaLabel: spellName,
+          onCta: () => {
+            const r = gameState.act('free_zone_familiar', { zoneId: this.zoneId });
+            if (!r?.ok) return;
+            audioAnchors.playSpellCast(req.spell || 'spell_astral');
+            ui?.openModal('summon_reveal', {
+              unitId: s.familiar,
+              onClose: () => {
+                if (GL.free) ui?.showDialogue(gameState.storyLine(GL.free));
+                this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
+              },
+            });
+          },
+        });
+      },
+    });
   }
 
   _takeClue(clueId, prop) {
@@ -372,7 +452,9 @@ export class ZoneScene extends Phaser.Scene {
     this.stage.spawnBurst(h.x, h.y - 120, 0xffcf5a, 36);
     this.cameras.main.flash(500, 255, 230, 160);
     this.time.delayedCall(900, () => {
-      this.ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: STORY.glade1Lines.ritual });
+      const GL = STORY.gladeLines?.[z.glade];
+      if (GL?.ritual) this.ui?.showDialogue(gameState.storyLine(GL.ritual));
+      else this.ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: STORY.glade1Lines.ritual });
       this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
     });
   }
@@ -383,7 +465,8 @@ export class ZoneScene extends Phaser.Scene {
     this.ringObjs = [];
     const step = gameState.storyStep;
     if (!step || step.scene !== this.zoneId) return;
-    const p = this.storyProps?.[step.focus];
+    const key = step.focus === 'clue' && step.done?.clue ? `clue:${step.done.clue}` : step.focus;
+    const p = this.storyProps?.[key];
     if (!p || p.removed) return;
     for (let i = 0; i < 2; i++) {
       const ring = this.add.circle(p.x, p.y - Math.min(80, p.dh * 0.5), 26).setStrokeStyle(4, 0xffbe55, 1).setFillStyle(0xffbe55, 0.1).setDepth(LAYER.FX + 2);

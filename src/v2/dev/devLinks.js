@@ -9,6 +9,8 @@
  * Список ссылок для ревью — docs/v2-dev-links.md.
  */
 
+import { STORY_CASES } from '../state/systems/story.js';
+
 const ALL_FAMILIARS = ['fam_badger', 'fam_hedgehog', 'fam_fox', 'fam_owl', 'fam_raven'];
 
 function unlock(store, ids) {
@@ -48,6 +50,22 @@ function finishGlade1Story(store) {
   store.act('light_baker_oven');
 }
 
+/** Сюжет Полян 2–4 теми же действиями (этап 8): улики, фамильяр, страж, выбор Мельника, ритуал, дело. */
+function finishGladeStory(store, n) {
+  const gid = `glade_${n}`;
+  const c = STORY_CASES.find((x) => x.glade === gid);
+  if (!store.data.worldState.gladesUnlocked.includes(gid)) store.unlockGlade(gid);
+  if (n === 4 && !store.data.unlockedSpells.includes('spell_ice')) store.unlockSpell('spell_ice');
+  for (const clueId of c.clues) store.act('collect_clue', { clueId });
+  store.act('free_zone_familiar', { zoneId: `${gid}_b` });
+  masterGlade(store, gid, `guard_${n}`);
+  if (n === 4) store.chooseMillOutcome('pact');
+  store.act('awaken_glade', { gladeId: gid });
+  store.act('choose_suspect', { caseId: c.id, suspectId: c.suspects.find((x) => x.correct).id });
+  store.addItem(c.potion, 1);
+  store.act('close_story_case', { caseId: c.id });
+}
+
 function masterGlade(store, gladeId, guardId) {
   store.applyCombatOutcome({ mode: 'glade', gladeId, guardId }, { victory: true });
 }
@@ -79,16 +97,16 @@ export const PRESETS = {
     label: 'Поляны 1–3 пробуждены, есть Лёд',
     build: (s) => {
       PRESETS.after_glade_1.build(s);
-      masterGlade(s, 'glade_2', 'guard_2');
-      masterGlade(s, 'glade_3', 'guard_3');
+      finishGladeStory(s, 2);
+      finishGladeStory(s, 3);
+      s.openGladeSecret('glade_1');
     },
   },
   chapter_end: {
     label: 'Глава 1 пройдена',
     build: (s) => {
       PRESETS.after_glade_3.build(s);
-      masterGlade(s, 'glade_4', 'guard_4');
-      s.chooseMillOutcome('pact');
+      finishGladeStory(s, 4);
       unlock(s, ALL_FAMILIARS);
     },
   },
@@ -133,7 +151,7 @@ export function resolveGo(go) {
   if (!go) return null;
   if (go === 'hub') return { scene: 'HubScene', data: {} };
   if (go === 'village') return { scene: 'VillageScene', data: {} };
-  if (/^glade_\d+$/.test(go)) return { scene: 'GladeScene', data: { gladeId: go } };
+  if (/^glade_\d+$/.test(go)) return { scene: 'ZoneScene', data: { zoneId: `${go}_a` } };
   const parts = go.split(':');
   if (parts[0] === 'zone' && parts[1]) return { scene: 'ZoneScene', data: { zoneId: parts[1] } };
   if (parts[0] !== 'combat') return null;

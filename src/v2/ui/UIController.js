@@ -26,6 +26,7 @@ import { bindBook, bookHtml } from './book/bookOfYasna.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
+import { caseById } from '../state/systems/story.js';
 import { DAILY } from '../state/systems/daily.js';
 import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtml, towerHtml } from './growth/growthUi.js';
 import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
@@ -1211,7 +1212,7 @@ export class UIController {
             const ready = p.id.startsWith('glade_') && s.worldState.gladesUnlocked.includes(p.id) && !s.worldState.masteredGlades.includes(p.id);
             return `
               <button
-                class="v2-map-pin ${p.unlocked ? 'open' : 'locked'} ${isHere ? 'here' : ''} ${p.future ? 'future' : ''}"
+                class="v2-map-pin ${p.unlocked ? 'open' : 'locked'} ${isHere ? 'here' : ''} ${p.future ? 'future' : ''} ${(s.worldState.awakenedGlades || []).includes(p.id) ? 'golden' : ''}"
                 style="left:${p.x}%;top:${p.y}%;"
                 ${p.unlocked ? `data-map-pin="${p.id}"` : 'disabled'}
                 title="${esc(p.label)}"
@@ -1223,6 +1224,7 @@ export class UIController {
             `;
           }).join('')}
         </div>
+        <div class="v2-map-caption" data-map-awake>Край пробуждён: ${(s.worldState.awakenedGlades || []).filter((g) => g.startsWith('glade_')).length} из 4</div>
         <div class="v2-card">
           <div class="v2-row">
             <b>Лунная сила: ⚡ ${s.moonEnergy} / ${gameState.maxMoonEnergy}</b>
@@ -1299,8 +1301,9 @@ export class UIController {
 
     if (this.grimoireTab === 'cases') {
       return contentConfig.noticeBoardCases.map((c) => {
-        // Этап 5: дело пекаря — улики картинками и выбор виновника (storyUi.js)
-        if (c.id === 'case_hearth_ember') return caseStoryHtml(this);
+        // Этап 5 и 8: дела главы — улики картинками и выбор виновника (storyUi.js); дела закрытых полян скрыты
+        if (c.glade !== 'glade_1' && !s.worldState.gladesUnlocked.includes(c.glade)) return '';
+        if (caseById(c.id)) return caseStoryHtml(this, c.id);
         const done = s.casesCompleted.includes(c.id);
         const hasSpell = !c.requiresSpell || s.unlockedSpells.includes(c.requiresSpell);
         const hasPot = !c.requiresPotion || gameState.itemQty(c.requiresPotion) >= 1;
@@ -1991,7 +1994,7 @@ export class UIController {
     });
 
     // Гримуар и Дела
-    this.root.querySelector('[data-hearth-travel]')?.addEventListener('click', (e) => {
+    this.root.querySelectorAll('[data-hearth-travel]').forEach((el) => el.addEventListener('click', (e) => {
       const glade = e.currentTarget.dataset.hearthTravel;
       this.closeModal();
       if (gameState.data.worldState.currentLocation === glade) {
@@ -1999,7 +2002,7 @@ export class UIController {
       } else {
         this.worldCtx?.onTravel?.(glade);
       }
-    });
+    }));
     this.root.querySelectorAll('[data-complete-case]').forEach((el) => {
       el.addEventListener('click', () => {
         const res = gameState.completeCase(el.dataset.completeCase);
@@ -2010,9 +2013,9 @@ export class UIController {
         this.render();
       });
     });
-    this.root.querySelector('[data-act="go-brew-potions"]')?.addEventListener('click', () => {
+    this.root.querySelectorAll('[data-act="go-brew-potions"]').forEach((el) => el.addEventListener('click', () => {
       this.openModal('cauldron', { tab: 'potions' });
-    });
+    }));
 
     // Моральная развилка Старой мельницы
     this.root.querySelectorAll('[data-mill-choice]').forEach((el) => {

@@ -8,6 +8,7 @@ tools/art/import-v2-pack.py — импорт пакета картинок v2 и
 Правила для каждого ключа заданы в tools/art/v2-pack-specs.json:
   - "bg":     фон 2:3 обрезается по центру до 9:16 (сдвиг cropX: -1..1) и сжимается до 720×1280;
   - "sprite": обрезка по непрозрачной области с полем, высота sourceH, displayH в мире;
+  - "portrait": квадрат вокруг непрозрачной области (по центру, без искажений), сторона size;
   - "group":  несколько поз одного персонажа в общем масштабе и общем кадре, ноги в одной точке
               (смена позы не меняет рост и не сдвигает персонажа).
 Результат: public/assets/v2/<folder>/<key>.webp и запись ключа в config/assets.manifest.json
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / 'config/assets.manifest.json'
 SPECS = ROOT / 'tools/art/v2-pack-specs.json'
 ALPHA_CUT = 24
-WEBP_Q = {'bg': 76, 'sprite': 88}
+WEBP_Q = {'bg': 76, 'sprite': 88, 'portrait': 86}
 
 
 def dump_manifest(manifest):
@@ -94,6 +95,19 @@ def do_sprite(src, spec):
     return [(spec['key'], im, {'displayW': dw, 'displayH': dh, 'sourceW': sw, 'sourceH': sh, 'pivot': [0.5, 1.0]})]
 
 
+def do_portrait(src, spec):
+    im = Image.open(src).convert('RGBA')
+    x0, y0, x1, y1 = opaque_bbox(im)
+    side = max(x1 - x0, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    canvas.alpha_composite(im.crop((x0, y0, x1, y1)), (round(side / 2 - (cx - x0)), round(side / 2 - (cy - y0))))
+    size = spec.get('size', 256)
+    canvas = canvas.resize((size, size), Image.LANCZOS)
+    d = spec.get('displayH', 128)
+    return [(spec['key'], canvas, {'displayW': d, 'displayH': d, 'sourceW': size, 'sourceH': size, 'pivot': [0.5, 0.5]})]
+
+
 def do_group(inbox, spec):
     """Общий масштаб: самая высокая поза из refKeys получает sourceH; кадр — общий для позы-набора frame."""
     loaded = {}
@@ -157,7 +171,7 @@ def main():
         if not src.exists():
             print(f'  · пропуск {spec["key"]}: нет {src.name}')
             continue
-        fn = do_bg if kind == 'bg' else do_sprite
+        fn = {'bg': do_bg, 'portrait': do_portrait}.get(kind, do_sprite)
         for key, im, meta in fn(src, spec):
             produced.append((key, im, meta, spec, kind, src))
 

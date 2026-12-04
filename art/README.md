@@ -16,4 +16,6 @@ python3 tools/art/import-v2-pack.py p1 --check  # WebP и манифест со�
 
 | Пакет | Подключено |
 |---|---|
-| p1 | `bg_porch_twilight`, `bg_hub_cottage`, `bg_combat_forest`, `enemy_briar_idle`, `fam_badger_trapped`, `hero_witch_down/up/side/cast` |
+| p1 | `bg_porch_twilight`, `bg_hub_cottage`, `bg_combat_forest`, `enemy_briar_idle`, `fam_badger_trapped`, `hero_witch_down/up/side/cast`, `hero_warlock_down/up/side/cast`, `hero_witch_portrait`, `hero_warlock_portrait`, `npc_cat_keeper`, `npc_cat_keeper_fence`, `portrait_cat_keeper`, `portrait_cat_keeper_alarm` |
+
+Ещё не прислано из пакета 1: `fam_badger_idle`, `fam_badger_pass`, `fam_badger_icon`, Спорик (`fam_hedgehog_*`), `enemy_briar_attack`, `enemy_briar_icon`, торговец, предметы крыльца (терновник, печать, следы, доска, птица), иконки и интерфейс 6.4. До их прихода в игре остаются прежние картинки.

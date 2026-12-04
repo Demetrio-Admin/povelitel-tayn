@@ -1,28 +1,16 @@
 {
   "p1": [
-    { "kind": "bg", "key": "bg_porch_twilight", "folder": "backgrounds", "category": "background", "cropX": 0,
-      "extra": { "bakedScene": true },
-      "label": "Крыльцо Хижины: сумерки",
-      "note": "Пакет 1. Дом с крыльцом нарисован на фоне; дверь — касаемая зона в HubScene." },
-    { "kind": "bg", "key": "bg_hub_cottage", "folder": "backgrounds", "category": "background", "fit": "width",
-      "extra": { "bakedScene": true },
-      "label": "Хижина: интерьер со станциями",
-      "note": "Пакет 1. Станции нарисованы на фоне; в HubScene это касаемые зоны (baked)." },
-    { "kind": "bg", "key": "bg_combat_forest", "folder": "backgrounds", "category": "background", "cropX": 0,
-      "label": "Арена боя: Лунный лес",
-      "note": "Пакет 1. Учебный бой и Поляна 1." },
-    { "kind": "sprite", "key": "enemy_briar_idle", "folder": "enemies", "category": "enemy", "sourceH": 300, "displayH": 118,
-      "label": "Колючий куст-воришка", "note": "Пакет 1. Смотрит влево." },
-    { "kind": "sprite", "key": "fam_badger_trapped", "folder": "familiars", "category": "familiar", "sourceH": 256, "displayH": 92,
-      "label": "Моховой Барсук в терновнике", "hitbox": { "w": 53, "h": 22, "offsetY": 0 },
-      "note": "Пакет 1. Крыльцо, первые секунды." },
-    { "kind": "group", "keys": ["hero_witch_down", "hero_witch_up", "hero_witch_side", "hero_witch_cast"],
-      "refKeys": ["hero_witch_down"], "sourceH": 300, "displayH": 120,
-      "frames": [
-        { "keys": ["hero_witch_down", "hero_witch_up", "hero_witch_side"] },
-        { "keys": ["hero_witch_cast"] }
-      ],
-      "folder": "heroes", "category": "hero", "extra": { "walk": "still" }, "hitbox": { "w": 34, "h": 20, "offsetY": 0 },
-      "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся." }
+    {"kind": "bg", "key": "bg_porch_twilight", "folder": "backgrounds", "category": "background", "cropX": 0, "extra": {"bakedScene": true}, "label": "Крыльцо Хижины: сумерки", "note": "Пакет 1. Дом с крыльцом нарисован на фоне; дверь — касаемая зона в HubScene."},
+    {"kind": "bg", "key": "bg_hub_cottage", "folder": "backgrounds", "category": "background", "fit": "width", "extra": {"bakedScene": true}, "label": "Хижина: интерьер со станциями", "note": "Пакет 1. Станции нарисованы на фоне; в HubScene это касаемые зоны (baked)."},
+    {"kind": "bg", "key": "bg_combat_forest", "folder": "backgrounds", "category": "background", "cropX": 0, "label": "Арена боя: Лунный лес", "note": "Пакет 1. Учебный бой и Поляна 1."},
+    {"kind": "sprite", "key": "enemy_briar_idle", "folder": "enemies", "category": "enemy", "sourceH": 300, "displayH": 118, "label": "Колючий куст-воришка", "note": "Пакет 1. Смотрит влево."},
+    {"kind": "sprite", "key": "fam_badger_trapped", "folder": "familiars", "category": "familiar", "sourceH": 256, "displayH": 92, "label": "Моховой Барсук в терновнике", "hitbox": {"w": 53, "h": 22, "offsetY": 0}, "note": "Пакет 1. Крыльцо, первые секунды."},
+    {"kind": "group", "keys": ["hero_witch_down", "hero_witch_up", "hero_witch_side", "hero_witch_cast"], "refKeys": ["hero_witch_down"], "sourceH": 300, "displayH": 120, "frames": [{"keys": ["hero_witch_down", "hero_witch_up", "hero_witch_side"]}, {"keys": ["hero_witch_cast"]}], "folder": "heroes", "category": "hero", "extra": {"walk": "still"}, "hitbox": {"w": 34, "h": 20, "offsetY": 0}, "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся."},
+    {"kind": "group", "keys": ["hero_warlock_down", "hero_warlock_up", "hero_warlock_side", "hero_warlock_cast"], "refKeys": ["hero_warlock_down"], "sourceH": 300, "displayH": 120, "frames": [{"keys": ["hero_warlock_down", "hero_warlock_up", "hero_warlock_side"]}, {"keys": ["hero_warlock_cast"]}], "folder": "heroes", "category": "hero", "extra": {"walk": "still"}, "hitbox": {"w": 34, "h": 20, "offsetY": 0}, "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы."},
+    {"kind": "group", "keys": ["npc_cat_keeper", "npc_cat_keeper_fence"], "refKeys": ["npc_cat_keeper"], "sourceH": 180, "displayH": 50, "frames": [{"keys": ["npc_cat_keeper"]}, {"keys": ["npc_cat_keeper_fence"]}], "folder": "npcs", "category": "npc", "hitbox": {"w": 36, "h": 18, "offsetY": 0}, "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер."},
+    {"kind": "portrait", "key": "hero_witch_portrait", "folder": "portraits", "category": "portrait", "label": "Портрет: Ведьма"},
+    {"kind": "portrait", "key": "hero_warlock_portrait", "folder": "portraits", "category": "portrait", "label": "Портрет: Колдун"},
+    {"kind": "portrait", "key": "portrait_cat_keeper", "folder": "portraits", "category": "portrait", "label": "Портрет: Кот-хранитель"},
+    {"kind": "portrait", "key": "portrait_cat_keeper_alarm", "folder": "portraits", "category": "portrait", "label": "Портрет: Кот-хранитель, тревога"}
   ]
 }

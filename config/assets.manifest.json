@@ -209,29 +209,30 @@
       "walk": "still"
     },
     "hero_witch_portrait": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "portrait",
-      "path": "assets/ui/victory/hero-witch.webp",
+      "path": "assets/v2/portraits/hero_witch_portrait.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 1983,
-      "sourceH": 793,
+      "sourceW": 256,
+      "sourceH": 256,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Ведьма",
-      "replacePath": "assets/v2/portraits/hero_witch_portrait.webp",
-      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар)."
+      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар).",
+      "art": "p1",
+      "sourceSha": "8f39c4b24676"
     },
     "hero_warlock_down": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/warlock_down.webp",
-      "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "path": "assets/v2/heroes/hero_warlock_down.webp",
+      "displayW": 88,
+      "displayH": 124,
+      "sourceW": 220,
+      "sourceH": 309,
       "pivot": [
         0.5,
         1.0
@@ -242,7 +243,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
+      "art": "p1",
+      "sourceSha": "d6859de25d4c",
+      "walk": "still"
     },
     "hero_warlock_walk_down": {
       "status": "ready",
@@ -267,11 +271,11 @@
     "hero_warlock_side": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/warlock_side.webp",
-      "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "path": "assets/v2/heroes/hero_warlock_side.webp",
+      "displayW": 88,
+      "displayH": 124,
+      "sourceW": 220,
+      "sourceH": 309,
       "pivot": [
         0.5,
         1.0
@@ -282,7 +286,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
+      "art": "p1",
+      "sourceSha": "b2bbac32f7d5",
+      "walk": "still"
     },
     "hero_warlock_walk_side": {
       "status": "ready",
@@ -307,11 +314,11 @@
     "hero_warlock_up": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/warlock_up.webp",
-      "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "path": "assets/v2/heroes/hero_warlock_up.webp",
+      "displayW": 88,
+      "displayH": 124,
+      "sourceW": 220,
+      "sourceH": 309,
       "pivot": [
         0.5,
         1.0
@@ -322,7 +329,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
+      "art": "p1",
+      "sourceSha": "95f63422ffcf",
+      "walk": "still"
     },
     "hero_warlock_walk_up": {
       "status": "ready",
@@ -345,35 +355,44 @@
       "note": "8-кадровый spritesheet 166x240 из povelitel-tayn (lunar-v1)."
     },
     "hero_warlock_cast": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "hero",
       "path": "assets/v2/heroes/hero_warlock_cast.webp",
-      "displayW": 120,
-      "displayH": 140,
-      "sourceW": 240,
-      "sourceH": 280,
+      "displayW": 90,
+      "displayH": 98,
+      "sourceW": 224,
+      "sourceH": 245,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Колдун: поза каста",
-      "note": "Опциональная боевая поза каста (Раздел 2 ТЗ v2.0)."
+      "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
+      "art": "p1",
+      "sourceSha": "846b070199c3",
+      "hitbox": {
+        "w": 34,
+        "h": 20,
+        "offsetY": 0
+      },
+      "walk": "still"
     },
     "hero_warlock_portrait": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "portrait",
-      "path": "assets/ui/victory/hero-warlock.webp",
+      "path": "assets/v2/portraits/hero_warlock_portrait.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 1983,
-      "sourceH": 793,
+      "sourceW": 256,
+      "sourceH": 256,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Колдун",
-      "replacePath": "assets/v2/portraits/hero_warlock_portrait.webp",
-      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар)."
+      "note": "Готовый медальон победы из povelitel-tayn (центр кропается под круглый аватар).",
+      "art": "p1",
+      "sourceSha": "e1a7c6ced440"
     },
     "ui_welcome_cover": {
       "status": "ready",
@@ -1172,13 +1191,13 @@
       "note": "Портрет босса для диалогов, предбоя и Гримуара."
     },
     "npc_cat_keeper": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "npc",
-      "path": "assets/sprites/cat_01.webp",
-      "displayW": 72,
-      "displayH": 52,
-      "sourceW": 108,
-      "sourceH": 76,
+      "path": "assets/v2/npcs/npc_cat_keeper.webp",
+      "displayW": 28,
+      "displayH": 51,
+      "sourceW": 99,
+      "sourceH": 184,
       "pivot": [
         0.5,
         1.0
@@ -1189,24 +1208,26 @@
         "h": 18,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/npcs/npc_cat_keeper.webp",
-      "note": "Готовый спрайт из povelitel-tayn (Раздел 2)."
+      "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер.",
+      "art": "p1",
+      "sourceSha": "c1002b8cbf07"
     },
     "portrait_cat_keeper": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "portrait",
-      "path": "assets/sprites/cat_01.webp",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 108,
-      "sourceH": 76,
+      "sourceW": 256,
+      "sourceH": 256,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Портрет: Кот-хранитель",
-      "replacePath": "assets/v2/portraits/portrait_cat_keeper.webp",
-      "note": "Готовый спрайт Кота из povelitel-tayn для диалогов."
+      "note": "Готовый спрайт Кота из povelitel-tayn для диалогов.",
+      "art": "p1",
+      "sourceSha": "337838b9607d"
     },
     "npc_trader": {
       "status": "temp_existing",
@@ -3729,6 +3750,44 @@
         "offsetY": 0
       },
       "note": "Пакет 1. Крыльцо, первые секунды."
+    },
+    "npc_cat_keeper_fence": {
+      "status": "ready",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_cat_keeper_fence.webp",
+      "displayW": 57,
+      "displayH": 43,
+      "sourceW": 204,
+      "sourceH": 155,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "npc_cat_keeper_fence",
+      "art": "p1",
+      "sourceSha": "72ac56692aac",
+      "hitbox": {
+        "w": 36,
+        "h": 18,
+        "offsetY": 0
+      },
+      "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер."
+    },
+    "portrait_cat_keeper_alarm": {
+      "status": "ready",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper_alarm.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет: Кот-хранитель, тревога",
+      "art": "p1",
+      "sourceSha": "fa55926707e1"
     }
   }
 }

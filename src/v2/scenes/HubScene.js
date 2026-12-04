@@ -38,6 +38,9 @@ const HUB_PAINTED = {
   exit: { x: 270, y: 842, displayW: 130, displayH: 120, approach: { x: 270, y: 790 } },
 };
 
+/** Торговец пакета 1 у сундука в Хижине (спрайт поверх картины). */
+const HUB_TRADER_PAINTED = { x: 372, y: 646, bob: false, badgeY: 512, approach: { x: 318, y: 668 } };
+
 /** Нарисованная мебель Хижины: прямоугольники, сквозь которые герой не ходит (x — центр, y — низ). */
 const HUB_PAINTED_BLOCKS = [
   { x: 72, y: 318, w: 170, h: 110 }, // портал Башни
@@ -709,7 +712,9 @@ export class HubScene extends Phaser.Scene {
     }
 
     // 7. Заезжий торговец (живописный спрайт из v1 справа внизу)
-    st.trader = this.stage.addProp(at('trader', {
+    // На нарисованном фоне торговец из пакета 1 стоит у своего сундука; без него касается сам сундук
+    const traderPainted = painted && manifest.assets.npc_trader?.art;
+    const traderSpec = {
       id: 'station_trader',
       texture: 'npc_trader',
       x: 446,
@@ -718,7 +723,10 @@ export class HubScene extends Phaser.Scene {
       badgeText: 'Торговец',
       badgeColor: 0xc87a42,
       onInteract: () => ui?.openModal('shop', { tab: 'trader' }),
-    }));
+    };
+    st.trader = this.stage.addProp(traderPainted
+      ? { ...traderSpec, ...HUB_TRADER_PAINTED }
+      : at('trader', traderSpec));
 
     // 8. Кот-хранитель и Моховой Барсук на ковре
     this.stage.addProp({
@@ -743,7 +751,7 @@ export class HubScene extends Phaser.Scene {
       },
     });
     if (gameState.data.units.fam_badger.unlocked) {
-      this.stage.addProp({ texture: 'fam_badger_idle', x: 344, y: 584, bob: true });
+      this.stage.addProp({ texture: 'fam_badger_idle', x: painted ? 296 : 344, y: painted ? 452 : 584, bob: true });
     }
 
     // 9. Выход на Поляны (снизу центр)

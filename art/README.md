@@ -16,6 +16,8 @@ python3 tools/art/import-v2-pack.py p1 --check  # WebP и манифест со�
 
 | Пакет | Подключено |
 |---|---|
-| p1 | `bg_porch_twilight`, `bg_hub_cottage`, `bg_combat_forest`, `enemy_briar_idle`, `fam_badger_trapped`, `hero_witch_down/up/side/cast`, `hero_warlock_down/up/side/cast`, `hero_witch_portrait`, `hero_warlock_portrait`, `npc_cat_keeper`, `npc_cat_keeper_fence`, `portrait_cat_keeper`, `portrait_cat_keeper_alarm` |
+| p1 | Фоны: `bg_porch_twilight`, `bg_hub_cottage`, `bg_combat_forest`. Герои: `hero_witch_*`, `hero_warlock_*` (4 позы и портрет). Кот: `npc_cat_keeper`, `npc_cat_keeper_fence`, `portrait_cat_keeper`, `portrait_cat_keeper_alarm`. Спутники: `fam_badger_idle/pass/trapped/icon`, `fam_hedgehog_idle/pass/icon`. Враг: `enemy_briar_idle/attack/icon`. Торговец: `npc_trader`, `portrait_trader`. |
 
-Ещё не прислано из пакета 1: `fam_badger_idle`, `fam_badger_pass`, `fam_badger_icon`, Спорик (`fam_hedgehog_*`), `enemy_briar_attack`, `enemy_briar_icon`, торговец, предметы крыльца (терновник, печать, следы, доска, птица), иконки и интерфейс 6.4. До их прихода в игре остаются прежние картинки.
+Позы «пас» и «атака» показываются в бою на полсекунды: пас спутника и спецудар врага.
+
+Ещё не прислано из пакета 1: предметы крыльца и Хижины (`prop_bramble_cursed`, `prop_alien_seal`, `prop_spirit_tracks`, `prop_notice_board`, `prop_paper_bird`), иконки и интерфейс раздела 6.4, необязательные шаги `hero_witch_side_step_a/b`. До их прихода в игре остаются прежние картинки.

@@ -635,11 +635,11 @@
     "fam_badger_idle": {
       "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_badger_idle_painted.webp",
-      "displayW": 96,
-      "displayH": 96,
-      "sourceW": 192,
-      "sourceH": 192,
+      "path": "assets/v2/familiars/fam_badger_idle.webp",
+      "displayW": 117,
+      "displayH": 86,
+      "sourceW": 334,
+      "sourceH": 245,
       "pivot": [
         0.5,
         1.0
@@ -650,37 +650,48 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Танк (Поляна 1). Эталон стиля v2.0."
+      "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе.",
+      "art": "p1",
+      "sourceSha": "51d87e6ca208"
     },
     "fam_badger_pass": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
       "path": "assets/v2/familiars/fam_badger_pass.webp",
-      "displayW": 110,
-      "displayH": 106,
-      "sourceW": 220,
-      "sourceH": 212,
+      "displayW": 155,
+      "displayH": 76,
+      "sourceW": 442,
+      "sourceH": 216,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Моховой Барсук (пас/приём)",
-      "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_badger_ult)."
+      "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе.",
+      "art": "p1",
+      "sourceSha": "ebf55f11ae50",
+      "hitbox": {
+        "w": 53,
+        "h": 22,
+        "offsetY": 0
+      }
     },
     "fam_badger_icon": {
       "status": "ready",
-      "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_badger_icon_painted.webp",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_badger_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Моховой Барсук",
-      "note": "Портрет-иконка Моховой Барсук для отряда, Алтаря и HUD боя."
+      "label": "Иконка: Моховой Барсук",
+      "note": "Портрет-иконка Моховой Барсук для отряда, Алтаря и HUD боя.",
+      "art": "p1",
+      "sourceSha": "0bbd4e9d88a1"
     },
     "fam_fox_idle": {
       "status": "temp_existing",
@@ -835,11 +846,11 @@
     "fam_hedgehog_idle": {
       "status": "ready",
       "category": "familiar",
-      "path": "assets/v2/familiars/fam_hedgehog_idle_painted.webp",
-      "displayW": 86,
-      "displayH": 84,
-      "sourceW": 172,
-      "sourceH": 168,
+      "path": "assets/v2/familiars/fam_hedgehog_idle.webp",
+      "displayW": 82,
+      "displayH": 75,
+      "sourceW": 244,
+      "sourceH": 224,
       "pivot": [
         0.5,
         1.0
@@ -850,37 +861,48 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Брузер (1-й призыв Алтаря). Облако спор."
+      "note": "Пакет 1. Стойка и пас (облако спор) в одном масштабе.",
+      "art": "p1",
+      "sourceSha": "97c6c0c6a532"
     },
     "fam_hedgehog_pass": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "familiar",
       "path": "assets/v2/familiars/fam_hedgehog_pass.webp",
-      "displayW": 99,
-      "displayH": 92,
-      "sourceW": 198,
-      "sourceH": 184,
+      "displayW": 83,
+      "displayH": 86,
+      "sourceW": 248,
+      "sourceH": 257,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Тёрновый Ёж (Спорик) (пас/приём)",
-      "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_hedgehog_ult)."
+      "note": "Пакет 1. Стойка и пас (облако спор) в одном масштабе.",
+      "art": "p1",
+      "sourceSha": "3b06257239da",
+      "hitbox": {
+        "w": 47,
+        "h": 22,
+        "offsetY": 0
+      }
     },
     "fam_hedgehog_icon": {
       "status": "ready",
-      "category": "icon_familiar",
-      "path": "assets/v2/familiars/fam_hedgehog_icon_painted.webp",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_hedgehog_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Тёрновый Ёж (Спорик)",
-      "note": "Портрет-иконка Тёрновый Ёж (Спорик) для отряда, Алтаря и HUD боя."
+      "label": "Иконка: Спорик",
+      "note": "Портрет-иконка Тёрновый Ёж (Спорик) для отряда, Алтаря и HUD боя.",
+      "art": "p1",
+      "sourceSha": "3668a1ffad00"
     },
     "fam_ash_wolf_idle": {
       "status": "temp_existing",
@@ -992,10 +1014,10 @@
       "status": "ready",
       "category": "enemy",
       "path": "assets/v2/enemies/enemy_briar_idle.webp",
-      "displayW": 107,
-      "displayH": 118,
-      "sourceW": 273,
-      "sourceH": 300,
+      "displayW": 131,
+      "displayH": 120,
+      "sourceW": 334,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -1006,25 +1028,26 @@
         "h": 26,
         "offsetY": 0
       },
-      "note": "Пакет 1. Смотрит влево.",
+      "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя.",
       "art": "p1",
       "sourceSha": "e914195566e4"
     },
     "enemy_briar_icon": {
-      "status": "temp_existing",
-      "category": "icon_enemy",
-      "path": "assets/monster-redesign/03.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_briar_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Колючий куст-воришка",
-      "replacePath": "assets/v2/enemies/enemy_briar_icon.webp",
-      "note": "Иконка бестиария / предбоя: Колючий куст-воришка."
+      "label": "Иконка: куст-воришка",
+      "note": "Иконка бестиария / предбоя: Колючий куст-воришка.",
+      "art": "p1",
+      "sourceSha": "75440bee2fdb"
     },
     "enemy_stump_idle": {
       "status": "temp_existing",
@@ -1230,13 +1253,13 @@
       "sourceSha": "337838b9607d"
     },
     "npc_trader": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "npc",
-      "path": "assets/sprites/npc_merchant.webp",
-      "displayW": 74,
-      "displayH": 110,
-      "sourceW": 160,
-      "sourceH": 240,
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
       "pivot": [
         0.5,
         1.0
@@ -1247,24 +1270,26 @@
         "h": 22,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/npcs/npc_trader.webp",
-      "note": "Готовый спрайт торговца из povelitel-tayn (npc_merchant.webp)."
+      "note": "Пакет 1. В Хижине стоит у своего сундука.",
+      "art": "p1",
+      "sourceSha": "73d2e60878ab"
     },
     "portrait_trader": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "portrait",
-      "path": "assets/sprites/portrait_merchant.webp",
+      "path": "assets/v2/portraits/portrait_trader.webp",
       "displayW": 128,
       "displayH": 128,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Портрет: Заезжий торговец",
-      "replacePath": "assets/v2/portraits/portrait_trader.webp",
-      "note": "Готовый портрет торговца из povelitel-tayn."
+      "label": "Портрет: торговец",
+      "note": "Готовый портрет торговца из povelitel-tayn.",
+      "art": "p1",
+      "sourceSha": "dfc05ae3b944"
     },
     "prop_cauldron": {
       "status": "temp_existing",
@@ -3733,10 +3758,10 @@
       "status": "ready",
       "category": "familiar",
       "path": "assets/v2/familiars/fam_badger_trapped.webp",
-      "displayW": 113,
-      "displayH": 92,
-      "sourceW": 315,
-      "sourceH": 256,
+      "displayW": 148,
+      "displayH": 91,
+      "sourceW": 424,
+      "sourceH": 260,
       "pivot": [
         0.5,
         1.0
@@ -3749,7 +3774,7 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Пакет 1. Крыльцо, первые секунды."
+      "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе."
     },
     "npc_cat_keeper_fence": {
       "status": "ready",
@@ -3788,6 +3813,28 @@
       "label": "Портрет: Кот-хранитель, тревога",
       "art": "p1",
       "sourceSha": "fa55926707e1"
+    },
+    "enemy_briar_attack": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_briar_attack.webp",
+      "displayW": 141,
+      "displayH": 105,
+      "sourceW": 358,
+      "sourceH": 266,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_briar_attack",
+      "art": "p1",
+      "sourceSha": "9f0021ae6879",
+      "hitbox": {
+        "w": 60,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя."
     }
   }
 }

@@ -333,17 +333,28 @@ export class CombatScene extends Phaser.Scene {
     return [Math.round(meta.displayW * k), Math.round(meta.displayH * k)];
   }
 
-  /** Поза заклинания на полсекунды, если она есть в пакете арта. */
+  /**
+   * Короткая смена позы (заклинание героя, пас спутника, удар врага), если поза есть в пакете арта.
+   * Позы одного персонажа импортированы в общем масштабе: размер пересчитывается от позы покоя.
+   */
+  _swapPose(v, poseKey, ms = 520) {
+    if (!v?.sprite?.active || manifest.assets[poseKey]?.status !== 'ready' || !this.textures.exists(poseKey)) return;
+    const idleKey = this._textureForUnit(v.unit);
+    const idle = manifest.assets[idleKey];
+    const pose = manifest.assets[poseKey];
+    if (!idle?.displayH) return;
+    const [, idleH] = this._displaySizeForUnit(v.unit);
+    const k = idleH / idle.displayH;
+    v.sprite.setTexture(poseKey).setDisplaySize(Math.round(pose.displayW * k), Math.round(pose.displayH * k));
+    v.poseTimer?.remove(false);
+    v.poseTimer = this.time.delayedCall(ms, () => {
+      if (v.sprite?.active) v.sprite.setTexture(idleKey).setDisplaySize(...this._displaySizeForUnit(v.unit));
+    });
+  }
+
   _heroCastPose() {
     const hero = this.playerViews.find((v) => v.unit.isHero);
-    const castKey = gameState.data.heroGender === 'warlock' ? 'hero_warlock_cast' : 'hero_witch_cast';
-    if (!hero || manifest.assets[castKey]?.status !== 'ready' || !this.textures.exists(castKey)) return;
-    const idleKey = this._textureForUnit(hero.unit);
-    hero.sprite.setTexture(castKey).setDisplaySize(...this._heroCombatSize(castKey));
-    hero.castTimer?.remove(false);
-    hero.castTimer = this.time.delayedCall(520, () => {
-      if (hero.sprite.active) hero.sprite.setTexture(idleKey).setDisplaySize(...this._heroCombatSize(idleKey));
-    });
+    if (hero) this._swapPose(hero, gameState.data.heroGender === 'warlock' ? 'hero_warlock_cast' : 'hero_witch_cast');
   }
 
   /** Позиции ног по строю: передний ряд ближе к центру, задний дальше, без наложений полос. */
@@ -686,6 +697,7 @@ export class CombatScene extends Phaser.Scene {
         if (!v) continue;
         const it = VIEW.intents[ev.unit];
         if (ev.kind === 'strike') {
+          this._swapPose(v, `${ev.unit}_attack`, 450);
           this.tweens.add({ targets: v.sprite, x: v.baseX + (ev.side === 'enemy' ? -22 : 22), duration: 110, yoyo: true, ease: 'Quad.easeOut' });
         } else {
           const ring = this.add.circle(v.baseX, v.baseY - v.dh * 0.5, 26).setStrokeStyle(5, 0x4fc3f7, 1).setDepth(700);
@@ -728,6 +740,7 @@ export class CombatScene extends Phaser.Scene {
   _showPass(ev) {
     const src = this._viewFor(ev.side, ev.slot);
     if (!src) return;
+    this._swapPose(src, `${ev.unit}_pass`, 650);
     const foeSide = ev.side === 'player' ? 'enemy' : 'player';
     // Пас пришёлся на прошлую волну — её врагов уже нет на экране
     if (foeSide === 'enemy' && ev.w !== this.lastWaveIdx) return;

@@ -513,12 +513,15 @@ export class UIController {
     if (famStrip) {
       if (famStrip.children.length !== st.familiars.length) {
         famStrip.innerHTML = st.familiars.map((f) => `
-          <div class="v2-fam-mini" data-fam-card="${f.id}">
+          <div class="v2-fam-mini" data-fam-card="${f.id}" title="${esc(f.name)}">
             <img src="${assetUrl(`${f.id}_icon`)}" alt="" />
             <div class="v2-fam-bars">
               <div class="v2-mini-bar hp"><span data-bar="hp" style="width:${f.hpPct}%"></span></div>
               <div class="v2-mini-bar pass"><span data-bar="pass" style="width:${f.passPct}%"></span></div>
             </div>
+            ${f.passTag ? `<span class="v2-fam-pass" aria-label="Пас: ${esc(contentConfig.combatView.tags[f.passTag]?.label || '')}">
+              <img src="${assetUrl(`tag_${f.passTag}`)}" alt="" /><b data-ref="pass-sec"></b>
+            </span>` : ''}
           </div>
         `).join('');
       } else {
@@ -530,6 +533,13 @@ export class UIController {
           const ps = card.querySelector('[data-bar="pass"]');
           if (hp) hp.style.width = `${f.hpPct}%`;
           if (ps) ps.style.width = `${f.passPct}%`;
+          // Секунды до паса: игрок планирует искры под метку спутника
+          const sec = card.querySelector('[data-ref="pass-sec"]');
+          if (sec) {
+            const txt = f.alive && f.passSec != null ? `${Math.ceil(f.passSec)}` : '';
+            if (sec.textContent !== txt) sec.textContent = txt;
+          }
+          card.classList.toggle('pass-soon', f.alive && f.passSec != null && f.passSec <= 1.2);
         }
       }
     }
@@ -654,11 +664,23 @@ export class UIController {
         <button class="v2-btn emerald" data-act="start-prebattle">В бой! (Мощь ${gameState.squadPower})</button>
       `;
     } else if (name === 'combat_result') {
-      const { meta, result, rewards, replayMatched } = opts;
+      const { meta, result, rewards, replayMatched, defeatHint } = opts;
       title = result.victory ? 'Победа!' : 'Поражение';
       const hint = result.triggerRevengeOffer
         ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или усильте амулет.`
-        : contentConfig.defeatSmartHints[3].text;
+        : defeatHint || contentConfig.defeatSmartHints.find((h) => h.condition === 'default')?.text;
+      // Разбор боя: какие реакции сработали и сколько ударов сорвано
+      const rxColors = contentConfig.combatView.reactionColors;
+      const rxChips = Object.entries(result.stats.reactionCounts || {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([id, n]) => {
+          const rx = balanceConfig.reactions.find((r) => r.id === id);
+          return `<span class="v2-rx-chip" style="--rx:${rxColors[id] || '#ffd36e'}">${esc(rx?.name || id)} <b>×${n}</b></span>`;
+        });
+      const st = result.stats;
+      if (st.telegraphsInterrupted) rxChips.push(`<span class="v2-rx-chip" style="--rx:#8fd8ff">Прервано <b>×${st.telegraphsInterrupted}</b></span>`);
+      if (st.telegraphsDodged) rxChips.push(`<span class="v2-rx-chip" style="--rx:#d8e6ee">Уклонение <b>×${st.telegraphsDodged}</b></span>`);
+      const breakdownHtml = rxChips.length ? `<div class="v2-rx-chips">${rxChips.join('')}</div>` : '';
 
       let rewardLine = '';
       if (meta?.mode === 'arena') {
@@ -683,7 +705,8 @@ export class UIController {
             : `<div class="v2-row">
                  <span>Время боя: <b>${result.elapsedSec} с</b></span>
                  <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
-               </div>`}
+               </div>
+               ${breakdownHtml}`}
           <span hidden data-replay="${replayMatched ? 'verified' : 'mismatch'}" data-digest="${esc(result.digest)}"></span>
           ${result.victory
             ? `<div>${rewardLine}</div>

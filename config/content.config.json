@@ -267,5 +267,71 @@
       "text": "Кстати, а кто ты у нас?"
     },
     "doneLine": "Хижина ожила! А следы печати ведут на Светлячковую опушку…"
+  },
+  "combatView": {
+    "rules": "Подписи и цвета боя. Числа боя хранятся в balance.config.json; здесь только то, что видит игрок.",
+    "tags": {
+      "knockdown": {
+        "label": "Сбит с ног",
+        "color": "#e0b56a"
+      },
+      "spores": {
+        "label": "Споры",
+        "color": "#9be37a"
+      },
+      "heat": {
+        "label": "Жар",
+        "color": "#ff9a3c"
+      },
+      "frost": {
+        "label": "Иней",
+        "color": "#8fd8ff"
+      },
+      "lunar_mark": {
+        "label": "Лунная метка",
+        "color": "#e6dcff"
+      },
+      "mirror": {
+        "label": "Зеркало",
+        "color": "#7fe8ff"
+      }
+    },
+    "reactionColors": {
+      "armor_shatter": "#8fd8ff",
+      "flare_burst": "#ff8a2b",
+      "steam_blind": "#d8e6ee",
+      "spore_scorch": "#b6f06a",
+      "veil_strip": "#c9a8ff",
+      "finishing_blow": "#ffd36e"
+    },
+    "intents": {
+      "enemy_briar": {
+        "name": "Колючий хлёст",
+        "kind": "strike"
+      },
+      "enemy_wisp": {
+        "name": "Болотный щит",
+        "kind": "shield"
+      },
+      "enemy_golem": {
+        "name": "Таран",
+        "kind": "telegraph"
+      },
+      "boss_miller": {
+        "name": "Удар Жернова",
+        "kind": "telegraph"
+      }
+    },
+    "intentLeadSec": 3.5,
+    "status": {
+      "stunned": "Оглушён",
+      "frozen": "Заморожен",
+      "blind": "Промахнётся"
+    },
+    "avoid": {
+      "dodge": "Уклонение",
+      "blind": "Промах"
+    },
+    "firstFightTip": "Значок над врагом — его следующий ход. Реакция по нему собьёт удар."
   }
 }

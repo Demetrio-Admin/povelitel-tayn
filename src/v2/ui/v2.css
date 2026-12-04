@@ -1250,6 +1250,25 @@ html, body {
   pointer-events: none;
 }
 
+/* --- БОЙ: пас спутника и разбор реакций --- */
+
+.v2-fam-mini { position: relative; }
+.v2-fam-pass {
+  position: absolute; top: -10px; right: -6px; display: flex; align-items: center; gap: 1px;
+  padding: 1px 5px 1px 1px; border-radius: 999px; background: #1f140ef0; border: 1px solid #d4a44c;
+  font: 700 11px var(--font-body); color: #f5ebd6; font-variant-numeric: tabular-nums;
+}
+.v2-fam-pass img { width: 18px; height: 18px; border-radius: 50%; }
+.v2-fam-pass b:empty { display: none; }
+.v2-fam-mini.pass-soon { box-shadow: 0 0 0 2px #ffd36e, 0 0 14px #ffd36e99; }
+.v2-fam-mini.pass-soon .v2-fam-pass { border-color: #ffd36e; color: #ffd36e; }
+.v2-rx-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.v2-rx-chip {
+  padding: 3px 8px; border-radius: 999px; font-size: 12.5px; color: #f5ebd6;
+  border: 1px solid var(--rx); background: color-mix(in srgb, var(--rx) 18%, #1f140e);
+}
+.v2-rx-chip b { color: var(--rx); }
+
 /* --- ОБУСТРОЙСТВО ХИЖИНЫ: фора 2/5 и один следующий шаг --- */
 
 .v2-setup-strip {
@@ -1321,5 +1340,6 @@ html, body {
   .v2-cold-veil, .v2-cold-title, .v2-cold-title p, .v2-companion-card { animation-duration: 0.01s; }
   .v2-cast-btn.coach, .v2-cast-btn.coach::after, .v2-sight-btn.coach::after, .v2-mini-btn.coach,
   .v2-setup-pips i.cur, .v2-reveal-rays, .v2-reveal-art { animation: none !important; }
+  .v2-fam-mini.pass-soon { box-shadow: 0 0 0 2px #ffd36e; }
   .v2-hero-choice-in, .v2-reveal-in { animation-duration: 0.01s; }
 }

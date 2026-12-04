@@ -4,18 +4,25 @@
  * Поддерживает:
  *   - режимы tutorial, glade, tower и arena;
  *   - ручное управление только главным героем (2 заклинания + 1–2 боевых зелья + выбор цели тапом);
- *   - честный переключатель «Авто» (скрыт в учебном бою первых 35 с) и «×2»;
- *   - крупные значки «пасов» на врагах, вспышки 6 реакций, красный рунический телеграф босса;
+ *   - честный переключатель «Авто» (скрыт в учебном бою) и «×2»;
+ *   - читаемый бой: намерения врагов с отсчётом, все метки «пасов» с таймерами, кольцо готовой
+ *     реакции под врагом, луч паса от спутника к цели, вспышки и числа урона на самой цели;
  *   - автоматическую сверку записанного actionsLog через verifyCombatReplay по итогам боя.
+ *
+ * Сцена только показывает бой: всё, что она рисует, выводится из состояния движка и его событий
+ * и не влияет на расчёт (digest боя не зависит от показа).
  */
 
 import Phaser from 'phaser';
 import balanceConfig from '../../../config/balance.config.json';
+import contentConfig from '../../../config/content.config.json';
 import manifest from '../../../config/assets.manifest.json';
 import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
 import { gameState } from '../state/GameState.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WORLD_W, WORLD_H } from '../world/WorldRenderer.js';
+
+const VIEW = contentConfig.combatView;
 
 const TAG_ICONS = {
   frost: 'tag_frost',
@@ -26,19 +33,44 @@ const TAG_ICONS = {
   mirror: 'tag_mirror',
 };
 
-const PLAYER_SLOTS = [
-  { x: 92, y: 525 },  // Hero (backline conductor)
-  { x: 186, y: 560 }, // Familiar 1 (frontline)
-  { x: 148, y: 435 }, // Familiar 2
-  { x: 152, y: 675 }, // Familiar 3
-];
+/** Какую метку вешает «пас» каждого спутника (по engine/combatSim.js). */
+const PASS_TAG = {
+  fam_badger: 'knockdown',
+  fam_fox: 'heat',
+  fam_owl: 'lunar_mark',
+  fam_raven: 'frost',
+  fam_hedgehog: 'spores',
+  fam_ash_wolf: 'heat',
+  fam_mirror_lynx: 'mirror',
+};
 
-const ENEMY_SLOTS = [
-  { x: 365, y: 540 },
-  { x: 435, y: 445 },
-  { x: 435, y: 650 },
-  { x: 350, y: 425 },
-];
+// Строй: ноги юнитов. Передний ряд ближе к центру, задний — к краю. Нижняя граница поля ~690.
+// Враги стоят «ёлочкой»: соседи разнесены и по высоте, и по ширине, чтобы метки над головой
+// не ложились на соседа.
+const ENEMY_FRONT = {
+  1: [[372, 620]],
+  2: [[350, 655], [452, 505]],
+  3: [[342, 675], [458, 560], [350, 430]],
+  4: [[338, 690], [458, 600], [342, 480], [458, 380]],
+};
+// Если есть задний ряд: передний — колонкой слева, задний — колонкой справа, в промежутках по высоте.
+const MIXED_FRONT_X = 348;
+const MIXED_BACK_X = 458;
+const MIXED_FRONT_Y = { 1: [585], 2: [665, 455], 3: [685, 545, 405] };
+const MIXED_BACK_Y = {
+  1: { 1: [430], 2: [560], 3: [615] },
+  2: { 1: [420, 675], 2: [560, 350], 3: [615, 475] },
+  3: { 1: [390, 530, 680], 2: [560, 350, 690], 3: [615, 475, 345] },
+};
+// Безопасный отступ от края: при наезде камеры на реакции (×1,06) края кадра срезаются
+const EDGE = 26;
+const PLAYER_HERO = [96, 600];
+const PLAYER_FRONT = { 1: [[206, 630]], 2: [[204, 665], [214, 500]], 3: [[196, 680], [206, 560], [216, 440]] };
+const PLAYER_BACK = { 1: [[138, 440]], 2: [[140, 430], [150, 690]], 3: [[132, 420], [146, 690], [60, 450]] };
+
+function hexToInt(hex) {
+  return parseInt(String(hex || '#ffffff').replace('#', ''), 16);
+}
 
 export class CombatScene extends Phaser.Scene {
   constructor() {
@@ -67,14 +99,15 @@ export class CombatScene extends Phaser.Scene {
     this.simAccum = 0;
     this.lastWaveIdx = -1;
     this.lastEventIdx = 0;
-    this.prevHpMap = new Map();
     this.handledEnd = false;
     this.hitStopSec = 0;
     // Тренер учебного боя: ждём «пас» Барсука -> замедление и подсказка -> первая реакция -> свободный бой
     this.coachPhase = this.meta.mode === 'tutorial' ? 'wait' : 'free';
     this.coachFlashText = null;
+    this.telegraphHits = 0;
 
     audioAnchors.setMusicTheme('combat');
+    this._makeGlyphTextures();
 
     const bgKey = this.meta.mode === 'tower'
       ? 'bg_combat_tower'
@@ -132,9 +165,9 @@ export class CombatScene extends Phaser.Scene {
     this.enemyViews = [];
 
     // Кольцо выбранной цели на враге
-    this.targetRing = this.add.ellipse(0, 0, 88, 30)
+    this.targetRing = this.add.ellipse(0, 0, 96, 30)
       .setStrokeStyle(3, 0xffbe55, 0.95)
-      .setFillStyle(0xffbe55, 0.12)
+      .setFillStyle(0xffbe55, 0.1)
       .setDepth(18);
     this.tweens.add({
       targets: this.targetRing,
@@ -175,6 +208,84 @@ export class CombatScene extends Phaser.Scene {
     this._syncCombatHud();
   }
 
+  // -------------------------------------------------------------------------
+  // Процедурные значки намерений (без новых файлов: вес бандла не растёт)
+  // -------------------------------------------------------------------------
+
+  _makeGlyphTextures() {
+    const S = 44;
+    const make = (key, draw) => {
+      if (this.textures.exists(key)) return;
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      draw(g);
+      g.generateTexture(key, S, S);
+      g.destroy();
+    };
+    // Удар: три когтистых росчерка
+    make('ix_strike', (g) => {
+      g.lineStyle(5, 0xff5a4e, 1);
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(12 + i * 9, 8);
+        g.lineTo(6 + i * 9, 36);
+        g.strokePath();
+      }
+    });
+    // Щит
+    make('ix_shield', (g) => {
+      g.fillStyle(0x4fc3f7, 1);
+      g.beginPath();
+      g.moveTo(22, 5); g.lineTo(37, 11); g.lineTo(35, 26); g.lineTo(22, 39); g.lineTo(9, 26); g.lineTo(7, 11);
+      g.closePath();
+      g.fillPath();
+      g.lineStyle(3, 0xeaf7ff, 0.9);
+      g.strokePath();
+    });
+    // Опасность: треугольник с восклицательным знаком
+    make('ix_telegraph', (g) => {
+      g.fillStyle(0xff3b4e, 1);
+      g.fillTriangle(22, 4, 41, 39, 3, 39);
+      g.fillStyle(0x1f140e, 1);
+      g.fillRect(19.5, 14, 5, 14);
+      g.fillCircle(22, 33, 3);
+    });
+    // Оглушение: звёзды
+    make('ix_stunned', (g) => {
+      g.fillStyle(0xffd36e, 1);
+      const star = (cx, cy, r) => {
+        const pts = [];
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rr = i % 2 === 0 ? r : r * 0.45;
+          pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+        }
+        g.fillPoints(pts, true);
+      };
+      star(14, 18, 11);
+      star(31, 27, 9);
+    });
+    // Заморозка: снежинка
+    make('ix_frozen', (g) => {
+      g.lineStyle(4, 0x9fe4ff, 1);
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3;
+        g.beginPath();
+        g.moveTo(22 + Math.cos(a) * 17, 22 + Math.sin(a) * 17);
+        g.lineTo(22 - Math.cos(a) * 17, 22 - Math.sin(a) * 17);
+        g.strokePath();
+      }
+    });
+    // Промах (ослеплён паром): перечёркнутый глаз
+    make('ix_blind', (g) => {
+      g.lineStyle(4, 0xd8e6ee, 1);
+      g.strokeEllipse(22, 22, 32, 18);
+      g.fillStyle(0xd8e6ee, 1);
+      g.fillCircle(22, 22, 5);
+      g.lineStyle(4, 0xff5a4e, 1);
+      g.beginPath(); g.moveTo(8, 36); g.lineTo(36, 8); g.strokePath();
+    });
+  }
+
   _addForestFireflies() {
     for (let i = 0; i < 10; i++) {
       const fx = 36 + Math.random() * (WORLD_W - 72);
@@ -210,86 +321,161 @@ export class CombatScene extends Phaser.Scene {
     return [92, 96];
   }
 
+  /** Позиции ног по строю: передний ряд ближе к центру, задний дальше, без наложений полос. */
+  _layout(side, units) {
+    const pos = new Array(units.length);
+    if (side === 'player') {
+      const front = [];
+      const back = [];
+      units.forEach((u, i) => {
+        if (u.isHero) pos[i] = PLAYER_HERO;
+        else (u.row === 'front' ? front : back).push(i);
+      });
+      const place = (list, table) => list.forEach((i, k) => { pos[i] = (table[list.length] || table[3])[k] || table[3][k % 3]; });
+      place(front, PLAYER_FRONT);
+      place(back, PLAYER_BACK);
+      return pos;
+    }
+    const front = [];
+    const back = [];
+    units.forEach((u, i) => ((u.row === 'back' ? back : front).push(i)));
+    if (!front.length && back.length) front.push(back.shift());
+    if (!back.length || front.length > 3 || back.length > 3) {
+      const all = [...front, ...back];
+      all.forEach((i, k) => { pos[i] = (ENEMY_FRONT[all.length] || ENEMY_FRONT[4])[k] || ENEMY_FRONT[4][k % 4]; });
+      return pos;
+    }
+    front.forEach((i, k) => { pos[i] = [MIXED_FRONT_X, MIXED_FRONT_Y[front.length][k]]; });
+    back.forEach((i, k) => { pos[i] = [MIXED_BACK_X, MIXED_BACK_Y[back.length][front.length][k]]; });
+    return pos;
+  }
+
   _renderSide(side) {
     const isPlayer = side === 'player';
     const oldList = isPlayer ? this.playerViews : this.enemyViews;
     for (const v of oldList) v.destroy();
 
     const units = isPlayer ? this.engine.players : this.engine.enemies;
-    const slots = isPlayer ? PLAYER_SLOTS : ENEMY_SLOTS;
+    const layout = this._layout(side, units);
     const created = [];
 
     units.forEach((u, idx) => {
-      const pos = slots[idx] || slots[slots.length - 1];
+      const [px, py] = layout[idx];
       const tex = this._textureForUnit(u);
       const [dw, dh] = this._displaySizeForUnit(u);
+      const objs = [];
+      const keep = (o) => { objs.push(o); return o; };
 
-      const shadow = this.add.ellipse(pos.x, pos.y - 2, dw * 0.72, 20, 0x120a06, 0.5)
-        .setDepth(10);
-      const sprite = this.add.image(pos.x, pos.y, tex)
+      const shadow = keep(this.add.ellipse(px, py - 2, dw * 0.72, 20, 0x120a06, 0.5).setDepth(10));
+
+      // Кольцо готовой реакции под врагом (цвет реакции, пульсирует)
+      const rxRing = keep(this.add.ellipse(px, py - 2, dw * 1.05, 34)
+        .setStrokeStyle(4, 0xffd36e, 1)
+        .setFillStyle(0xffd36e, 0.14)
+        .setDepth(16)
+        .setVisible(false));
+
+      // Телеграф: красный диск растёт до полного круга к моменту удара
+      const tgRing = keep(this.add.ellipse(px, py - 2, dw * 1.35, 50).setStrokeStyle(3, 0xff3b4e, 1).setDepth(15).setVisible(false));
+      const tgFill = keep(this.add.ellipse(px, py - 2, dw * 1.35, 50, 0xff3b4e, 0.28).setDepth(15).setVisible(false));
+
+      // Подзарядка паса спутника: тёплое свечение у ног
+      const charge = keep(this.add.ellipse(px, py - 4, dw * 0.95, 26, 0xffd36e, 0).setDepth(14));
+
+      const sprite = keep(this.add.image(px, py, tex)
         .setOrigin(0.5, 1)
         .setDisplaySize(dw, dh)
-        .setDepth(100 + pos.y);
+        .setDepth(100 + py));
       if (!isPlayer && !u.isEnemyTemplate) sprite.setFlipX(true);
 
-      // Телеграф-круг под боссом/элитой
-      const telegraphRing = this.add.image(pos.x, pos.y - 6, 'vfx_telegraph_circle')
-        .setDisplaySize(dw * 1.15, 58)
-        .setDepth(15)
-        .setVisible(false);
-
-      // Полоса HP + щита над юнитом
-      const barY = pos.y - dh - 12;
-      const barW = Math.max(66, Math.min(118, dw * 0.85));
-      const barBg = this.add.rectangle(pos.x, barY, barW + 4, 11, 0x1f140e, 0.92)
+      // Полоса HP + щита под ногами
+      const barW = Math.max(70, Math.min(112, dw * 0.82));
+      const barY = py + 12;
+      const barBg = keep(this.add.rectangle(px, barY, barW + 4, 10, 0x1f140e, 0.92)
         .setStrokeStyle(1.5, 0xd4a44c, 0.85)
-        .setDepth(500);
-      const hpFill = this.add.rectangle(pos.x - barW / 2, barY, barW, 7, isPlayer ? 0x5ec46a : 0xff3b4e)
+        .setDepth(500));
+      const hpFill = keep(this.add.rectangle(px - barW / 2, barY, barW, 6, isPlayer ? 0x5ec46a : 0xff3b4e)
         .setOrigin(0, 0.5)
-        .setDepth(501);
-      const shieldFill = this.add.rectangle(pos.x - barW / 2, barY - 3, 0, 3, 0x4fc3f7)
+        .setDepth(501));
+      const shieldFill = keep(this.add.rectangle(px - barW / 2, barY - 4, 0, 3, 0x4fc3f7)
         .setOrigin(0, 0.5)
-        .setDepth(502);
+        .setDepth(502));
 
-      // Крупный значок «паса» над врагом
-      const tagBadge = this.add.image(pos.x, barY - 26, 'tag_knockdown')
-        .setDisplaySize(38, 38)
-        .setDepth(520)
-        .setVisible(false);
+      // Над головой: метки (слева) и намерение (справа)
+      const headY = py - dh - 8;
+      const tagSlots = [];
+      for (let k = 0; k < 3; k++) {
+        const bg = keep(this.add.circle(0, headY, 17, 0x1f140e, 0.92).setStrokeStyle(2, 0xd4a44c, 0.9).setDepth(520).setVisible(false));
+        const arc = keep(this.add.graphics().setDepth(521).setVisible(false));
+        const icon = keep(this.add.image(0, headY, 'tag_knockdown').setDisplaySize(26, 26).setDepth(522).setVisible(false));
+        tagSlots.push({ bg, arc, icon, tag: null });
+      }
 
-      // Тап по врагу для выбора цели
+      const intentBg = keep(this.add.rectangle(0, headY, 74, 30, 0x1f140e, 0.94)
+        .setStrokeStyle(2, 0xff5a4e, 0.95)
+        .setDepth(523)
+        .setVisible(false));
+      const intentIcon = keep(this.add.image(0, headY, 'ix_strike').setDisplaySize(24, 24).setDepth(524).setVisible(false));
+      const intentText = keep(this.add.text(0, headY, '', {
+        fontFamily: '"PT Sans", sans-serif',
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#f5ebd6',
+      }).setOrigin(0, 0.5).setDepth(524).setVisible(false));
+      const intentName = keep(this.add.text(px, headY - 26, '', {
+        fontFamily: '"PT Sans", sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffb3aa',
+        stroke: '#1f140e',
+        strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(524).setVisible(false));
+
+      // Подпись готовой реакции под полосой HP («Огонь → Добивание»)
+      const rxLabel = keep(this.add.text(px, barY + 16, '', {
+        fontFamily: '"PT Sans", sans-serif',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffd36e',
+        stroke: '#1f140e',
+        strokeThickness: 4,
+      }).setOrigin(0.5).setDepth(525).setVisible(false));
+
+      // Тап по врагу (крупная зона: весь силуэт и полосы) — выбор цели
       if (!isPlayer) {
-        sprite.setInteractive({ useHandCursor: true });
-        sprite.on('pointerdown', () => {
+        const zone = keep(this.add.zone(px, py - dh / 2 + 10, dw + 28, dh + 56).setInteractive({ useHandCursor: true }));
+        zone.on('pointerdown', () => {
           if (u.alive) this.selectedEnemyIdx = idx;
         });
       }
 
-      this.prevHpMap.set(u, u.hp);
-
       created.push({
         unit: u,
         idx,
-        baseX: pos.x,
-        baseY: pos.y,
+        baseX: px,
+        baseY: py,
+        headY,
         dw,
         dh,
         barW,
         shadow,
         sprite,
-        telegraphRing,
+        rxRing,
+        tgRing,
+        tgFill,
+        charge,
         barBg,
         hpFill,
         shieldFill,
-        tagBadge,
+        tagSlots,
+        tagMax: {},
+        intentBg,
+        intentIcon,
+        intentText,
+        intentName,
+        rxLabel,
         destroy() {
-          shadow.destroy();
-          sprite.destroy();
-          telegraphRing.destroy();
-          barBg.destroy();
-          hpFill.destroy();
-          shieldFill.destroy();
-          tagBadge.destroy();
+          for (const o of objs) o.destroy();
         },
       });
     });
@@ -299,6 +485,11 @@ export class CombatScene extends Phaser.Scene {
       this.enemyViews = created;
       this.selectedEnemyIdx = 0;
     }
+  }
+
+  _viewFor(side, slot) {
+    const list = side === 'player' ? this.playerViews : this.enemyViews;
+    return list[slot] || null;
   }
 
   _handlePlayerSpell(spellId) {
@@ -343,33 +534,97 @@ export class CombatScene extends Phaser.Scene {
     audioAnchors.playCauldronBubble();
     const heroV = this.playerViews[0];
     if (heroV && balanceConfig.potions[potionId]) {
-      this._spawnFloatingText(heroV.baseX + 20, heroV.baseY - 140, balanceConfig.potions[potionId].name, '#4fc3f7');
+      this._spawnFloatingText(heroV.baseX + 20, heroV.baseY - 150, balanceConfig.potions[potionId].name, '#4fc3f7');
     }
   }
 
-  _spawnFloatingText(x, y, text, color = '#ffbe55', size = 20) {
+  _spawnFloatingText(x, y, text, color = '#ffbe55', size = 20, opts = {}) {
     const t = this.add.text(x, y, text, {
-      fontFamily: '"Philosopher", serif',
+      fontFamily: opts.body ? '"PT Sans", sans-serif' : '"Philosopher", serif',
       fontSize: `${size}px`,
       fontStyle: 'bold',
       color,
       stroke: '#1f140e',
-      strokeThickness: 4,
-    }).setOrigin(0.5).setDepth(750);
+      strokeThickness: size >= 24 ? 6 : 4,
+    }).setOrigin(0.5).setDepth(opts.depth || 750);
+    const half = t.width / 2 + EDGE;
+    t.x = Phaser.Math.Clamp(t.x, half, Math.max(half, WORLD_W - half));
+    if (opts.pop) {
+      t.setScale(0.5);
+      this.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    }
     this.tweens.add({
       targets: t,
-      y: y - 46,
+      y: y - (opts.rise ?? 46),
       alpha: 0,
-      duration: 850,
+      delay: opts.hold || 0,
+      duration: opts.duration || 850,
       ease: 'Cubic.easeOut',
       onComplete: () => t.destroy(),
     });
+    return t;
+  }
+
+  /** Короткое вздрагивание при попадании вместо белого силуэта. */
+  _flinch(v, strong = false) {
+    if (!v?.sprite?.active) return;
+    const dir = v.unit.side === 'enemy' ? 1 : -1;
+    this.tweens.killTweensOf(v.sprite);
+    v.sprite.x = v.baseX;
+    this.tweens.add({
+      targets: v.sprite,
+      x: v.baseX + dir * (strong ? 10 : 5),
+      duration: strong ? 70 : 55,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+      onComplete: () => { if (v.sprite?.active) v.sprite.x = v.baseX; },
+    });
+    if (strong) {
+      v.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+      this.time.delayedCall(60, () => {
+        if (v.sprite?.active) v.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
+      });
+    } else {
+      v.sprite.setTint(0xffb4a8);
+      this.time.delayedCall(90, () => { if (v.sprite?.active) v.sprite.clearTint(); });
+    }
+  }
+
+  _syncWave() {
+    if (this.engine.waveIndex === this.lastWaveIdx) return;
+    this.lastWaveIdx = this.engine.waveIndex;
+    this._renderSide('enemy');
+    this._spawnFloatingText(WORLD_W / 2, 290, `Волна ${this.engine.waveIndex + 1} / ${this.engine.waves.length}`, '#eae2d3', 26, { hold: 400 });
   }
 
   _processEngineEvents() {
     while (this.lastEventIdx < this.engine.events.length) {
       const ev = this.engine.events[this.lastEventIdx++];
-      if (ev.type === 'reaction') {
+      if (ev.w != null && ev.w > this.lastWaveIdx) this._syncWave();
+      const staleEnemy = ev.side === 'enemy' && ev.w != null && ev.w !== this.lastWaveIdx;
+      if (staleEnemy && ev.type !== 'pass') continue;
+
+      if (ev.type === 'dmg') {
+        const v = this._viewFor(ev.side, ev.slot);
+        if (!v) continue;
+        const strong = ev.kind === 'reaction' || ev.kind === 'telegraph';
+        this._flinch(v, strong);
+        if (ev.kind === 'reaction') continue; // число реакции рисуем вместе с её названием
+        const isFoe = ev.side === 'enemy';
+        const big = ev.kind === 'spell' || ev.kind === 'special' || ev.kind === 'telegraph';
+        const size = (big ? 21 : 16) + (ev.crit ? 4 : 0);
+        const color = !isFoe ? '#ff7a6b' : ev.crit ? '#ffd36e' : ev.kind === 'spell' ? '#ffe3a8' : '#f5ebd6';
+        this._spawnFloatingText(
+          v.baseX + (Math.random() - 0.5) * 30,
+          v.headY + 6,
+          `${ev.amt}${ev.crit ? '!' : ''}`,
+          color,
+          size,
+          { body: true, rise: 40, duration: 700 },
+        );
+      } else if (ev.type === 'reaction') {
+        const v = this._viewFor('enemy', ev.slot) || this.enemyViews.find((x) => x.unit.id === ev.target);
+        const color = VIEW.reactionColors[ev.id] || '#ffbe55';
         audioAnchors.playReactionHit();
         // Стоп-кадр 0,12 с и короткий наезд камеры: удар ощущается тяжёлым
         this.hitStopSec = 0.12;
@@ -382,53 +637,215 @@ export class CombatScene extends Phaser.Scene {
           this.coachFlashText = 'Вот так! Метка спутника + заклинание = реакция';
           this.time.delayedCall(2200, () => { this.coachFlashText = null; });
         }
-        const burst = this.add.image(WORLD_W * 0.65, 480, 'vfx_reaction_burst')
-          .setDisplaySize(165, 165)
+        const bx = v ? v.baseX : WORLD_W * 0.7;
+        const by = v ? v.baseY - v.dh * 0.5 : 480;
+        const burst = this.add.image(bx, by, 'vfx_reaction_burst')
+          .setDisplaySize(170, 170)
+          .setTint(hexToInt(color))
           .setDepth(700);
-        this.tweens.add({
-          targets: burst,
-          scale: 1.35,
-          alpha: 0,
-          duration: 380,
-          onComplete: () => burst.destroy(),
-        });
-        this._spawnFloatingText(WORLD_W / 2, 340, `${ev.name.toUpperCase()}!`, '#ffbe55', 28);
+        this.tweens.add({ targets: burst, scale: burst.scale * 1.4, alpha: 0, duration: 420, onComplete: () => burst.destroy() });
+        const ring = this.add.circle(bx, by, 30).setStrokeStyle(6, hexToInt(color), 1).setDepth(701);
+        this.tweens.add({ targets: ring, scale: 3.2, alpha: 0, duration: 460, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+        const dmgEv = this._findReactionDamage(ev);
+        const label = dmgEv ? `${ev.name}  ${dmgEv.amt}` : ev.name;
+        this._spawnFloatingText(Phaser.Math.Clamp(bx, 120, WORLD_W - 120), (v ? v.headY : 380) - 30, `${label}!`, color, 30, { pop: true, hold: 350, rise: 34, duration: 700 });
+      } else if (ev.type === 'pass') {
+        this._showPass(ev);
+      } else if (ev.type === 'special') {
+        const v = this._viewFor(ev.side, ev.slot);
+        if (!v) continue;
+        const it = VIEW.intents[ev.unit];
+        if (ev.kind === 'strike') {
+          this.tweens.add({ targets: v.sprite, x: v.baseX + (ev.side === 'enemy' ? -22 : 22), duration: 110, yoyo: true, ease: 'Quad.easeOut' });
+        } else {
+          const ring = this.add.circle(v.baseX, v.baseY - v.dh * 0.5, 26).setStrokeStyle(5, 0x4fc3f7, 1).setDepth(700);
+          this.tweens.add({ targets: ring, scale: 2.6, alpha: 0, duration: 520, onComplete: () => ring.destroy() });
+        }
+        if (it) this._spawnFloatingText(v.baseX, v.headY - 34, it.name, ev.kind === 'strike' ? '#ff8a7e' : '#8fd8ff', 18, { body: true, rise: 26 });
+      } else if (ev.type === 'avoid') {
+        const v = this._viewFor(ev.side, ev.slot);
+        if (v) this._spawnFloatingText(v.baseX, v.headY + 4, VIEW.avoid[ev.why] || 'Мимо', '#d8e6ee', 18, { body: true });
       } else if (ev.type === 'interrupt') {
         audioAnchors.playClueChime();
-        this._spawnFloatingText(WORLD_W * 0.68, 375, 'ПРЕРВАНО!', '#4fc3f7', 24);
+        const v = this._viewFor('enemy', ev.slot);
+        this._spawnFloatingText(v ? v.baseX : WORLD_W * 0.68, v ? v.headY - 34 : 375, 'Прервано!', '#8fd8ff', 26, { pop: true, hold: 250 });
       } else if (ev.type === 'telegraph_start') {
-        this._spawnFloatingText(WORLD_W * 0.68, 360, 'ОПАСНОСТЬ!', '#ff3b4e', 24);
+        const v = this._viewFor(ev.side, ev.slot);
+        const name = VIEW.intents[ev.unit]?.name || 'Опасность';
+        this._spawnFloatingText(v ? v.baseX : WORLD_W * 0.68, v ? v.headY - 40 : 360, `${name}!`, '#ff5a4e', 24, { pop: true, hold: 500 });
+      } else if (ev.type === 'telegraph_hit') {
+        this.telegraphHits += 1;
+        this.cameras.main.shake(260, 0.016);
+        this.cameras.main.flash(160, 255, 70, 60, false);
       } else if (ev.type === 'revive') {
         audioAnchors.playSummonFlash();
-        this._spawnFloatingText(WORLD_W * 0.3, 390, 'ВОССТАНИЕ ИЗ ПЕПЛА!', '#ff6b2b', 24);
+        this._spawnFloatingText(WORLD_W * 0.3, 390, 'Восстание из пепла!', '#ff6b2b', 24, { pop: true });
       }
     }
   }
 
-  _refreshViews() {
-    if (this.engine.waveIndex !== this.lastWaveIdx) {
-      this.lastWaveIdx = this.engine.waveIndex;
-      this._renderSide('enemy');
-      this._spawnFloatingText(WORLD_W / 2, 290, `Волна ${this.engine.waveIndex + 1} / ${this.engine.waves.length}`, '#eae2d3', 24);
+  /** Урон реакции приходит событием dmg сразу после события reaction. */
+  _findReactionDamage(rxEv) {
+    for (let i = this.lastEventIdx; i < this.engine.events.length; i++) {
+      const e = this.engine.events[i];
+      if (e.type === 'dmg' && e.kind === 'reaction' && e.slot === rxEv.slot) return e;
+      if (e.t > rxEv.t) break;
     }
+    return null;
+  }
+
+  /** Луч паса: от спутника к каждой помеченной цели, на цели — название метки. */
+  _showPass(ev) {
+    const src = this._viewFor(ev.side, ev.slot);
+    if (!src) return;
+    const foeSide = ev.side === 'player' ? 'enemy' : 'player';
+    // Пас пришёлся на прошлую волну — её врагов уже нет на экране
+    if (foeSide === 'enemy' && ev.w !== this.lastWaveIdx) return;
+    const tag = PASS_TAG[ev.unit];
+    const meta = VIEW.tags[tag] || {};
+    const color = hexToInt(meta.color || '#ffd36e');
+    // Спутник «выдыхает» пас
+    this.tweens.add({ targets: src.sprite, scaleY: src.sprite.scaleY * 1.08, duration: 120, yoyo: true });
+    const seen = new Set();
+    (ev.marks || []).forEach((m, k) => {
+      if (seen.has(m.slot)) return;
+      seen.add(m.slot);
+      const dst = this._viewFor(foeSide, m.slot);
+      if (!dst) return;
+      const orb = this.add.circle(src.baseX, src.baseY - src.dh * 0.6, 8, color, 1).setDepth(690);
+      const glow = this.add.circle(orb.x, orb.y, 16, color, 0.35).setDepth(689);
+      this.tweens.add({
+        targets: [orb, glow],
+        x: dst.baseX,
+        y: dst.baseY - dst.dh * 0.55,
+        duration: 260 + k * 40,
+        ease: 'Sine.easeIn',
+        onComplete: () => {
+          orb.destroy();
+          glow.destroy();
+          const ring = this.add.circle(dst.baseX, dst.baseY - dst.dh * 0.55, 18).setStrokeStyle(4, color, 1).setDepth(700);
+          this.tweens.add({ targets: ring, scale: 2.2, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+          if (meta.label) {
+            // Два паса по одной цели подряд: подписи встают друг над другом, а не в одну точку
+            const now = this.time.now;
+            dst.labelStack = (dst.labelUntil || 0) > now ? (dst.labelStack || 0) + 1 : 0;
+            dst.labelUntil = now + 700;
+            const y = dst.headY - 30 - dst.labelStack * 22;
+            this._spawnFloatingText(dst.baseX, y, `${meta.label}!`, meta.color, (ev.marks.length > 1 ? 15 : 19), { body: true, rise: 24, duration: 900 });
+          }
+        },
+      });
+    });
+  }
+
+  /** Следующий важный ход врага (не обычная атака): что, когда и не сорван ли он. */
+  _intentOf(u) {
+    if (!u.alive) return null;
+    if (u.freezeSec > 0) return { kind: 'frozen', text: VIEW.status.frozen, sec: u.freezeSec };
+    if (u.stunSec > 0) return { kind: 'stunned', text: VIEW.status.stunned, sec: u.stunSec };
+    const def = u.defConfig || {};
+    if (u.telegraphRemaining > 0) {
+      return { kind: 'telegraph', active: true, sec: u.telegraphRemaining, total: def.telegraph.durationSec, name: VIEW.intents[u.id]?.name || def.telegraph.name };
+    }
+    const lead = VIEW.intentLeadSec;
+    let best = null;
+    if (u.telegraphTimer != null && u.telegraphTimer <= lead) {
+      best = { kind: 'telegraph', sec: u.telegraphTimer, total: lead, name: VIEW.intents[u.id]?.name || def.telegraph?.name };
+    }
+    if (u.specialTimer != null && u.specialTimer <= lead && (!best || u.specialTimer < best.sec)) {
+      best = { kind: def.special?.atkMult ? 'strike' : 'shield', sec: u.specialTimer, total: lead, name: VIEW.intents[u.id]?.name };
+    }
+    // Арена: у защитника тоже есть спутники — их пас виден заранее
+    if (!best && u.side === 'enemy' && u.passTimer != null && u.passTimer <= lead && PASS_TAG[u.id]) {
+      best = { kind: 'pass', tag: PASS_TAG[u.id], sec: u.passTimer, total: lead, name: VIEW.tags[PASS_TAG[u.id]]?.label };
+    }
+    if (best && u.blindNextAttack && best.kind !== 'pass') best.blind = true;
+    return best;
+  }
+
+  _drawTagSlots(v) {
+    const u = v.unit;
+    const tags = Object.keys(u.tags).filter((t) => u.tags[t].remaining > 0).slice(0, 3);
+    for (const t of Object.keys(v.tagMax)) if (!u.tags[t]) delete v.tagMax[t];
+    const hasIntent = v.intentBg.visible;
+    // Метки слева от центра, намерение справа
+    let startX = v.baseX - (hasIntent ? 30 : 0) - (tags.length - 1) * 19;
+    const rightmost = startX + (tags.length - 1) * 38 + (hasIntent ? v.intentBg.width + 4 : 0) - (hasIntent ? 8 : 0);
+    if (rightmost > WORLD_W - EDGE - 20) startX -= rightmost - (WORLD_W - EDGE - 20);
+    v.tagSlots.forEach((slot, k) => {
+      const tag = tags[k];
+      const on = !!tag;
+      slot.bg.setVisible(on);
+      slot.arc.setVisible(on);
+      slot.icon.setVisible(on);
+      if (!on) return;
+      const meta = u.tags[tag];
+      v.tagMax[tag] = Math.max(v.tagMax[tag] || 0, meta.remaining);
+      const x = startX + k * 38 - (hasIntent ? 8 : 0);
+      const color = hexToInt(VIEW.tags[tag]?.color);
+      slot.bg.setPosition(x, v.headY).setStrokeStyle(2, color, 1);
+      const key = TAG_ICONS[tag];
+      if (key && this.textures.exists(key) && slot.icon.texture.key !== key) slot.icon.setTexture(key).setDisplaySize(26, 26);
+      slot.icon.setPosition(x, v.headY);
+      const frac = Math.max(0, Math.min(1, meta.remaining / (v.tagMax[tag] || 1)));
+      slot.arc.clear();
+      slot.arc.lineStyle(4, color, 1);
+      slot.arc.beginPath();
+      slot.arc.arc(x, v.headY, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, false);
+      slot.arc.strokePath();
+      // Последняя секунда — метка мигает: «успей»
+      const blink = meta.remaining < 1 ? 0.45 + 0.55 * Math.abs(Math.sin(this.time.now / 90)) : 1;
+      slot.icon.setAlpha(blink);
+    });
+  }
+
+  _drawIntent(v) {
+    const it = v.unit.side === 'enemy' ? this._intentOf(v.unit) : null;
+    const on = !!it;
+    v.intentBg.setVisible(on);
+    v.intentIcon.setVisible(on);
+    v.intentText.setVisible(on);
+    v.intentName.setVisible(on && !!it?.name && (it.kind === 'telegraph' || it.sec < 1.6));
+    if (!on) return it;
+
+    const iconKey = it.kind === 'pass'
+      ? TAG_ICONS[it.tag]
+      : it.blind ? 'ix_blind' : `ix_${it.kind}`;
+    if (this.textures.exists(iconKey) && v.intentIcon.texture.key !== iconKey) v.intentIcon.setTexture(iconKey).setDisplaySize(24, 24);
+    const isStatus = it.kind === 'stunned' || it.kind === 'frozen';
+    const label = isStatus ? it.text : it.sec < 0.15 ? '!' : `${it.sec.toFixed(1)}`;
+    if (v.intentText.text !== label) v.intentText.setText(label);
+    const w = 34 + v.intentText.width;
+    const x = Math.min(WORLD_W - w / 2 - EDGE, v.baseX + (Object.keys(v.unit.tags).length ? 34 : 0));
+    const border = it.kind === 'telegraph' || it.kind === 'strike' ? 0xff5a4e
+      : it.kind === 'shield' ? 0x4fc3f7
+        : isStatus ? 0xffd36e
+          : hexToInt(VIEW.tags[it.tag]?.color);
+    v.intentBg.setPosition(x, v.headY).setSize(w, 30).setStrokeStyle(2, border, 1);
+    v.intentBg.setFillStyle(it.active ? 0x5a1414 : 0x1f140e, 0.94);
+    v.intentIcon.setPosition(x - w / 2 + 16, v.headY);
+    v.intentText.setPosition(x - w / 2 + 30, v.headY);
+    if (v.intentName.visible) {
+      const nm = it.blind ? `${it.name}: ${VIEW.status.blind.toLowerCase()}` : it.name;
+      if (v.intentName.text !== nm) v.intentName.setText(nm);
+      const half = v.intentName.width / 2 + EDGE;
+      v.intentName.setPosition(Phaser.Math.Clamp(x, half, WORLD_W - half), v.headY - 27);
+      v.intentName.setColor(it.blind ? '#d8e6ee' : '#ffb3aa');
+    }
+    // Срочность: за секунду до удара значок подрагивает
+    const urgent = !isStatus && it.sec < 1;
+    v.intentBg.setScale(urgent ? 1 + 0.06 * Math.sin(this.time.now / 60) : 1);
+    return it;
+  }
+
+  _refreshViews() {
+    this._syncWave();
+    const e = this.engine;
+    const castable = e.playerSpells.filter((sid) => e.playerSparks >= balanceConfig.spells[sid].sparkCost);
 
     const updateList = (list) => {
       for (const v of list) {
         const u = v.unit;
-        const prev = this.prevHpMap.get(u) ?? u.hp;
-        if (u.hp < prev) {
-          const diff = prev - u.hp;
-          if (diff >= 10) {
-            this._spawnFloatingText(v.baseX + (Math.random() - 0.5) * 28, v.baseY - v.dh * 0.7, `-${diff}`, u.side === 'enemy' ? '#ffbe55' : '#ff6b6b', 17);
-          }
-          // Краткая вспышка попадания (Phaser 4 API: setTint + TintModes.FILL)
-          v.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-          this.time.delayedCall(75, () => {
-            if (v.sprite?.active) v.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
-          });
-        }
-        this.prevHpMap.set(u, u.hp);
-
         if (!u.alive) {
           if (!v.deathFx && u.side === 'enemy') {
             v.deathFx = true;
@@ -436,11 +853,9 @@ export class CombatScene extends Phaser.Scene {
           }
           v.sprite.setAlpha(0.18);
           v.shadow.setAlpha(0.12);
-          v.barBg.setVisible(false);
-          v.hpFill.setVisible(false);
-          v.shieldFill.setVisible(false);
-          v.tagBadge.setVisible(false);
-          v.telegraphRing.setVisible(false);
+          for (const o of [v.barBg, v.hpFill, v.shieldFill, v.rxRing, v.tgRing, v.tgFill, v.intentBg, v.intentIcon, v.intentText, v.intentName, v.rxLabel]) o.setVisible(false);
+          for (const sl of v.tagSlots) { sl.bg.setVisible(false); sl.arc.setVisible(false); sl.icon.setVisible(false); }
+          v.charge.setAlpha(0);
           continue;
         }
 
@@ -449,25 +864,46 @@ export class CombatScene extends Phaser.Scene {
         const shRatio = Math.max(0, Math.min(1, u.shield / u.maxHp));
         v.shieldFill.width = v.barW * shRatio;
 
-        // Отображение активного «паса» (метки реакции) на враге
-        const activeTags = Object.keys(u.tags);
-        if (activeTags.length) {
-          const iconKey = TAG_ICONS[activeTags[0]];
-          if (iconKey && this.textures.exists(iconKey)) {
-            v.tagBadge.setTexture(iconKey).setVisible(true);
-            const pulse = 1 + 0.1 * Math.sin(this.time.now / 140);
-            v.tagBadge.setScale(pulse * (38 / v.tagBadge.width));
-          }
+        const it = this._drawIntent(v);
+        this._drawTagSlots(v);
+
+        // Телеграф: диск заполняется к удару
+        if (it?.kind === 'telegraph' && it.active) {
+          const prog = 1 - it.sec / (it.total || 2);
+          v.tgRing.setVisible(true);
+          v.tgFill.setVisible(true).setScale(Math.max(0.05, prog));
+          v.tgRing.setAlpha(0.6 + 0.4 * Math.abs(Math.sin(this.time.now / 90)));
         } else {
-          v.tagBadge.setVisible(false);
+          v.tgRing.setVisible(false);
+          v.tgFill.setVisible(false);
         }
 
-        // Красный телеграф босса
-        if (u.telegraphRemaining > 0) {
-          v.telegraphRing.setVisible(true);
-          v.telegraphRing.setAlpha(0.6 + 0.35 * Math.sin(this.time.now / 90));
-        } else {
-          v.telegraphRing.setVisible(false);
+        // Спутник готовит пас: свечение у ног нарастает за последнюю секунду
+        if (u.side === 'player' && u.passTimer != null) {
+          const soon = Math.max(0, 1 - u.passTimer / 1.2);
+          v.charge.setAlpha(soon * 0.45);
+          if (soon > 0) v.charge.setFillStyle(hexToInt(VIEW.tags[PASS_TAG[u.id]]?.color || '#ffd36e'), soon * 0.45);
+        }
+
+        // Готовая реакция: кольцо цвета реакции + подпись «Огонь → Добивание»
+        if (u.side === 'enemy') {
+          let match = null;
+          for (const sid of castable) {
+            const m = e._findReaction(sid, u);
+            if (m) { match = { sid, rx: m.reaction }; break; }
+          }
+          const show = !!match && this.coachPhase !== 'wait';
+          v.rxRing.setVisible(show);
+          // Подпись — только у выбранной цели: остальные помечены кольцом, тап переключает цель
+          v.rxLabel.setVisible(show && v.idx === this.selectedEnemyIdx);
+          if (show) {
+            const col = VIEW.reactionColors[match.rx.id] || '#ffd36e';
+            v.rxRing.setStrokeStyle(4, hexToInt(col), 1).setFillStyle(hexToInt(col), 0.16);
+            v.rxRing.setScale(1 + 0.07 * Math.sin(this.time.now / 130));
+            const txt = `${balanceConfig.spells[match.sid].name} → ${match.rx.name}`;
+            if (v.rxLabel.text !== txt) v.rxLabel.setText(txt);
+            v.rxLabel.setColor(col);
+          }
         }
       }
     };
@@ -482,9 +918,19 @@ export class CombatScene extends Phaser.Scene {
       if (focus) this.selectedEnemyIdx = focus.idx;
     }
     if (focus && focus.unit.alive) {
-      this.targetRing.setPosition(focus.baseX, focus.baseY - 4).setVisible(true);
+      this.targetRing.setPosition(focus.baseX, focus.baseY - 2).setVisible(true);
+      if (this.targetRing.width !== Math.round(focus.dw * 1.2)) this.targetRing.setSize(Math.round(focus.dw * 1.2), 30);
     } else {
       this.targetRing.setVisible(false);
+    }
+
+    // Разовая подсказка о намерениях — в первом обычном бою, когда враг впервые готовит ход
+    if (this.meta.mode !== 'tutorial' && !this.intentTipShown && this.enemyViews.some((v) => v.intentBg.visible)) {
+      this.intentTipShown = true;
+      if (gameState.markCombatTip('intent')) {
+        this.coachFlashText = VIEW.firstFightTip;
+        this.time.delayedCall(3600, () => { if (this.coachFlashText === VIEW.firstFightTip) this.coachFlashText = null; });
+      }
     }
   }
 
@@ -586,11 +1032,27 @@ export class CombatScene extends Phaser.Scene {
         name: f.name,
         alive: f.alive,
         hpPct: Math.round((f.hp / f.maxHp) * 100),
+        passTag: PASS_TAG[f.id] || null,
+        passSec: f.passTimer != null ? Math.max(0, f.passTimer) : null,
         passPct: f.passTimer != null
           ? Math.max(0, Math.min(100, Math.round((1 - f.passTimer / f.defConfig.passIntervalSec) * 100)))
           : 0,
       })),
     });
+  }
+
+  /** Подсказка после поражения: по тому, что реально случилось в бою. */
+  _pickDefeatHint(result) {
+    const hints = contentConfig.defeatSmartHints;
+    const by = (c) => hints.find((h) => h.condition === c);
+    if (this.telegraphHits > 0 && result.stats.telegraphsInterrupted === 0 && result.stats.telegraphsDodged === 0) {
+      return by('telegraph_killed')?.text;
+    }
+    if (this.engine.enemies.some((x) => x.alive && x.shield > 0)) return by('enemy_shielded')?.text;
+    if (result.remainingEnemyHpPct > 0 && result.remainingEnemyHpPct < 0.3) {
+      return by('enemy_low_hp')?.text.replace('{hpPct}', Math.round(result.remainingEnemyHpPct * 100));
+    }
+    return by('default')?.text;
   }
 
   _finishBattle() {
@@ -613,6 +1075,7 @@ export class CombatScene extends Phaser.Scene {
       result,
       rewards,
       replayMatched,
+      defeatHint: result.victory ? null : this._pickDefeatHint(result),
       onContinue: () => {
         this.scene.start(this.meta.returnScene, {
           gladeId: this.meta.gladeId,

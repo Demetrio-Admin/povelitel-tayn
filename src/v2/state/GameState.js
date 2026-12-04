@@ -106,6 +106,7 @@ function createInitialState(guestUser = null) {
     onboardingStep: 0,
     heroChosen: false,
     hutSetupCelebrated: false,
+    combatTips: {},
     habitChecklist: {
       firstSummon: false,
       firstCauldron: false,
@@ -444,6 +445,15 @@ export class GameStateStore {
       current: steps.find((st) => !st.done) || null,
       complete: doneCount === steps.length,
     };
+  }
+
+  /** Разовые подсказки боя: показываются один раз за всю игру. */
+  markCombatTip(id) {
+    if (!this.data.combatTips) this.data.combatTips = {};
+    if (this.data.combatTips[id]) return false;
+    this.data.combatTips[id] = true;
+    this.save();
+    return true;
   }
 
   markHutSetupCelebrated() {

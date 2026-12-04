@@ -6706,6 +6706,1328 @@
       "replacePath": "assets/v2/icons/icon_depth_leader.webp",
       "brief": "s7",
       "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается icon_trait_enraged."
+    },
+    "bg_glade_2a": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_2.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 2А «Грибной спуск», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_2a.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_2.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_2a_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_2.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 2А «Грибной спуск» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_2a_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_2.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_2b_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_2.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 2Б «Янтарная лощина» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_2b_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_2.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_2c": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_2.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 2В «Медвежья берлога», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_2c.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_2.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_2c_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_2.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 2В «Медвежья берлога» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_2c_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_2.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_3a": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_3.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 3А «Камышовый берег», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_3a.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_3.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_3a_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_3.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 3А «Камышовый берег» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_3a_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_3.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_3b_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_3.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 3Б «Зеркальная гладь» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_3b_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_3.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_3c": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_3.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 3В «Ивовый остров», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_3c.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_3.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_3c_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_3.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 3В «Ивовый остров» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_3c_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_3.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_4a": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 4А «Мельничный тракт», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_4a.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_4_dusk.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_4a_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 4А «Мельничный тракт» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_4a_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_4_dusk.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_4b_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 4Б «Двор мельницы» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_4b_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_4_dusk.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_4c": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 4В «Плотина и колесо», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_4c.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_4_dusk.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_4c_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 4В «Плотина и колесо» во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_4c_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается bg_glade_4_dusk.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "enemy_sporeling_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Споровик (покой)",
+      "replacePath": "assets/v2/enemies/enemy_sporeling_idle.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_idle."
+    },
+    "enemy_sporeling_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Споровик (удар)",
+      "replacePath": "assets/v2/enemies/enemy_sporeling_attack.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_attack."
+    },
+    "enemy_sporeling_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Споровик (ранен)",
+      "replacePath": "assets/v2/enemies/enemy_sporeling_hit.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_idle."
+    },
+    "enemy_sporeling_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Споровик",
+      "replacePath": "assets/v2/enemies/enemy_sporeling_icon.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_icon."
+    },
+    "enemy_mirrorling_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Зеркальник (покой)",
+      "replacePath": "assets/v2/enemies/enemy_mirrorling_idle.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "enemy_mirrorling_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Зеркальник (удар)",
+      "replacePath": "assets/v2/enemies/enemy_mirrorling_attack.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_attack."
+    },
+    "enemy_mirrorling_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Зеркальник (ранен)",
+      "replacePath": "assets/v2/enemies/enemy_mirrorling_hit.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "enemy_mirrorling_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Зеркальник",
+      "replacePath": "assets/v2/enemies/enemy_mirrorling_icon.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_icon."
+    },
+    "enemy_flour_ghost_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мучной призрак (покой)",
+      "replacePath": "assets/v2/enemies/enemy_flour_ghost_idle.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "enemy_flour_ghost_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мучной призрак (удар)",
+      "replacePath": "assets/v2/enemies/enemy_flour_ghost_attack.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_attack."
+    },
+    "enemy_flour_ghost_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мучной призрак (ранен)",
+      "replacePath": "assets/v2/enemies/enemy_flour_ghost_hit.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "enemy_flour_ghost_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Мучной призрак",
+      "replacePath": "assets/v2/enemies/enemy_flour_ghost_icon.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_icon."
+    },
+    "guardian_resin_bear_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_stump_idle.webp",
+      "displayW": 143,
+      "displayH": 133,
+      "sourceW": 329,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Смоляной Медведь (покой)",
+      "replacePath": "assets/v2/enemies/guardian_resin_bear_idle.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_idle."
+    },
+    "guardian_resin_bear_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_stump_attack.webp",
+      "displayW": 133,
+      "displayH": 139,
+      "sourceW": 308,
+      "sourceH": 321,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Смоляной Медведь (удар)",
+      "replacePath": "assets/v2/enemies/guardian_resin_bear_attack.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_attack."
+    },
+    "guardian_resin_bear_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_stump_idle.webp",
+      "displayW": 143,
+      "displayH": 133,
+      "sourceW": 329,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Смоляной Медведь (ранен)",
+      "replacePath": "assets/v2/enemies/guardian_resin_bear_hit.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_idle."
+    },
+    "guardian_resin_bear_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_stump_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Смоляной Медведь",
+      "replacePath": "assets/v2/enemies/guardian_resin_bear_icon.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_icon."
+    },
+    "guardian_pond_mistress_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Хозяйка пруда (покой)",
+      "replacePath": "assets/v2/enemies/guardian_pond_mistress_idle.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "guardian_pond_mistress_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Хозяйка пруда (удар)",
+      "replacePath": "assets/v2/enemies/guardian_pond_mistress_attack.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_attack."
+    },
+    "guardian_pond_mistress_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Хозяйка пруда (ранен)",
+      "replacePath": "assets/v2/enemies/guardian_pond_mistress_hit.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+    },
+    "guardian_pond_mistress_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Хозяйка пруда",
+      "replacePath": "assets/v2/enemies/guardian_pond_mistress_icon.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_icon."
+    },
+    "prop_amber_fox": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лиса в янтарной капле",
+      "replacePath": "assets/v2/props/prop_amber_fox.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow."
+    },
+    "prop_amber_fox_open": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bush_01.webp",
+      "displayW": 82,
+      "displayH": 70,
+      "sourceW": 160,
+      "sourceH": 136,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Расколотая янтарная капля",
+      "replacePath": "assets/v2/props/prop_amber_fox_open.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow_open."
+    },
+    "prop_owl_reflection": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сова в отражении на льду (видна во Взгляде)",
+      "replacePath": "assets/v2/props/prop_owl_reflection.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone_revealed."
+    },
+    "prop_owl_reflection_open": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пустое отражение на льду",
+      "replacePath": "assets/v2/props/prop_owl_reflection_open.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone."
+    },
+    "prop_ice_cage": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_frozen_spring.webp",
+      "displayW": 117,
+      "displayH": 98,
+      "sourceW": 292,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ворон в ледяной клетке",
+      "replacePath": "assets/v2/props/prop_ice_cage.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring."
+    },
+    "prop_ice_cage_open": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_frozen_spring.webp",
+      "displayW": 117,
+      "displayH": 98,
+      "sourceW": 292,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Разбитая ледяная клетка",
+      "replacePath": "assets/v2/props/prop_ice_cage_open.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring."
+    },
+    "prop_spore_cloud": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Облако спор над уступом",
+      "replacePath": "assets/v2/props/prop_spore_cloud.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_cursed."
+    },
+    "prop_spore_cloud_gone": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Уступ без спор",
+      "replacePath": "assets/v2/props/prop_spore_cloud_gone.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_burnt."
+    },
+    "prop_star_door": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Звёздная дверь в иве",
+      "replacePath": "assets/v2/props/prop_star_door.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+    },
+    "prop_star_door_open": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Открытая звёздная дверь",
+      "replacePath": "assets/v2/props/prop_star_door_open.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+    },
+    "prop_coven_cellar": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_chest_closed.webp",
+      "displayW": 68,
+      "displayH": 61,
+      "sourceW": 204,
+      "sourceH": 184,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Погреб под замком Ковена",
+      "replacePath": "assets/v2/props/prop_coven_cellar.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_chest_closed."
+    },
+    "prop_heart_mushroom_sleep": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_dark_1.webp",
+      "displayW": 202,
+      "displayH": 290,
+      "sourceW": 417,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Гриб-великан спит",
+      "replacePath": "assets/v2/props/prop_heart_mushroom_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_1."
+    },
+    "prop_heart_mushroom_awake": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_dark_2.webp",
+      "displayW": 267,
+      "displayH": 290,
+      "sourceW": 553,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Гриб-великан проснулся",
+      "replacePath": "assets/v2/props/prop_heart_mushroom_awake.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_2."
+    },
+    "prop_heart_willow_sleep": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_2.webp",
+      "displayW": 276,
+      "displayH": 290,
+      "sourceW": 571,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Старая ива спит",
+      "replacePath": "assets/v2/props/prop_heart_willow_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2_frost."
+    },
+    "prop_heart_willow_awake": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_2.webp",
+      "displayW": 276,
+      "displayH": 290,
+      "sourceW": 571,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Старая ива проснулась",
+      "replacePath": "assets/v2/props/prop_heart_willow_awake.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2."
+    },
+    "prop_heart_wheel_sleep": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/city-final/warehouse_a_exterior-v1.webp",
+      "displayW": 310,
+      "displayH": 190,
+      "sourceW": 1024,
+      "sourceH": 569,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мельничное колесо замерло",
+      "replacePath": "assets/v2/props/prop_heart_wheel_sleep.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill."
+    },
+    "prop_heart_wheel_awake": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/city-final/warehouse_a_exterior-v1.webp",
+      "displayW": 310,
+      "displayH": 190,
+      "sourceW": 1024,
+      "sourceH": 569,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Колесо крутится назад, золотые мотыльки",
+      "replacePath": "assets/v2/props/prop_heart_wheel_awake.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill."
+    },
+    "prop_basket_tracks": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Брошенная корзина, следы обрываются",
+      "replacePath": "assets/v2/props/prop_basket_tracks.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_spore_trail": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дорожка из спор",
+      "replacePath": "assets/v2/props/prop_spore_trail.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_boat_knot": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лодка на мельничном узле",
+      "replacePath": "assets/v2/props/prop_boat_knot.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_night_boat": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ночная лодка в отражении",
+      "replacePath": "assets/v2/props/prop_night_boat.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_golden_flour": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Золотая мука у ивы",
+      "replacePath": "assets/v2/props/prop_golden_flour.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_torn_sacks": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дырявые мешки",
+      "replacePath": "assets/v2/props/prop_torn_sacks.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "prop_miller_ledger": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_paper_bird.webp",
+      "displayW": 46,
+      "displayH": 42,
+      "sourceW": 166,
+      "sourceH": 150,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Книга Мельника «кому сколько муки»",
+      "replacePath": "assets/v2/props/prop_miller_ledger.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_paper_bird."
+    },
+    "prop_village_well": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/lunar_altar_01.webp",
+      "displayW": 96,
+      "displayH": 76,
+      "sourceW": 320,
+      "sourceH": 220,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Деревенский колодец",
+      "replacePath": "assets/v2/props/prop_village_well.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_moon_well."
+    },
+    "clue_basket_tracks": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 2.1: следы обрываются у корзины",
+      "replacePath": "assets/v2/clues/clue_basket_tracks.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_spore_trail": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 2.2: дорожка из спор",
+      "replacePath": "assets/v2/clues/clue_spore_trail.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_seal_mushroom": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 2.3: печать на грибе",
+      "replacePath": "assets/v2/clues/clue_seal_mushroom.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+    },
+    "clue_boat_knot": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 3.1: мельничный узел",
+      "replacePath": "assets/v2/clues/clue_boat_knot.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_night_boat": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 3.2: ночная лодка",
+      "replacePath": "assets/v2/clues/clue_night_boat.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_golden_flour": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 3.3: золотая мука",
+      "replacePath": "assets/v2/clues/clue_golden_flour.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_torn_sacks": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 4.1: дырявые мешки",
+      "replacePath": "assets/v2/clues/clue_torn_sacks.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_spirit_tracks."
+    },
+    "clue_miller_ledger": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_paper_bird.webp",
+      "displayW": 46,
+      "displayH": 42,
+      "sourceW": 166,
+      "sourceH": 150,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 4.2: книга Мельника",
+      "replacePath": "assets/v2/clues/clue_miller_ledger.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_paper_bird."
+    },
+    "clue_seal_wheel": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 4.3: печать на колесе",
+      "replacePath": "assets/v2/clues/clue_seal_wheel.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+    },
+    "npc_agafya": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Агафья с корзиной",
+      "replacePath": "assets/v2/npcs/npc_agafya.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+    },
+    "npc_savva": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Паромщик Савва",
+      "replacePath": "assets/v2/npcs/npc_savva.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+    },
+    "npc_gordey": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мельник Гордей (очнулся)",
+      "replacePath": "assets/v2/npcs/npc_gordey.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+    },
+    "portrait_agafya": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Агафьи",
+      "replacePath": "assets/v2/portraits/portrait_agafya.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается portrait_tikhon."
+    },
+    "portrait_savva": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Саввы",
+      "replacePath": "assets/v2/portraits/portrait_savva.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается portrait_tikhon."
+    },
+    "portrait_gordey": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Гордея",
+      "replacePath": "assets/v2/portraits/portrait_gordey.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается portrait_tikhon."
+    },
+    "portrait_matryona": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Матрёны Ярой",
+      "replacePath": "assets/v2/portraits/portrait_matryona.webp",
+      "brief": "s8",
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается portrait_tikhon."
     }
   }
 }

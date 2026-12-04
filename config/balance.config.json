@@ -2098,6 +2098,53 @@
       "def": 8,
       "spd": 0.85
     },
+    "enemy_sporeling": {
+      "name": "Споровик",
+      "anchorFloor": 5,
+      "row": "back",
+      "hp": 640,
+      "atk": 30,
+      "def": 18,
+      "spd": 0.8
+    },
+    "enemy_mirrorling": {
+      "name": "Зеркальник",
+      "anchorFloor": 10,
+      "row": "back",
+      "hp": 900,
+      "atk": 46,
+      "def": 26,
+      "spd": 0.85
+    },
+    "enemy_flour_ghost": {
+      "name": "Мучной призрак",
+      "anchorFloor": 12,
+      "row": "back",
+      "hp": 1300,
+      "atk": 62,
+      "def": 30,
+      "spd": 0.8
+    },
+    "guardian_resin_bear": {
+      "name": "Смоляной Медведь",
+      "anchorFloor": 5,
+      "row": "front",
+      "hp": 800,
+      "atk": 27,
+      "def": 34,
+      "spd": 0.6,
+      "telegraph": { "intervalSec": 8.5, "durationSec": 2.0, "atkMult": 2.4, "target": "frontline", "name": "Смоляная лапа" }
+    },
+    "guardian_pond_mistress": {
+      "name": "Хозяйка пруда",
+      "anchorFloor": 5,
+      "row": "front",
+      "hp": 600,
+      "atk": 24,
+      "def": 32,
+      "spd": 0.62,
+      "telegraph": { "intervalSec": 8.0, "durationSec": 2.0, "atkMult": 2.4, "target": "all", "name": "Ледяная волна" }
+    },
     "guardian_thornmother": {
       "name": "Матушка-Терновница",
       "anchorFloor": 1,
@@ -2174,9 +2221,10 @@
         "unlocksFamiliar": "fam_fox",
         "squadFamiliarCap": 3,
         "waves": [["enemy_stump", "enemy_briar", "enemy_briar"], ["enemy_stump", "enemy_stump"]],
+        "guardEnemy": "guardian_resin_bear",
         "harvest": { "coins": 320, "glow_mushroom": 8, "amber_resin": 8, "lunar_herb": 5 },
         "raid": { "coins": 110, "glow_mushroom": 3, "amber_resin": 3 },
-        "secret": { "requiresSpell": "spell_fire", "rewards": {"sapphires": 15, "amulet": "amu_ember"} }
+        "secret": { "requiresSpell": "spell_whirlwind", "rewards": {"sapphires": 25, "rune_dust": 12, "amber_resin": 6} }
       },
       {
         "id": "glade_3",
@@ -2185,6 +2233,8 @@
         "unlocksSpell": "spell_ice",
         "squadFamiliarCap": 4,
         "waves": [["enemy_stump", "enemy_wisp", "enemy_wisp"], ["enemy_stump", "enemy_stump", "enemy_wisp"]],
+        "guardEnemy": "guardian_pond_mistress",
+        "secret": { "requiresSpell": "spell_astral", "rewards": {"sapphires": 35, "rune_dust": 15, "lunar_shard": 4} },
         "harvest": { "coins": 540, "silver_dew": 8, "lunar_shard": 7, "rune_dust": 6 },
         "raid": { "coins": 190, "silver_dew": 3, "lunar_shard": 2 }
       },
@@ -2203,6 +2253,7 @@
           "pactBonus": { "night_bloom": 3 }
         },
         "raid": { "coins": 240, "mill_pollen": 1, "lunar_shard": 2 },
+        "secret": { "requiresItem": "coven_key", "rewards": {"sapphires": 50, "rune_dust": 20} },
         "bossRaid": { "coins": 420, "mill_pollen": 4, "randomShards": 3 },
         "moralChoice": {
           "exile": { "coins": 1200, "sapphires": 30, "amulet": {"id": "amu_oak", "rarity": "rare"} },
@@ -3259,7 +3310,12 @@
       "enemy_golem": ["shielded"],
       "boss_miller": ["furious"],
       "enemy_dream_moth": ["sleepy"],
-      "guardian_thornmother": ["healing"]
+      "guardian_thornmother": ["healing"],
+      "enemy_sporeling": ["invisible"],
+      "enemy_mirrorling": ["thorny"],
+      "enemy_flour_ghost": ["fast"],
+      "guardian_resin_bear": ["ice_armor", "furious"],
+      "guardian_pond_mistress": ["shielded", "thorny"]
     },
     "recommend": { "greenAt": 1.2, "yellowAt": 0.85, "quickWinAt": 1.5 },
     "weakXpHint": "Тут скучно. Прибавь глубину сна."

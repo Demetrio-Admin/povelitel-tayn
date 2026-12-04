@@ -1606,3 +1606,8 @@ html, body {
 .v2-titles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .v2-rating-row { display: grid; grid-template-columns: 28px 1fr 56px 52px; gap: 4px; padding: 3px 0; font-size: 12px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 .v2-rating-row.is-me { background: rgba(212, 164, 76, 0.25); border-radius: 6px; font-weight: 800; }
+
+/* --- Этап 8: золотеющая карта края --- */
+.v2-map-pin.golden img { filter: drop-shadow(0 0 8px #ffd700) saturate(1.3); }
+.v2-map-pin.golden .v2-pin-label { color: #ffe08a; border-color: #d4a44c; }
+.v2-map-caption { text-align: center; font-weight: 800; color: #ffe08a; margin: 6px 0; letter-spacing: 0.02em; }

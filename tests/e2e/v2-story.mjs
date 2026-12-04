@@ -69,9 +69,9 @@ await withV2Browser(async ({ page, open, shot }) => {
   });
   await page.click('[data-act="open-book"]');
   await page.click('[data-book-tab="cases"]');
-  await page.click('[data-suspect="mitya"]');
+  await page.click('[data-suspect="case_hearth_ember:mitya"]');
   assert.match(await page.textContent('[data-case-story]'), /Мальчишки печей не морозят/);
-  await page.click('[data-suspect="shadow"]');
+  await page.click('[data-suspect="case_hearth_ember:shadow"]');
   await shot('story_03_verdict');
   await page.click('[data-hearth-travel="village"]');
   await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('VillageScene'), null, { timeout: 6000 });
@@ -81,7 +81,7 @@ await withV2Browser(async ({ page, open, shot }) => {
   await page.waitForFunction(() => window.__koldovstvoV2.state.data.casesCompleted.includes('case_hearth_ember'), null, { timeout: 8000 });
   await page.waitForTimeout(900);
   await shot('story_04_oven');
-  assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.storyStep), null, 'сюжет Поляны 1 пройден');
+  assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.storyStep?.id), 'g2_enter', 'сюжет Поляны 1 пройден, ведёт на Поляну 2');
   console.log('  ✓ Виновник — тень в лесу; уголёк Терновницы разжёг печь Тихона');
 });
 console.log('\n✓ Сюжет Поляны 1 в браузере пройден.');

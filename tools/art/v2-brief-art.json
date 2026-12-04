@@ -1836,6 +1836,983 @@
           "displayH": 64
         }
       }
+    ],
+    "s8": [
+      {
+        "key": "bg_glade_2a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2А «Грибной спуск», наяву",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2А «Грибной спуск» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2Б «Янтарная лощина» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2В «Медвежья берлога», наяву",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2В «Медвежья берлога» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3А «Камышовый берег», наяву",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3А «Камышовый берег» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3Б «Зеркальная гладь» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3В «Ивовый остров», наяву",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3В «Ивовый остров» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4А «Мельничный тракт», наяву",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4А «Мельничный тракт» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4Б «Двор мельницы» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4В «Плотина и колесо», наяву",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4В «Плотина и колесо» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "enemy_sporeling_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (покой)",
+        "standIn": "enemy_dream_moth_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (удар)",
+        "standIn": "enemy_dream_moth_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (ранен)",
+        "standIn": "enemy_dream_moth_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Споровик",
+        "standIn": "enemy_dream_moth_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_mirrorling_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Зеркальник",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Мучной призрак",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "guardian_resin_bear_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (покой)",
+        "standIn": "enemy_stump_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (удар)",
+        "standIn": "enemy_stump_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (ранен)",
+        "standIn": "enemy_stump_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Смоляной Медведь",
+        "standIn": "enemy_stump_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Хозяйка пруда",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "prop_amber_fox",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лиса в янтарной капле",
+        "standIn": "prop_cocoon_burrow",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_amber_fox_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Расколотая янтарная капля",
+        "standIn": "prop_cocoon_burrow_open",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_owl_reflection",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сова в отражении на льду (видна во Взгляде)",
+        "standIn": "prop_owl_stone_revealed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "prop_owl_reflection_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Пустое отражение на льду",
+        "standIn": "prop_owl_stone",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_ice_cage",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Ворон в ледяной клетке",
+        "standIn": "prop_frozen_spring",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_ice_cage_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Разбитая ледяная клетка",
+        "standIn": "prop_frozen_spring",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_spore_cloud",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Облако спор над уступом",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_spore_cloud_gone",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Уступ без спор",
+        "standIn": "prop_bramble_burnt",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_star_door",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Звёздная дверь в иве",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_star_door_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Открытая звёздная дверь",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_coven_cellar",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Погреб под замком Ковена",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_heart_mushroom_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Гриб-великан спит",
+        "standIn": "prop_tree_dark_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_mushroom_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Гриб-великан проснулся",
+        "standIn": "prop_tree_dark_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_willow_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Старая ива спит",
+        "standIn": "prop_tree_autumn_2_frost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_willow_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Старая ива проснулась",
+        "standIn": "prop_tree_autumn_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_wheel_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мельничное колесо замерло",
+        "standIn": "prop_old_mill",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_wheel_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Колесо крутится назад, золотые мотыльки",
+        "standIn": "prop_old_mill",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_basket_tracks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Брошенная корзина, следы обрываются",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_spore_trail",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Дорожка из спор",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_boat_knot",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лодка на мельничном узле",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_night_boat",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Ночная лодка в отражении",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_golden_flour",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Золотая мука у ивы",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_torn_sacks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Дырявые мешки",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_miller_ledger",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Мельника «кому сколько муки»",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_village_well",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Деревенский колодец",
+        "standIn": "prop_moon_well",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "clue_basket_tracks",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.1: следы обрываются у корзины",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_spore_trail",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.2: дорожка из спор",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_mushroom",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.3: печать на грибе",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_boat_knot",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.1: мельничный узел",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_night_boat",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.2: ночная лодка",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_golden_flour",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.3: золотая мука",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_torn_sacks",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.1: дырявые мешки",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_miller_ledger",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.2: книга Мельника",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_wheel",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.3: печать на колесе",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "npc_agafya",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Агафья с корзиной",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "npc_savva",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Паромщик Савва",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "npc_gordey",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Мельник Гордей (очнулся)",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "portrait_agafya",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Агафьи",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_savva",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Саввы",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_gordey",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Гордея",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_matryona",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Матрёны Ярой",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      }
     ]
   }
 }

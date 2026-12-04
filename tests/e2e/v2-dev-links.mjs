@@ -10,7 +10,7 @@ const CASES = [
   ['?preset=fresh&go=hub', 'HubScene'],
   ['?preset=after_prologue&go=glade_1', 'ZoneScene'],
   ['?preset=after_prologue&go=zone:glade_1_c', 'ZoneScene'],
-  ['?preset=after_glade_3&go=glade_3', 'GladeScene'],
+  ['?preset=after_glade_3&go=glade_3', 'ZoneScene'],
   ['?preset=chapter_end&go=combat:tower:5', 'CombatScene'],
   ['?preset=after_prologue&go=combat:glade_1:guard_1', 'CombatScene'],
 ];

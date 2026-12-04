@@ -159,7 +159,8 @@ async function run() {
     await page.waitForSelector('[data-open-hunt="glade_1"]', { timeout: 4000 });
     if (await page.locator('[data-raid-glade]').count()) throw new Error('рейды должны исчезнуть с карты');
     await page.click('[data-travel="glade_4"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 6000 });
+    // Этап 8: поляна — три зоны; выбор судьбы духа предлагается в зоне после Мельника
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('ZoneScene'), null, { timeout: 6000 });
     await page.waitForSelector('[data-mill-choice="pact"]', { timeout: 4000 });
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '09_mill_moral_choice.png') });
     await page.click('[data-mill-choice="pact"]');
@@ -171,7 +172,7 @@ async function run() {
     await page.click('[data-book-tab="cases"]');
     // Дело №1 (этап 5): улики картинками, виновник выбирается в Книге, печь разжигается в деревне.
     assert.equal(await page.locator('[data-case-story="case_hearth_ember"] .v2-clue').count(), 3, 'Дело очага: три улики картинками');
-    await page.click('[data-complete-case="case_invisible_thief"]');
+    assert.equal(await page.locator('[data-case-story="case_invisible_thief"] .v2-clue').count(), 3, 'Дело Агафьи: три улики картинками');
     await page.click('[data-book-tab="bestiary"]');
     await page.click('[data-act="close-modal"]');
     console.log('  ✓ Поляна 4 (Старая мельница), развилка «Уговор», урожай и Дела в Книге');

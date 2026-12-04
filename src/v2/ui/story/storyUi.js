@@ -6,8 +6,8 @@
 
 import balanceConfig from '../../../../config/balance.config.json';
 import { gameState } from '../../state/GameState.js';
-import { STORY } from '../../state/systems/story.js';
-import { assetUrl, esc } from '../uiKit.js';
+import { STORY, caseById } from '../../state/systems/story.js';
+import { ITEM_NAMES, assetUrl, esc } from '../uiKit.js';
 import { elementBadge } from '../book/familiarCard.js';
 
 /** П7: три огонька в колодце — три редких фамильяра. */
@@ -39,38 +39,52 @@ export function brewRecipeHtml() {
     </div>`;
 }
 
-/** Страница дела пекаря в Книге: три улики картинками, затем три подозреваемых. */
-export function caseStoryHtml(ui) {
+/** Страница дела в Книге: три улики картинками, затем выбор (виновник или ложь). Дело №1 и дела 2–4 (этап 8). */
+export function caseStoryHtml(ui, caseId = STORY.case.id) {
   const s = gameState.data;
-  const c = STORY.case;
+  const c = caseById(caseId);
+  const first = c.id === STORY.case.id;
   const done = s.casesCompleted.includes(c.id);
-  const clues = gameState.caseClues;
+  const clues = gameState.caseCluesOf(c.id);
   const all = clues.every((x) => x.found);
-  const verdict = gameState.storyFlag('verdict_done');
+  const verdict = gameState.caseVerdict(c.id);
   const clueCards = clues.map((x) => `
     <div class="v2-clue ${x.found ? 'is-found' : 'is-hidden'}" data-clue="${x.id}">
       <img src="${assetUrl(x.art)}" alt="" class="${x.found ? '' : 'is-silhouette'}" />
       <span>${x.found ? esc(x.label) : '?'}</span>
     </div>`).join('');
   const suspects = all && !verdict ? `
-    <div class="v2-case-ask"><b>Кто украл огонь?</b></div>
+    <div class="v2-case-ask"><b>${esc(c.ask)}</b></div>
     <div class="v2-suspects">${c.suspects.map((p) => `
-      <button class="v2-suspect" data-suspect="${p.id}" aria-label="${esc(p.label)}">
+      <button class="v2-suspect" data-suspect="${c.id}:${p.id}" aria-label="${esc(p.label)}">
         <img src="${assetUrl(p.art)}" alt="" /><span>${esc(p.label)}</span>
       </button>`).join('')}</div>` : '';
-  const answer = ui.caseLine ? `<div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(ui.caseLine)}</span></div>` : '';
-  const ember = gameState.itemQty(c.ember) > 0;
-  const next = done ? '✓ Печь горит. Каждое утро на крыльце — каравай.'
-    : verdict ? (ember ? 'Уголёк у тебя. Верни его в печь Тихона.' : 'Огонь у Терновницы в чаще. Забери уголёк.')
-      : all ? '' : `Улики: ${clues.filter((x) => x.found).length} из ${clues.length}`;
+  const answer = ui.caseLine && ui.caseLineFor === c.id ? `<div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(ui.caseLine)}</span></div>` : '';
+  let next = '';
+  let travel = '';
+  if (first) {
+    const ember = gameState.itemQty(c.ember) > 0;
+    next = done ? '✓ Печь горит. Каждое утро на крыльце — каравай.'
+      : verdict ? (ember ? 'Уголёк у тебя. Верни его в печь Тихона.' : 'Огонь у Терновницы в чаще. Забери уголёк.')
+        : all ? '' : `Улики: ${clues.filter((x) => x.found).length} из ${clues.length}`;
+    travel = !done && verdict && ember ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню, к печи</button>' : '';
+  } else {
+    const pot = ITEM_NAMES[c.potion] || c.potion;
+    const hasPot = gameState.itemQty(c.potion) > 0;
+    const who = STORY.speakers[c.closeAt]?.name || 'деревня';
+    next = done ? `✓ ${c.closeLine.replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (_, w, m) => (s.heroGender === 'warlock' ? m : w))}`
+      : verdict ? (hasPot ? `${pot} готов — отнеси: ${who}.` : `Нужен ${pot}: свари в Котле.`)
+        : all ? '' : `Улики: ${clues.filter((x) => x.found).length} из ${clues.length}`;
+    travel = !done && verdict ? (hasPot ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню</button>' : '<button class="v2-mini-btn" data-act="go-brew-potions">Сварить в Котле →</button>') : '';
+  }
   return `
     <div class="v2-card v2-case-story" data-case-story="${c.id}">
-      <div class="v2-row"><b>${done ? '✓ ' : ''}Погасший очаг пекаря</b><span class="v2-tag-chip">Дело №1</span></div>
+      <div class="v2-row"><b>${done ? '✓ ' : ''}${esc(c.title)}</b><span class="v2-tag-chip">Дело №${c.no}</span></div>
       <div class="v2-clues">${clueCards}</div>
       ${suspects}
       ${answer}
       ${next ? `<div class="v2-muted">${esc(next)}</div>` : ''}
-      ${!done && verdict && ember ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню, к печи</button>' : ''}
+      ${travel}
     </div>`;
 }
 
@@ -87,9 +101,11 @@ export function bindStoryUi(ui) {
   });
   ui.root.querySelectorAll('[data-suspect]').forEach((el) => {
     el.addEventListener('click', () => {
-      const r = gameState.act('choose_suspect', { suspectId: el.dataset.suspect });
+      const [caseId, suspectId] = el.dataset.suspect.includes(':') ? el.dataset.suspect.split(':') : [STORY.case.id, el.dataset.suspect];
+      const r = gameState.act('choose_suspect', { suspectId, caseId });
       if (!r?.ok) return;
       ui.caseLine = r.line;
+      ui.caseLineFor = caseId;
       ui.playClick?.();
       ui.render();
     });

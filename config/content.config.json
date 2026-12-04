@@ -113,13 +113,13 @@
       {
         "id": "exile",
         "title": "Изгнать духа силой",
-        "summary": "Деревня благодарит: +1 200 монет, Редкий амулет «Корень дуба», 30 сапфиров. Поляна становится светлой.",
+        "summary": "Деревня благодарит: +1 200 монет, 30 сапфиров и 12 рунной пыли. Поляна становится светлой.",
         "bgKey": "bg_glade_4_bright"
       },
       {
         "id": "pact",
         "title": "Заключить с духом уговор",
-        "summary": "Жители ворчат, но на поляне каждые 12 ч расцветает Ночной цвет (+3) для Эликсиров Второго Дыхания.",
+        "summary": "Жители ворчат, но на мельнице расцветает Ночной цвет: +1 за каждую Охоту на травы — для Эликсиров Второго Дыхания.",
         "bgKey": "bg_glade_4_pact"
       }
     ]
@@ -324,6 +324,14 @@
       "guardian_thornmother": {
         "name": "Терновый вихрь",
         "kind": "telegraph"
+      },
+      "guardian_resin_bear": {
+        "name": "Смоляная лапа",
+        "kind": "telegraph"
+      },
+      "guardian_pond_mistress": {
+        "name": "Ледяная волна",
+        "kind": "telegraph"
       }
     },
     "intentLeadSec": 3.5,
@@ -356,7 +364,9 @@
       "allyAmp": 0.018,
       "float": [
         "enemy_wisp",
-        "enemy_dream_moth"
+        "enemy_dream_moth",
+        "enemy_mirrorling",
+        "enemy_flour_ghost"
       ],
       "floatLift": 10,
       "floatAmp": 6

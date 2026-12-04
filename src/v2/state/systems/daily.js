@@ -233,7 +233,10 @@ export class DailySystem {
       const fid = pickBy(owned.length ? owned : g.shards, `${this._dailySeed('hunt')}:${this.daily.counters.hunts || 0}`);
       return { coins: g.coins, [`${fid}_shards`]: dailyConfig.hunt.shardQty };
     }
-    return { coins: g.coins, ...(target === 'items' ? g.items : g.herbs) };
+    const loot = { coins: g.coins, ...(target === 'items' ? g.items : g.herbs) };
+    // Этап 8: уговор с духом мельницы — Ночной цвет за Охоту на травы у мельницы
+    if (gladeId === 'glade_4' && target === 'herbs' && this.data.worldState.chapterChoice === 'pact') loot.night_bloom = 1;
+    return loot;
   }
 
   /** Бой Охоты (meta для CombatScene). Энергия списывается при победе. */

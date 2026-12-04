@@ -26,7 +26,10 @@ export const ACTIONS = {
   // Свободно ставятся только отметки «был там / слышал строку»; шаги сюжета — своими действиями
   story_flag: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s, p) => (['village_visited', 'glade_entered', 'session_end_line'].includes(p.flag) ? s.setStoryFlag(p.flag) : { ok: false, reason: 'unknown_flag' }) },
   collect_clue: { rpc: 'claim_world_and_case', op: 'collect_clue', run: (s, p) => s.collectClue(p.clueId) },
-  choose_suspect: { rpc: 'claim_world_and_case', op: 'choose_suspect', run: (s, p) => s.chooseSuspect(p.suspectId) },
+  choose_suspect: { rpc: 'claim_world_and_case', op: 'choose_suspect', run: (s, p) => s.chooseSuspect(p.suspectId, p.caseId) },
+  // Этап 8: дела 2–4 закрываются у жителя деревни; фамильяры полян 2–4 освобождаются в зоне
+  close_story_case: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s, p) => s.closeStoryCase(p.caseId) },
+  free_zone_familiar: { rpc: 'claim_world_and_case', op: 'free_familiar', run: (s, p) => s.freeZoneFamiliar(p.zoneId, s.zoneDef(p.zoneId)?.story) },
   light_baker_oven: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s) => s.lightBakerOven() },
   free_cocoon: { rpc: 'claim_world_and_case', op: 'free_cocoon', run: (s, p) => s.freeCocoon(p.zoneId, p.familiarId) },
   awaken_glade: { rpc: 'claim_world_and_case', op: 'awaken_glade', run: (s, p) => s.awakenGladeRitual(p.gladeId) },

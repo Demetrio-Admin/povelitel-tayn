@@ -62,8 +62,10 @@ test('«Что дальше»: шаги сюжета → поляна → Баш
   assert.equal(v.nextGoal.id, 'story:g1_cocoon');
   assert.equal(v.nextGoal.act.loc, 'zone:glade_1_a');
   const g1 = fresh('after_glade_1');
-  assert.equal(g1.storyStep, null);
-  assert.equal(g1.nextGoal.id, 'glade:glade_2');
+  // Этап 8: после Поляны 1 сюжет ведёт на Грибную тропу
+  assert.equal(g1.storyStep.id, 'g2_enter');
+  assert.equal(g1.nextGoal.id, 'story:g2_enter');
+  assert.equal(g1.nextGoal.act.loc, 'zone:glade_2_a');
   const end = fresh('chapter_end');
   end.data.casesCompleted = ['case_hearth_ember', 'case_invisible_thief', 'case_lying_miller_hand', 'case_poisoned_well'];
   end.data.coins = 0;

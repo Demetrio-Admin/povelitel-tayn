@@ -1,0 +1,90 @@
+/**
+ * src/v2/state/systems/combatOutcome.js — единая фиксация результата боя.
+ * Методы подмешиваются в GameStateStore (см. GameState.js); `this` — хранилище состояния.
+ */
+
+
+export class CombatOutcomeSystem {
+  // Единая фиксация результата боя (PvE / Поляны 1–4 / Башня / Арена / Пробник Мифического)
+  applyCombatOutcome(meta, result) {
+    if (result?.actionsLog) {
+      for (const act of result.actionsLog) {
+        if (act.type === 'potion') this.addItem(act.id, -1);
+      }
+    }
+    if (meta.mode === 'arena') {
+      return this.resolveArenaBattle(meta.defender, result);
+    }
+    if (!result?.victory) {
+      if (result?.triggerRevengeOffer) this.activateTriggerOffer('revenge');
+      this._emit('combat_defeat', { meta, result });
+      return null;
+    }
+
+    let rewards = {};
+    if (meta.mode === 'tutorial') {
+      rewards = this.completeTutorialCombat();
+    } else if (meta.mode === 'mythic_trial') {
+      const r = this.claimMythicTrialReward();
+      rewards = r.ok ? { fam_ash_wolf_shards: r.shards } : {};
+    } else if (meta.mode === 'glade') {
+      const gladeIdx = this.cfg.worldAndEnergy.glades.findIndex((g) => g.id === meta.gladeId);
+      const glade = this.cfg.worldAndEnergy.glades[gladeIdx];
+      rewards = { ...(glade?.raid || { coins: 60, lunar_herb: 3, rune_dust: 2 }) };
+      if (meta.guardId) {
+        const gMap = (this.data.worldState.defeatedGuards[meta.gladeId] ||= {});
+        gMap[meta.guardId] = true;
+      }
+      if (!this.data.worldState.masteredGlades.includes(meta.gladeId)) {
+        this.data.worldState.masteredGlades.push(meta.gladeId);
+      }
+      // Открываем следующую поляну, нового фамильяра, слот отряда и новую стихию!
+      if (glade?.unlocksFamiliar && !this.data.units[glade.unlocksFamiliar].unlocked) {
+        this.data.units[glade.unlocksFamiliar].unlocked = true;
+        this.data.units[glade.unlocksFamiliar].stars = 1;
+        this.activateTriggerOffer('boost');
+      }
+      if (glade?.squadFamiliarCap && glade.squadFamiliarCap > this.data.squadFamiliarCap) {
+        this.data.squadFamiliarCap = glade.squadFamiliarCap;
+        if (glade.unlocksFamiliar && !this.data.squadSlots.includes(glade.unlocksFamiliar)) {
+          this.data.squadSlots.push(glade.unlocksFamiliar);
+        }
+      }
+      if (glade?.unlocksSpell) this.unlockSpell(glade.unlocksSpell);
+      if (gladeIdx >= 0 && gladeIdx + 1 < this.cfg.worldAndEnergy.glades.length) {
+        this.unlockGlade(this.cfg.worldAndEnergy.glades[gladeIdx + 1].id);
+      }
+      for (const [k, v] of Object.entries(rewards)) {
+        if (k === 'coins') this.data.coins += v;
+        else this.addItem(k, v);
+      }
+    } else if (meta.mode === 'tower') {
+      const floor = meta.floor || 1;
+      if (floor > this.data.maxTowerFloor) {
+        this.data.maxTowerFloor = floor;
+        const base = this.cfg.tower.floorRewardBase;
+        rewards = {
+          coins: Math.round(base.coins * (1 + (floor - 1) * 0.15)),
+          rune_dust: base.rune_dust + Math.floor(floor / 5),
+          sapphires: base.sapphires,
+        };
+        const ms = this.cfg.tower.milestoneRewards[String(floor)];
+        if (ms) {
+          if (ms.sapphires) rewards.sapphires += ms.sapphires;
+          if (ms.lunarTokens) rewards.lunar_token = (rewards.lunar_token || 0) + ms.lunarTokens;
+          if (ms.starTokens) rewards.star_token = (rewards.star_token || 0) + ms.starTokens;
+          if (ms.unlocksSpell) this.unlockSpell(ms.unlocksSpell);
+          if (ms.amulet) this.grantAmulet(ms.amulet.id, ms.amulet.rarity);
+        }
+        for (const [k, v] of Object.entries(rewards)) {
+          if (k === 'coins') this.data.coins += v;
+          else if (k === 'sapphires') this.data.sapphires += v;
+          else this.addItem(k, v);
+        }
+      }
+    }
+
+    this._emit('combat_victory', { meta, result, rewards });
+    return rewards;
+  }
+}

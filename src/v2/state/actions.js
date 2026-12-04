@@ -1,0 +1,69 @@
+/**
+ * src/v2/state/actions.js — слой действий игрока.
+ *
+ * Каждое действие, которое меняет прогресс, описано здесь под постоянным именем вместе с будущим RPC
+ * сервера (`rpc` — функция в supabase/v2/schema.sql, `op` — её p_op). Пока сервер v2 не подключён,
+ * действие выполняется локально методом хранилища. Когда подключим сервер, тот же список станет
+ * таблицей вызовов RPC: экраны уже вызывают gameState.act(name, payload) и не узнают о переезде.
+ *
+ * `rpc: null` — действие ещё не имеет серверной пары (появится на этапе «Сервер»).
+ */
+
+export const ACTIONS = {
+  // Профиль и пролог
+  set_hero_gender: { rpc: 'init_profile', op: null, run: (s, p) => s.setHeroGender(p.gender) },
+  set_nickname: { rpc: 'init_profile', op: null, run: (s, p) => s.setNickname(p.nickname) },
+  choose_hero: { rpc: 'init_profile', op: null, run: (s, p) => s.chooseHero(p.gender) },
+  rescue_badger: { rpc: null, op: null, run: (s) => s.completeRescueBadger() },
+  inspect_seal: { rpc: null, op: null, run: (s) => s.completeInspectAlienSeal() },
+
+  // Котёл, ступени, звёзды, зелья
+  brew_slot: { rpc: 'cauldron_craft_and_ascend', op: 'brew_slot', run: (s, p) => s.brewCauldronSlot(p.unitId, p.slotIdx) },
+  ascend: { rpc: 'cauldron_craft_and_ascend', op: 'ascend', run: (s, p) => s.ascendUnit(p.unitId) },
+  upgrade_hero_atk: { rpc: 'cauldron_craft_and_ascend', op: 'upgrade_hero_atk', run: (s) => s.upgradeHeroAtk() },
+  promote_star: { rpc: 'cauldron_craft_and_ascend', op: 'promote_star', run: (s, p) => s.promoteFamiliarStar(p.unitId) },
+  queue_potion: { rpc: 'cauldron_craft_and_ascend', op: 'queue_potion', run: (s, p) => s.brewPotion(p.potionId, p) },
+  claim_potion: { rpc: 'cauldron_craft_and_ascend', op: 'claim_potion', run: (s, p) => s.claimBrewJob(p.jobId) },
+  upgrade_amulet: { rpc: 'cauldron_craft_and_ascend', op: 'upgrade_amulet', run: (s, p) => s.upgradeAmulet(p.amuletId) },
+
+  // Призыв
+  summon: { rpc: 'altar_summon', op: null, run: (s, p) => s.summonAltar(p.altar || 'lunar', p.count || 1) },
+  star_dust_buy: { rpc: null, op: null, run: (s, p) => s.buyStarDustItem(p.key, p.mythicChoice) },
+
+  // Отряд
+  toggle_squad: { rpc: null, op: null, run: (s, p) => s.toggleSquadFamiliar(p.unitId) },
+  toggle_spell: { rpc: null, op: null, run: (s, p) => s.toggleActiveSpell(p.spellId) },
+  toggle_potion: { rpc: null, op: null, run: (s, p) => s.toggleCombatPotion(p.potionId) },
+
+  // Мир и дела
+  harvest_node: { rpc: 'claim_world_and_case', op: 'harvest_node', run: (s, p) => s.harvestWorldNode(p.gladeId, p.nodeId, p.reward) },
+  harvest_glade: { rpc: 'claim_world_and_case', op: 'harvest_glade', run: (s, p) => s.collectGladeHarvest(p.gladeId) },
+  open_secret: { rpc: 'claim_world_and_case', op: 'open_secret', run: (s, p) => s.openGladeSecret(p.gladeId) },
+  mill_moral_choice: { rpc: 'claim_world_and_case', op: 'mill_moral_choice', run: (s, p) => s.chooseMillOutcome(p.choice) },
+  complete_case: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s, p) => s.completeCase(p.caseId) },
+  record_seal: { rpc: 'claim_world_and_case', op: 'record_seal', run: (s, p) => s.recordAlienSeal(p.sealId) },
+
+  // Бой
+  combat_result: { rpc: 'start_and_verify_combat', op: 'verify', run: (s, p) => s.applyCombatOutcome(p.meta, p.result) },
+
+  // Арена и покупки
+  arena_buy_attempt: { rpc: 'arena_attack_and_resolve', op: 'buy_attempt', run: (s) => s.buyArenaAttempt() },
+  arena_payout: { rpc: 'daily_payout_cron', op: null, run: (s) => s.claimDailyArenaPayout() },
+  purchase: { rpc: 'shop_purchase_and_claim', op: 'purchase', run: (s, p) => s.purchaseSku(p.sku, p) },
+  claim_vip_weekly: { rpc: 'shop_purchase_and_claim', op: 'claim_vip_weekly', run: (s) => s.claimVipWeeklyMythicChest() },
+};
+
+/** Выполняет действие по имени. Неизвестное имя — ошибка с ответом { ok:false, reason:'unknown_action' }. */
+export function runAction(store, name, payload = {}) {
+  const def = ACTIONS[name];
+  if (!def) return { ok: false, reason: 'unknown_action', action: name };
+  return def.run(store, payload || {});
+}
+
+/** Регистрирует действия модуля (этапы v2 добавляют свои: сюжет, зоны, Лавка, Башня…). */
+export function registerActions(defs) {
+  for (const [name, def] of Object.entries(defs)) {
+    if (ACTIONS[name]) throw new Error(`actions: действие ${name} уже есть`);
+    ACTIONS[name] = def;
+  }
+}

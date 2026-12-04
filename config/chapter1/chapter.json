@@ -1,0 +1,31 @@
+{
+  "id": "chapter_1",
+  "title": "Иней",
+  "rules": "Глава 1 v2 по дизайну v3.3 (docs/v2-specs/koldovstvo-game-design-v3.md, разделы 8–10). Сюжет — story.json, зоны полян — zones.json (появляются на этапах 4–5). ID полян, стражей, дел, преград и печатей постоянные: на них ссылаются сохранения.",
+  "glades": [
+    {
+      "id": "glade_1", "title": "Светлячковая опушка", "case": "case_hearth_ember", "familiar": "fam_hedgehog",
+      "guard": { "id": "guard_1", "template": "guardian_thornmother", "level": 7 },
+      "nightmares": ["enemy_briar", "enemy_dream_moth"], "levels": [1, 6],
+      "zones": ["glade_1_a", "glade_1_b", "glade_1_c"], "seal": "seal_glade_1", "returnSecret": "hot_spring_1"
+    },
+    {
+      "id": "glade_2", "title": "Грибная тропа", "case": "case_invisible_thief", "familiar": "fam_fox",
+      "guard": { "id": "guard_2", "template": "guardian_resin_bear", "level": 13 },
+      "nightmares": ["enemy_stump", "enemy_sporeling"], "levels": [6, 12],
+      "zones": ["glade_2_a", "glade_2_b", "glade_2_c"], "seal": "seal_glade_2", "returnSecret": "bramble_2"
+    },
+    {
+      "id": "glade_3", "title": "Зеркальный пруд", "case": "case_lying_miller_hand", "familiar": "fam_owl",
+      "guard": { "id": "guard_3", "template": "guardian_pond_mistress", "level": 19 },
+      "nightmares": ["enemy_wisp", "enemy_mirrorling"], "levels": [12, 18],
+      "zones": ["glade_3_a", "glade_3_b", "glade_3_c"], "seal": "seal_glade_3", "returnSecret": "star_door_3"
+    },
+    {
+      "id": "glade_4", "title": "Старая мельница", "case": "case_poisoned_well", "familiar": "fam_raven",
+      "guard": { "id": "guard_4", "template": "boss_miller", "level": 26 },
+      "nightmares": ["enemy_golem", "enemy_flour_ghost"], "levels": [18, 25],
+      "zones": ["glade_4_a", "glade_4_b", "glade_4_c"], "seal": "seal_glade_4", "returnSecret": "coven_cellar_4"
+    }
+  ]
+}

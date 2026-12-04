@@ -89,6 +89,11 @@ export class BootScene extends Phaser.Scene {
     installSpellArt(this.textures);
     this._registerWalkAnims();
 
+    const devGo = this.registry.get('devGo');
+    if (devGo) {
+      this.scene.start(devGo.scene, devGo.data);
+      return;
+    }
     const loc = gameState.data.worldState.currentLocation;
     if (gameState.data.onboardingStep >= 4 && loc && loc.startsWith('glade_')) {
       this.scene.start('GladeScene', { gladeId: loc });

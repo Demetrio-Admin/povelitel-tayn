@@ -1057,13 +1057,13 @@
       "sourceSha": "75440bee2fdb"
     },
     "enemy_stump_idle": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "enemy",
-      "path": "assets/monster-redesign/04.webp",
-      "displayW": 122,
-      "displayH": 138,
-      "sourceW": 637,
-      "sourceH": 768,
+      "path": "assets/v2/enemies/enemy_stump_idle.webp",
+      "displayW": 143,
+      "displayH": 133,
+      "sourceW": 329,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -1074,34 +1074,36 @@
         "h": 26,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/enemies/enemy_stump_idle.webp",
-      "note": "Поляна 2, Башня 4–18 (monster-redesign/04.webp).",
-      "faces": "right"
+      "note": "Пакет 2. Лесной пень-громила: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left",
+      "art": "p2",
+      "sourceSha": "6483b0d1d37b"
     },
     "enemy_stump_icon": {
-      "status": "temp_existing",
-      "category": "icon_enemy",
-      "path": "assets/monster-redesign/04.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_stump_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Лесной пень-громила",
-      "replacePath": "assets/v2/enemies/enemy_stump_icon.webp",
-      "note": "Иконка бестиария / предбоя: Лесной пень-громила."
+      "label": "Иконка: Лесной пень-громила",
+      "note": "Иконка бестиария / предбоя: Лесной пень-громила.",
+      "art": "p2",
+      "sourceSha": "f56bb8453489"
     },
     "enemy_wisp_idle": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "enemy",
-      "path": "assets/monster-redesign/16.webp",
-      "displayW": 106,
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
       "displayH": 122,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 184,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -1112,70 +1114,76 @@
         "h": 26,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/enemies/enemy_wisp_idle.webp",
-      "note": "Поляна 3, Башня 8–22 (monster-redesign/16.webp)."
+      "note": "Пакет 2. Болотный огонёк: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "art": "p2",
+      "sourceSha": "8eddf3b9829f",
+      "faces": "left"
     },
     "enemy_wisp_icon": {
-      "status": "temp_existing",
-      "category": "icon_enemy",
-      "path": "assets/monster-redesign/16.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Болотный огонёк",
-      "replacePath": "assets/v2/enemies/enemy_wisp_icon.webp",
-      "note": "Иконка бестиария / предбоя: Болотный огонёк."
+      "label": "Иконка: Болотный огонёк",
+      "note": "Иконка бестиария / предбоя: Болотный огонёк.",
+      "art": "p2",
+      "sourceSha": "3598780b15a7"
     },
     "enemy_golem_idle": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "enemy",
-      "path": "assets/monster-redesign/18.webp",
-      "displayW": 142,
-      "displayH": 152,
-      "sourceW": 768,
-      "sourceH": 702,
+      "path": "assets/v2/enemies/enemy_golem_idle.webp",
+      "displayW": 147,
+      "displayH": 153,
+      "sourceW": 294,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Мельничный голем (Элита)",
       "hitbox": {
-        "w": 82,
-        "h": 26,
+        "w": 80,
+        "h": 28,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/enemies/enemy_golem_idle.webp",
-      "note": "Поляна 4, Башня 12–25 (monster-redesign/18.webp)."
+      "note": "Пакет 2. Мельничный голем: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "art": "p2",
+      "sourceSha": "865b8740fb4b",
+      "faces": "left"
     },
     "enemy_golem_icon": {
-      "status": "temp_existing",
-      "category": "icon_enemy",
-      "path": "assets/monster-redesign/18.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_golem_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 768,
-      "sourceH": 702,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Мельничный голем (Элита)",
-      "replacePath": "assets/v2/enemies/enemy_golem_icon.webp",
-      "note": "Иконка бестиария / предбоя: Мельничный голем (Элита)."
+      "label": "Иконка: Мельничный голем",
+      "note": "Иконка бестиария / предбоя: Мельничный голем (Элита).",
+      "art": "p2",
+      "sourceSha": "deb6a3af3974"
     },
     "boss_miller_idle": {
-      "status": "temp_existing",
-      "category": "boss",
-      "path": "assets/monster-redesign/05.webp",
-      "displayW": 185,
-      "displayH": 215,
-      "sourceW": 637,
-      "sourceH": 768,
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/boss_miller_idle.webp",
+      "displayW": 208,
+      "displayH": 204,
+      "sourceW": 312,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -1186,40 +1194,50 @@
         "h": 40,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/enemies/boss_miller_idle.webp",
-      "note": "Босс Поляны 4 (monster-redesign/05.webp) и Башни Эт. 15/25."
+      "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "art": "p2",
+      "sourceSha": "57bff2c687da",
+      "faces": "left"
     },
     "boss_miller_telegraph": {
-      "status": "temp_existing",
-      "category": "boss",
-      "path": "assets/monster-redesign/05.webp",
-      "displayW": 200,
-      "displayH": 225,
-      "sourceW": 637,
-      "sourceH": 768,
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/boss_miller_telegraph.webp",
+      "displayW": 163,
+      "displayH": 193,
+      "sourceW": 245,
+      "sourceH": 289,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Жадный Мельник (Удар Жернова)",
-      "replacePath": "assets/v2/enemies/boss_miller_telegraph.webp",
-      "note": "Замах телеграфа 2.0 с перед «Ударом Жернова»."
+      "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "art": "p2",
+      "sourceSha": "69c1c40adf05",
+      "hitbox": {
+        "w": 110,
+        "h": 40,
+        "offsetY": 0
+      },
+      "faces": "left"
     },
     "boss_miller_icon": {
-      "status": "temp_existing",
-      "category": "icon_enemy",
-      "path": "assets/monster-redesign/05.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/enemies/boss_miller_icon.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Жадный Мельник",
-      "replacePath": "assets/v2/enemies/boss_miller_icon.webp",
-      "note": "Портрет босса для диалогов, предбоя и Гримуара."
+      "label": "Иконка: Жадный Мельник",
+      "note": "Портрет босса для диалогов, предбоя и Гримуара.",
+      "art": "p2",
+      "sourceSha": "c119ea1b380e"
     },
     "npc_cat_keeper": {
       "status": "ready",
@@ -3866,6 +3884,167 @@
         "offsetY": 0
       },
       "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя.",
+      "faces": "left"
+    },
+    "enemy_stump_attack": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_stump_attack.webp",
+      "displayW": 133,
+      "displayH": 139,
+      "sourceW": 308,
+      "sourceH": 321,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_stump_attack",
+      "art": "p2",
+      "sourceSha": "cbd7eef7e14f",
+      "hitbox": {
+        "w": 71,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Лесной пень-громила: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "enemy_stump_hit": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_stump_hit.webp",
+      "displayW": 160,
+      "displayH": 131,
+      "sourceW": 369,
+      "sourceH": 303,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_stump_hit",
+      "art": "p2",
+      "sourceSha": "f8a329c2060b",
+      "hitbox": {
+        "w": 71,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Лесной пень-громила: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "enemy_wisp_attack": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_wisp_attack",
+      "art": "p2",
+      "sourceSha": "1c49e8cc25ea",
+      "hitbox": {
+        "w": 61,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Болотный огонёк: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "enemy_wisp_hit": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_hit.webp",
+      "displayW": 106,
+      "displayH": 123,
+      "sourceW": 264,
+      "sourceH": 307,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_wisp_hit",
+      "art": "p2",
+      "sourceSha": "b78c642042b8",
+      "hitbox": {
+        "w": 61,
+        "h": 26,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Болотный огонёк: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "enemy_golem_attack": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_golem_attack.webp",
+      "displayW": 170,
+      "displayH": 137,
+      "sourceW": 341,
+      "sourceH": 274,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_golem_attack",
+      "art": "p2",
+      "sourceSha": "bd81d724a0d4",
+      "hitbox": {
+        "w": 80,
+        "h": 28,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Мельничный голем: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "enemy_golem_hit": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_golem_hit.webp",
+      "displayW": 164,
+      "displayH": 145,
+      "sourceW": 328,
+      "sourceH": 290,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "enemy_golem_hit",
+      "art": "p2",
+      "sourceSha": "411b4d23852a",
+      "hitbox": {
+        "w": 80,
+        "h": 28,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Мельничный голем: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
+      "faces": "left"
+    },
+    "boss_miller_hit": {
+      "status": "ready",
+      "category": "enemy",
+      "path": "assets/v2/enemies/boss_miller_hit.webp",
+      "displayW": 216,
+      "displayH": 199,
+      "sourceW": 324,
+      "sourceH": 299,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "boss_miller_hit",
+      "art": "p2",
+      "sourceSha": "ec330049885e",
+      "hitbox": {
+        "w": 110,
+        "h": 40,
+        "offsetY": 0
+      },
+      "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "faces": "left"
     }
   }

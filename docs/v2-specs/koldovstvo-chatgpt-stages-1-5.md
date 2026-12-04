@@ -201,320 +201,190 @@ Reply only with the image. Keep this style identical for every following request
 
 Первые трое — Черепах, Жаба, Саламандра — нужны раньше остальных: это выбор первого призыва у Колодца в прологе.
 
+Стойка, приём и иконка у всех зверей пишутся одинаково, меняется только описание приёма. Общие запросы:
+
+**`<ключ>_idle.png`** — стоит (прикрепить лист-эталон этого зверя)
+
+```text
+The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
+```
+
+**`<ключ>_icon.png`** — иконка-портрет (прикрепить лист-эталон этого зверя)
+
+```text
+The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
+```
+
 #### Каменный Черепах Валун (`fam_stone_turtle`) — Земля · Щитоносец · редкий
 
-**`ref_fam_stone_turtle_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_stone_turtle_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. An old sturdy tortoise named Boulder: a high domed shell made of mossy grey granite plates with thin glowing amber cracks between them, small ferns and a tiny pebble cairn growing on top of the shell, thick legs with stony scales, a calm wise wrinkled face with small kind amber eyes, a worn leather strap with an amber stone across the shell. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_stone_turtle_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_stone_turtle_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_stone_turtle_pass.png`** — «Панцирь для всех» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Planted firmly with his head raised, a translucent dome of glowing amber stone-light spreading from his shell forward and to the right like a shield, small pebbles floating in the light. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_stone_turtle_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Кабан-Корнелом (`fam_root_boar`) — Земля · Таран · легендарный
 
-**`ref_fam_root_boar_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_root_boar_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A powerful wild boar, noticeably larger and grander than an ordinary animal: dark brown bristly fur, a thick ridge of tangled living roots and moss along the spine, long curved tusks wrapped with thin root bands and tiny glowing amber runes, a heavy carved oak-and-bronze chest plate, fierce but noble amber eyes. Legendary: a faint golden aura around him. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_root_boar_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_root_boar_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_root_boar_pass.png`** — «Разбег» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Charging to the right at full speed, head low and tusks first, roots and clods of earth flying behind him, a burst of dust and glowing amber runes in front of his tusks. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_root_boar_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Жаба-Травница (`fam_herb_toad`) — Природа · Целитель · редкий
 
-**`ref_fam_herb_toad_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_herb_toad_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A plump round toad herbalist: mossy olive-green warty skin with soft golden speckles, a tiny wreath of chamomile and clover on her head, a small woven herb pouch on a strap across her body with sprigs sticking out, a few dew drops on her back, gentle wise golden eyes and a kind wide mouth. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_herb_toad_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_herb_toad_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_herb_toad_pass.png`** — «Болотный компресс» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Sitting up and puffing her throat, she breathes out a soft swirl of glowing green healing mist with tiny floating leaves and petals toward the right. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_herb_toad_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Плющевая Белка (`fam_ivy_squirrel`) — Природа · Чародей · редкий
 
-**`ref_fam_ivy_squirrel_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_ivy_squirrel_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A lively red squirrel with a huge fluffy tail wrapped in living green ivy, tiny ivy leaves sprouting along her ears and back, bright clever black eyes, an acorn-cap amulet on a thin cord around her neck. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_ivy_squirrel_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_ivy_squirrel_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_ivy_squirrel_pass.png`** — «Плющ» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Up on her hind legs, throwing both front paws forward: long glowing green ivy vines shoot out to the right and curl into a loop as if to bind someone. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_ivy_squirrel_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Саламандра Уголёк (`fam_ember_salamander`) — Огонь · Знахарь · редкий
 
-**`ref_fam_ember_salamander_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_ember_salamander_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A small sleek fire salamander called Ember: glossy black skin with bright orange-gold blotches that glow from inside like hot coals, a softly flickering flame crest along the back and on the tail tip, curious bright golden eyes, a little bronze ring around one front leg. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_ember_salamander_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_ember_salamander_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_ember_salamander_pass.png`** — «Раздуть пламя» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Rearing up on her hind legs with a happy open mouth, fanning out a ring of warm golden-orange flame and sparks that spreads to the right and around her, the flame crest flaring bright. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_ember_salamander_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Снежная Горностайка (`fam_snow_ermine`) — Лёд · Охотник · редкий
 
-**`ref_fam_snow_ermine_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_snow_ermine_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A slender agile stoat in a pure white winter coat with a black tail tip, frost crystals sparkling on the fur like sugar, small icy-blue eyes, a thin silver collar with a tiny snowflake charm, a quick fearless hunter's look. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_snow_ermine_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_snow_ermine_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_snow_ermine_pass.png`** — «Прыжок в тыл» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Mid-leap to the right, body stretched long, a trail of glittering frost and snow behind her, small ice shards flying from her front claws. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_snow_ermine_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Морозный Лось (`fam_frost_elk`) — Лёд · Страж · легендарный
 
-**`ref_fam_frost_elk_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_frost_elk_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A majestic elk, noticeably larger and grander than an ordinary animal: thick grey-white winter fur, huge broad antlers of clear blue ice with tiny icicles and glowing frost runes, frosty breath, a heavy silver chest pendant with a snowflake, calm stern pale-blue eyes. Legendary: a faint cold silver aura around him. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_frost_elk_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_frost_elk_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_frost_elk_pass.png`** — «Ледяная стена» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Standing firm and lowering his ice antlers, a wall of tall blue ice crystals bursts from the ground in front of him to the right, cold mist rolling along the ground. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_frost_elk_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Летучая мышь Тень (`fam_shadow_bat`) — Луна · Охотник · редкий
 
-**`ref_fam_shadow_bat_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_shadow_bat_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A small fluffy fruit bat named Shadow: dark plum-black fur with a soft silver-violet sheen, big translucent wings with faint starry speckles, large pointed ears, big shining violet eyes, a tiny silver crescent earring. Shown with wings half open. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_shadow_bat_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_shadow_bat_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_shadow_bat_pass.png`** — «Из темноты» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Swooping down to the right out of a cloud of dark violet shadow mist, wings swept back, the body half dissolved into shadow, only the bright violet eyes and a streak of silver moonlight clearly visible. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_shadow_bat_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Леший Мохнач (`fam_leshy`) — Природа · Знахарь · мифический, на 25% крупнее остальных
 
-**`ref_fam_leshy_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`
+**`ref_fam_leshy_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. Mokhnach the Leshy, an ancient kind forest spirit, noticeably larger and grander than the other familiars: a shaggy body of moss, bark and lichen like a small old stump walking on root feet, a long beard of grey moss with tiny white flowers, a crown of curled branches with amber leaves and small glowing mushrooms, kind ancient glowing green eyes in a bark face, a gnarled walking stick sprouting fresh leaves. Mythic: a gentle golden-green aura with floating seeds. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_leshy_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_leshy_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_leshy_pass.png`** — «Древо» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Striking his walking stick into the ground: a young glowing magic tree bursts up beside him on the right, its crown pouring soft golden-green light and drifting spores. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_leshy_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 ### Перерисовка Лисы, Волка и Рыси
 
-Нынешние картинки временные. Рисуем полный набор заново тем же порядком.
+Нынешние картинки временные. Рисуем полный набор заново тем же порядком: лист-эталон (старый не прикладывать), затем стойка и иконка общими запросами выше и приём из этого раздела.
 
 #### Искра-Лиса (`fam_fox`) — Огонь · Стрелок · обычный
 
-**`ref_fam_fox_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`. Старый лист не прикладывать: рисуем заново
+**`ref_fam_fox_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A slender red fox with deep ember-orange fur, the tail tip and ear tips glowing like smouldering embers with tiny floating sparks, bright clever amber eyes, a thin copper collar. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_fox_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_fox_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_fox_pass.png`** — «Искры веером» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Leaping forward to the right with the tail swept wide, a fan of three streams of glowing sparks flying from the tail toward the right. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_fox_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Пепельный Волк (`fam_ash_wolf`) — Огонь · Таран · мифический, на 25% крупнее
 
-**`ref_fam_ash_wolf_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`. Старый лист не прикладывать: рисуем заново
+**`ref_fam_ash_wolf_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A large majestic wolf, noticeably larger and grander than the other familiars: a coat of charcoal-grey ash with glowing orange ember cracks, a smouldering mane trailing embers and smoke, molten amber eyes, an antique-bronze chest talisman with a phoenix rune. Mythic: a warm golden aura. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_ash_wolf_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_ash_wolf_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_ash_wolf_pass.png`** — «Пепел и пламя» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Rearing in a fierce howl, a burst of golden-orange flame and ash erupting from the mane and spreading like phoenix wings. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
 ```
 
-**`fam_ash_wolf_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
-```
-
 #### Зеркальная Рысь (`fam_mirror_lynx`) — Луна · Чародей · мифический, на 25% крупнее
 
-**`ref_fam_mirror_lynx_sheet.png`** — лист-эталон, 1536×1024, в `art/reference/`. Старый лист не прикладывать: рисуем заново
+**`ref_fam_mirror_lynx_sheet.png`** — лист-эталон, 1536×1024
 
 ```text
 Creature model sheet on a plain light-grey background, 1536x1024: the same creature shown three times in a row — three-quarter front, side view facing right, three-quarter back — same scale, evenly lit. A large elegant lynx, noticeably larger and grander than the other familiars: silvery-plum fur whose spots shimmer like polished mirror shards, small floating mirror shards forming a ruff around the neck, crystal-tipped ear tufts glowing cyan, a thin antique-gold circlet, serene pale-violet eyes. Mythic: a cool silver aura. Believable anatomy and painterly texture matching the attached Moss Badger. No text.
 ```
 
-**`fam_mirror_lynx_idle.png`** — стоит (прикрепить лист-эталон)
-
-```text
-The creature from the attached model sheet, standing alert and ready, friendly confident look. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_mirror_lynx_pass.png`** — особый приём (прикрепить лист-эталон)
+**`fam_mirror_lynx_pass.png`** — «Зеркало» (прикрепить лист-эталон)
 
 ```text
 The same creature from the attached model sheet, same size, colours and markings. Poised low, a spinning circular arcane mirror shield of silver light in front of her paws, reflecting little glints of stolen light toward her. Single isolated full-body creature, three-quarter side view from slightly above, facing RIGHT, whole body inside the frame with generous margin, square 1024x1024, transparent background, no ground, no cast shadow, no other objects, no text.
-```
-
-**`fam_mirror_lynx_icon.png`** — иконка-портрет (прикрепить лист-эталон)
-
-```text
-The same creature from the attached model sheet, head and shoulders, characteristic expression, three-quarter view looking slightly to the right, soft warm light, transparent background, square 1024x1024, no text.
 ```
 
 ### Пасы Совы и Ворона

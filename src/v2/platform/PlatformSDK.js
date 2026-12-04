@@ -1,11 +1,11 @@
 /**
- * src/v2/platform/PlatformSDK.js — единый адаптер площадок (web-direct, yandex-games, telegram-mini-app).
+ * src/v2/platform/PlatformSDK.js — единый адаптер площадок (web-direct, telegram-mini-app).
  *
  * Реализует:
  *   - init(), authGuestOrPlatform(), linkAccount(nickname);
- *   - purchase(sku, priceRub) — web-direct (подключение Robokassa / ЮKassa / Lava.top + локальный тест-режим),
- *     yandex-games (YaGames payments), telegram-mini-app (Telegram Stars / invoice);
- *   - showRewardedAd(placement) — Yandex Rewarded Video / fallback.
+ *   - purchase(sku, priceRub) — web-direct (независимый веб-шлюз оплаты + локальный тест-режим),
+ *     telegram-mini-app (Telegram Stars / invoice);
+ *   - showRewardedAd(placement) — опциональная добровольная реклама площадки / fallback.
  */
 
 const GUEST_STORAGE_KEY = 'koldovstvo_v2_guest_id';
@@ -25,7 +25,6 @@ export class PlatformSDK {
   constructor() {
     this.adapter = 'web-direct';
     this.user = null;
-    this.ysdk = null;
     this.tg = null;
     this.ready = false;
   }
@@ -38,13 +37,6 @@ export class PlatformSDK {
         this.tg.ready?.();
         this.tg.expand?.();
       } catch { /* noop */ }
-    } else if (globalThis.YaGames?.init) {
-      this.adapter = 'yandex-games';
-      try {
-        this.ysdk = await globalThis.YaGames.init();
-      } catch {
-        this.adapter = 'web-direct';
-      }
     } else {
       this.adapter = 'web-direct';
     }
@@ -74,12 +66,6 @@ export class PlatformSDK {
       id = `tg_${u.id}`;
       nickname = u.first_name || u.username || nickname;
       isGuest = false;
-    } else if (this.adapter === 'yandex-games' && this.ysdk?.getPlayer) {
-      try {
-        const p = await this.ysdk.getPlayer({ scopes: false });
-        if (p?.getUniqueID) id = `ya_${p.getUniqueID()}`;
-        if (p?.getName?.()) { nickname = p.getName(); isGuest = false; }
-      } catch { /* fallback guest */ }
     }
 
     this.user = { id, isGuest, adapter: this.adapter, nickname };
@@ -105,35 +91,14 @@ export class PlatformSDK {
    */
   async purchase(sku, priceRub = 0) {
     const orderId = randomId('ord');
-    if (this.adapter === 'yandex-games' && this.ysdk?.getPayments) {
-      try {
-        const payments = await this.ysdk.getPayments({ signed: true });
-        const purchase = await payments.purchase({ id: sku });
-        return { ok: true, adapter: this.adapter, orderId: purchase.purchaseToken || orderId, sku, priceRub };
-      } catch (err) {
-        return { ok: false, adapter: this.adapter, reason: String(err) };
-      }
-    }
     if (this.adapter === 'telegram-mini-app' && this.tg?.openInvoice) {
       return { ok: true, adapter: this.adapter, orderId, sku, priceRub, testMode: true };
     }
-    // web-direct (Robokassa / ЮKassa / Lava.top — тест-режим до подключения ключей шлюза)
+    // web-direct (независимый веб-шлюз — тест-режим до подключения ключей оплаты)
     return { ok: true, adapter: 'web-direct', orderId, sku, priceRub, testMode: true };
   }
 
   async showRewardedAd(placement = 'moon_energy') {
-    if (this.adapter === 'yandex-games' && this.ysdk?.adv?.showRewardedVideo) {
-      return new Promise((resolve) => {
-        let rewarded = false;
-        this.ysdk.adv.showRewardedVideo({
-          callbacks: {
-            onRewarded: () => { rewarded = true; },
-            onClose: () => resolve({ ok: rewarded, placement, adapter: this.adapter }),
-            onError: (e) => resolve({ ok: false, placement, reason: String(e) }),
-          },
-        });
-      });
-    }
     return { ok: false, unavailableOnWebDirect: true, placement, adapter: this.adapter };
   }
 }

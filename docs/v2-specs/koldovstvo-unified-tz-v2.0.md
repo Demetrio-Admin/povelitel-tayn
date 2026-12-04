@@ -1,8 +1,8 @@
 # Колдовство — Единое ТЗ v2.0 (Мастер-спецификация для ИИ-разработки)
 
-- Статус документа: Утверждённый и синхронизированный с кодом мастер-документ (версия `2.0.1`: отражает все решённые при сборке Спринтов 1–5 противоречия баланса и схемы из `docs/v2-decisions.md`; живая сборка опубликована на `https://grimuar.mobi/v2.html`).
-- Версия: 2.0.1 (синхронизировано с `config/balance.config.json`, `config/assets.manifest.json`, `supabase/v2/schema.sql`)
-- Дата: 2 декабря 2026
+- Статус документа: Утверждённый и синхронизированный с кодом мастер-документ (версия `2.0.2`: отражает все решённые при сборке Спринтов 1–5 противоречия баланса и схемы из `docs/v2-decisions.md`, гибридный апгрейд арта/живого мира v1+v2 и независимый платёжный контракт `PlatformSDK`; живая сборка опубликована на `https://grimuar.mobi/v2.html`).
+- Версия: 2.0.2 (синхронизировано с `config/balance.config.json`, `config/assets.manifest.json`, `supabase/v2/schema.sql`)
+- Дата: 3 декабря 2026
 - Назначение: Единый источник правды для совместной проработки и обновления игры (код, архитектура, бэкенд, баланс) и генерации графики в ChatGPT по контракту ассетов.
 
 ## Раздел 1. Паспорт проекта, концепция и целевые платформы
@@ -24,8 +24,8 @@
 - UI-слой: адаптивный HTML/CSS поверх Phaser Canvas (идеальная чёткость кириллицы, 9-slice текстуры дуба и бронзы, плавный скролл на мобильных устройствах).
 - Бэкенд: Supabase (PostgreSQL, Auth с мгновенным гостевым/анонимным входом на 1-й секунде и последующей привязкой аккаунта, Edge Functions / RPC для серверной валидации боёв, крафта, призыва, Арены, покупок и рейтингов).
 - Выход на площадки (слой PlatformSDK):
-- Этап 1 (запуск): закрытый и открытый веб-тест на собственном домене (grimuar.mobi / GitHub Pages) с адаптером web-direct (включая подключение платёжного провайдера для РФ — Robokassa / ЮKassa / Lava.top).
-- Этап 2 (масштабирование без переписывания ядра): подключение Яндекс Игр (Yandex SDK: авторизация, покупки, добровольная реклама Rewarded Video) и Telegram Mini Apps (Telegram WebApp SDK, Telegram Stars / платежи).
+- Этап 1 (запуск): закрытый и открытый веб-тест на собственном домене (grimuar.mobi / GitHub Pages) с адаптером `web-direct` (подключение независимого веб-шлюза оплаты).
+- Этап 2 (масштабирование без переписывания ядра): подключение Telegram Mini Apps (Telegram WebApp SDK, Telegram Stars / платежи) и внешних веб-площадок (авторизация, покупки, опциональная добровольная реклама Rewarded Video).
 
 ## Раздел 2. Аудит существующего репозитория povelitel-tayn: что сохраняем, что меняем, что удаляем
 
@@ -303,10 +303,10 @@ Highly detailed hand-painted 2D fantasy RPG game art, rich cozy painterly textur
 
 - `v2.html` + `src/v2/main.js` — изолированная точка входа v2.0 (`https://grimuar.mobi/v2.html`), сохраняющая `index.html` (`v0.39.1`) без изменений.
 - `config/balance.config.json` (v2.0.1) — единый источник всех формул, статов 7 фамильяров, 4 заклинаний, 6 реакций, 10 зелий, рангов Котла (Белый–Золотой), звёзд 1★–6★, 6 амулетов, этажей Башни 1–25+, шансов Алтарей, 14 SKU магазина, лимитов и порогов Архимага 1–12.
-- `config/assets.manifest.json` + `tools/art/gen-v2-placeholders.py` — контракт 169 WebP-ассетов (`13` готовых, `29` временных с `replacePath`, `127` сгенерированных WebP-заглушек в `public/assets/v2/`).
+- `config/assets.manifest.json` + `tools/art/gen-v2-placeholders.py` — контракт 210 WebP-ассетов (`54` готовых, `95` временных v1 с `replacePath`, `61` сгенерированная WebP-заглушка в `public/assets/v2/`).
 - `config/content.config.json` — тексты первых 60 секунд, 4 полян, доски дел, моральной развилки Мельницы и умных подсказок поражения.
 - `engine/combatSim.js` — чистый детерминированный симулятор боя (без Phaser и DOM): `CombatEngine`, `simulateCombat`, `verifyCombatReplay` (FNV-1a digest), `queueAction`. Исполняется одинаково на клиенте, в Node-симуляторе `tools/balance/sim-v2.mjs` и в Deno Edge `supabase/functions/combat-v2/index.ts`.
-- `src/v2/state/GameState.js`, `src/v2/platform/PlatformSDK.js`, `src/v2/audio/AudioAnchors.js` — реактивное состояние, адаптер площадок (`web-direct`, `yandex-games`, `telegram-mini-app`) и процедурные Web Audio звуковые якоря без внешних MP3.
+- `src/v2/state/GameState.js`, `src/v2/platform/PlatformSDK.js`, `src/v2/audio/AudioAnchors.js` — реактивное состояние, адаптер площадок (`web-direct`, `telegram-mini-app`) и процедурные Web Audio музыкальные темы и звуковые якоря без внешних MP3.
 - `src/v2/world/WorldRenderer.js`, `pathfinding.js`, `src/v2/scenes/` (`BootScene`, `HubScene`, `GladeScene` 1–4, `CombatScene`) — 4-слойный ортографический мир на Phaser 4.2.1.
 - `src/v2/ui/UIController.js` + `v2.css` — адаптивный HTML/CSS HUD и все модальные окна поверх Canvas.
 

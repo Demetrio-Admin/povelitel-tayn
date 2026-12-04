@@ -17,6 +17,25 @@
     {"kind": "portrait", "key": "portrait_trader", "folder": "portraits", "category": "portrait", "label": "Портрет: торговец"},
     {"kind": "portrait", "key": "fam_badger_icon", "folder": "familiars", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: Моховой Барсук"},
     {"kind": "portrait", "key": "fam_hedgehog_icon", "folder": "familiars", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: Спорик"},
-    {"kind": "portrait", "key": "enemy_briar_icon", "folder": "enemies", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: куст-воришка"}
+    {"kind": "portrait", "key": "enemy_briar_icon", "folder": "enemies", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: куст-воришка"},
+    {"kind": "sprite", "key": "prop_bramble_cursed", "folder": "props", "category": "prop", "sourceH": 300, "displayH": 100, "label": "Проклятый терновник", "note": "Пакет 1. Крыльцо (Барсук в ловушке) и преграда на Поляне 2."},
+    {"kind": "sprite", "key": "prop_alien_seal", "folder": "props", "category": "prop", "sourceH": 240, "displayW": 96, "label": "Улика «Чужая печать»", "note": "Пакет 1. Лежит на земле (flatGround)."},
+    {"kind": "sprite", "key": "prop_spirit_tracks", "folder": "props", "category": "prop", "sourceH": 240, "displayW": 120, "label": "Призрачные следы", "note": "Пакет 1. Проявляются «Взглядом сквозь морок»."},
+    {"kind": "sprite", "key": "prop_notice_board", "folder": "props", "category": "prop", "sourceH": 280, "displayH": 92, "label": "Доска поручений"},
+    {"kind": "sprite", "key": "prop_paper_bird", "folder": "props", "category": "prop", "sourceH": 150, "displayW": 46, "label": "Бумажная птица с запиской"},
+    {"kind": "portrait", "key": "icon_cur_coins", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_cur_moon_energy", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_cur_sapphires", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_gift_fire", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_res_lunar_herb", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_res_rune_dust", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_sight_sense", "folder": "icons", "category": "icon", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "ui_icon_arena", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "portrait", "key": "ui_icon_cauldron", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "portrait", "key": "ui_icon_grimoire", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "portrait", "key": "ui_icon_map", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "portrait", "key": "ui_icon_shop", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "portrait", "key": "ui_icon_squad", "folder": "ui", "category": "icon", "size": 144, "displayH": 48},
+    {"kind": "group", "keys": ["ui_spark_full", "ui_spark_empty"], "refKeys": ["ui_spark_full"], "sourceH": 132, "displayH": 44, "frames": [{"keys": ["ui_spark_full", "ui_spark_empty"]}], "folder": "ui", "category": "ui", "note": "Пакет 1. Полная и пустая Искра в одном кадре: смена состояния не сдвигает значок."}
   ]
 }

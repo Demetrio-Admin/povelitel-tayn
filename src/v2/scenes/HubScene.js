@@ -90,6 +90,7 @@ export class HubScene extends Phaser.Scene {
 
     // Фон пакета 1: дом с крыльцом, деревья и забор нарисованы на самой картине
     const painted = !!manifest.assets.bg_porch_twilight?.bakedScene;
+    this.porchPainted = painted;
     this.porchDoor = painted ? PORCH_DOOR_PAINTED : PORCH_DOOR_LEGACY;
 
     this.stage = new WorldStage(this, {
@@ -182,10 +183,9 @@ export class HubScene extends Phaser.Scene {
       this.bramble = this.stage.addProp({
         id: 'cursed_bramble',
         texture: 'prop_bramble_cursed',
-        x: 315,
-        y: 646,
-        displayW: 112,
-        displayH: 88,
+        x: 318,
+        // Куст за Барсуком: видно, кого оплело, касание по Барсуку тоже попадает в куст
+        y: this.porchPainted ? 624 : 646,
         glowColor: 0xff6b2b,
         badgeText: 'Огонь!',
         badgeIcon: 'icon_gift_fire',
@@ -324,8 +324,9 @@ export class HubScene extends Phaser.Scene {
 
     this.time.delayedCall(1250, () => {
       if (finished) return;
+      const sealMeta = manifest.assets.prop_alien_seal;
       const seal = this.add.image(345, 650, 'prop_alien_seal')
-        .setDisplaySize(96, 58)
+        .setDisplaySize(sealMeta?.displayW ?? 96, sealMeta?.displayH ?? 58)
         .setDepth(LAYER.SHADOW + 4)
         .setAlpha(0);
       objs.push(seal);

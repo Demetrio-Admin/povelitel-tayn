@@ -90,8 +90,12 @@ def do_sprite(src, spec):
     sh = spec['sourceH']
     sw = round(im.width * sh / im.height)
     im = im.resize((sw, sh), Image.LANCZOS)
-    dh = spec['displayH']
-    dw = round(sw * dh / sh)
+    if 'displayW' in spec:  # плоские предметы на земле задаются шириной
+        dw = spec['displayW']
+        dh = round(sh * dw / sw)
+    else:
+        dh = spec['displayH']
+        dw = round(sw * dh / sh)
     return [(spec['key'], im, {'displayW': dw, 'displayH': dh, 'sourceW': sw, 'sourceH': sh, 'pivot': [0.5, 1.0]})]
 
 

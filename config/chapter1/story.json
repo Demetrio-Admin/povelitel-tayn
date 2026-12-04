@@ -503,7 +503,7 @@
         "label": "Башня снов",
         "glade": "glade_1"
       },
-      "coven": { "x": 300, "y": 420, "texture": "prop_arena_gate", "label": "Свиток Ковена" },
+      "coven": { "x": 300, "y": 420, "texture": "prop_arena_gate", "label": "Круг ведьм" },
       "garden": { "x": 360, "y": 770, "texture": "prop_garden_bed", "label": "Огород" },
       "hunt": { "x": 150, "y": 790, "texture": "prop_hunt_trail", "label": "Тропа Охоты" }
     }

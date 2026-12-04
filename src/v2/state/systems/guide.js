@@ -35,8 +35,8 @@ export class GuideSystem {
       shop: false,
       triggerOffers: false,
       ratings: ['arena'],
-      // Круг ведьм — после главы 1 (этап 9 добавит «Лучшую победу» 30)
-      arena: mastered.includes('glade_4'),
+      // Круг ведьм — после главы 1 или по «Лучшей победе» 30 (этап 9)
+      arena: this.circleOpen,
       tower: mastered.includes('glade_1'),
       moonEnergyPill: false,
     };
@@ -48,6 +48,7 @@ export class GuideSystem {
     const tabs = ['story', 'familiars'];
     if (this.prologueDone && contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
     if (this.dailyOpen) tabs.push('tasks');
+    if (this.dreams?.seen?.length || this.dreamCache) tabs.push('dreams');
     tabs.push('herbal');
     if (d.onboardingStep >= 2) tabs.push('bestiary');
     tabs.push('hero', 'settings');

@@ -1,5 +1,5 @@
 /**
- * src/v2/state/systems/arena.js — Арена (будущий Круг ведьм), рейтинги и стартовый список соперников.
+ * src/v2/state/systems/arena.js — Арена (с этапа 9 — Круг ведьм, см. circle.js), рейтинги и стартовый список соперников.
  * Методы подмешиваются в GameStateStore (см. GameState.js); `this` — хранилище состояния.
  */
 
@@ -112,11 +112,15 @@ export class ArenaSystem {
       newRank,
     });
     this.data.arena.battleLog = this.data.arena.battleLog.slice(0, 12);
+    // Этап 9: Круг ведьм — знаки, лучшее место, письма Матрёны
+    const circle = this._afterCircleBattle ? this._afterCircleBattle(!!result.victory) : null;
     this._emit('arena_battle', { oldRank, newRank, victory: result.victory });
-    return { ok: true, oldRank, newRank };
+    return { ok: true, oldRank, newRank, circle };
   }
 
   claimDailyArenaPayout() {
+    // Этап 9: выплата 20:00 идёт по таблице Круга ведьм (знаки Круга вместо звёздных жетонов)
+    if (this.claimCirclePayout) return this.claimCirclePayout();
     const msk = this.mskInfo;
     if (this.data.arena.lastPayoutDate === msk.dateStr) return { ok: false, reason: 'already_claimed' };
     const rank = this.data.arena.rankPos;

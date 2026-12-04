@@ -206,6 +206,28 @@ export class ZoneScene extends Phaser.Scene {
 
   _addChestsPuzzlesFinds(z) {
     const st = gameState.zoneState(this.zoneId);
+    // Этап 9: сонный тайник дня — стоит до полуночи МСК в зоне, которую показал сон
+    const dc = gameState.dreamCache;
+    if (dc && dc.zoneId === this.zoneId) {
+      this.stage.addProp({
+        id: 'dream_cache',
+        texture: manifest.assets.prop_dream_cache ? 'prop_dream_cache' : 'prop_chest_closed',
+        x: dc.x,
+        y: dc.y,
+        bob: true,
+        glowColor: 0xb59cff,
+        badgeText: dc.big ? '★ Сонный тайник' : 'Сонный тайник',
+        badgeColor: 0xb59cff,
+        onInteract: (prop) => {
+          const r = gameState.act('take_dream_cache');
+          if (!r.ok) return;
+          audioAnchors.playVictoryCoins?.();
+          this.stage.spawnBurst(prop.x, prop.y - 24, 0xb59cff, 22);
+          this.stage.spawnFloatingText(prop.x, prop.y - 46, `${r.label}: ${rewardText(r.reward)}`, '#d9c7ff');
+          this.stage.removeProp(prop);
+        },
+      });
+    }
     for (const p of z.puzzles) {
       if (st.puzzles[p.id]) continue;
       const can = gameState.puzzleSolvable(p);

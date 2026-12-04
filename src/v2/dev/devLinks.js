@@ -91,6 +91,8 @@ export const PRESETS = {
     build: (s) => {
       PRESETS.after_prologue.build(s);
       finishGlade1Story(s);
+      // Первая сессия позади: строка кота «ложись спать» уже прозвучала (этап 9: дальше приходит сон)
+      s.act('story_flag', { flag: 'session_end_line' });
     },
   },
   after_glade_3: {
@@ -145,12 +147,13 @@ export function applyPreset(store, presetId, guestUser = null) {
 
 /**
  * Переводит go в { scene, data } для Phaser. Неизвестное значение → null (обычный старт).
- *   hub · village · glade_N · zone:glade_1_b · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
+ *   hub · village · dream (утренний сон на дворе) · glade_N · zone:glade_1_b · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
  */
 export function resolveGo(go) {
   if (!go) return null;
   if (go === 'hub') return { scene: 'HubScene', data: {} };
   if (go === 'village') return { scene: 'VillageScene', data: {} };
+  if (go === 'dream') return { scene: 'HubScene', data: {} };
   if (/^glade_\d+$/.test(go)) return { scene: 'ZoneScene', data: { zoneId: `${go}_a` } };
   const parts = go.split(':');
   if (parts[0] === 'zone' && parts[1]) return { scene: 'ZoneScene', data: { zoneId: parts[1] } };

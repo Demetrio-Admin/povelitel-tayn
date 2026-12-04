@@ -8028,6 +8028,319 @@
       "replacePath": "assets/v2/portraits/portrait_matryona.webp",
       "brief": "s8",
       "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается portrait_tikhon."
+    },
+    "dream_01_first_frost": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 1 «Девочка в инее»: маленькая Ясна дышит на окно, иней рисует мотылька",
+      "replacePath": "assets/v2/backgrounds/dream_01_first_frost.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_hut_yard_night.",
+      "lazy": true
+    },
+    "dream_02_cat_in_basket": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 2 «Котёнок в корзине»: корзина у порога Хижины, в ней котёнок",
+      "replacePath": "assets/v2/backgrounds/dream_02_cat_in_basket.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_porch_twilight.",
+      "lazy": true
+    },
+    "dream_03_moth_of_weaver": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 3 «Мотылёк из нити»: серебряный мотылёк в ночном лесу, нить уходит в темноту",
+      "replacePath": "assets/v2/backgrounds/dream_03_moth_of_weaver.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_glade_1c_sleep.",
+      "lazy": true
+    },
+    "dream_04_coven_letter": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_hub_cottage.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 4 «Письмо Ковена»: письмо с сургучом трёх лун при свече",
+      "replacePath": "assets/v2/backgrounds/dream_04_coven_letter.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_hub_cottage.",
+      "lazy": true
+    },
+    "dream_05_mill_young": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_4_bright.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 5 «Мельница молодая»: колесо крутится, молодые Ясна и Гордей",
+      "replacePath": "assets/v2/backgrounds/dream_05_mill_young.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_glade_4_bright.",
+      "lazy": true
+    },
+    "dream_06_sleepless_tea": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 6 «Отвар бессонника»: Ясна варит горький отвар у котла ночью",
+      "replacePath": "assets/v2/backgrounds/dream_06_sleepless_tea.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_hut_yard_night.",
+      "lazy": true
+    },
+    "dream_07_witch_city": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_world_map.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Сон 7 «Огни Ведьминого Града»: город на холме, ведьмины огни в окнах",
+      "replacePath": "assets/v2/backgrounds/dream_07_witch_city.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_world_map.",
+      "lazy": true
+    },
+    "bg_circle": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/chapter2/arena_duel.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Круг ведьм: каменный круг на поляне, ведьмины костры, шапка окна Круга",
+      "replacePath": "assets/v2/backgrounds/bg_circle.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_combat_arena."
+    },
+    "bg_combat_circle": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/chapter2/arena_duel.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Фон боя Круга ведьм: каменный круг ночью",
+      "replacePath": "assets/v2/backgrounds/bg_combat_circle.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается bg_combat_arena."
+    },
+    "icon_item_circle_sign": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_lunar_shard.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Знак Круга ведьм",
+      "replacePath": "assets/v2/icons/icon_item_circle_sign.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается icon_item_tower_sign."
+    },
+    "icon_moon_drop": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_cur_moon_energy.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лунная капля — подарок сна",
+      "replacePath": "assets/v2/icons/icon_moon_drop.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается icon_cur_moon_energy."
+    },
+    "prop_dream_cache": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_chest_closed.webp",
+      "displayW": 68,
+      "displayH": 61,
+      "sourceW": 204,
+      "sourceH": 184,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сонный тайник дня: сундучок в сиреневом тумане",
+      "replacePath": "assets/v2/props/prop_dream_cache.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается prop_chest_closed."
+    },
+    "ui_matryona_letter": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_paper_bird.webp",
+      "displayW": 46,
+      "displayH": 42,
+      "sourceW": 166,
+      "sourceH": 150,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Письмо Матрёны: свёрнутая берестяная грамота",
+      "replacePath": "assets/v2/props/ui_matryona_letter.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается prop_paper_bird."
+    },
+    "frame_circle_guest": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_rank_frame_white.webp",
+      "displayW": 80,
+      "displayH": 80,
+      "sourceW": 160,
+      "sourceH": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Рамка звания «Гостья Круга»",
+      "replacePath": "assets/v2/icons/frame_circle_guest.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_rank_frame_white."
+    },
+    "frame_circle_silver": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_rank_frame_blue.webp",
+      "displayW": 80,
+      "displayH": 80,
+      "sourceW": 160,
+      "sourceH": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Рамка звания «Ведьма Круга»",
+      "replacePath": "assets/v2/icons/frame_circle_silver.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_rank_frame_blue."
+    },
+    "frame_circle_gold": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_rank_frame_gold.webp",
+      "displayW": 80,
+      "displayH": 80,
+      "sourceW": 160,
+      "sourceH": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Рамка звания «Старшая Круга»",
+      "replacePath": "assets/v2/icons/frame_circle_gold.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_rank_frame_gold."
+    },
+    "frame_circle_moon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_rank_frame_purple.webp",
+      "displayW": 80,
+      "displayH": 80,
+      "sourceW": 160,
+      "sourceH": 160,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Рамка звания «Хозяйка Круга»",
+      "replacePath": "assets/v2/icons/frame_circle_moon.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_rank_frame_purple."
+    },
+    "ui_tab_dreams": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_icon_grimoire.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 144,
+      "sourceH": 144,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка Книги «Сны»: полумесяц с мотыльком",
+      "replacePath": "assets/v2/ui/ui_tab_dreams.webp",
+      "brief": "s9",
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_tab_story."
     }
   }
 }

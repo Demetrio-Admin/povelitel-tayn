@@ -1,0 +1,31 @@
+{
+  "rules": "Этап 9 «Круг ведьм» (дизайн v3.3, 15.3). Бывшая Арена: те же данные сохранения (data.arena) и тот же бой, один рейтинг. Открывается главой 1 (Поляна 4) или «Лучшей победой» 30. Даёт выплату в 20:00 МСК, знаки Круга (лавка: осколки Лося), звания с рамкой и письма Матрёны о Ясне. Числа временные до этапа 10.",
+  "title": "Круг ведьм",
+  "winSigns": 3,
+  "winCoins": 120,
+  "payouts": [
+    { "maxRank": 1, "sapphires": 200, "circle_sign": 30, "fam_frost_elk_shards": 4 },
+    { "maxRank": 3, "sapphires": 140, "circle_sign": 22, "fam_frost_elk_shards": 2 },
+    { "maxRank": 10, "sapphires": 90, "circle_sign": 15 },
+    { "maxRank": 50, "sapphires": 50, "circle_sign": 10 },
+    { "maxRank": 999999, "sapphires": 25, "coins": 300, "circle_sign": 5 }
+  ],
+  "titles": [
+    { "id": "circle_guest", "maxRank": 999999, "name": "Гостья Круга", "frame": "frame_circle_guest" },
+    { "id": "circle_witch", "maxRank": 10, "name": "Ведьма Круга", "frame": "frame_circle_silver" },
+    { "id": "circle_elder", "maxRank": 3, "name": "Старшая Круга", "frame": "frame_circle_gold" },
+    { "id": "circle_mistress", "maxRank": 1, "name": "Хозяйка Круга", "frame": "frame_circle_moon" }
+  ],
+  "shop": [
+    { "id": "elk_shards", "label": "Осколки Лося ×5", "price": 60, "reward": { "fam_frost_elk_shards": 5 }, "weekLimit": 4 },
+    { "id": "rune_dust", "label": "Рунная пыль ×8", "price": 20, "reward": { "rune_dust": 8 }, "weekLimit": 5 },
+    { "id": "lunar_token", "label": "Жетон Колодца", "price": 45, "reward": { "lunar_token": 1 }, "weekLimit": 2 }
+  ],
+  "letters": [
+    { "id": "letter_1", "wins": 1, "title": "Письмо Матрёны I", "text": "Ведунья, раз ты в Круге — знай: Ясна тоже тут стояла. Проиграла три раза подряд и смеялась громче всех." },
+    { "id": "letter_2", "wins": 5, "title": "Письмо Матрёны II", "text": "Ясна никогда не била первой. Говорила: «Пусть кошмар сам покажет, чего боится». Попробуй и ты." },
+    { "id": "letter_3", "wins": 12, "title": "Письмо Матрёны III", "text": "Однажды Ясна пришла в Круг с котом на плече. Кот никого не победил, но все соперницы отдали ему сметану." },
+    { "id": "letter_4", "wins": 25, "title": "Письмо Матрёны IV", "text": "Перед тем как уйти, Ясна оставила мне ключ и сказала: «Отдашь тому, кто не уснёт». Видно, тебе." },
+    { "id": "letter_5", "wins": 40, "title": "Письмо Матрёны V", "text": "Ведьмы Ковена спрашивали о тебе. Я ответила: «Ученица Ясны. Сами увидите». Готовься, Град близко." }
+  ]
+}

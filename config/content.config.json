@@ -440,6 +440,10 @@
         "label": "Задания",
         "icon": "ui_tab_tasks"
       },
+      "dreams": {
+        "label": "Сны",
+        "icon": "ui_tab_dreams"
+      },
       "cases": {
         "label": "Дела",
         "icon": "ui_tab_cases"

@@ -92,6 +92,11 @@ export const ACTIONS = {
   // Арена и покупки
   arena_buy_attempt: { rpc: 'arena_attack_and_resolve', op: 'buy_attempt', run: (s) => s.buyArenaAttempt() },
   arena_payout: { rpc: 'daily_payout_cron', op: null, run: (s) => s.claimDailyArenaPayout() },
+  // Этап 9: Круг ведьм и утренние сны
+  circle_shop_buy: { rpc: 'shop_purchase_and_claim', op: 'circle_shop', run: (s, p) => s.buyCircleShop(p.offerId) },
+  read_circle_letter: { rpc: 'claim_world_and_case', op: 'circle_letter', run: (s, p) => s.readCircleLetter(p.letterId) },
+  watch_dream: { rpc: 'claim_world_and_case', op: 'watch_dream', run: (s) => s.watchDream() },
+  take_dream_cache: { rpc: 'claim_world_and_case', op: 'dream_cache', run: (s) => s.takeDreamCache() },
   purchase: { rpc: 'shop_purchase_and_claim', op: 'purchase', run: (s, p) => s.purchaseSku(p.sku, p) },
   claim_vip_weekly: { rpc: 'shop_purchase_and_claim', op: 'claim_vip_weekly', run: (s) => s.claimVipWeeklyMythicChest() },
 };

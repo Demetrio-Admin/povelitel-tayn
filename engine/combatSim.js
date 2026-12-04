@@ -309,6 +309,7 @@ export class CombatEngine {
     this.interactiveQueue = [];
     this.recordedActions = [];
     this.events = [];
+    this._passTargets = null;
 
     // Игрок
     const pSquad = spec.playerSquad;
@@ -376,7 +377,11 @@ export class CombatEngine {
       telegraphsDodged: 0,
       potionsUsed: 0,
       sparksSpent: 0,
+      movesCancelled: 0,
+      bestChain: 0,
     };
+    // Цепочка реакций по сторонам: номер реакции в цепочке и время последней
+    this.rxChain = { player: { n: 0, lastT: -1e9 }, enemy: { n: 0, lastT: -1e9 } };
 
     this.finished = false;
     this.victory = false;
@@ -417,9 +422,10 @@ export class CombatEngine {
     if (idx === 0 && this.spec.tutorial) {
       const badger = this.players.find((u) => u.id === 'fam_badger');
       if (badger) badger.passTimer = 1.8;
+      const tutorialHp = this.cfg.worldAndEnergy.glades.find((g) => g.id === (this.spec.gladeId || 'glade_1'))?.tutorialEnemyHp ?? 150;
       for (const e of this.enemies) {
-        e.hp = 150;
-        e.maxHp = 150;
+        e.hp = tutorialHp;
+        e.maxHp = tutorialHp;
       }
     }
 
@@ -465,18 +471,28 @@ export class CombatEngine {
     return Math.max(0, d);
   }
 
+  /**
+   * События для показа (числа урона, пасы, спецудары). В digest и в расчёт боя не входят:
+   * сверка повтора и сервер видят тот же бой, что и до их появления.
+   */
+  _viewEvent(ev) {
+    this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, ...ev });
+  }
+
   _applyDamage(attacker, target, rawBaseDmg, opts = {}) {
     if (!target || !target.alive) return 0;
 
     // Уклонение отряда (Дымовая склянка)
     if (target.side === 'player' && this.playerDodgeSec > 0 && opts.canDodge !== false) {
       if (opts.isTelegraph) this.stats.telegraphsDodged += 1;
+      this._viewEvent({ type: 'avoid', side: target.side, slot: target.slotIdx, why: 'dodge' });
       return 0;
     }
 
     // Ослепление паром («Клубы пара»): 100% промах следующей атаки/умения
     if (attacker && attacker.blindNextAttack && opts.canMiss !== false) {
       attacker.blindNextAttack = false;
+      this._viewEvent({ type: 'avoid', side: target.side, slot: target.slotIdx, why: 'blind', by: attacker.slotIdx });
       return 0;
     }
 
@@ -496,9 +512,11 @@ export class CombatEngine {
     }
 
     // Крит
+    let isCrit = false;
     if (attacker && opts.canCrit !== false) {
       if (this.rng() < attacker.crit) {
         dmg *= this.cfg.combat.critMultiplier;
+        isCrit = true;
       }
     }
 
@@ -544,6 +562,12 @@ export class CombatEngine {
     const total = dmg + absorbed;
     if (attacker?.side === 'player') this.stats.totalPlayerDamage += total;
     else if (attacker?.side === 'enemy') this.stats.totalEnemyDamage += total;
+
+    if (!opts.isDot) {
+      const kind = opts.isTelegraph ? 'telegraph' : opts.rx ? 'reaction' : opts.isSpell ? 'spell'
+        : opts.isSpecial ? 'special' : opts.isPass ? 'pass' : 'basic';
+      this._viewEvent({ type: 'dmg', side: target.side, slot: target.slotIdx, amt: total, crit: isCrit, kind, killed: !target.alive });
+    }
 
     return total;
   }
@@ -599,6 +623,7 @@ export class CombatEngine {
     if (sourceUnit?.stars >= 4 && sourceUnit.defConfig?.passives?.star4?.reactionDmgAmpPct) {
       reactionAmpPct = sourceUnit.defConfig.passives.star4.reactionDmgAmpPct;
     }
+    if (this._passTargets) this._passTargets.push({ slot: target.slotIdx, tag });
     target.tags[tag] = {
       remaining: Math.max(target.tags[tag]?.remaining || 0, durationSec),
       reactionAmpPct: Math.max(target.tags[tag]?.reactionAmpPct || 0, reactionAmpPct),
@@ -652,8 +677,11 @@ export class CombatEngine {
     const dmgBoost = 1 + (hero.spellDmgBonusSec > 0 ? hero.spellDmgBonusPct : 0);
     const rxMatch = this._findReaction(spellId, primary);
     const rx = rxMatch?.reaction || null;
+    const chain = rx ? this._advanceReactionChain(side) : 0;
+    const chainCfg = this.cfg.combat.reactionChain;
+    const chainBonus = chainCfg ? (chainCfg.bonusPct[Math.min(chain, chainCfg.bonusPct.length) - 1] || 0) : 0;
     const rxMult = rx
-      ? rx.dmgMult * (1 + (hero.reactionBonusPct || 0) + (rxMatch.tagMeta?.reactionAmpPct || 0))
+      ? rx.dmgMult * (1 + (hero.reactionBonusPct || 0) + (rxMatch.tagMeta?.reactionAmpPct || 0)) * (1 + chainBonus)
       : 1.0;
 
     if (rx) {
@@ -664,7 +692,7 @@ export class CombatEngine {
         this.stats.reactionsTriggered += 1;
         this.stats.reactionCounts[rx.id] = (this.stats.reactionCounts[rx.id] || 0) + 1;
       }
-      this.events.push({ t: +this.time.toFixed(1), type: 'reaction', id: rx.id, name: rx.name, side, target: primary.id });
+      this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'reaction', id: rx.id, name: rx.name, side, target: primary.id, slot: primary.slotIdx, tag: rxMatch.matchedTag, chain, chainBonus });
     }
 
     // Определение списка целей заклинания/реакции
@@ -688,6 +716,7 @@ export class CombatEngine {
       }
       this._applyDamage(hero, t, baseSpellDmg, {
         isSpell: true,
+        rx: rx?.id || null,
         isFireOrBurn: spellId === 'spell_fire',
         ignoreDefPct: spell.ignoreDefPct || 0,
       });
@@ -701,7 +730,7 @@ export class CombatEngine {
       if (spell.interruptsTelegraph && t.telegraphRemaining > 0) {
         t.telegraphRemaining = 0;
         if (isPlayer) this.stats.telegraphsInterrupted += 1;
-        this.events.push({ t: +this.time.toFixed(1), type: 'interrupt', side, target: t.id });
+        this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'interrupt', side, target: t.id, slot: t.slotIdx });
       }
 
       // Эффекты стихийных реакций
@@ -725,6 +754,9 @@ export class CombatEngine {
       }
     }
 
+    // Реакция за миг до хода врага срывает этот ход
+    if (rx && primary.alive) this._cancelImminentMove(primary, side);
+
     // «Добивание»: отброс в задний ряд + оглушение заднего ряда на 2 с
     if (rx?.knockbackToBackline) {
       if (primary.alive) primary.knockedBack = true;
@@ -739,6 +771,47 @@ export class CombatEngine {
       this.recordedActions.push({ t: +this.time.toFixed(1), type: 'spell', id: spellId, targetIdx: primary.slotIdx });
     }
     return true;
+  }
+
+  _moveImminent(u) {
+    const lead = this.cfg.combat.reactionCancelsMove?.leadSec;
+    if (!lead) return false;
+    return (u.specialTimer != null && u.specialTimer <= lead)
+      || (u.telegraphTimer != null && u.telegraphRemaining <= 0 && u.telegraphTimer <= lead);
+  }
+
+  /** Номер реакции в цепочке стороны: следующая реакция в окне windowSec продолжает цепочку. */
+  _advanceReactionChain(side) {
+    const cfg = this.cfg.combat.reactionChain;
+    const ch = this.rxChain[side];
+    if (!cfg) return 1;
+    ch.n = this.time - ch.lastT <= cfg.windowSec ? Math.min(ch.n + 1, cfg.bonusPct.length) : 1;
+    ch.lastT = this.time;
+    if (side === 'player') this.stats.bestChain = Math.max(this.stats.bestChain, ch.n);
+    return ch.n;
+  }
+
+  /**
+   * Срыв хода: если до спецудара или начала телеграфа цели осталось не больше leadSec, реакция
+   * отменяет этот ход, следующий наступит через resetPct от обычного интервала.
+   * Уже начатый телеграф сбивают только Лёд и Флакон Стужи.
+   */
+  _cancelImminentMove(target, side) {
+    const cfg = this.cfg.combat.reactionCancelsMove;
+    if (!cfg) return;
+    let move = null;
+    if (!this._moveImminent(target)) return;
+    if (target.specialTimer != null && target.specialTimer <= cfg.leadSec) {
+      const sp = target.defConfig.special;
+      target.specialTimer = sp.intervalSec * (cfg.resetPct ?? 1);
+      move = sp.atkMult ? 'strike' : 'shield';
+    } else if (target.telegraphTimer != null && target.telegraphRemaining <= 0 && target.telegraphTimer <= cfg.leadSec) {
+      target.telegraphTimer = target.defConfig.telegraph.intervalSec * (cfg.resetPct ?? 1);
+      move = 'telegraph';
+    }
+    if (!move) return;
+    if (side === 'player') this.stats.movesCancelled += 1;
+    this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'cancel', side: target.side, slot: target.slotIdx, unit: target.id, move });
   }
 
   usePotion(potionId, targetIdx = null) {
@@ -779,7 +852,7 @@ export class CombatEngine {
         if (eff.interruptsTelegraph && tgt.telegraphRemaining > 0) {
           tgt.telegraphRemaining = 0;
           this.stats.telegraphsInterrupted += 1;
-          this.events.push({ t: +this.time.toFixed(1), type: 'interrupt', side: 'player', source: potionId, target: tgt.id });
+          this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'interrupt', side: 'player', source: potionId, target: tgt.id, slot: tgt.slotIdx });
         }
         if (eff.applyTag) this._applyTag(tgt, eff.applyTag, eff.tagDurationSec || 5.0);
       }
@@ -811,6 +884,15 @@ export class CombatEngine {
     if (!foes.length) return;
 
     const dur = def.passDurationSec + (unit.stars >= 4 && def.passives?.star4?.extraDurationSec ? def.passives.star4.extraDurationSec : 0);
+    // Кого спутник пометил — для луча паса и подписи на цели
+    this._passTargets = [];
+    this._runFamiliarPass(unit, def, foes, allies, dur);
+    const marks = this._passTargets;
+    this._passTargets = null;
+    this._viewEvent({ type: 'pass', side: unit.side, slot: unit.slotIdx, unit: unit.id, marks });
+  }
+
+  _runFamiliarPass(unit, def, foes, allies, dur) {
 
     if (unit.id === 'fam_badger') {
       const sh = Math.round(unit.maxHp * def.teamShieldHpPct);
@@ -826,7 +908,7 @@ export class CombatEngine {
     } else if (unit.id === 'fam_fox') {
       const tgts = unit.stars >= 4 && def.passives?.star4?.targetsAll ? foes : foes.slice(0, def.targets || 3);
       for (const t of tgts) {
-        this._applyDamage(unit, t, unit.atk * def.passAtkMult, { isFireOrBurn: true });
+        this._applyDamage(unit, t, unit.atk * def.passAtkMult, { isFireOrBurn: true, isPass: true });
         this._applyTag(t, 'heat', dur, unit);
       }
     } else if (unit.id === 'fam_owl') {
@@ -837,7 +919,7 @@ export class CombatEngine {
     } else if (unit.id === 'fam_raven') {
       const tgt = this._pickHighestThreat(foes);
       if (tgt) {
-        this._applyDamage(unit, tgt, unit.atk * def.passAtkMult);
+        this._applyDamage(unit, tgt, unit.atk * def.passAtkMult, { isPass: true });
         this._applyTag(tgt, 'frost', dur, unit);
         const slow = def.slowPct + (unit.stars >= 3 ? def.passives?.star3?.extraSlowPct || 0 : 0);
         tgt.debuffs.slowPct = Math.max(tgt.debuffs.slowPct, slow);
@@ -845,7 +927,7 @@ export class CombatEngine {
       }
     } else if (unit.id === 'fam_hedgehog') {
       for (const t of foes) {
-        this._applyDamage(unit, t, unit.atk * def.passAtkMult);
+        this._applyDamage(unit, t, unit.atk * def.passAtkMult, { isPass: true });
         this._applyTag(t, 'spores', dur, unit);
         t.debuffs.defReducePct = Math.max(t.debuffs.defReducePct, def.defReducePct);
         t.debuffs.defReduceSec = Math.max(t.debuffs.defReduceSec, dur);
@@ -854,7 +936,7 @@ export class CombatEngine {
       }
     } else if (unit.id === 'fam_ash_wolf') {
       for (const t of foes) {
-        this._applyDamage(unit, t, unit.atk * (def.passAtkMult || 1.25), { isFireOrBurn: true });
+        this._applyDamage(unit, t, unit.atk * (def.passAtkMult || 1.25), { isFireOrBurn: true, isPass: true });
         this._applyTag(t, 'heat', dur, unit);
       }
     } else if (unit.id === 'fam_mirror_lynx') {
@@ -864,7 +946,7 @@ export class CombatEngine {
           unit.shield += tgt.shield;
           tgt.shield = 0;
         }
-        this._applyDamage(unit, tgt, unit.atk * (def.passAtkMult || 1.15));
+        this._applyDamage(unit, tgt, unit.atk * (def.passAtkMult || 1.15), { isPass: true });
         this._applyTag(tgt, 'mirror', dur, unit);
         const reflect = def.teamMirrorWardReflectPct + (unit.stars >= 4 ? def.passives?.star4?.extraReflectPct || 0 : 0);
         if (unit.side === 'player') this.playerMirrorWard = Math.max(this.playerMirrorWard, reflect);
@@ -938,7 +1020,7 @@ export class CombatEngine {
         for (const f of hitList) {
           this._applyDamage(unit, f, atkEff * tg.atkMult, { isTelegraph: true });
         }
-        this.events.push({ t: +this.time.toFixed(1), type: 'telegraph_hit', unit: unit.id });
+        this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'telegraph_hit', unit: unit.id, side: unit.side, slot: unit.slotIdx });
       }
       return;
     }
@@ -949,7 +1031,7 @@ export class CombatEngine {
       if (unit.telegraphTimer <= 0) {
         unit.telegraphTimer = unit.defConfig.telegraph.intervalSec;
         unit.telegraphRemaining = unit.defConfig.telegraph.durationSec;
-        this.events.push({ t: +this.time.toFixed(1), type: 'telegraph_start', unit: unit.id });
+        this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'telegraph_start', unit: unit.id, side: unit.side, slot: unit.slotIdx });
         return;
       }
     }
@@ -960,11 +1042,12 @@ export class CombatEngine {
       if (unit.specialTimer <= 0) {
         const sp = unit.defConfig.special;
         unit.specialTimer = sp.intervalSec;
+        this._viewEvent({ type: 'special', side: unit.side, slot: unit.slotIdx, unit: unit.id, kind: sp.atkMult ? 'strike' : 'shield' });
         if (sp.atkMult) {
           const atkEff = unit.atk * (1 - d.atkReducePct);
           const front = foes.filter((f) => f.row === 'front' && !f.knockedBack);
           const hitList = front.length ? front : [foes[0]];
-          for (const f of hitList) this._applyDamage(unit, f, atkEff * sp.atkMult);
+          for (const f of hitList) this._applyDamage(unit, f, atkEff * sp.atkMult, { isSpecial: true });
         }
         if (sp.shieldHpPct) {
           const allies = this._alive(unit.side);
@@ -1083,6 +1166,8 @@ export class CombatEngine {
         if (m.reaction.aoe) score *= Math.min(2.5, foes.length);
         if (m.reaction.id === 'veil_strip' && f.shield > 0) score *= 2.0;
         if (m.reaction.id === 'armor_shatter' && (f.isBoss || f.def >= 30)) score *= 1.5;
+        // Умный игрок бьёт реакцией того, кто вот-вот ударит: ход сорвётся
+        if (this._moveImminent(f)) score *= 1.4;
         if (!best || score > best.score) best = { sid, targetIdx: f.slotIdx, score };
       }
     }

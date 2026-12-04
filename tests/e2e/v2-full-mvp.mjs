@@ -90,6 +90,9 @@ async function run() {
       gs.completeTutorialCombat();
       gs.completeInspectAlienSeal();
       gs.enterHubInterior();
+      // Опытный игрок: Хижина уже обустроена (Алтарь, Котёл, Сила магии), герой выбран.
+      gs.data.heroChosen = true;
+      Object.assign(gs.data.habitChecklist, { firstSummon: true, firstCauldron: true, firstHeroAtk: true });
       gs.data.coins += 2500;
       gs.data.sapphires += 500;
       gs.addItem('lunar_herb', 10);
@@ -137,7 +140,8 @@ async function run() {
     await page.click('[data-act="toggle-speed"]');
     await page.waitForSelector('[data-act="combat-continue"]', { timeout: 25000 });
     const trialModal = await page.textContent('.v2-modal');
-    assert.ok(trialModal.includes('Победа!') && trialModal.includes('ПОДТВЕРЖДЕНО'), 'Пробник Пепельного Волка обязан завершиться верифицированной победой');
+    assert.ok(trialModal.includes('Победа!'), 'Пробник Пепельного Волка обязан завершиться победой');
+    assert.equal(await page.getAttribute('[data-replay]', 'data-replay'), 'verified', 'verifyCombatReplay пробника должен совпасть');
     await page.click('[data-act="combat-continue"]');
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
     const wolfShards = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_ash_wolf.shards);
@@ -194,10 +198,11 @@ async function run() {
     await page.waitForTimeout(450);
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '10_glade_4_pact.png') });
 
-    // Закрываем Дело №1 и Дело №2 в Гримуаре
+    // Дела в Гримуаре
     await page.click('[data-act="open-grimoire"]');
     await page.click('[data-tab="cases"]');
-    await page.click('[data-complete-case="case_hearth_ember"]');
+    // Дело №1 закрывается в мире (подойти к очагу на Поляне 1), на доске — только переход к нему.
+    assert.equal(await page.locator('[data-hearth-travel="glade_1"]').count(), 1, 'Дело очага ведёт в мир');
     await page.click('[data-complete-case="case_invisible_thief"]');
     await page.click('[data-tab="collection"]');
     await page.click('[data-act="close-modal"]');

@@ -17,6 +17,8 @@
     "sparkRegenSec": 2.5,
     "firstPassDelayPct": 0.65,
     "consumeTagOnReaction": true,
+    "reactionChain": { "windowSec": 4.0, "bonusPct": [0, 0.08, 0.15] },
+    "reactionCancelsMove": { "leadSec": 1.5 },
     "critMultiplier": 1.5,
     "armorConstant": 100,
     "burnAtkPctPerSec": 0.18,
@@ -419,7 +421,8 @@
         "unlocksFamiliar": "fam_badger",
         "squadFamiliarCap": 1,
         "waves": [["enemy_briar", "enemy_briar"]],
-        "tutorialWaves": [["enemy_briar", "enemy_briar"]],
+        "tutorialWaves": [["enemy_briar"]],
+        "tutorialEnemyHp": 380,
         "harvest": { "coins": 180, "lunar_herb": 8, "rune_dust": 5 },
         "raid": { "coins": 55, "lunar_herb": 3, "rune_dust": 2 },
         "secret": { "requiresSpell": "spell_ice", "rewards": { "sapphires": 15, "rune_dust": 10 } }
@@ -485,7 +488,8 @@
       { "from": 8, "to": 11, "waves": [["enemy_stump", "enemy_wisp"], ["enemy_stump", "enemy_wisp", "enemy_wisp"]] },
       { "from": 12, "to": 14, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
       { "from": 15, "to": 15, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] },
-      { "from": 16, "to": 19, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
+      { "from": 16, "to": 18, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
+      { "from": 19, "to": 19, "gate": "Предвратный этаж перед Эт. 20: второй Болотный огонёк в первой волне; без зелий не проходится и умелым игроком", "waves": [["enemy_golem", "enemy_wisp", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
       { "from": 20, "to": 24, "waves": [["enemy_golem", "enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
       { "from": 25, "to": 25, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] }
     ]

@@ -147,12 +147,12 @@ async function run() {
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '03a_hero_choice.png') });
     await page.click('[data-pick-hero="warlock"]');
     assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.data.heroGender), 'warlock', 'Выбор героя сохраняется');
-    await page.waitForSelector('.v2-bottom-dock', { timeout: 5000 });
-    const setupStrip = page.getByRole('region', { name: 'Обустройство Хижины' });
+    await page.waitForSelector('[data-act="open-book"]', { timeout: 5000 });
+    const setupStrip = page.locator('.v2-next-count');
     assert.match(await setupStrip.innerText(), /2\/5/, 'Фора: два шага уже засчитаны за крыльцо');
     assert.equal(await page.locator('[data-act="open-arena"], [data-act="open-shop"], [data-act="open-trigger-offer"]').count(), 0, 'До обустройства нет Арены, Магазина и акций');
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '03_hub_cottage.png') });
-    await page.getByRole('button', { name: 'Гримуар', exact: true }).tap();
+    await page.getByRole('button', { name: 'Книга Ясны', exact: true }).tap();
     const investigation = page.getByRole('region', { name: 'Чужая печать' });
     assert.match(await investigation.innerText(), /1 \/ 5 улик/);
     assert.equal(await investigation.locator('.is-found').count(), 1);
@@ -161,7 +161,7 @@ async function run() {
     console.log('  ✓ 35–60 с: Взгляд сквозь морок -> Чужая печать -> открыта Хижина');
 
     // 5. 1:00–3:00: Алтарь (Спорик) -> Котёл (слот 0 + Атака Ст.2) -> Поляна 1
-    await page.getByRole('button', { name: 'К алтарю', exact: true }).tap();
+    await page.click('[data-act="next-goal"]');
     await page.click('[data-act="summon-lunar"]');
     const sporik = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_hedgehog.unlocked);
     assert.equal(sporik, true, '1-й призыв Алтаря обязан выдать Спорика');
@@ -170,22 +170,22 @@ async function run() {
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '03c_summon_reveal.png') });
     await page.click('[data-act="reveal-take"]');
 
-    await page.getByRole('button', { name: 'К котлу', exact: true }).tap();
+    await page.click('[data-act="next-goal"]');
     await page.click('[data-brew-slot="0"]');
     await page.click('[data-act="close-modal"]');
-    await page.getByRole('button', { name: 'Усилить', exact: true }).tap();
+    await page.click('[data-act="next-goal"]');
     await page.click('[data-act="upgrade-hero-atk"]');
     const atkStage = await page.evaluate(() => window.__koldovstvoV2.state.data.heroAtkStage);
     assert.equal(atkStage, 2, 'Базовая атака героя должна вырасти до Ступени 2');
     await page.click('[data-act="close-modal"]');
     await page.waitForFunction(() => document.querySelector('.v2-dialogue-text')?.textContent.includes('Хижина ожила'), null, { timeout: 4000 });
     assert.equal(await setupStrip.count(), 0, 'Полоса обустройства уходит после 5/5');
-    assert.ok(await page.locator('[data-act="open-arena"]').count() > 0, 'После обустройства открыта Арена');
+    assert.equal(await page.locator('[data-act="open-arena"]').count(), 0, 'Круг ведьм откроется только после главы');
     console.log('  ✓ 1:00–3:00: Спорик призван, отвар Котла сварен, атака Ст.2, Хижина обустроена 5/5');
 
     // 6. Доска дел -> Светлячковая опушка -> подход и применение Огня к очагу.
-    await page.getByRole('button', { name: 'Гримуар', exact: true }).tap();
-    await page.getByRole('button', { name: 'Доска дел', exact: true }).tap();
+    await page.getByRole('button', { name: 'Книга Ясны', exact: true }).tap();
+    await page.click('[data-book-tab="cases"]');
     await page.getByRole('button', { name: 'К погасшему очагу', exact: true }).tap();
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 5000 });
     const target = await page.evaluate(() => {

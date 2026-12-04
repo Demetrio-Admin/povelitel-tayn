@@ -4046,6 +4046,329 @@
       },
       "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "faces": "left"
+    },
+    "ui_book_page": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_panel_parchment_9s.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Книга Ясны: страница",
+      "replacePath": "assets/v2/ui/ui_book_page.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_panel_parchment_9s."
+    },
+    "ui_book_spread": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_panel_parchment_9s.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Книга Ясны: разворот",
+      "replacePath": "assets/v2/ui/ui_book_spread.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_panel_parchment_9s."
+    },
+    "ui_book_tab": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_btn_bronze_9s.webp",
+      "displayW": 140,
+      "displayH": 56,
+      "sourceW": 280,
+      "sourceH": 112,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка Книги",
+      "replacePath": "assets/v2/ui/ui_book_tab.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_btn_bronze_9s."
+    },
+    "ui_book_tab_active": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_btn_gold_9s.webp",
+      "displayW": 140,
+      "displayH": 56,
+      "sourceW": 280,
+      "sourceH": 112,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка Книги: выбрана",
+      "replacePath": "assets/v2/ui/ui_book_tab_active.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_btn_gold_9s."
+    },
+    "ui_tab_story": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_icon_grimoire.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 144,
+      "sourceH": 144,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: История",
+      "replacePath": "assets/v2/ui/ui_tab_story.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_icon_grimoire."
+    },
+    "ui_tab_familiars": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_icon_squad.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 144,
+      "sourceH": 144,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Фамильяры",
+      "replacePath": "assets/v2/ui/ui_tab_familiars.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_icon_squad."
+    },
+    "ui_tab_tasks": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_rating.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Задания",
+      "replacePath": "assets/v2/ui/ui_tab_tasks.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_icon_crown."
+    },
+    "ui_tab_cases": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_drop.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Дела",
+      "replacePath": "assets/v2/ui/ui_tab_cases.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается icon_det_truth."
+    },
+    "ui_tab_herbal": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_lunar_herb.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Травник",
+      "replacePath": "assets/v2/ui/ui_tab_herbal.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается icon_res_lunar_herb."
+    },
+    "ui_tab_bestiary": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_briar_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Бестиарий",
+      "replacePath": "assets/v2/ui/ui_tab_bestiary.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается enemy_briar_icon."
+    },
+    "ui_tab_hero": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_core.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Ступени героя",
+      "replacePath": "assets/v2/ui/ui_tab_hero.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_icon_archmage."
+    },
+    "ui_tab_settings": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/ui/ui_icon_map.webp",
+      "displayW": 48,
+      "displayH": 48,
+      "sourceW": 144,
+      "sourceH": 144,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закладка: Настройки",
+      "replacePath": "assets/v2/ui/ui_tab_settings.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_icon_map."
+    },
+    "portrait_cat_keeper_proud": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот: гордый",
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper_proud.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper."
+    },
+    "portrait_cat_keeper_grumpy": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот: ворчит",
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper_grumpy.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper."
+    },
+    "portrait_cat_keeper_sleepy": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот: зевает",
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper_sleepy.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper."
+    },
+    "portrait_cat_keeper_laugh": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот: насмехается",
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper_laugh.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper."
+    },
+    "portrait_cat_keeper_scared": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_cat_keeper_alarm.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот: в засаде",
+      "replacePath": "assets/v2/portraits/portrait_cat_keeper_scared.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper_alarm."
+    },
+    "npc_cat_peek": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кот выглядывает из угла",
+      "replacePath": "assets/v2/npcs/npc_cat_peek.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается portrait_cat_keeper."
+    },
+    "ui_next_bar_9s": {
+      "status": "temp_existing",
+      "category": "ui_9slice",
+      "path": "assets/v2/ui/ui_bar_frame_9s.webp",
+      "displayW": 140,
+      "displayH": 28,
+      "sourceW": 280,
+      "sourceH": 56,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Полоса «Что дальше»",
+      "replacePath": "assets/v2/ui/ui_next_bar_9s.webp",
+      "brief": "s1",
+      "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_bar_frame_9s."
     }
   }
 }

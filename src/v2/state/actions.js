@@ -43,6 +43,12 @@ export const ACTIONS = {
   open_secret: { rpc: 'claim_world_and_case', op: 'open_secret', run: (s, p) => s.openGladeSecret(p.gladeId) },
   mill_moral_choice: { rpc: 'claim_world_and_case', op: 'mill_moral_choice', run: (s, p) => s.chooseMillOutcome(p.choice) },
   complete_case: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s, p) => s.completeCase(p.caseId) },
+  enter_zone: { rpc: 'claim_world_and_case', op: 'enter_zone', run: (s, p) => s.enterZone(p.zoneId) },
+  harvest_zone_node: { rpc: 'claim_world_and_case', op: 'harvest_zone_node', run: (s, p) => s.harvestZoneNode(p.zoneId, p.nodeId) },
+  solve_zone_puzzle: { rpc: 'claim_world_and_case', op: 'solve_zone_puzzle', run: (s, p) => s.solveZonePuzzle(p.zoneId, p.puzzleId) },
+  open_zone_chest: { rpc: 'claim_world_and_case', op: 'open_zone_chest', run: (s, p) => s.openZoneChest(p.zoneId, p.chestId) },
+  collect_zone_find: { rpc: 'claim_world_and_case', op: 'collect_zone_find', run: (s, p) => s.collectZoneFind(p.zoneId, p.findId) },
+  claim_zone_event: { rpc: 'claim_world_and_case', op: 'claim_zone_event', run: (s, p) => s.claimZoneEvent(p.zoneId, p.event) },
   record_seal: { rpc: 'claim_world_and_case', op: 'record_seal', run: (s, p) => s.recordAlienSeal(p.sealId) },
 
   // Бой

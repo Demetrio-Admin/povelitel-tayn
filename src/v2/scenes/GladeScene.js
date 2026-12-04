@@ -20,6 +20,7 @@ import { audioAnchors } from '../audio/AudioAnchors.js';
 import manifest from '../../../config/assets.manifest.json';
 import gladeLayouts from '../../../config/glade-layouts.json';
 import { WorldStage } from '../world/WorldRenderer.js';
+import { zonesOfGlade } from '../state/systems/zones.js';
 import { fallbackTerrain, gladeBgKey, hex, isPaintedGlade, waterBlocks, withHexColors } from '../world/gladeLayout.js';
 
 const ITEM_SHORT_NAMES = {
@@ -49,8 +50,18 @@ export class GladeScene extends Phaser.Scene {
     this.openMillChoiceOnEnter = !!data.openMillChoice;
   }
 
+  /** Этап 4: поляна из зон (пока Поляна 1) открывается сценой зоны. */
+  _redirectToZones() {
+    const zones = zonesOfGlade(this.gladeId);
+    if (!zones) return false;
+    const cur = gameState.data.worldState.currentZone;
+    this.scene.start('ZoneScene', { zoneId: zones.includes(cur) ? cur : zones[0] });
+    return true;
+  }
+
   /** Картина поляны (около 0,5 МБ) грузится при входе на поляну, а не на старте игры. */
   preload() {
+    if (zonesOfGlade(this.gladeId)) return;
     const layout = gladeLayouts.glades[this.gladeId] || gladeLayouts.glades.glade_1;
     const key = gladeBgKey(layout, gameState.data.worldState.chapterChoice);
     if (isPaintedGlade(manifest, key) && !this.textures.exists(key)) {
@@ -59,6 +70,7 @@ export class GladeScene extends Phaser.Scene {
   }
 
   create() {
+    if (this._redirectToZones()) return;
     const ui = this.registry.get('ui');
     const layout = gladeLayouts.glades[this.gladeId] || gladeLayouts.glades.glade_1;
     const gladeCfg = balanceConfig.worldAndEnergy.glades.find((g) => g.id === this.gladeId)

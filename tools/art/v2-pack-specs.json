@@ -166,5 +166,30 @@
     {"kind": "portrait", "key": "ui_btn_chary_empty", "folder": "ui", "category": "ui", "label": "«Чары», не готовы", "size": 256, "displayH": 72},
     {"kind": "portrait", "key": "ui_btn_chary_full", "folder": "ui", "category": "ui", "label": "«Чары», готовы", "size": 256, "displayH": 72},
     {"kind": "portrait", "key": "ui_icon_cat_decides", "folder": "ui", "category": "ui", "label": "«Кот решает»", "size": 192, "displayH": 40}
+  ],
+  "s4": [
+    {"kind": "bg", "key": "bg_glade_1a", "folder": "backgrounds", "category": "background", "label": "Зона 1А «Ручей у опушки», наяву", "fit": "width"},
+    {"kind": "bg", "key": "bg_glade_1a_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1А во сне", "fit": "width"},
+    {"kind": "bg", "key": "bg_glade_1b_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1Б во сне", "fit": "width"},
+    {"kind": "bg", "key": "bg_glade_1c", "folder": "backgrounds", "category": "background", "label": "Зона 1В «Терновая чаща», наяву", "fit": "width"},
+    {"kind": "bg", "key": "bg_glade_1c_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1В во сне", "fit": "width"},
+    {"kind": "sprite", "key": "prop_cocoon_burrow", "folder": "props", "category": "prop", "label": "Кокон на норе Спорика", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_cocoon_burrow_open", "folder": "props", "category": "prop", "label": "Кокон растоплен", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "npc_mandrake", "folder": "props", "category": "prop", "label": "Мандрагора-бегунья", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "npc_mandrake_frozen", "folder": "props", "category": "prop", "label": "Мандрагора замерла", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "node_lunar_herb_frost", "folder": "props", "category": "prop", "label": "Лунная трава под инеем", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_bramble_burnt", "folder": "props", "category": "prop", "label": "Терновник после Огня", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_boulder_moss", "folder": "props", "category": "prop", "label": "Валун для Барсука", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_owl_stone", "folder": "props", "category": "prop", "label": "Камень со скрытым знаком", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_owl_stone_revealed", "folder": "props", "category": "prop", "label": "Знак проявлен Совой", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_tree_autumn_1_frost", "folder": "props", "category": "prop", "label": "Осенний дуб во сне", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_tree_autumn_2_frost", "folder": "props", "category": "prop", "label": "Осенний клён во сне", "sourceH": 300, "displayH": 100},
+    {"kind": "sprite", "key": "prop_thorn_soot_tracks", "folder": "props", "category": "prop", "label": "Улика: следы шипов и сажи", "sourceH": 300, "displayH": 100},
+    {"kind": "portrait", "key": "icon_res_mandrake", "folder": "icons", "category": "icon", "label": "Корень мандрагоры", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "enemy_dream_moth_idle", "folder": "enemies", "category": "enemy", "label": "Сонная моль (покой)", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "enemy_dream_moth_attack", "folder": "enemies", "category": "enemy", "label": "Сонная моль (удар)", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "enemy_dream_moth_hit", "folder": "enemies", "category": "enemy", "label": "Сонная моль (ранен)", "sourceH": 300, "displayH": 96},
+    {"kind": "portrait", "key": "enemy_dream_moth_icon", "folder": "enemies", "category": "icon", "label": "Иконка: Сонная моль", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_trophy_moth_dust", "folder": "icons", "category": "icon", "label": "Трофей: мотыльковая пыльца", "size": 192, "displayH": 64}
   ]
 }

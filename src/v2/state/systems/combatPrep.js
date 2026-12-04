@@ -29,6 +29,7 @@ export class CombatPrepSystem {
   /** Уровень на кривой Башни, по которому считается рекомендуемая сила. */
   _curveLevel(meta) {
     const lc = this.cfg.monsters?.levelCurve || {};
+    if (meta.enemies) return Math.max(1, (meta.enemyLevel || 1) - (lc.towerFloorOffset || 0));
     if (meta.mode === 'tower') return (meta.floor || 1) + (this.cfg.tower.floorLevelBonus || 0);
     const sp = this.combatSpecFor(meta);
     const lvl = sp.guardLevel || sp.enemyLevel || 1;
@@ -39,7 +40,8 @@ export class CombatPrepSystem {
   prepInfo(meta) {
     const sp = this.combatSpecFor(meta);
     let waves;
-    if (meta.mode === 'tower') waves = buildTowerWaves(this.cfg, meta.floor || 1);
+    if (meta.enemies) waves = this.zoneGroupWaves(meta);
+    else if (meta.mode === 'tower') waves = buildTowerWaves(this.cfg, meta.floor || 1);
     else waves = buildGladeWaves(this.cfg, meta.gladeId || 'glade_1', { level: sp.enemyLevel ?? null, guardLevel: sp.guardLevel ?? null });
     const rules = contentConfig.combatView.enemyRules || {};
     const T = this.cfg.monsters?.traits || {};
@@ -109,6 +111,7 @@ export class CombatPrepSystem {
       gladeId: meta.gladeId,
       floor: meta.floor,
       ...this.combatSpecFor(meta),
+      ...(meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
       decisions: this.usesDecisions(meta),
       playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.itemQty(travel) } : squad.potions },
       ...extra,

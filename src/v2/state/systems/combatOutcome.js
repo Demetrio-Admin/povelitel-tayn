@@ -45,6 +45,9 @@ export class CombatOutcomeSystem {
     } else if (meta.mode === 'mythic_trial') {
       const r = this.claimMythicTrialReward();
       rewards = r.ok ? { fam_ash_wolf_shards: r.shards } : {};
+    } else if (meta.mode === 'glade' && meta.zoneId && meta.groupId) {
+      // Этап 4: группа кошмаров зоны — добыча и возвращение через 30 минут, поляну не пробуждает
+      rewards = this.resolveZoneGroup(meta);
     } else if (meta.mode === 'glade') {
       const gladeIdx = this.cfg.worldAndEnergy.glades.findIndex((g) => g.id === meta.gladeId);
       const glade = this.cfg.worldAndEnergy.glades[gladeIdx];

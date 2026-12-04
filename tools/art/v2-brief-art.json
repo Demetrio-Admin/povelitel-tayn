@@ -982,6 +982,309 @@
           "displayH": 40
         }
       }
+    ],
+    "s4": [
+      {
+        "key": "bg_glade_1a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1А «Ручей у опушки», наяву",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1А во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1Б во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1В «Терновая чаща», наяву",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1В во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "prop_cocoon_burrow",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Кокон на норе Спорика",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_cocoon_burrow_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Кокон растоплен",
+        "standIn": "decor_bush_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "npc_mandrake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мандрагора-бегунья",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "npc_mandrake_frozen",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мандрагора замерла",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "node_lunar_herb_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунная трава под инеем",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_bramble_burnt",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Терновник после Огня",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_boulder_moss",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Валун для Барсука",
+        "standIn": "decor_rock_medium",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_owl_stone",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Камень со скрытым знаком",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_owl_stone_revealed",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Знак проявлен Совой",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_tree_autumn_1_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Осенний дуб во сне",
+        "standIn": "prop_tree_autumn_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_tree_autumn_2_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Осенний клён во сне",
+        "standIn": "prop_tree_autumn_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_thorn_soot_tracks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Улика: следы шипов и сажи",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "icon_res_mandrake",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Корень мандрагоры",
+        "standIn": "icon_res_glow_mushroom",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_dream_moth_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (ранен)",
+        "standIn": "enemy_wisp_hit",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Сонная моль",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_trophy_moth_dust",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Трофей: мотыльковая пыльца",
+        "standIn": "icon_res_mill_pollen",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
     ]
   }
 }

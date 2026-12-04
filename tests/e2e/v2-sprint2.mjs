@@ -187,9 +187,9 @@ async function run() {
     await page.getByRole('button', { name: 'Книга Ясны', exact: true }).tap();
     await page.click('[data-book-tab="cases"]');
     await page.getByRole('button', { name: 'К погасшему очагу', exact: true }).tap();
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('ZoneScene'), null, { timeout: 5000 });
     const target = await page.evaluate(() => {
-      const scene = window.__koldovstvoV2.game.scene.getScene('GladeScene');
+      const scene = window.__koldovstvoV2.game.scene.getScene('ZoneScene');
       const p = scene.stage.props.find(x => x.id === 'baker_hearth');
       return { x: p.x - scene.cameras.main.scrollX, y: p.y - scene.cameras.main.scrollY - 38 };
     });
@@ -200,9 +200,9 @@ async function run() {
     console.log('  ✓ На Светлячковой опушке персонаж подошёл и разжёг очаг.');
 
     await page.goto(`http://127.0.0.1:${port}/v2.html`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'));
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('ZoneScene'));
     assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.data.heroAtkStage), 2, 'Вход без reset сохраняет прогресс');
-    assert.ok(await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('GladeScene').stage.props.some(p => p.id === 'baker_hearth_lit')), 'Очаг остается разожжённым');
+    assert.ok(await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('ZoneScene').stage.props.some(p => p.id === 'baker_hearth_lit')), 'Очаг остается разожжённым');
 
     assert.deepEqual(failed404, [], `Обнаружены 404 ассеты: ${failed404.join(', ')}`);
     assert.deepEqual(errors, [], `Обнаружены ошибки браузера: ${errors.join('; ')}`);

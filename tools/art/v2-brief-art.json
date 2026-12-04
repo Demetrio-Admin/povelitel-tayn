@@ -1,0 +1,218 @@
+{
+  "rules": "Ключи арта из ТЗ для ChatGPT (docs/v2-specs/koldovstvo-chatgpt-stages-1-5.md и следующих). Пока картинки нет, игра показывает дублёра standIn. Применить: python3 tools/art/brief-placeholders.py; подключить нарисованное: python3 tools/art/import-v2-pack.py <пакет>.",
+  "packs": {
+    "s1": [
+      {
+        "key": "ui_book_page",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Книга Ясны: страница",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "fit": "width"
+        }
+      },
+      {
+        "key": "ui_book_spread",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Книга Ясны: разворот",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_book_tab",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_book_tab_active",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги: выбрана",
+        "standIn": "ui_btn_gold_9s",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_tab_story",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: История",
+        "standIn": "ui_icon_grimoire",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_familiars",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Фамильяры",
+        "standIn": "ui_icon_squad",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_tasks",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Задания",
+        "standIn": "ui_icon_crown",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_cases",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Дела",
+        "standIn": "icon_det_truth",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_herbal",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Травник",
+        "standIn": "icon_res_lunar_herb",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_bestiary",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Бестиарий",
+        "standIn": "enemy_briar_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_hero",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Ступени героя",
+        "standIn": "ui_icon_archmage",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_settings",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Настройки",
+        "standIn": "ui_icon_map",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "portrait_cat_keeper_proud",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: гордый",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_grumpy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: ворчит",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_sleepy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: зевает",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_laugh",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: насмехается",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_scared",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: в засаде",
+        "standIn": "portrait_cat_keeper_alarm",
+        "spec": {}
+      },
+      {
+        "key": "npc_cat_peek",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Кот выглядывает из угла",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "ui_next_bar_9s",
+        "kind": "sprite",
+        "folder": "ui",
+        "category": "ui_9slice",
+        "label": "Полоса «Что дальше»",
+        "standIn": "ui_bar_frame_9s",
+        "spec": {
+          "sourceH": 240,
+          "displayW": 480
+        }
+      }
+    ]
+  }
+}

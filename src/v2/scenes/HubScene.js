@@ -636,7 +636,7 @@ export class HubScene extends Phaser.Scene {
     }));
 
     // 2. Алтарь Призыва (правый центр)
-    const trialAvailable = hc.firstSummon && !gameState.data.mythicTrialDone;
+    const trialAvailable = gameState.features.starAltar && hc.firstSummon && !gameState.data.mythicTrialDone;
     st.altar = this.stage.addProp(at('altar', {
       id: 'station_altar',
       texture: 'prop_altar_summon',
@@ -646,7 +646,7 @@ export class HubScene extends Phaser.Scene {
       badgeText: !hc.firstSummon ? 'Алтарь • 1-й призыв!' : trialAvailable ? 'Алтарь • Волк!' : 'Алтарь',
       badgeColor: !hc.firstSummon || trialAvailable ? 0xf59b42 : 0x9b6bff,
       onInteract: () => ui?.openModal('altar', {
-        tab: gameState.data.habitChecklist.firstSummon && !gameState.data.mythicTrialDone ? 'star' : 'lunar',
+        tab: 'lunar',
       }),
     }));
 
@@ -657,9 +657,9 @@ export class HubScene extends Phaser.Scene {
       x: 270,
       y: 356,
       glowColor: 0x9b6bff,
-      badgeText: 'Гримуар',
+      badgeText: 'Книга Ясны',
       badgeColor: 0x9b6bff,
-      onInteract: () => ui?.openModal('grimoire'),
+      onInteract: () => ui?.openBook('story'),
     }));
 
     // 4. Древние врата в Башню испытаний (верх лево)
@@ -675,7 +675,8 @@ export class HubScene extends Phaser.Scene {
     }));
 
     // 5. Золотой дуэльный круг Арены на полу (верх право)
-    st.arena = this.stage.addProp(at('arena', {
+    // Круг ведьм (Арена) открывается после главы 1 (этап 1 v2: лишнее на дворе скрыто)
+    if (gameState.features.arena) st.arena = this.stage.addProp(at('arena', {
       id: 'station_arena',
       texture: 'prop_arena_gate',
       x: 436,
@@ -699,7 +700,7 @@ export class HubScene extends Phaser.Scene {
       glowColor: openCases > 0 ? 0xffbe55 : null,
       badgeText: openCases > 0 ? `Дела (${openCases})` : 'Дела',
       badgeColor: 0xd4a44c,
-      onInteract: () => ui?.openModal('grimoire', { tab: 'cases' }),
+      onInteract: () => ui?.openBook('cases'),
     }));
     if (openCases > 0) {
       this.stage.addProp({
@@ -826,7 +827,7 @@ export class HubScene extends Phaser.Scene {
     for (const [key, prop] of Object.entries(st)) {
       const base = this.stationBadges[key];
       if (setup.complete) {
-        this._setBadge(prop, key === 'altar' ? (gameState.data.mythicTrialDone ? 'Алтарь' : 'Алтарь • Волк!')
+        this._setBadge(prop, key === 'altar' ? (gameState.data.mythicTrialDone || !gameState.features.starAltar ? 'Алтарь' : 'Алтарь • Волк!')
           : key === 'cauldron' ? 'Котёл' : base.text, base.color);
       } else if (key === focus) {
         this._setBadge(prop, focusText, 0xf59b42);

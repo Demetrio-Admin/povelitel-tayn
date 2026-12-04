@@ -77,5 +77,26 @@
     {"kind": "portrait", "key": "enemy_golem_icon", "folder": "enemies", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: Мельничный голем"},
     {"kind": "group", "keys": ["boss_miller_idle", "boss_miller_telegraph", "boss_miller_hit"], "refKeys": ["boss_miller_idle"], "sourceH": 300, "displayH": 200, "frames": [{"keys": ["boss_miller_idle"]}, {"keys": ["boss_miller_telegraph"]}, {"keys": ["boss_miller_hit"]}], "optional": ["boss_miller_hit"], "folder": "enemies", "category": "enemy", "hitbox": {"w": 110, "h": 40, "offsetY": 0}, "extra": {"faces": "left"}, "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная."},
     {"kind": "portrait", "key": "boss_miller_icon", "folder": "enemies", "category": "icon", "size": 192, "displayH": 64, "label": "Иконка: Жадный Мельник"}
+  ],
+  "s1": [
+    {"kind": "bg", "key": "ui_book_page", "folder": "ui", "category": "ui", "label": "Книга Ясны: страница", "fit": "width"},
+    {"kind": "bg", "key": "ui_book_spread", "folder": "ui", "category": "ui", "label": "Книга Ясны: разворот", "cropX": 0},
+    {"kind": "portrait", "key": "ui_book_tab", "folder": "ui", "category": "ui", "label": "Закладка Книги", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "ui_book_tab_active", "folder": "ui", "category": "ui", "label": "Закладка Книги: выбрана", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "ui_tab_story", "folder": "ui", "category": "icon", "label": "Закладка: История", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_familiars", "folder": "ui", "category": "icon", "label": "Закладка: Фамильяры", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_tasks", "folder": "ui", "category": "icon", "label": "Закладка: Задания", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_cases", "folder": "ui", "category": "icon", "label": "Закладка: Дела", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_herbal", "folder": "ui", "category": "icon", "label": "Закладка: Травник", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_bestiary", "folder": "ui", "category": "icon", "label": "Закладка: Бестиарий", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_hero", "folder": "ui", "category": "icon", "label": "Закладка: Ступени героя", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "ui_tab_settings", "folder": "ui", "category": "icon", "label": "Закладка: Настройки", "size": 192, "displayH": 48},
+    {"kind": "portrait", "key": "portrait_cat_keeper_proud", "folder": "portraits", "category": "portrait", "label": "Кот: гордый"},
+    {"kind": "portrait", "key": "portrait_cat_keeper_grumpy", "folder": "portraits", "category": "portrait", "label": "Кот: ворчит"},
+    {"kind": "portrait", "key": "portrait_cat_keeper_sleepy", "folder": "portraits", "category": "portrait", "label": "Кот: зевает"},
+    {"kind": "portrait", "key": "portrait_cat_keeper_laugh", "folder": "portraits", "category": "portrait", "label": "Кот: насмехается"},
+    {"kind": "portrait", "key": "portrait_cat_keeper_scared", "folder": "portraits", "category": "portrait", "label": "Кот: в засаде"},
+    {"kind": "sprite", "key": "npc_cat_peek", "folder": "npcs", "category": "npc", "label": "Кот выглядывает из угла", "sourceH": 300, "displayH": 140},
+    {"kind": "sprite", "key": "ui_next_bar_9s", "folder": "ui", "category": "ui_9slice", "label": "Полоса «Что дальше»", "sourceH": 240, "displayW": 480}
   ]
 }

@@ -103,83 +103,47 @@ async function run() {
       gs.grantAmulet('amu_ember', 'rare');
       window.__koldovstvoV2.game.scene.start('HubScene');
     });
-    await page.waitForSelector('.v2-bottom-dock', { timeout: 5000 });
+    await page.waitForSelector('[data-act="open-book"]', { timeout: 5000 });
+    // Этап 1 v2: семи окон больше нет — всё меню в Книге Ясны; Магазин, акции и амулеты спрятаны
+    assert.equal(await page.locator('.v2-bottom-dock, [data-act="open-shop"], [data-act="open-trigger-offer"]').count(), 0);
 
-    // 1. Отряд: привязка имени, повышение звезды 1★→2★ и Амулеты Ур.1→2
-    await page.click('[data-act="open-squad"]');
+    // 1. Книга → Настройки (привязка имени) и Фамильяры (звезда 1★→2★)
+    await page.click('[data-act="open-book"]');
+    await page.click('[data-book-tab="settings"]');
     await page.fill('#v2-nick-input', 'Ведьма Луна');
     await page.click('[data-act="link-account"]');
+    await page.click('[data-book-tab="familiars"]');
     await page.click('[data-promote-star="fam_badger"]');
     const badgerStars = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_badger.stars);
     assert.equal(badgerStars, 2, 'Моховой Барсук должен повыситься до 2★');
-    await page.click('[data-tab="amulets"]');
-    await page.click('[data-upgrade-amu="amu_ember"]');
-    const amuLv = await page.evaluate(() => window.__koldovstvoV2.state.data.amulets.find((a) => a.id === 'amu_ember').level);
-    assert.equal(amuLv, 2, 'Амулет должен усилиться до Ур. 2');
-    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '05_amulets_modal.png') });
+    assert.equal(await page.locator('[data-tab="amulets"]').count(), 0, 'амулеты спрятаны');
+    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '05_book_familiars.png') });
     await page.click('[data-act="close-modal"]');
-    console.log('  ✓ Спринт 3: Привязка профиля, Звёзды 1★→2★ и Амулет Ур. 2');
+    console.log('  ✓ Книга Ясны: имя, звезда 1★→2★; амулетов нет');
 
-    // 2. Котёл: варка боевого зелья в очередь + детективного мгновенно
-    await page.click('[data-act="open-cauldron"]');
+    // 2. Котёл (станция Хижины): варка боевого зелья в очередь + детективного мгновенно
+    await page.evaluate(() => window.__koldovstvoV2.ui.openModal('cauldron'));
     await page.click('[data-tab="potions"]');
     await page.click('[data-brew-potion="pot_smoke"]');
     await page.click('[data-brew-potion="det_insight"]');
     const qLen = await page.evaluate(() => window.__koldovstvoV2.state.data.cauldronQueue.length);
     assert.equal(qLen, 1, 'Боевое зелье должно встать в очередь Котла');
     await page.click('[data-act="close-modal"]');
-    console.log('  ✓ Спринт 3: Очередь варки зелий Котла (боевое + детективное)');
+    console.log('  ✓ Котёл: очередь варки (боевое + детективное)');
 
-    // 3. Звёздный Алтарь -> Пробный бой с Пепельным Волком -> 30/50 осколков
+    // 3. Алтарь: только Лунный призыв, Звёздного алтаря и лавки пыли нет
     await page.evaluate(() => window.__koldovstvoV2.ui.openModal('altar', { tab: 'star' }));
-    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '06_star_altar_trial.png') });
-    await page.click('[data-act="start-mythic-trial"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('CombatScene'), null, { timeout: 6000 });
-    // Включаем Авто и ×2 для быстрого прохождения пробника с Пепельным Волком 3★
-    await page.click('[data-act="toggle-auto"]');
-    await page.click('[data-act="toggle-speed"]');
-    await page.waitForSelector('[data-act="combat-continue"]', { timeout: 25000 });
-    const trialModal = await page.textContent('.v2-modal');
-    assert.ok(trialModal.includes('Победа!'), 'Пробник Пепельного Волка обязан завершиться победой');
-    assert.equal(await page.getAttribute('[data-replay]', 'data-replay'), 'verified', 'verifyCombatReplay пробника должен совпасть');
-    await page.click('[data-act="combat-continue"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
-    const wolfShards = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_ash_wolf.shards);
-    assert.equal(wolfShards, 30, 'После Пробника должно быть начислено 30/50 осколков Пепельного Волка');
-    console.log('  ✓ Спринт 4: Пробник Пепельного Волка 3★ пройден -> 30/50 осколков + verifyCombatReplay ✓');
+    assert.equal(await page.locator('[data-tab="star"], [data-tab="dust"], [data-act="start-mythic-trial"]').count(), 0, 'Звёздный алтарь спрятан');
+    await page.click('[data-act="close-modal"]');
 
-    // 4. Арена: проверка 4 рейтингов Гонки + бой с соперником и обмен рангами
-    await page.click('[data-act="open-arena"]');
-    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '07_arena_modal.png') });
-    await page.click('[data-tab="race"]');
-    await page.click('[data-race-kind="tower"]');
-    await page.click('[data-race-kind="power"]');
-    await page.click('[data-race-kind="altar"]');
-    await page.click('[data-tab="arena"]');
-    await page.click('[data-act="claim-arena-payout"]');
-    await page.click('[data-arena-fight="bot_arena_15"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('CombatScene'), null, { timeout: 6000 });
-    await page.click('[data-act="toggle-auto"]');
-    await page.click('[data-act="toggle-speed"]');
-    await page.waitForSelector('[data-act="combat-continue"]', { timeout: 25000 });
-    await page.click('[data-act="combat-continue"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
-    console.log('  ✓ Спринт 4: Арена (выплата 20:00 МСК, 4 рейтинга Гонки, реальный PvP-бой)');
-
-    // 5. Магазин 100k+, VIP 1–12 и Заезжий торговец
-    await page.click('[data-act="open-shop"]');
-    await page.click('[data-buy-sku="sku_starter"]');
-    await page.click('[data-buy-sku="sku_gems_1"]');
-    const vipLv = await page.evaluate(() => window.__koldovstvoV2.state.data.archmageLevel);
-    assert.ok(vipLv >= 2, `Ожидался VIP >= 2 после покупок 299+490=789₽, получили: ${vipLv}`);
-    await page.click('[data-tab="vip"]');
-    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '08_shop_vip.png') });
-    await page.click('[data-tab="trader"]');
+    // 4. Торговец (без Магазина и VIP)
+    await page.evaluate(() => window.__koldovstvoV2.ui.openModal('shop', { tab: 'shop' }));
+    assert.equal(await page.locator('[data-tab="vip"], [data-buy-sku]').count(), 0, 'Магазин спрятан');
     await page.click('[data-buy-trader="tr_dust"]');
     await page.click('[data-act="close-modal"]');
-    console.log('  ✓ Спринт 4–5: Магазин SKU (×2 сапфиры), VIP 2+ и Заезжий торговец');
+    console.log('  ✓ Спрятаны Звёздный алтарь, Магазин и VIP; торговец работает');
 
-    // 6. Поляны 2–4, Старая мельница (моральная развилка -> Уговор), 12-ч сбор всех полян и Дела
+    // 5. Поляны 2–4, Старая мельница (моральная развилка -> Уговор), урожай и Дела
     await page.evaluate(() => {
       const gs = window.__koldovstvoV2.state;
       for (const gid of ['glade_1', 'glade_2', 'glade_3', 'glade_4']) {
@@ -187,9 +151,9 @@ async function run() {
         if (!gs.data.worldState.masteredGlades.includes(gid)) gs.data.worldState.masteredGlades.push(gid);
       }
       gs.data.worldState.defeatedGuards.glade_4 = { guard_4: true };
+      window.__koldovstvoV2.ui.openModal('map_tower', { tab: 'map' });
     });
-    await page.click('[data-act="open-map"]');
-    await page.click('[data-act="collect-all-glades"]');
+    await page.click('[data-harvest-glade="glade_1"]');
     await page.click('[data-travel="glade_4"]');
     await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('GladeScene'), null, { timeout: 6000 });
     await page.waitForSelector('[data-mill-choice="pact"]', { timeout: 4000 });
@@ -198,15 +162,31 @@ async function run() {
     await page.waitForTimeout(450);
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '10_glade_4_pact.png') });
 
-    // Дела в Гримуаре
-    await page.click('[data-act="open-grimoire"]');
-    await page.click('[data-tab="cases"]');
-    // Дело №1 закрывается в мире (подойти к очагу на Поляне 1), на доске — только переход к нему.
+    // Дела в Книге
+    await page.click('[data-act="open-book"]');
+    await page.click('[data-book-tab="cases"]');
+    // Дело №1 закрывается в мире (подойти к очагу на Поляне 1), в Книге — только переход к нему.
     assert.equal(await page.locator('[data-hearth-travel="glade_1"]').count(), 1, 'Дело очага ведёт в мир');
     await page.click('[data-complete-case="case_invisible_thief"]');
-    await page.click('[data-tab="collection"]');
+    await page.click('[data-book-tab="bestiary"]');
     await page.click('[data-act="close-modal"]');
-    console.log('  ✓ Спринт 5: Поляна 4 (Старая мельница), развилка «Уговор», VIP 1 сбор всех полян и Дела');
+    console.log('  ✓ Поляна 4 (Старая мельница), развилка «Уговор», урожай и Дела в Книге');
+
+    // 6. Круг ведьм (Арена) открыт после главы 1: один рейтинг и бой с соперником
+    await page.evaluate(() => { window.__koldovstvoV2.state.setLocation('hub'); window.__koldovstvoV2.game.scene.getScenes(true)[0].scene.start('HubScene'); });
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 6000 });
+    await page.evaluate(() => window.__koldovstvoV2.ui.openModal('arena'));
+    assert.equal(await page.locator('[data-tab="race"]').count(), 0, 'лишних рейтингов нет');
+    if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '07_arena_modal.png') });
+    await page.click('[data-act="claim-arena-payout"]');
+    await page.click('[data-arena-fight="bot_arena_15"]');
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('CombatScene'), null, { timeout: 6000 });
+    await page.click('[data-act="toggle-auto"]');
+    await page.click('[data-act="toggle-speed"]');
+    await page.waitForSelector('[data-act="combat-continue"]', { timeout: 25000 });
+    await page.click('[data-act="combat-continue"]');
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
+    console.log('  ✓ Арена после главы: выплата 20:00, один рейтинг, бой с соперником');
 
     assert.deepEqual(failed404, [], `Обнаружены 404 ассеты: ${failed404.join(', ')}`);
     assert.deepEqual(errors, [], `Обнаружены ошибки браузера: ${errors.join('; ')}`);

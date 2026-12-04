@@ -16,86 +16,14 @@
 
 import balanceConfig from '../../../config/balance.config.json';
 import contentConfig from '../../../config/content.config.json';
-import manifest from '../../../config/assets.manifest.json';
 import { getRankDef, calcHeroAtk, calcTowerTargetPower } from '../../../engine/combatSim.js';
 import { gameState } from '../state/GameState.js';
 import { platformSDK } from '../platform/PlatformSDK.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 
-const ITEM_NAMES = {
-  coins: 'Монеты',
-  sapphires: 'Сапфиры',
-  lunar_herb: 'Лунная трава',
-  rune_dust: 'Руническая пыль',
-  glow_mushroom: 'Светящийся гриб',
-  amber_resin: 'Янтарная смола',
-  silver_dew: 'Серебряная роса',
-  lunar_shard: 'Лунный осколок',
-  mill_pollen: 'Мельничная пыльца',
-  night_bloom: 'Ночной цвет',
-  lunar_token: 'Лунный жетон',
-  star_token: 'Звёздный жетон',
-  fam_ash_wolf_shards: 'Осколки Пепельного Волка',
-  pot_smoke: 'Дымовая склянка',
-  pot_fury_spark: 'Искра Ярости',
-  pot_lunar_water: 'Лунная вода',
-  pot_frost_vial: 'Флакон Стужи',
-  pot_fire_nectar: 'Горючий нектар',
-  pot_second_breath: 'Второе Дыхание',
-  det_insight: 'Настой Прозрения',
-  det_truth: 'Капли Правды',
-  det_sleep_mist: 'Сонный туман',
-  det_cleanse: 'Очищающий отвар',
-};
-
-const RARITY_LABELS = {
-  common: 'Обычный',
-  rare: 'Редкий',
-  epic: 'Эпический',
-  legendary: 'Легендарный',
-};
-
-const SPELL_ICONS = {
-  spell_fire: 'icon_gift_fire',
-  spell_ice: 'icon_gift_ice',
-  spell_astral: 'icon_gift_astral',
-  spell_whirlwind: 'icon_gift_whirlwind',
-};
-
-const SLOT_LABELS = {
-  hp: '+HP',
-  atk: '+ATK',
-  def: '+DEF',
-  crit_spd: '+CRIT/SPD',
-  reaction_heal: '+Реакции',
-  elixir_all: 'Эликсир всё',
-};
-
-const TRIGGER_SKU_MAP = {
-  revenge: { sku: 'sku_trig_revenge', headline: 'До победы не хватило пары ударов!' },
-  boost: { sku: 'sku_trig_boost', headline: 'Новый спутник готов к звёздному взлёту!' },
-  pity: { sku: 'sku_trig_pity', headline: 'До гарантированного Мифического ≤ 5 бросков!' },
-};
-
-const HERB_LIST = ['lunar_herb', 'glow_mushroom', 'amber_resin', 'silver_dew', 'lunar_shard', 'mill_pollen'];
-
-function assetUrl(key) {
-  const a = manifest.assets[key];
-  return a ? `./${a.path}` : '';
-}
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
-
-function fmtDur(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  if (h > 0) return `${h}ч ${String(m).padStart(2, '0')}м`;
-  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-}
+import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
+import { bookHtml, bindBook } from './book/bookOfYasna.js';
+import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
 
 export class UIController {
   constructor(rootEl) {
@@ -120,10 +48,20 @@ export class UIController {
     this.grimoireTab = 'seals';
     this.exchangeFrom = 'lunar_herb';
     this.exchangeTo = 'glow_mushroom';
+    this.bookTab = 'story';
+    this.catPeek = null;
+    this.catSeed = 0;
 
     gameState.subscribe(() => {
       if (this.mode === 'world') this.render();
     });
+
+    // Кот выглядывает из угла, если игрок стоит без дела 20 секунд (дизайн v3.3, раздел 18)
+    this.lastInputAt = Date.now();
+    globalThis.document?.addEventListener?.('pointerdown', () => {
+      this.lastInputAt = Date.now();
+    }, { capture: true });
+    setInterval(() => this._tickCatPeek(), 1000);
 
     // Живое обновление таймеров (очередь варки, отсчёт 20:00 МСК, акции 2ч) без лишних перерисовок
     setInterval(() => {
@@ -230,6 +168,59 @@ export class UIController {
     this.render();
   }
 
+  /** Открывает Книгу Ясны на закладке (по умолчанию — последней открытой). */
+  openBook(tab = null) {
+    if (tab) this.bookTab = tab;
+    this.catPeek = null;
+    this.openModal('book');
+  }
+
+  /** Касание по строке «Что дальше»: ведёт к цели. */
+  followNextGoal() {
+    const goal = gameState.nextGoal;
+    if (!goal) return;
+    audioAnchors.playUiClick();
+    const a = goal.act;
+    if (a.type === 'book') this.openBook(a.tab);
+    else if (a.type === 'modal') this.openModal(a.name, a.tab ? { tab: a.tab } : {});
+    else if (a.type === 'travel') {
+      if (gameState.data.worldState.currentLocation === a.loc) this.showToast('Цель здесь, на этой поляне.');
+      else this.worldCtx?.onTravel?.(a.loc);
+    }
+  }
+
+  _tickCatPeek(now = Date.now()) {
+    if (this.mode !== 'world' || this.modal || this.dialogue || this.catPeek) return;
+    if (gameState.data.onboardingStep < 4) return;
+    if (now - this.lastInputAt < CAT_IDLE_MS) return;
+    this.catPeek = gameState.catIdleLine(this.catSeed++);
+    if (this.catPeek) this.render();
+  }
+
+  isMuted() {
+    return audioAnchors.muted;
+  }
+
+  playClick() {
+    audioAnchors.playUiClick();
+  }
+
+  _grimoireBodyHtmlFor(tab) {
+    const prev = this.grimoireTab;
+    this.grimoireTab = tab;
+    const html = this._grimoireBodyHtml();
+    this.grimoireTab = prev;
+    return html;
+  }
+
+  _cauldronBodyHtmlFor(tab) {
+    const prev = this.cauldronTab;
+    this.cauldronTab = tab;
+    const html = this._cauldronBodyHtml();
+    this.cauldronTab = prev;
+    return html;
+  }
+
   // -------------------------------------------------------------------------
   // Основной рендер
   // -------------------------------------------------------------------------
@@ -264,44 +255,18 @@ export class UIController {
     gameState.tickClock();
     const s = gameState.data;
     const isOnboarding = s.onboardingStep < 4;
-    const portraitKey = s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait';
-    const hc = s.habitChecklist;
     // Пока Хижина не обустроена, интерфейс раскрывается по шагу: ни Арены, ни Магазина, ни акций.
     const setup = gameState.hutSetup;
     const settling = !isOnboarding && !setup.complete;
 
     const activeOffers = gameState.getActiveTriggerOffers();
-    const anyHarvestReady = s.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
     const notice = s.arena.pendingNotice;
 
+    const f = gameState.features;
     return `
       <div class="v2-top-bar${isOnboarding ? ' v2-top-intro' : ''}">
-        <div class="v2-top-row">
-          <button class="v2-hero-chip v2-interactive" data-act="open-squad" title="Отряд и профиль">
-            <img class="v2-hero-avatar" src="${assetUrl(portraitKey)}" alt="" />
-            <div class="v2-hero-meta">
-              <span class="v2-hero-name">${esc(s.nickname)}</span>
-              <span class="v2-power-badge">${isOnboarding ? 'Лунный край' : `⚔ Мощь ${gameState.squadPower}${s.archmageLevel ? ` · Архимаг ${s.archmageLevel}` : ''}`}</span>
-            </div>
-          </button>
-          <div class="v2-currencies v2-interactive">
-            <span class="v2-pill"><img src="${assetUrl('icon_cur_coins')}" alt="" />${s.coins}</span>
-            <span class="v2-pill"><img src="${assetUrl('icon_cur_sapphires')}" alt="" />${s.sapphires}</span>
-            <span class="v2-pill"><img src="${assetUrl('icon_cur_moon_energy')}" alt="" />${s.moonEnergy}/${gameState.maxMoonEnergy}</span>
-          </div>
-        </div>
-        <div class="v2-quick-row">
-          <span class="v2-loc-pill">${esc(this.worldCtx?.locationTitle || 'Лунный край')}</span>
-          <div class="v2-quick-btns v2-interactive">
-            ${!isOnboarding && !settling && activeOffers.length ? `<button class="v2-mini-btn offer-pulse" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
-            ${!isOnboarding && !settling ? `
-              <button class="v2-mini-btn accent" data-act="open-arena">Арена</button>
-              <button class="v2-mini-btn" data-act="open-shop">Магазин</button>` : ''}
-            <button class="v2-mini-btn" data-act="toggle-mute" aria-label="${audioAnchors.muted ? 'Включить звук' : 'Выключить звук'}" title="Звук">${audioAnchors.muted ? '🔇' : '🔊'}</button>
-          </div>
-        </div>
-        ${settling ? this._hutSetupHtml(setup) : ''}
-        ${!isOnboarding && !settling && notice ? `
+        ${topBarHtml(this)}
+        ${!isOnboarding && !settling && f.arena && notice ? `
           <div class="v2-alert-banner v2-interactive">
             <span>⚔ ${esc(notice.by)} обогнал вас на Арене (#${notice.oldRank}→#${notice.newRank})!</span>
             <div style="display:flex;gap:4px;">
@@ -309,6 +274,7 @@ export class UIController {
               <button class="v2-mini-btn" style="min-width:30px;min-height:30px" data-act="dismiss-arena-notice">✕</button>
             </div>
           </div>` : ''}
+        ${!isOnboarding && !settling && f.triggerOffers && activeOffers.length ? `<button class="v2-mini-btn offer-pulse v2-interactive" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
         ${this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : ''}
       </div>
 
@@ -317,27 +283,8 @@ export class UIController {
         <span>Взгляд</span>
       </button>` : ''}
 
-      ${!isOnboarding ? `
-        <div class="v2-bottom-dock v2-interactive">
-          <button class="v2-medallion" data-act="open-squad">
-            <img src="${assetUrl('ui_icon_squad')}" alt="" />
-            <span>Отряд</span>
-          </button>
-          <button class="v2-medallion" data-act="open-cauldron">
-            ${(hc.firstSummon && (!hc.firstCauldron || !hc.firstHeroAtk)) || s.cauldronQueue.some((j) => j.completesAt <= Date.now()) ? '<span class="v2-dot"></span>' : ''}
-            <img src="${assetUrl('ui_icon_cauldron')}" alt="" />
-            <span>Котёл</span>
-          </button>
-          <button class="v2-medallion" data-act="open-grimoire">
-            <img src="${assetUrl('ui_icon_grimoire')}" alt="" />
-            <span>Гримуар</span>
-          </button>
-          <button class="v2-medallion" data-act="open-map">
-            ${anyHarvestReady ? '<span class="v2-dot"></span>' : ''}
-            <img src="${assetUrl('ui_icon_map')}" alt="" />
-            <span>Карта</span>
-          </button>
-        </div>` : '<div style="height:16px"></div>'}
+      ${!isOnboarding ? nextGoalHtml() : ''}
+      ${catPeekHtml(this)}
     `;
   }
 
@@ -596,6 +543,7 @@ export class UIController {
   _modalHtml() {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
+    if (name === 'book') return bookHtml(this);
     if (name === 'hero_choice') return this._heroChoiceHtml(opts);
     if (name === 'summon_reveal') return this._summonRevealHtml(opts);
     let title = '';
@@ -616,16 +564,17 @@ export class UIController {
       tabsHtml = `
         <div class="v2-tabs">
           <button class="v2-tab ${this.altarTab === 'lunar' ? 'active' : ''}" data-tab="lunar">Лунный</button>
-          <button class="v2-tab ${this.altarTab === 'star' ? 'active' : ''}" data-tab="star">Звёздный</button>
-          <button class="v2-tab ${this.altarTab === 'dust' ? 'active' : ''}" data-tab="dust">Пыль (${gameState.data.starDust})</button>
+          ${gameState.features.starAltar ? `<button class="v2-tab ${this.altarTab === 'star' ? 'active' : ''}" data-tab="star">Звёздный</button>` : ''}
+          ${gameState.features.starDustShop ? `<button class="v2-tab ${this.altarTab === 'dust' ? 'active' : ''}" data-tab="dust">Пыль (${gameState.data.starDust})</button>` : ''}
         </div>`;
+      if (!gameState.features.starAltar && this.altarTab !== 'lunar') this.altarTab = 'lunar';
       bodyHtml = this._altarBodyHtml();
     } else if (name === 'squad') {
       title = 'Отряд и Амулеты';
       tabsHtml = `
         <div class="v2-tabs">
           <button class="v2-tab ${this.squadTab === 'squad' ? 'active' : ''}" data-tab="squad">Отряд и Звёзды</button>
-          <button class="v2-tab ${this.squadTab === 'amulets' ? 'active' : ''}" data-tab="amulets">Амулеты (${gameState.data.amulets.length}/6)</button>
+          ${gameState.features.amulets ? `<button class="v2-tab ${this.squadTab === 'amulets' ? 'active' : ''}" data-tab="amulets">Амулеты (${gameState.data.amulets.length}/6)</button>` : ''}
         </div>`;
       bodyHtml = this._squadBodyHtml();
     } else if (name === 'map_tower') {
@@ -650,17 +599,18 @@ export class UIController {
       tabsHtml = `
         <div class="v2-tabs">
           <button class="v2-tab ${this.arenaTab === 'arena' ? 'active' : ''}" data-tab="arena">Арена #${gameState.data.arena.rankPos}</button>
-          <button class="v2-tab ${this.arenaTab === 'race' ? 'active' : ''}" data-tab="race">Гонка (4 топа)</button>
+          ${gameState.features.ratings.length > 1 ? `<button class="v2-tab ${this.arenaTab === 'race' ? 'active' : ''}" data-tab="race">Гонка (4 топа)</button>` : ''}
         </div>`;
       bodyHtml = this._arenaBodyHtml();
     } else if (name === 'shop') {
       title = 'Магазин, Архимаг и Торговец';
       tabsHtml = `
         <div class="v2-tabs">
-          <button class="v2-tab ${this.shopTab === 'shop' ? 'active' : ''}" data-tab="shop">Магазин</button>
-          <button class="v2-tab ${this.shopTab === 'vip' ? 'active' : ''}" data-tab="vip">Архимаг ${gameState.data.archmageLevel}</button>
+          ${gameState.features.shop ? `<button class="v2-tab ${this.shopTab === 'shop' ? 'active' : ''}" data-tab="shop">Магазин</button>
+          <button class="v2-tab ${this.shopTab === 'vip' ? 'active' : ''}" data-tab="vip">Архимаг ${gameState.data.archmageLevel}</button>` : ''}
           <button class="v2-tab ${this.shopTab === 'trader' ? 'active' : ''}" data-tab="trader">Торговец</button>
         </div>`;
+      if (!gameState.features.shop) this.shopTab = 'trader';
       bodyHtml = this._shopBodyHtml();
     } else if (name === 'mill_choice') {
       title = contentConfig.millMoralChoice.title;
@@ -1622,13 +1572,20 @@ export class UIController {
   _bindWorldEvents() {
     const on = (sel, fn) => this.root.querySelector(sel)?.addEventListener('click', fn);
     on('[data-act="sight"]', () => this.worldCtx?.onSight?.());
-    on('[data-act="open-squad"]', () => this.openModal('squad'));
+    on('[data-act="open-squad"]', () => this.openBook('familiars'));
+    on('[data-act="open-book"]', () => this.openBook());
+    on('[data-act="next-goal"]', () => this.followNextGoal());
+    on('[data-act="cat-peek"]', () => {
+      this.catPeek = null;
+      this.lastInputAt = Date.now();
+      this.render();
+    });
     this.root.querySelectorAll('[data-act="open-cauldron"]').forEach((el) => {
       el.addEventListener('click', () => this.openModal('cauldron'));
     });
     on('[data-act="open-altar"]', () => this.openModal('altar', { tab: 'lunar' }));
     on('[data-act="open-magic-power"]', () => this.openModal('cauldron', { tab: 'power' }));
-    on('[data-act="open-grimoire"]', () => this.openModal('grimoire'));
+    on('[data-act="open-grimoire"]', () => this.openBook('story'));
     on('[data-act="open-map"]', () => this.openModal('map_tower'));
     on('[data-act="open-arena"]', () => this.openModal('arena'));
     on('[data-act="open-shop"]', () => this.openModal('shop'));
@@ -1651,6 +1608,8 @@ export class UIController {
 
   _bindModalEvents() {
     if (!this.modal) return;
+    if (this.modal.name === 'book') bindBook(this);
+
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 
     // Вкладки

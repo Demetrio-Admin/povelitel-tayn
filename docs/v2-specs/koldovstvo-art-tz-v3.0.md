@@ -277,27 +277,51 @@ Creature model sheet on a plain light-grey background: the same creature shown t
 
 ### 8.1. Как делаем большие карты с прокруткой
 
-ChatGPT не нарисует бесшовную карту больше одного кадра, поэтому каждая поляна рисуется **одной цельной картиной 1024×1536** (вид сверху 3/4, вся поляна целиком). Я увеличиваю её в 2 раза специальным апскейлом. В игре поляна получается примерно 960×1440 логических пикселей (около 1,8 экрана в ширину и 1,5 в высоту), камера плавно следует за героем.
+ChatGPT не нарисует бесшовную карту больше одного кадра, поэтому каждая поляна рисуется **одной цельной картиной 1024×1536** (вид сверху 3/4, вся поляна целиком). В игре поляна занимает 960×1440 логических пикселей: около 1,8 экрана в ширину и 1,5 в высоту. Камера плавно следует за героем. Импорт увеличивает картину до 1280×1920: это та же плотность, что у остальных фонов.
+
+**Схема раскладки.** Для каждой поляны есть схема в `art/schemes/`. Её строит `python3 tools/art/glade-schemes.py` из `config/glade-layouts.json` — того же файла, по которому игра ставит объекты.
+
+- `scheme_glade_N.png` — чистая схема без текста. **Прикрепить к промпту поляны.**
+- `scheme_glade_N_legend.png` — та же схема с номерами и подписями. По ней проверяется готовая картина.
+
+Цвета на схеме:
+- тёмно-зелёный — густой лес по краям;
+- зелёный — трава;
+- песочный — тропа;
+- светло-бежевый — открытая площадка;
+- **белые овалы — пустые полянки под объекты**;
+- голубой — вода;
+- серый — камни;
+- тёмно-фиолетовый — терновник;
+- коричневый — мельница, бревно, колесо;
+- оранжевый — грибы;
+- сиреневый — кристаллы;
+- жёлтые точки — фонари;
+- янтарный — сосны со смолой.
 
 Правила для каждой поляны:
 
-- Тропа входит снизу по центру и петляет к выходу наверху.
-- Высокие деревья нарисованы только по краям. Деревья, за которые заходит герой, я ставлю отдельными спрайтами переднего плана.
-- Точки интерактива (узлы ресурсов, преграды, сундуки, места боя) остаются на картине **пустыми полянками**. Объекты ставлю сверху отдельными спрайтами, потому что они меняют состояние.
-- Мелкий декор (цветы, листья, камешки, мох) вписан в картину: благодаря этому нет пустоты.
+- Композиция повторяет схему: тропа, площадки, вода, крупные детали стоят там же. Схема — план сверху, картина — та же раскладка в живописи с камерой 3/4.
+- Высокие деревья нарисованы только по краям, в тёмно-зелёной полосе. Четыре дерева, за которые заходит герой, игра ставит отдельными спрайтами (`prop_tree_*`, пункт 8.2).
+- **Белые овалы остаются пустой травой или землёй.** Узлы, преграды, сундуки, стражи, очаг и улики игра ставит сверху отдельными спрайтами, потому что они меняют состояние.
+- Мелкий декор (цветы, листья, камешки, мох) вписан в картину, поэтому на поляне нет пустоты.
 - На картине нет персонажей, зверей и текста.
 
-Финальную раскладку точек для каждой поляны я пришлю схемой перед этапом «Поляны». Ниже предварительная композиция.
+Первое сообщение в чате пакета 3:
 
-| Файл | Поляна | Промпт (+ `[WORLD-BG]`) |
-| --- | --- | --- |
-| `bg_glade_1.png` | Светлячковая опушка | `A whole forest clearing as a top-down RPG map: "Firefly Edge". A winding sandy path enters at the bottom centre and leaves at the top right. Soft mossy grass with clover and tiny wildflowers, glowing fireflies over a meadow on the right, a ring of old mossy rune stones on the left middle (leave its centre empty), a rocky nook with steam in the upper left (leave an empty spot in front of it), a small open clearing in the centre for a fight, autumn amber and spruce trees thickly framing all edges, lanterns on posts along the path.` |
-| `bg_glade_2.png` | Грибная тропа | `A whole forest clearing as a top-down RPG map: "Mushroom Trail". A damp winding path from bottom centre to top left, giant glowing blue-and-amber mushrooms along the sides, old pine trees bleeding golden amber resin on the right, a wall of dark thorny brambles in the upper right with an empty gap in it, fallen logs, ferns and moss, dim green-gold light through the canopy.` |
-| `bg_glade_3.png` | Зеркальный пруд | `A whole forest clearing as a top-down RPG map: "Mirror Pond". A large calm pond in the centre reflecting the twilight sky and stars, a small wooden footbridge across its narrow part, silver dewy reeds and water lilies along the banks, pale crystal outcrops on mossy rocks on the left, a path around the pond from bottom to top, misty silver-blue light, willows framing the edges.` |
-| `bg_glade_4_dusk.png` | Старая мельница: сумерки (до выбора) | `A whole clearing as a top-down RPG map: "The Old Mill" at gloomy dusk. A large old timber-and-stone watermill with a huge still water wheel on a millstream at the top centre, its windows dark, flour sacks and broken crates around, a wide stone millyard in the middle (leave it open for a boss fight), withered flowers, drifting golden pollen in the air, a cobbled path from the bottom centre, a heavy greedy oppressive mood but still fairytale.` |
-| `bg_glade_4_bright.png` | Мельница после изгнания | Отправить в том же чате с прикреплённым `bg_glade_4_dusk`: `Exactly the same image and composition, but transformed: warm golden morning light, the water wheel turning, windows lit warmly, flowers in bloom, clean millyard, villagers' festive ribbons on the mill. Change only the light and mood details.` |
-| `bg_glade_4_pact.png` | Мельница после уговора | Отправить с прикреплённым `bg_glade_4_dusk`: `Exactly the same image and composition, but transformed: calm moonlit night with soft lilac-silver glow, the wheel turning slowly, glowing midnight-blue moonflowers growing around the millyard, a gentle friendly spirit light in the mill window. Change only the light and mood details.` |
-| `bg_world_map.png` | Карта Лунного края | `An illustrated fantasy parchment map of the Moon Land seen from above: the witch's cottage at the bottom, a winding road through four forest glades — a firefly clearing, a mushroom trail, a mirror pond, an old watermill — then a tall Tower of Trials, a dueling arena; in thick magical fog at the top: a witch town, a glass grove, a cloud tower. Painted ink-and-watercolour map style with decorative compass and crescent ornaments, NO text, NO labels.` |
+`STYLE` + `I attach a flat colour layout sketch of a game map seen from above. Paint the map following the sketch exactly: the same path, clearings, water and big features in the same places. Colour key: dark green = dense forest and tall trees at the edges; green = grass; sand = path; light beige = open ground; WHITE OVALS = small empty patches of grass or earth, keep them EMPTY with nothing on them; blue = water; grey = stones; dark purple = thorny brambles; brown = buildings, logs, wheel; orange = mushrooms; lilac = crystals; yellow dots = lantern posts; amber = pine trees with resin. Do not draw the sketch colours literally: paint natural ground, grass and objects.`
+
+| Файл | Поляна | Схема | Промпт (+ `[WORLD-BG]`) |
+| --- | --- | --- | --- |
+| `bg_glade_1.png` | Светлячковая опушка | `scheme_glade_1.png` | `A whole forest clearing as a top-down RPG map: "Firefly Edge", following the attached sketch. A winding sandy path enters at the bottom centre, opens into a round clearing in the middle and leaves at the top right; a side path climbs to a rocky nook in the upper left with steam rising behind the rocks (the patches in front of the rocks stay empty); a ring of old mossy rune stones on the left middle with an empty centre; a meadow with glowing fireflies and tiny wildflowers on the right; lanterns on posts along the path; autumn amber and spruce trees thickly framing all edges.` |
+| `bg_glade_2.png` | Грибная тропа | `scheme_glade_2.png` | `A whole forest clearing as a top-down RPG map: "Mushroom Trail", following the attached sketch. A damp winding path from the bottom centre through a central clearing to the top left; a side path to the upper right ends at a wall of dark thorny brambles with an empty gap in its middle and a small hidden nook behind it; clusters of giant glowing blue-and-amber mushrooms on both sides; old pine trees bleeding golden amber resin on the right edge; a fallen log, ferns and moss; dim green-gold light through the canopy.` |
+| `bg_glade_3.png` | Зеркальный пруд | `scheme_glade_3.png` | `A whole forest clearing as a top-down RPG map: "Mirror Pond", following the attached sketch. A large calm oval pond in the centre reflecting the twilight sky and stars, silver dewy reeds and water lilies along its banks; a path from the bottom splits and goes around both sides of the pond, meeting at an open clearing above it, then leaves at the top centre; pale crystal outcrops on mossy rocks on the left; a willow on the right; misty silver-blue light; dark trees framing the edges.` |
+| `bg_glade_4_dusk.png` | Старая мельница: сумерки (до выбора) | `scheme_glade_4.png` | `A whole clearing as a top-down RPG map: "The Old Mill" at gloomy dusk, following the attached sketch. A large old timber-and-stone watermill at the top centre, its windows dark, a millstream with a huge still water wheel on its right; flour sacks and broken crates beside the mill; a wide open stone millyard in the middle (keep it empty for a boss fight); a straight cobbled path from the bottom centre; withered flower beds on both sides; drifting golden pollen in the air; a heavy greedy oppressive mood but still fairytale.` |
+| `bg_glade_4_bright.png` | Мельница после изгнания | — | Отправить в том же чате с прикреплённым `bg_glade_4_dusk`: `Exactly the same image and composition, but transformed: warm golden morning light, the water wheel turning, windows lit warmly, flowers in bloom, clean millyard, villagers' festive ribbons on the mill. Change only the light and mood details.` |
+| `bg_glade_4_pact.png` | Мельница после уговора | — | Отправить с прикреплённым `bg_glade_4_dusk`: `Exactly the same image and composition, but transformed: calm moonlit night with soft lilac-silver glow, the wheel turning slowly, glowing midnight-blue moonflowers growing around the millyard, a gentle friendly spirit light in the mill window. Change only the light and mood details.` |
+| `bg_world_map.png` | Карта Лунного края | — | `An illustrated fantasy parchment map of the Moon Land seen from above: the witch's cottage at the bottom, a winding road through four forest glades — a firefly clearing, a mushroom trail, a mirror pond, an old watermill — then a tall Tower of Trials, a dueling arena; in thick magical fog at the top: a witch town, a glass grove, a cloud tower. Painted ink-and-watercolour map style with decorative compass and crescent ornaments, NO text, NO labels.` |
+
+**Проверка картины поляны перед сдачей:** положить рядом `scheme_glade_N_legend.png`. Тропа, вода и крупные детали должны стоять на своих местах, белые овалы — оставаться пустыми. Объект, нарисованный на месте белого овала, окажется под спрайтом — такую картину перегенерировать. Сдвиг на половину овала допустим.
 
 ### 8.2. Объекты полян (`[PROP]`, 1024×1024)
 
@@ -309,7 +333,7 @@ ChatGPT не нарисует бесшовную карту больше одн�
 | `prop_chest_open.png` | `The same chest open, warm golden glow and coins inside.` |
 | `prop_tree_autumn_1.png` / `_2.png` | `A tall old autumn oak with amber and wine-red leaves and a mossy trunk, base at the bottom.` (вариант 2 — `maple`) |
 | `prop_tree_dark_1.png` / `_2.png` | `A tall dark spruce with a mossy trunk and hanging lichen.` (вариант 2 — `twisted old pine`) |
-| `prop_baker_hearth.png` (новый вид) | `A small round stone outdoor bread oven, cold and dark, soot marks.` + `_lit`: `the same oven with a warm fire glowing inside and smoke` |
+| `prop_baker_hearth.png` / `prop_baker_hearth_lit.png` | `A small round stone outdoor bread oven, cold and dark, soot marks.` Второй файл — в том же чате: `the same oven with a warm fire glowing inside and smoke` |
 | `node_lunar_herb.png` | `A clump of silvery-green moon herb with tiny glowing pale-blue flowers growing from moss.` |
 | `node_rune_dust.png` | `A small mossy standing stone with glowing golden runes, rune dust drifting from it.` |
 | `node_glow_mushroom.png` | `A cluster of glowing blue-and-amber mushrooms on a mossy root.` |

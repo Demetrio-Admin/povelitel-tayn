@@ -7,6 +7,7 @@ tools/art/import-v2-pack.py — импорт пакета картинок v2 и
 
 Правила для каждого ключа заданы в tools/art/v2-pack-specs.json:
   - "bg":     фон 2:3 обрезается по центру до 9:16 (сдвиг cropX: -1..1) и сжимается до 720×1280;
+  - "world":  цельная картина поляны 2:3 без обрезки: текстура texW×(texW·1.5), в мире — config/glade-layouts.json world.w×h;
   - "sprite": обрезка по непрозрачной области с полем, высота sourceH, displayH в мире;
   - "portrait": квадрат вокруг непрозрачной области (по центру, без искажений), сторона size;
   - "group":  несколько поз одного персонажа в общем масштабе и общем кадре, ноги в одной точке
@@ -20,13 +21,14 @@ import json
 import sys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / 'config/assets.manifest.json'
 SPECS = ROOT / 'tools/art/v2-pack-specs.json'
 ALPHA_CUT = 24
-WEBP_Q = {'bg': 76, 'sprite': 88, 'portrait': 86}
+WEBP_Q = {'bg': 76, 'world': 78, 'sprite': 88, 'portrait': 86}
+GLADE_LAYOUTS = ROOT / 'config/glade-layouts.json'
 
 
 def dump_manifest(manifest):
@@ -79,6 +81,22 @@ def do_bg(src, spec):
     x0 = round((w - cw) / 2 * (1 + shift))
     im = im.crop((x0, 0, x0 + cw, h)).resize((720, 1280), Image.LANCZOS)
     return [(spec['key'], im, {'displayW': 540, 'displayH': 960, 'sourceW': 720, 'sourceH': 1280, 'pivot': [0.5, 0.5]})]
+
+
+def do_world(src, spec):
+    """Большая карта поляны: картина целиком, плотность как у остальных фонов (720 px на 540 логических).
+    1024×1536 → 1280×1920 (×1.25, Lanczos + лёгкая резкость), в мире 960×1440."""
+    im = Image.open(src).convert('RGB')
+    w, h = im.size
+    if abs(h / w - 1.5) > 0.02:
+        raise SystemExit(f'{src.name}: ожидается картина 2:3 (1024×1536), получено {w}×{h}')
+    world = json.loads(GLADE_LAYOUTS.read_text(encoding='utf-8'))['world']
+    tw = spec.get('texW', 1280)
+    th = round(tw * 1.5)
+    im = im.resize((tw, th), Image.LANCZOS)
+    if tw > w:
+        im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=2))
+    return [(spec['key'], im, {'displayW': world['w'], 'displayH': world['h'], 'sourceW': tw, 'sourceH': th, 'pivot': [0.5, 0.5]})]
 
 
 def do_sprite(src, spec):
@@ -175,7 +193,7 @@ def main():
         if not src.exists():
             print(f'  · пропуск {spec["key"]}: нет {src.name}')
             continue
-        fn = {'bg': do_bg, 'portrait': do_portrait}.get(kind, do_sprite)
+        fn = {'bg': do_bg, 'world': do_world, 'portrait': do_portrait}.get(kind, do_sprite)
         for key, im, meta in fn(src, spec):
             produced.append((key, im, meta, spec, kind, src))
 

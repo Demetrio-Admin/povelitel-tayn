@@ -37,6 +37,7 @@ export class WorldStage {
     worldW = WORLD_W,
     worldH = WORLD_H,
     terrain = null,
+    ponds = null,
     wildlife = false,
     fireflyCount = 14,
     fireflyColor = 0xffbe55,
@@ -48,6 +49,8 @@ export class WorldStage {
     this.worldW = worldW;
     this.worldH = worldH;
     this.terrainCfg = terrain;
+    // Пруды для живности (круги на воде): из тайлового террейна или из раскладки живописной поляны
+    this.ponds = terrain?.ponds?.length ? terrain.ponds : (ponds || []);
     this.wildlifeEnabled = !!wildlife;
     this.walkBounds = walkBounds || { minX: 40, maxX: worldW - 40, minY: 220, maxY: worldH - 135 };
     this.heroGender = heroGender;
@@ -144,7 +147,7 @@ export class WorldStage {
     const hasOverlay = (cfg.paths?.length || cfg.clearings?.length || cfg.ponds?.length);
     if (hasOverlay && typeof document !== 'undefined') {
       const texKey = `v2_terrain_${++_terrainTexSeq}`;
-      const scale = 0.5; // 480×760 canvas растянутый на 960×1520 — мгновенно и мягко!
+      const scale = 0.5; // холст в половину мира (480×720 для поляны 960×1440), растянутый на весь мир
       const cw = Math.round(this.worldW * scale);
       const ch = Math.round(this.worldH * scale);
       const canvasTex = s.textures.createCanvas(texKey, cw, ch);
@@ -396,6 +399,13 @@ export class WorldStage {
     return prop;
   }
 
+  /** Непроходимые места, нарисованные на фоне (скалы, вода, стены): прямоугольники {x, y — низ, w, h}. */
+  addBlocks(blocks = []) {
+    for (const b of blocks) {
+      if (b.w > 0 && b.h > 0) this.obstacles.push({ x: b.x, y: b.y, w: b.w, h: b.h, offsetY: b.offsetY || 0 });
+    }
+  }
+
   removeProp(prop) {
     if (!prop || prop.removed) return;
     prop.removed = true;
@@ -637,7 +647,7 @@ export class WorldStage {
     }
 
     // 4. Рябь на зеркальном пруду (если есть пруды)
-    if (this.terrainCfg?.ponds?.length) {
+    if (this.ponds.length) {
       this.wildlifeTimers.push(s.time.addEvent({
         delay: 1300,
         loop: true,
@@ -786,8 +796,8 @@ export class WorldStage {
   }
 
   _spawnPondRipple() {
-    if (this.destroyed || !this.terrainCfg?.ponds?.length) return;
-    const pond = this.terrainCfg.ponds[Math.floor(Math.random() * this.terrainCfg.ponds.length)];
+    if (this.destroyed || !this.ponds.length) return;
+    const pond = this.ponds[Math.floor(Math.random() * this.ponds.length)];
     const rx = pond.x + (Math.random() - 0.5) * pond.rx * 1.1;
     const ry = pond.y + (Math.random() - 0.5) * pond.ry * 1.1;
     const ring = this.scene.add.ellipse(rx, ry, 18, 8)

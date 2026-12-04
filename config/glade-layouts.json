@@ -1,0 +1,313 @@
+{
+  "version": "2.1.0",
+  "rules": "Раскладка Полян 1–4 v2: один источник для GladeScene, схем раскладки для художника (tools/art/glade-schemes.py) и тестов. Координаты — логические пиксели мира 960×1440 (картина 1024×1536 в масштабе 15/16). ID узлов, стражей, преград и улик — постоянные: на них ссылаются сохранения (harvestedNodes, defeatedGuards, openedSecrets, alienSealsFound).",
+  "world": {
+    "w": 960,
+    "h": 1440,
+    "walkBounds": { "minX": 100, "maxX": 860, "minY": 220, "maxY": 1345 },
+    "forest": { "left": 100, "right": 860, "top": 200, "bottom": 1400, "corner": 130 }
+  },
+  "glades": {
+    "glade_1": {
+      "bgKey": "bg_glade_1",
+      "music": "forest",
+      "title": "Поляна 1 — Светлячковая опушка",
+      "heroStart": { "x": 480, "y": 1225 },
+      "fireflyCount": 28,
+      "fireflyColor": "#ffcf5a",
+      "path": { "width": 92, "points": [[480, 1440], [476, 1200], [492, 1010], [505, 860], [585, 700], [690, 520], [735, 360], [760, 180], [770, 0]] },
+      "branches": [
+        { "width": 70, "points": [[505, 860], [400, 700], [310, 580], [275, 520]] },
+        { "width": 60, "points": [[492, 1010], [380, 900], [300, 840]] }
+      ],
+      "clearings": [
+        { "id": "start", "x": 480, "y": 1225, "rx": 130, "ry": 80 },
+        { "id": "fight", "x": 500, "y": 860, "rx": 150, "ry": 100 },
+        { "id": "nook", "x": 268, "y": 450, "rx": 110, "ry": 85 },
+        { "id": "ring", "x": 260, "y": 822, "rx": 95, "ry": 70 }
+      ],
+      "water": [],
+      "features": [
+        { "kind": "stone_ring", "x": 260, "y": 822, "r": 92, "note": "Кольцо старых мшистых рунных камней, центр пустой (улика)" },
+        { "kind": "rocks", "x": 268, "y": 330, "w": 300, "h": 120, "note": "Каменный уголок с паром над ним" },
+        { "kind": "meadow", "x": 750, "y": 920, "rx": 115, "ry": 180, "note": "Луг со светлячками и цветами" },
+        { "kind": "lantern", "x": 425, "y": 1110 },
+        { "kind": "lantern", "x": 575, "y": 760 },
+        { "kind": "lantern", "x": 660, "y": 540 }
+      ],
+      "blocks": [
+        { "x": 268, "y": 345, "w": 300, "h": 90, "note": "скалы уголка за сундуком" }
+      ],
+      "fgTrees": [
+        { "texture": "prop_tree_autumn_2", "x": 72, "y": 560 },
+        { "texture": "prop_tree_dark_2", "x": 888, "y": 610 },
+        { "texture": "prop_tree_autumn_1", "x": 70, "y": 1185 },
+        { "texture": "prop_tree_dark_1", "x": 892, "y": 1265 }
+      ],
+      "nodes": [
+        { "id": "herb_1", "texture": "node_lunar_herb", "x": 728, "y": 1012, "label": "Лунная трава", "reward": { "lunar_herb": 3, "coins": 35 } },
+        { "id": "herb_2", "texture": "node_lunar_herb", "x": 790, "y": 828, "label": "Лунная трава", "reward": { "lunar_herb": 3, "coins": 35 } },
+        { "id": "dust_1", "texture": "node_rune_dust", "x": 182, "y": 640, "label": "Руническая пыль", "reward": { "rune_dust": 4, "coins": 50 } }
+      ],
+      "guard": { "id": "guard_1", "texture": "enemy_briar_idle", "x": 500, "y": 850, "label": "Куст-воришка (Бой)" },
+      "barrier": {
+        "id": "hot_spring_1",
+        "texture": "prop_hot_spring",
+        "solvedTexture": "prop_frozen_spring",
+        "requiresSpell": "spell_ice",
+        "badge": "Нужен Лёд",
+        "readyBadge": "Заморозить Льдом!",
+        "badgeIcon": "icon_gift_ice",
+        "color": "#4fc3f7",
+        "solvedText": "Ручей скован Льдом! +15 сапф.",
+        "x": 270,
+        "y": 500,
+        "chest": { "x": 262, "y": 405 }
+      },
+      "hiddenSeal": { "id": "seal_glade_1", "x": 260, "y": 822 },
+      "hearth": { "x": 600, "y": 1120 },
+      "signpost": { "x": 405, "y": 1318 },
+      "fallback": {
+        "groundTile": "tile_grass",
+        "pathTile": "tile_dirt",
+        "trees": [
+          { "texture": "prop_tree_dark_1", "x": 120, "y": 330 },
+          { "texture": "prop_tree_autumn_1", "x": 846, "y": 330 },
+          { "texture": "decor_birch", "x": 150, "y": 980 },
+          { "texture": "decor_birch", "x": 850, "y": 1080 }
+        ],
+        "decor": [
+          { "texture": "decor_lantern_1", "x": 425, "y": 1110, "glowColor": "#ffbe55", "glowAlpha": 0.22, "collides": false },
+          { "texture": "decor_lantern_2", "x": 575, "y": 760, "glowColor": "#ffbe55", "glowAlpha": 0.2, "collides": false },
+          { "texture": "decor_lantern_1", "x": 660, "y": 540, "glowColor": "#ffbe55", "glowAlpha": 0.2, "collides": false },
+          { "texture": "decor_campfire", "x": 340, "y": 1150, "glowColor": "#ff6b2b", "glowAlpha": 0.24 },
+          { "texture": "decor_rock_medium", "x": 170, "y": 410 },
+          { "texture": "decor_rock_medium", "x": 365, "y": 400 },
+          { "texture": "decor_rock_small", "x": 200, "y": 790, "collides": false },
+          { "texture": "decor_rock_small", "x": 325, "y": 790, "collides": false },
+          { "texture": "decor_rock_small", "x": 262, "y": 890, "collides": false },
+          { "texture": "decor_flower_purple", "x": 700, "y": 900, "sway": true, "collides": false },
+          { "texture": "decor_flower_white", "x": 805, "y": 960, "sway": true, "collides": false },
+          { "texture": "decor_flower_purple", "x": 760, "y": 1100, "sway": true, "collides": false },
+          { "texture": "decor_bush_1", "x": 360, "y": 1010, "sway": true, "collides": false },
+          { "texture": "decor_bush_2", "x": 640, "y": 1260, "sway": true, "collides": false }
+        ]
+      }
+    },
+
+    "glade_2": {
+      "bgKey": "bg_glade_2",
+      "music": "forest",
+      "title": "Поляна 2 — Грибная тропа",
+      "heroStart": { "x": 480, "y": 1225 },
+      "fireflyCount": 24,
+      "fireflyColor": "#ffb347",
+      "path": { "width": 88, "points": [[480, 1440], [470, 1200], [455, 1000], [470, 860], [400, 680], [300, 500], [232, 330], [200, 180], [190, 0]] },
+      "branches": [
+        { "width": 70, "points": [[470, 860], [600, 700], [700, 570], [705, 470]] }
+      ],
+      "clearings": [
+        { "id": "start", "x": 480, "y": 1225, "rx": 130, "ry": 80 },
+        { "id": "fight", "x": 470, "y": 860, "rx": 150, "ry": 100 },
+        { "id": "cache", "x": 705, "y": 360, "rx": 105, "ry": 75 }
+      ],
+      "water": [],
+      "features": [
+        { "kind": "bramble_wall", "x": 715, "y": 480, "w": 320, "gap": 90, "note": "Стена тёмного терновника с пустым проходом посередине" },
+        { "kind": "mushrooms", "x": 225, "y": 1110, "r": 70 },
+        { "kind": "mushrooms", "x": 750, "y": 1170, "r": 70 },
+        { "kind": "mushrooms", "x": 200, "y": 700, "r": 55 },
+        { "kind": "amber_pines", "x": 820, "y": 780, "rx": 60, "ry": 150, "note": "Старые сосны с янтарной смолой" },
+        { "kind": "log", "x": 620, "y": 1060, "w": 130 }
+      ],
+      "blocks": [
+        { "x": 612, "y": 495, "w": 115, "h": 46, "note": "терновник слева от прохода" },
+        { "x": 805, "y": 495, "w": 120, "h": 46, "note": "терновник справа от прохода" }
+      ],
+      "fgTrees": [
+        { "texture": "prop_tree_autumn_1", "x": 70, "y": 560 },
+        { "texture": "prop_tree_dark_1", "x": 890, "y": 620 },
+        { "texture": "prop_tree_dark_2", "x": 72, "y": 1190 },
+        { "texture": "prop_tree_autumn_2", "x": 890, "y": 1270 }
+      ],
+      "nodes": [
+        { "id": "mush_1", "texture": "node_glow_mushroom", "x": 300, "y": 1040, "label": "Светящийся гриб", "reward": { "glow_mushroom": 4, "coins": 55 } },
+        { "id": "mush_2", "texture": "node_glow_mushroom", "x": 660, "y": 1000, "label": "Светящийся гриб", "reward": { "glow_mushroom": 4, "coins": 55 } },
+        { "id": "resin_1", "texture": "node_amber_resin", "x": 792, "y": 770, "label": "Янтарная смола", "reward": { "amber_resin": 4, "coins": 65 } }
+      ],
+      "guard": { "id": "guard_2", "texture": "enemy_stump_idle", "x": 470, "y": 850, "label": "Лесной пень (Бой • Лиса)" },
+      "barrier": {
+        "id": "bramble_2",
+        "texture": "prop_bramble_cursed",
+        "solvedTexture": null,
+        "requiresSpell": "spell_fire",
+        "badge": "Нужен Огонь",
+        "readyBadge": "Сжечь Огнём!",
+        "badgeIcon": "icon_gift_fire",
+        "color": "#ff6b2b",
+        "solvedText": "Тайник открыт! Амулет «Уголёк очага» + 15 сапф.",
+        "x": 708,
+        "y": 498,
+        "chest": { "x": 705, "y": 375 }
+      },
+      "hiddenSeal": { "id": "seal_glade_2", "x": 252, "y": 800 },
+      "signpost": { "x": 405, "y": 1318 },
+      "fallback": {
+        "groundTile": "tile_grass",
+        "groundTint": "#eedfc4",
+        "pathTile": "tile_dirt",
+        "trees": [
+          { "texture": "prop_tree_autumn_1", "x": 846, "y": 330 },
+          { "texture": "decor_birch", "x": 140, "y": 420 },
+          { "texture": "prop_tree_dark_2", "x": 850, "y": 900 }
+        ],
+        "decor": [
+          { "texture": "decor_mush_red", "x": 205, "y": 1100, "sway": true, "collides": false },
+          { "texture": "decor_mush_brown", "x": 250, "y": 1140, "sway": true, "collides": false },
+          { "texture": "decor_mush_red", "x": 735, "y": 1160, "sway": true, "collides": false },
+          { "texture": "decor_mush_brown", "x": 775, "y": 1190, "sway": true, "collides": false },
+          { "texture": "decor_mush_red", "x": 195, "y": 700, "sway": true, "collides": false },
+          { "texture": "decor_bush_2", "x": 595, "y": 495, "sway": true, "collides": false },
+          { "texture": "decor_bush_2", "x": 655, "y": 500, "sway": true, "collides": false },
+          { "texture": "decor_bush_1", "x": 770, "y": 500, "sway": true, "collides": false },
+          { "texture": "decor_bush_2", "x": 830, "y": 495, "sway": true, "collides": false },
+          { "texture": "decor_lantern_2", "x": 415, "y": 1110, "glowColor": "#ffbe55", "glowAlpha": 0.22, "collides": false },
+          { "texture": "decor_rock_medium", "x": 600, "y": 1065 },
+          { "texture": "decor_flower_white", "x": 560, "y": 640, "sway": true, "collides": false }
+        ]
+      }
+    },
+
+    "glade_3": {
+      "bgKey": "bg_glade_3",
+      "music": "grove",
+      "title": "Поляна 3 — Зеркальный пруд",
+      "heroStart": { "x": 480, "y": 1230 },
+      "fireflyCount": 30,
+      "fireflyColor": "#7fe8ff",
+      "path": { "width": 84, "points": [[480, 1440], [480, 1150], [480, 1060]] },
+      "branches": [
+        { "width": 78, "points": [[480, 1060], [270, 975], [205, 770], [265, 560], [480, 440]] },
+        { "width": 78, "points": [[480, 1060], [690, 975], [755, 770], [695, 560], [480, 440]] },
+        { "width": 70, "points": [[480, 440], [480, 200], [480, 0]] }
+      ],
+      "clearings": [
+        { "id": "start", "x": 480, "y": 1230, "rx": 130, "ry": 80 },
+        { "id": "fight", "x": 480, "y": 430, "rx": 150, "ry": 95 }
+      ],
+      "water": [
+        { "id": "pond", "x": 480, "y": 760, "rx": 210, "ry": 145 }
+      ],
+      "features": [
+        { "kind": "reeds", "x": 480, "y": 760, "rx": 225, "ry": 160, "note": "Серебристый камыш и кувшинки по берегам" },
+        { "kind": "crystals", "x": 140, "y": 640, "r": 50 },
+        { "kind": "crystals", "x": 160, "y": 420, "r": 40 },
+        { "kind": "willows", "x": 830, "y": 480, "r": 60 }
+      ],
+      "blocks": [],
+      "fgTrees": [
+        { "texture": "prop_tree_dark_1", "x": 72, "y": 900 },
+        { "texture": "prop_tree_dark_2", "x": 890, "y": 860 },
+        { "texture": "prop_tree_autumn_2", "x": 70, "y": 1240 },
+        { "texture": "prop_tree_autumn_1", "x": 892, "y": 1250 }
+      ],
+      "nodes": [
+        { "id": "dew_1", "texture": "node_silver_dew", "x": 352, "y": 948, "label": "Серебряная роса", "reward": { "silver_dew": 4, "coins": 85 } },
+        { "id": "dew_2", "texture": "node_silver_dew", "x": 612, "y": 948, "label": "Серебряная роса", "reward": { "silver_dew": 4, "coins": 85 } },
+        { "id": "shard_1", "texture": "node_lunar_shard", "x": 165, "y": 512, "label": "Лунный осколок", "reward": { "lunar_shard": 4, "coins": 100 } }
+      ],
+      "guard": { "id": "guard_3", "texture": "enemy_wisp_idle", "x": 480, "y": 425, "label": "Болотный огонёк (Бой • Сова + Лёд)" },
+      "barrier": null,
+      "hiddenSeal": { "id": "seal_glade_3", "x": 648, "y": 470 },
+      "signpost": { "x": 405, "y": 1318 },
+      "fallback": {
+        "groundTile": "tile_grass",
+        "groundTint": "#d4ecea",
+        "pathTile": "tile_dirt",
+        "waterTile": "tile_water",
+        "trees": [
+          { "texture": "prop_tree_dark_1", "x": 120, "y": 330 },
+          { "texture": "prop_tree_dark_2", "x": 845, "y": 335 },
+          { "texture": "decor_birch", "x": 840, "y": 620 }
+        ],
+        "decor": [
+          { "texture": "decor_reeds", "x": 300, "y": 700, "sway": true, "swayAmp": 3, "collides": false },
+          { "texture": "decor_reeds", "x": 660, "y": 700, "sway": true, "swayAmp": 3, "collides": false },
+          { "texture": "decor_reeds", "x": 420, "y": 620, "sway": true, "swayAmp": 3, "collides": false },
+          { "texture": "decor_lantern_1", "x": 405, "y": 1150, "glowColor": "#7fe8ff", "glowAlpha": 0.24, "collides": false },
+          { "texture": "decor_lantern_2", "x": 575, "y": 470, "glowColor": "#7fe8ff", "glowAlpha": 0.24, "collides": false },
+          { "texture": "decor_flower_white", "x": 330, "y": 1110, "sway": true, "collides": false },
+          { "texture": "decor_flower_purple", "x": 625, "y": 1100, "sway": true, "collides": false },
+          { "texture": "decor_rock_small", "x": 135, "y": 660, "collides": false }
+        ]
+      }
+    },
+
+    "glade_4": {
+      "bgKey": "bg_glade_4_dusk",
+      "bgByChoice": { "exile": "bg_glade_4_bright", "pact": "bg_glade_4_pact" },
+      "music": "grove",
+      "title": "Поляна 4 — Старая мельница",
+      "heroStart": { "x": 480, "y": 1225 },
+      "fireflyCount": 32,
+      "fireflyColor": "#d4a44c",
+      "fireflyColorByChoice": { "exile": "#ffe072", "pact": "#b58aff" },
+      "path": { "width": 100, "points": [[480, 1440], [480, 1100], [480, 860]] },
+      "branches": [],
+      "clearings": [
+        { "id": "start", "x": 480, "y": 1225, "rx": 130, "ry": 80 },
+        { "id": "millyard", "x": 480, "y": 700, "rx": 240, "ry": 160 }
+      ],
+      "water": [],
+      "features": [
+        { "kind": "mill", "x": 480, "y": 470, "w": 360, "h": 230, "note": "Мельница из дерева и камня, низ фасада на y 470" },
+        { "kind": "millstream", "x": 760, "y": 300, "w": 200, "h": 220, "note": "Мельничный ручей и большое колесо справа от мельницы" },
+        { "kind": "sacks", "x": 300, "y": 520, "r": 45 },
+        { "kind": "sacks", "x": 660, "y": 540, "r": 40 },
+        { "kind": "flowerbed", "x": 230, "y": 1000, "rx": 110, "ry": 70 },
+        { "kind": "flowerbed", "x": 730, "y": 1010, "rx": 110, "ry": 70 }
+      ],
+      "blocks": [
+        { "x": 480, "y": 400, "w": 360, "h": 180, "note": "корпус мельницы над касаемой зоной" },
+        { "x": 760, "y": 420, "w": 170, "h": 120, "note": "колесо и ручей" }
+      ],
+      "fgTrees": [
+        { "texture": "prop_tree_dark_2", "x": 72, "y": 700 },
+        { "texture": "prop_tree_autumn_1", "x": 890, "y": 760 },
+        { "texture": "prop_tree_dark_1", "x": 72, "y": 1230 },
+        { "texture": "prop_tree_autumn_2", "x": 890, "y": 1250 }
+      ],
+      "nodes": [
+        { "id": "pollen_1", "texture": "node_mill_pollen", "x": 282, "y": 985, "label": "Мельничная пыльца", "reward": { "mill_pollen": 3, "coins": 120 } },
+        { "id": "pollen_2", "texture": "node_mill_pollen", "x": 690, "y": 995, "label": "Мельничная пыльца", "reward": { "mill_pollen": 3, "coins": 120 } }
+      ],
+      "pactNode": { "id": "night_bloom_1", "texture": "node_night_bloom", "x": 735, "y": 650, "label": "Ночной цвет (Уговор)", "reward": { "night_bloom": 3, "coins": 90 } },
+      "millProp": { "id": "old_mill", "texture": "prop_old_mill", "x": 480, "y": 470, "displayW": 344, "displayH": 206, "hitbox": { "w": 300, "h": 70, "offsetY": 0 } },
+      "guard": { "id": "guard_4", "texture": "boss_miller_idle", "x": 480, "y": 720, "label": "Жадный Мельник (БОСС)" },
+      "barrier": null,
+      "hiddenSeal": { "id": "seal_glade_4", "x": 262, "y": 840 },
+      "signpost": { "x": 405, "y": 1318 },
+      "fallback": {
+        "pathTile": "tile_stone",
+        "byChoice": {
+          "dusk": { "groundTile": "tile_grave", "overlayShade": "rgba(22, 12, 28, 0.14)" },
+          "exile": { "groundTile": "tile_grass", "groundTint": "#f7f0d8" },
+          "pact": { "groundTile": "tile_grass", "groundTint": "#bcb0e8", "overlayShade": "rgba(42, 24, 72, 0.18)" }
+        },
+        "trees": [
+          { "texture": "prop_tree_dark_2", "x": 130, "y": 400 },
+          { "texture": "prop_tree_autumn_1", "x": 850, "y": 1000 }
+        ],
+        "decor": [
+          { "texture": "decor_lantern_2", "x": 320, "y": 600, "glowColor": "#ffbe55", "glowAlpha": 0.25, "collides": false },
+          { "texture": "decor_lantern_2", "x": 640, "y": 600, "glowColor": "#ffbe55", "glowAlpha": 0.25, "collides": false },
+          { "texture": "decor_lantern_1", "x": 410, "y": 1150, "glowColor": "#ffbe55", "glowAlpha": 0.22, "collides": false },
+          { "texture": "decor_campfire", "x": 600, "y": 1130, "glowColor": "#ff6b2b", "glowAlpha": 0.24 },
+          { "texture": "decor_flower_purple", "x": 215, "y": 1000, "sway": true, "collides": false },
+          { "texture": "decor_flower_white", "x": 750, "y": 1020, "sway": true, "collides": false },
+          { "texture": "decor_rock_medium", "x": 180, "y": 880 }
+        ]
+      }
+    }
+  }
+}

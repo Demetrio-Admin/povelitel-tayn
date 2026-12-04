@@ -46,6 +46,8 @@ export const ACTIONS = {
   record_seal: { rpc: 'claim_world_and_case', op: 'record_seal', run: (s, p) => s.recordAlienSeal(p.sealId) },
 
   // Бой
+  set_travel_potion: { rpc: null, op: null, run: (s, p) => s.setTravelPotion(p.potionId) },
+  quick_win: { rpc: 'start_and_verify_combat', op: 'quick_win', run: (s, p) => s.quickWin(p.meta) },
   combat_result: { rpc: 'start_and_verify_combat', op: 'verify', run: (s, p) => s.applyCombatOutcome(p.meta, p.result) },
 
   // Арена и покупки

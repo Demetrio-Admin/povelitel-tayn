@@ -145,5 +145,26 @@
     {"kind": "portrait", "key": "icon_item_moss_pillow", "folder": "icons", "category": "icon", "label": "Вещь ранга: Моховая подушка", "size": 192, "displayH": 48},
     {"kind": "portrait", "key": "icon_item_rune_pebble", "folder": "icons", "category": "icon", "label": "Вещь ранга: Рунный камушек", "size": 192, "displayH": 48},
     {"kind": "portrait", "key": "icon_item_paw_charm", "folder": "icons", "category": "icon", "label": "Вещь ранга: Оберег на лапу", "size": 192, "displayH": 48}
+  ],
+  "s3": [
+    {"kind": "portrait", "key": "icon_trait_shielded", "folder": "icons", "category": "icon", "label": "Свойство: Щитоносный", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_swift", "folder": "icons", "category": "icon", "label": "Свойство: Быстрый", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_thorny", "folder": "icons", "category": "icon", "label": "Свойство: Шипастый", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_healing", "folder": "icons", "category": "icon", "label": "Свойство: Лечащий", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_explosive", "folder": "icons", "category": "icon", "label": "Свойство: Взрывной", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_summoner", "folder": "icons", "category": "icon", "label": "Свойство: Зовущий", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_ice_armor", "folder": "icons", "category": "icon", "label": "Свойство: Ледяной панцирь", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_enraged", "folder": "icons", "category": "icon", "label": "Свойство: Яростный", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_invisible", "folder": "icons", "category": "icon", "label": "Свойство: Невидимый", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "icon_trait_sleepy", "folder": "icons", "category": "icon", "label": "Свойство: Сонный", "size": 192, "displayH": 32},
+    {"kind": "portrait", "key": "ui_tier_crown_frost", "folder": "ui", "category": "ui", "label": "Корона вожака", "size": 192, "displayH": 40},
+    {"kind": "bg", "key": "ui_pause_card_9s", "folder": "ui", "category": "ui", "label": "Карточка варианта", "cropX": 0},
+    {"kind": "bg", "key": "ui_pause_card_selected_9s", "folder": "ui", "category": "ui", "label": "Карточка под пальцем", "cropX": 0},
+    {"kind": "bg", "key": "ui_pause_banner_9s", "folder": "ui", "category": "ui", "label": "Лента заголовка карты паузы", "cropX": 0},
+    {"kind": "portrait", "key": "ui_badge_safe", "folder": "ui", "category": "ui", "label": "Значок «надёжно»", "size": 192, "displayH": 24},
+    {"kind": "portrait", "key": "ui_badge_risky", "folder": "ui", "category": "ui", "label": "Значок «рискованно»", "size": 192, "displayH": 24},
+    {"kind": "portrait", "key": "ui_btn_chary_empty", "folder": "ui", "category": "ui", "label": "«Чары», не готовы", "size": 256, "displayH": 72},
+    {"kind": "portrait", "key": "ui_btn_chary_full", "folder": "ui", "category": "ui", "label": "«Чары», готовы", "size": 256, "displayH": 72},
+    {"kind": "portrait", "key": "ui_icon_cat_decides", "folder": "ui", "category": "ui", "label": "«Кот решает»", "size": 192, "displayH": 40}
   ]
 }

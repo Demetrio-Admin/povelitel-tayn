@@ -22,7 +22,8 @@ import { platformSDK } from '../platform/PlatformSDK.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 
 import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
-import { bookHtml, bindBook } from './book/bookOfYasna.js';
+import { bindBook, bookHtml } from './book/bookOfYasna.js';
+import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
 
 export class UIController {
@@ -161,6 +162,18 @@ export class UIController {
     if (this.mode === 'combat' && !this.modal) {
       this._renderCombatHudOnly();
     }
+  }
+
+  /** «Сборы» перед боем (этап 3). */
+  openPrep(meta, handlers) {
+    this.modal = { name: 'prep', opts: { meta, handlers } };
+    this.render();
+  }
+
+  /** Карта паузы в бою (этап 3). */
+  showPauseCard(card, onChoose) {
+    this.modal = { name: 'pause_card', opts: { card, onChoose } };
+    this.render();
   }
 
   showCombatResult(payload) {
@@ -379,7 +392,7 @@ export class UIController {
           <span class="v2-combat-timer" data-ref="timer">⏱ -- с</span>
         </div>
         <div class="v2-combat-controls v2-interactive">
-          ${!ctx.isTutorial ? `<button class="v2-toggle-btn" data-act="toggle-auto">Авто</button>` : ''}
+          ${!ctx.isTutorial && (!ctx.decisions || ctx.catDecides) ? `<button class="v2-toggle-btn" data-act="toggle-auto">${ctx.decisions ? 'Кот решает' : 'Авто'}</button>` : ''}
           <button class="v2-toggle-btn" data-act="toggle-speed">×1</button>
         </div>
       </div>
@@ -394,7 +407,10 @@ export class UIController {
         </div>
         <div class="v2-action-deck">
           ${spellsHtml}
-          ${potionsHtml}
+          ${ctx.decisions
+            ? `<button class="v2-cast-btn v2-interactive v2-charms-btn" data-act="charms" disabled>
+                 <span class="cost" data-ref="charms-n">0</span><b>Чары</b><i><span data-ref="charms-fill"></span></i></button>`
+            : potionsHtml}
         </div>
       </div>
     `;
@@ -406,6 +422,7 @@ export class UIController {
     host.querySelectorAll('[data-potion]').forEach((btn) => {
       btn.addEventListener('click', () => this.combatCtx?.onUsePotion(btn.dataset.potion));
     });
+    host.querySelector('[data-act="charms"]')?.addEventListener('click', () => this.combatCtx?.onCharms?.());
     host.querySelector('[data-act="toggle-auto"]')?.addEventListener('click', () => {
       this.combatCtx?.onToggleAuto();
       this._renderCombatHudOnly();
@@ -437,6 +454,14 @@ export class UIController {
       if (coachEl.textContent !== text) coachEl.textContent = text;
     }
 
+    const charmsBtn = host.querySelector('[data-act="charms"]');
+    if (charmsBtn && st.decisions) {
+      const full = st.charms >= st.maxCharms;
+      charmsBtn.disabled = !full;
+      charmsBtn.classList.toggle('ready', full);
+      charmsBtn.querySelector('[data-ref="charms-n"]').textContent = `${st.charms}/${st.maxCharms}`;
+      charmsBtn.querySelector('[data-ref="charms-fill"]').style.width = `${Math.round((st.charms / st.maxCharms) * 100)}%`;
+    }
     const autoBtn = host.querySelector('[data-act="toggle-auto"]');
     if (autoBtn) autoBtn.classList.toggle('active', !!st.autoEnabled);
     const spdBtn = host.querySelector('[data-act="toggle-speed"]');
@@ -544,6 +569,8 @@ export class UIController {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
     if (name === 'book') return bookHtml(this);
+    if (name === 'prep') return prepHtml(this);
+    if (name === 'pause_card') return pauseCardHtml(this);
     if (name === 'hero_choice') return this._heroChoiceHtml(opts);
     if (name === 'summon_reveal') return this._summonRevealHtml(opts);
     let title = '';
@@ -673,7 +700,8 @@ export class UIController {
                  <span>Время боя: <b>${result.elapsedSec} с</b></span>
                  <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
                </div>
-               ${breakdownHtml}`}
+               ${breakdownHtml}
+               ${whatWorkedHtml(result)}`}
           <span hidden data-replay="${replayMatched ? 'verified' : 'mismatch'}" data-digest="${esc(result.digest)}"></span>
           ${result.victory
             ? `<div>${rewardLine}</div>
@@ -1621,6 +1649,8 @@ export class UIController {
   _bindModalEvents() {
     if (!this.modal) return;
     if (this.modal.name === 'book') bindBook(this);
+    if (this.modal.name === 'prep') bindPrep(this);
+    if (this.modal.name === 'pause_card') bindPauseCard(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 

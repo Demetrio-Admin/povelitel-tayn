@@ -37,7 +37,7 @@ function combatXp(cfg, heroLevel, enemyLevel, enemies) {
 
 function winRate(cfg, spec, seeds = 4) {
   let w = 0;
-  for (let s = 1; s <= seeds; s++) if (simulateCombat(cfg, { ...spec, seed: 500 + s * 31, controlMode: 'manual_ai' }).victory) w += 1;
+  for (let s = 1; s <= seeds; s++) if (simulateCombat(cfg, { ...spec, seed: 500 + s * 31, controlMode: 'manual_ai', decisions: true }).victory) w += 1;
   return w / seeds;
 }
 
@@ -121,7 +121,8 @@ export function runEconomyModel(cfg, chapter, profileId = 'f2p', days = 10) {
     const sq = squad(day);
     if (st.mastered < glades.length) {
       const g = glades[st.mastered];
-      const wr = winRate(cfg, { mode: 'glade', gladeId: g.id, playerSquad: sq, enemyLevel: chapter.glades[st.mastered].guard.level });
+      const chg = chapter.glades[st.mastered];
+      const wr = winRate(cfg, { mode: 'glade', gladeId: g.id, playerSquad: sq, enemyLevel: chg.levels[1], guardLevel: chg.guard.level });
       if (wr >= 0.5) {
         st.mastered += 1;
         const fam = g.unlocksFamiliar;

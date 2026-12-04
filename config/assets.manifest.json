@@ -5134,6 +5134,329 @@
       "replacePath": "assets/v2/icons/icon_item_paw_charm.webp",
       "brief": "s2",
       "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_trait_shielded": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Щитоносный",
+      "replacePath": "assets/v2/icons/icon_trait_shielded.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_swift": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Быстрый",
+      "replacePath": "assets/v2/icons/icon_trait_swift.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_thorny": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Шипастый",
+      "replacePath": "assets/v2/icons/icon_trait_thorny.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_healing": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Лечащий",
+      "replacePath": "assets/v2/icons/icon_trait_healing.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_explosive": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Взрывной",
+      "replacePath": "assets/v2/icons/icon_trait_explosive.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_summoner": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Зовущий",
+      "replacePath": "assets/v2/icons/icon_trait_summoner.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_ice_armor": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Ледяной панцирь",
+      "replacePath": "assets/v2/icons/icon_trait_ice_armor.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_enraged": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Яростный",
+      "replacePath": "assets/v2/icons/icon_trait_enraged.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_invisible": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Невидимый",
+      "replacePath": "assets/v2/icons/icon_trait_invisible.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "icon_trait_sleepy": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Свойство: Сонный",
+      "replacePath": "assets/v2/icons/icon_trait_sleepy.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "ui_tier_crown_frost": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Корона вожака",
+      "replacePath": "assets/v2/ui/ui_tier_crown_frost.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "ui_pause_card_9s": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_panel_parchment_9s.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Карточка варианта",
+      "replacePath": "assets/v2/ui/ui_pause_card_9s.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается ui_panel_parchment_9s."
+    },
+    "ui_pause_card_selected_9s": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_panel_parchment_9s.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Карточка под пальцем",
+      "replacePath": "assets/v2/ui/ui_pause_card_selected_9s.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается ui_panel_parchment_9s."
+    },
+    "ui_pause_banner_9s": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_panel_parchment_9s.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Лента заголовка карты паузы",
+      "replacePath": "assets/v2/ui/ui_pause_banner_9s.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается ui_panel_parchment_9s."
+    },
+    "ui_badge_safe": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок «надёжно»",
+      "replacePath": "assets/v2/ui/ui_badge_safe.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "ui_badge_risky": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Значок «рискованно»",
+      "replacePath": "assets/v2/ui/ui_badge_risky.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается icon_sight_sense."
+    },
+    "ui_btn_chary_empty": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_btn_bronze_9s.webp",
+      "displayW": 140,
+      "displayH": 56,
+      "sourceW": 280,
+      "sourceH": 112,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "«Чары», не готовы",
+      "replacePath": "assets/v2/ui/ui_btn_chary_empty.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается ui_btn_bronze_9s."
+    },
+    "ui_btn_chary_full": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/ui/ui_btn_bronze_9s.webp",
+      "displayW": 140,
+      "displayH": 56,
+      "sourceW": 280,
+      "sourceH": 112,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "«Чары», готовы",
+      "replacePath": "assets/v2/ui/ui_btn_chary_full.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается ui_btn_bronze_9s."
+    },
+    "ui_icon_cat_decides": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "«Кот решает»",
+      "replacePath": "assets/v2/ui/ui_icon_cat_decides.webp",
+      "brief": "s3",
+      "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается portrait_cat_keeper."
     }
   }
 }

@@ -10,6 +10,10 @@ export class CombatOutcomeSystem {
   /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
   combatEnemyLevel(meta) {
     if (meta.enemyLevel) return meta.enemyLevel;
+    if (meta.mode === 'glade' && this.combatSpecFor) {
+      const sp = this.combatSpecFor(meta);
+      if (sp.guardLevel || sp.enemyLevel) return sp.guardLevel || sp.enemyLevel;
+    }
     if (meta.mode === 'tower') return Math.max(1, Math.round((meta.floor || 1) * 1.4));
     if (meta.mode === 'tutorial') return 1;
     const g = chapter1.glades.find((x) => x.id === meta.gladeId);
@@ -24,6 +28,8 @@ export class CombatOutcomeSystem {
         if (act.type === 'potion') this.addItem(act.id, -1);
       }
     }
+    // Зелье в дорогу срабатывает само (этап 3) и в лог действий не пишется
+    for (const [id, n] of Object.entries(result?.stats?.autoPotions || {})) this.addItem(id, -n);
     if (meta.mode === 'arena') {
       return this.resolveArenaBattle(meta.defender, result);
     }

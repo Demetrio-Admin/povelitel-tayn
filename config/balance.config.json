@@ -1904,7 +1904,8 @@
       "craftSec": 60,
       "coins": 60,
       "ingredients": { "lunar_herb": 3, "glow_mushroom": 2 },
-      "effect": { "teamDodgeSec": 3.0 }
+      "effect": { "teamDodgeSec": 3.0 },
+      "autoTrigger": "telegraph"
     },
     "pot_fury_spark": {
       "name": "Искра Ярости",
@@ -1913,7 +1914,8 @@
       "craftSec": 120,
       "coins": 80,
       "ingredients": { "amber_resin": 3, "rune_dust": 2 },
-      "effect": { "addSparks": 2 }
+      "effect": { "addSparks": 2 },
+      "autoTrigger": "wave_start"
     },
     "pot_lunar_water": {
       "name": "Лунная вода",
@@ -1922,7 +1924,8 @@
       "craftSec": 120,
       "coins": 110,
       "ingredients": { "silver_dew": 3, "lunar_shard": 2 },
-      "effect": { "stripAllEnemies": true }
+      "effect": { "stripAllEnemies": true },
+      "autoTrigger": "enemy_shield"
     },
     "pot_frost_vial": {
       "name": "Флакон Стужи",
@@ -1931,7 +1934,8 @@
       "craftSec": 120,
       "coins": 100,
       "ingredients": { "silver_dew": 3, "lunar_herb": 2, "lunar_shard": 1 },
-      "effect": { "freezeSec": 2.5, "interruptsTelegraph": true, "applyTag": "frost", "tagDurationSec": 4.0 }
+      "effect": { "freezeSec": 2.5, "interruptsTelegraph": true, "applyTag": "frost", "tagDurationSec": 4.0 },
+      "autoTrigger": "telegraph"
     },
     "pot_fire_nectar": {
       "name": "Горючий нектар",
@@ -1940,7 +1944,8 @@
       "craftSec": 180,
       "coins": 120,
       "ingredients": { "amber_resin": 4, "glow_mushroom": 2, "mill_pollen": 1 },
-      "effect": { "applyTagAll": "heat", "durationSec": 4.0 }
+      "effect": { "applyTagAll": "heat", "durationSec": 4.0 },
+      "autoTrigger": "wave_start"
     },
     "pot_second_breath": {
       "name": "Эликсир Второго Дыхания",
@@ -1951,7 +1956,8 @@
       "starDustPrice": 35,
       "ingredients": { "mill_pollen": 3, "lunar_shard": 3, "rune_dust": 2 },
       "altIngredients": { "night_bloom": 2, "lunar_shard": 3, "rune_dust": 2 },
-      "effect": { "immortalHeroSec": 4.0, "spellDmgBonusPct": 0.5 }
+      "effect": { "immortalHeroSec": 4.0, "spellDmgBonusPct": 0.5 },
+      "autoTrigger": "ally_low"
     },
     "det_insight": {
       "name": "Настой Прозрения",
@@ -2238,7 +2244,8 @@
         "to": 25,
         "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]]
       }
-    ]
+    ],
+    "floorLevelBonus": 2
   },
   "altars": {
     "lunar": {
@@ -3065,6 +3072,148 @@
         "tier": "t5",
         "icon": "icon_item_herb_bundle"
       }
+    }
+  },
+  "monsters": {
+    "rules": "Дизайн v3.3, раздел 10. Уровень кошмара = этаж Башни: одна кривая во всех режимах (+13% силы за уровень, после 25-го положе). Ступени: обычный, матёрый, вожак. Свойства меняют бой без нового арта.",
+    "levelCurve": {
+      "softAfter": 25,
+      "hpGrowthAfter": 1.12,
+      "atkGrowthAfter": 1.08,
+      "towerFloorOffset": 5,
+      "note": "Кошмар уровня L силён как этаж Башни L−5; этаж Башни f считается как f+2 (floorLevelBonus): Башня — испытание. Подобрано моделью экономики под цели: глава 1 за 7 дней, Башня 19 на 7-й день."
+    },
+    "tiers": {
+      "common": { "name": "обычный", "hpMult": 1, "atkMult": 1, "scale": 1, "traits": 0 },
+      "veteran": {
+        "name": "матёрый",
+        "hpMult": 1.3,
+        "atkMult": 1.1,
+        "scale": 1.18,
+        "traits": 1,
+        "glow": true
+      },
+      "leader": {
+        "name": "вожак",
+        "hpMult": 1.8,
+        "atkMult": 1.25,
+        "scale": 1.36,
+        "traits": 2,
+        "glow": true,
+        "crown": true
+      }
+    },
+    "traits": {
+      "shielded": {
+        "name": "Щитоносный",
+        "text": "Щит на первые удары",
+        "counter": "Сорвать покров (Луна)",
+        "shieldHpPct": 0.3,
+        "icon": "icon_trait_shielded"
+      },
+      "fast": {
+        "name": "Быстрый",
+        "text": "Бьёт чаще",
+        "counter": "Иней замедляет",
+        "spdMult": 1.4,
+        "icon": "icon_trait_swift"
+      },
+      "thorny": {
+        "name": "Шипастый",
+        "text": "Возвращает часть урона",
+        "counter": "Бить издалека, лечить",
+        "reflectPct": 0.15,
+        "icon": "icon_trait_thorny"
+      },
+      "healing": {
+        "name": "Лечащий",
+        "text": "Лечит соседей",
+        "counter": "Споры режут лечение",
+        "everySec": 6,
+        "healPct": 0.12,
+        "icon": "icon_trait_healing"
+      },
+      "explosive": {
+        "name": "Взрывной",
+        "text": "Взрыв при смерти",
+        "counter": "Танк впереди, щит",
+        "atkMult": 1.6,
+        "icon": "icon_trait_explosive"
+      },
+      "summoner": {
+        "name": "Зовущий",
+        "text": "Призывает подмогу",
+        "counter": "Бить его первым",
+        "everySec": 12,
+        "maxAlive": 4,
+        "hpPct": 0.5,
+        "icon": "icon_trait_summoner"
+      },
+      "ice_armor": {
+        "name": "Ледяной панцирь",
+        "text": "Броня, пока не треснет",
+        "counter": "Треск брони (Иней + Огонь)",
+        "defMult": 2,
+        "icon": "icon_trait_ice_armor"
+      },
+      "furious": {
+        "name": "Яростный",
+        "text": "Сильнее при половине жизни",
+        "counter": "Добить быстро: «Чары»",
+        "atkMult": 1.5,
+        "belowPct": 0.5,
+        "icon": "icon_trait_enraged"
+      },
+      "invisible": {
+        "name": "Невидимый",
+        "text": "Не получает урон, пока не проявлен",
+        "counter": "Сова, Настой прозрения",
+        "stealthSec": 6,
+        "icon": "icon_trait_invisible"
+      },
+      "sleepy": {
+        "name": "Сонный",
+        "text": "Усыпляет одного фамильяра",
+        "counter": "Лекарь будит",
+        "everySec": 9,
+        "sleepSec": 3,
+        "icon": "icon_trait_sleepy"
+      }
+    },
+    "familyTraits": {
+      "enemy_briar": ["thorny"],
+      "enemy_stump": ["ice_armor"],
+      "enemy_wisp": ["explosive"],
+      "enemy_golem": ["shielded"],
+      "boss_miller": ["furious"]
+    },
+    "recommend": { "greenAt": 1.2, "yellowAt": 0.85, "quickWinAt": 1.5 },
+    "weakXpHint": "Тут скучно. Прибавь глубину сна."
+  },
+  "charms": {
+    "rules": "«Чары» — большое заклинание героя (11.2). Копятся от приёмов фамильяров и реакций, ждут нажатия.",
+    "max": 10,
+    "perPass": 1,
+    "perReaction": 2,
+    "atkMult": 3.2,
+    "stunSec": 1.2
+  },
+  "pauseCards": {
+    "rules": "Карты паузы (11.4): в важный момент бой встаёт и предлагает 2–3 варианта. 2 за обычный бой, 3 у стража. Таймера нет. Автобой и «Кот решает» берут надёжный вариант.",
+    "perFight": 2,
+    "perGuardFight": 3,
+    "lowHpPct": 0.35,
+    "options": {
+      "focus_back": { "label": "Бить задний ряд первыми", "risk": "risky" },
+      "focus_front": { "label": "Бить передних", "risk": "safe" },
+      "shield_all": { "label": "Щит всем", "risk": "safe", "shieldHpPct": 0.18 },
+      "heal": { "label": "Лечить раненого", "risk": "safe", "healPct": 0.3 },
+      "retreat": { "label": "Отвести назад", "risk": "safe", "immortalSec": 3 },
+      "interrupt": { "label": "Сорвать замах", "risk": "safe", "stunSec": 1.5 },
+      "slow": { "label": "Замедлить", "risk": "safe", "slowPct": 0.5, "sec": 4 },
+      "wake": { "label": "Разбудить", "risk": "safe" },
+      "burn": { "label": "Жечь врага", "risk": "risky", "atkMult": 2.2 },
+      "charge": { "label": "Копить «Чары»", "risk": "risky", "charms": 3 }
     }
   }
 }

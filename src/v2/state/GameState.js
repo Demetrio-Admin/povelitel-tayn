@@ -27,6 +27,7 @@ import { GuideSystem } from './systems/guide.js';
 import { FamiliarSystem } from './systems/familiars.js';
 import { CombatPrepSystem } from './systems/combatPrep.js';
 import { ZoneSystem } from './systems/zones.js';
+import { StorySystem } from './systems/story.js';
 
 export { SAVE_KEY, SAVE_VERSION };
 
@@ -128,6 +129,7 @@ export const SYSTEMS = [
   FamiliarSystem,
   CombatPrepSystem,
   ZoneSystem,
+  StorySystem,
 ];
 
 mixinSystems(GameStateStore, SYSTEMS);

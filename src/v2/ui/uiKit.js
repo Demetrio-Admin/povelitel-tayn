@@ -37,6 +37,10 @@ export const ITEM_NAMES = {
   det_truth: 'Капли Правды',
   det_sleep_mist: 'Сонный туман',
   det_cleanse: 'Очищающий отвар',
+  det_warmth: 'Отвар тепла',
+  baker_ember: 'Уголёк пекаря',
+  trophy_thorn: 'Шип Терновницы',
+  mandrake_root: 'Корень мандрагоры',
 };
 
 export const RARITY_LABELS = {

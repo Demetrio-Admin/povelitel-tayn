@@ -1,0 +1,96 @@
+{
+  "rules": "Этап 5. Сюжет главы 1 по сценам (дизайн v3.3, разделы 8.0–8.1, 14.1, 17.2, 18.1). Шаг закрывается, когда выполнено его условие done. Реплика — строка или { witch, warlock } для двух форм героя; в строке можно писать {ведьма|колдун}. Флаги ставит только движок по действиям игрока; список разрешённых флагов — flags.",
+  "flags": ["hero_picked", "well_revealed", "well_chosen", "book_opened", "brew_herb_1", "brew_herb_2", "brew_cauldron", "brew_herbs_in", "brew_stirred", "brew_done", "tikhon_knocked", "village_visited", "glade_entered", "session_end_line", "ritual_done", "verdict_done"],
+  "resetLine": "Я тут прибрался. Всё, что было, — приснилось. Начнём заново, и в этот раз без глупостей.",
+  "sessionEndLine": "Хватит на сегодня. Ложись. Сегодня ночью тебе приснится что-то важное.",
+  "steps": [
+    { "id": "p3_badger", "scene": "porch", "goal": "Освободи Барсука из терновника", "done": { "onboarding": 1 } },
+    { "id": "p4_fight", "scene": "porch", "goal": "Прогони Куст-воришку", "done": { "onboarding": 2 } },
+    { "id": "p5_seal", "scene": "porch", "goal": "Посмотри на печать Взглядом", "done": { "onboarding": 3 } },
+    { "id": "p6_hero", "scene": "porch", "goal": "Кем ты будешь?", "done": { "flag": "hero_picked" } },
+    { "id": "p7_well", "scene": "yard", "focus": "well", "goal": "Загляни в Лунный колодец", "done": { "flag": "well_chosen" },
+      "lines": [{ "who": "cat", "text": "Ещё один рот. А сметаны не прибавилось." }] },
+    { "id": "p8_book", "scene": "yard", "focus": "book", "goal": "Открой Книгу Ясны на крыльце", "done": { "flag": "book_opened" },
+      "lines": [{ "who": "cat", "text": "Книга Ясны светится. Сама открылась — значит, пора." }] },
+    { "id": "p8_herbs", "scene": "yard", "focus": "herbs", "goal": "Собери 2 лунные травы у забора", "done": { "flag": "brew_herb_2" } },
+    { "id": "p8_brew", "scene": "yard", "focus": "cauldron", "goal": "Свари Отвар тепла", "done": { "flag": "brew_done" },
+      "lines": [{ "who": "cat", "text": "Котёл не трогай грязными руками. Шучу. Трогай." }] },
+    { "id": "p9_tikhon", "scene": "yard", "focus": "gate", "goal": "Кто-то стучит в калитку", "done": { "flag": "tikhon_knocked" },
+      "lines": [{ "who": "tikhon", "text": { "witch": "Третью ночь гаснет печь. Помоги, ведунья!", "warlock": "Третью ночь гаснет печь. Помоги, ведун!" } }] },
+    { "id": "v1_village", "scene": "village", "focus": "oven", "goal": "Деревня: загляни в печь Тихона", "done": { "clue": "clue_frost_in_oven" } },
+    { "id": "g1_cocoon", "scene": "glade_1_a", "focus": "cocoon", "goal": "Ручей у опушки: кто сопит в коконе?", "done": { "unit": "fam_hedgehog" },
+      "lines": [{ "who": "cat", "text": "Красиво. Только не трогай иней языком. Я пробовал." }] },
+    { "id": "g1_seal", "scene": "glade_1_a", "focus": "seal", "goal": "Найди Взглядом печать на камне", "done": { "clue": "clue_seal_stone" } },
+    { "id": "g1_tracks", "scene": "glade_1_c", "focus": "tracks", "goal": "Терновая чаща: найди, куда ведут следы", "done": { "clue": "clue_thorns_soot" } },
+    { "id": "g1_guard", "scene": "glade_1_c", "focus": "guard", "goal": "Победи Матушку-Терновницу", "done": { "guard": "guard_1" } },
+    { "id": "g1_ritual", "scene": "glade_1_b", "focus": "heart", "goal": "Пробуди Сердце поляны у старого дуба", "done": { "flag": "ritual_done" } },
+    { "id": "g1_verdict", "scene": "book", "focus": "cases", "goal": "Дело пекаря: кто украл огонь?", "done": { "flag": "verdict_done" } },
+    { "id": "g1_oven", "scene": "village", "focus": "oven", "goal": "Верни уголёк в печь Тихона", "done": { "case": "case_hearth_ember" } }
+  ],
+  "speakers": {
+    "cat": { "name": "Кот-хранитель", "portrait": "portrait_cat_keeper" },
+    "tikhon": { "name": "Пекарь Тихон", "portrait": "portrait_tikhon" },
+    "mitya": { "name": "Митя", "portrait": "portrait_mitya" },
+    "sporik": { "name": "Спорик", "portrait": "fam_hedgehog_icon" }
+  },
+  "well": {
+    "title": "Лунный колодец",
+    "text": "Из-под снега проступил колодец. В воде — три огонька. Выбери одного.",
+    "choices": ["fam_stone_turtle", "fam_ember_salamander", "fam_snow_ermine"]
+  },
+  "brew": {
+    "potion": "det_warmth",
+    "recipe": { "lunar_herb": 2 },
+    "card": "Отвар тепла: растапливает лёд и коконы",
+    "stirSeconds": 2.2
+  },
+  "clues": {
+    "clue_frost_in_oven": { "label": "Иней в горячей печи", "where": "Деревня, печь Тихона", "art": "clue_frost_in_oven" },
+    "clue_seal_stone": { "label": "Печать на камне", "where": "Ручей у опушки, Взгляд", "art": "clue_seal_stone", "seal": "seal_glade_1" },
+    "clue_thorns_soot": { "label": "Шипы и сажа", "where": "Терновая чаща, Взгляд", "art": "clue_thorns_soot" }
+  },
+  "case": {
+    "id": "case_hearth_ember",
+    "clues": ["clue_frost_in_oven", "clue_seal_stone", "clue_thorns_soot"],
+    "suspects": [
+      { "id": "draft", "label": "Сквозняк", "art": "suspect_draft", "line": "Сквозняк печь не морозит изнутри. Думай ещё." },
+      { "id": "mitya", "label": "Митя", "art": "portrait_mitya", "line": "Мальчишки печей не морозят. Они их только пачкают." },
+      { "id": "shadow", "label": "Тень в лесу", "art": "suspect_shadow", "correct": true, "line": "Тень. Та, что шьёт иней. Запомним." }
+    ],
+    "ember": "baker_ember",
+    "trophy": "trophy_thorn"
+  },
+  "glade1Lines": {
+    "sporik": "Тепло! Ой… а ты кто? Ладно, неважно — я с тобой!",
+    "guardDown": "Колючая была дама. Огонёк забирай. Шипы тоже: Ежу на ранг.",
+    "page2": "Мельник по ночам не спит — мелет, мелет…",
+    "weaver": "Одна нить оборвалась. Ничего. У меня их тысячи.",
+    "ritual": "Сон ушёл не до конца. Глубже — злее и богаче.",
+    "ovenLit": "Печь горит! Каждое утро — каравай на твоё крыльцо!"
+  },
+  "yard": {
+    "night": "bg_hut_yard_night",
+    "day": "bg_hut_yard_day",
+    "objects": {
+      "book": { "x": 214, "y": 486, "texture": "prop_book_lectern", "frost": "prop_book_lectern_frost", "label": "Книга Ясны", "flag": "book_opened" },
+      "well": { "x": 420, "y": 470, "texture": "prop_moon_well", "frost": "prop_moon_well_frost", "label": "Лунный колодец", "flag": "well_revealed" },
+      "cauldron": { "x": 120, "y": 560, "texture": "prop_cauldron", "frost": "prop_cauldron_frost", "label": "Котёл", "flag": "brew_cauldron" },
+      "herb_1": { "x": 440, "y": 600 },
+      "herb_2": { "x": 78, "y": 700 },
+      "gate": { "x": 270, "y": 810, "label": "Калитка" },
+      "map": { "x": 360, "y": 430, "texture": "prop_wall_map", "label": "Карта края", "flag": "tikhon_knocked" },
+      "board": { "x": 86, "y": 640, "texture": "prop_notice_board", "label": "Доска просьб", "glade": "glade_1" },
+      "pier": { "x": 456, "y": 640, "texture": "npc_trader", "label": "Причал Фрола", "glade": "glade_1" },
+      "tower": { "x": 470, "y": 430, "texture": "prop_tower_portal", "label": "Башня снов", "glade": "glade_1" },
+      "coven": { "x": 300, "y": 420, "texture": "prop_arena_gate", "label": "Свиток Ковена" }
+    }
+  },
+  "village": {
+    "bg": "bg_village",
+    "oven": { "x": 300, "y": 560 },
+    "tikhon": { "x": 196, "y": 600 },
+    "mitya": { "x": 430, "y": 680 },
+    "exitYard": { "x": 120, "y": 800, "label": "← Хижина" },
+    "exitGlade": { "x": 420, "y": 800, "label": "Светлячковая опушка →" }
+  }
+}

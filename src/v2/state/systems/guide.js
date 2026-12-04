@@ -11,15 +11,24 @@ import contentConfig from '../../../../config/content.config.json' with { type: 
 
 const GLADE_ORDER = ['glade_1', 'glade_2', 'glade_3', 'glade_4'];
 
+/** Куда ведёт касание по шагу сюжета (этап 5). */
+function storyAct(step) {
+  if (step.scene === 'book') return { type: 'book', tab: step.focus || 'cases' };
+  if (step.scene === 'village') return { type: 'travel', loc: 'village' };
+  if (step.scene?.startsWith('glade_')) return { type: 'travel', loc: `zone:${step.scene}` };
+  return { type: 'travel', loc: 'hub' };
+}
+
 export class GuideSystem {
   /** Что видно игроку сейчас. */
   get features() {
     const d = this.data;
     const mastered = d.worldState.masteredGlades;
-    const prologueDone = d.onboardingStep >= 4;
+    const inYard = d.onboardingStep >= 4;
     return {
-      book: prologueDone,
-      nextGoal: prologueDone,
+      // Этап 5: Книга проступает на крыльце на шаге П8, Башня — в отражении Колодца после Поляны 1
+      book: this.storyFlag('book_opened'),
+      nextGoal: inYard,
       amulets: false,
       starAltar: false,
       starDustShop: false,
@@ -28,7 +37,7 @@ export class GuideSystem {
       ratings: ['arena'],
       // Круг ведьм — после главы 1 (этап 9 добавит «Лучшую победу» 30)
       arena: mastered.includes('glade_4'),
-      tower: prologueDone,
+      tower: mastered.includes('glade_1'),
       moonEnergyPill: false,
     };
   }
@@ -37,7 +46,7 @@ export class GuideSystem {
   get bookTabs() {
     const d = this.data;
     const tabs = ['story', 'familiars'];
-    if (contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
+    if (this.prologueDone && contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
     tabs.push('herbal');
     if (d.onboardingStep >= 2) tabs.push('bestiary');
     tabs.push('hero', 'settings');
@@ -78,14 +87,12 @@ export class GuideSystem {
     const d = this.data;
     const ws = d.worldState;
     if (d.onboardingStep < 4) return null;
-    const setup = this.hutSetup;
-    if (!setup.complete && setup.current?.act) {
-      const map = {
-        'open-altar': { type: 'modal', name: 'altar', tab: 'lunar' },
-        'open-cauldron': { type: 'modal', name: 'cauldron', tab: 'ascend' },
-        'open-magic-power': { type: 'book', tab: 'hero' },
-      };
-      return { id: `setup:${setup.current.id}`, text: setup.current.hint || setup.current.label, act: map[setup.current.act], progress: { done: setup.doneCount, total: setup.total } };
+    // Этап 5: пока идёт сюжет Поляны 1, «Что дальше» ведёт по шагам движка сцен
+    const step = this.storyStep;
+    if (step) {
+      // Пролог показывает шаг «N из 9» (П1–П9), Поляна 1 — без счётчика
+      const m = /^p(\d)/.exec(step.id);
+      return { id: `story:${step.id}`, text: step.goal, act: storyAct(step), progress: m ? { done: Number(m[1]) - 1, total: 9 } : null };
     }
     const now = Date.now();
     if (d.cauldronQueue.some((j) => j.completesAt <= now)) {
@@ -93,10 +100,6 @@ export class GuideSystem {
     }
     const alerts = this.bookAlerts;
     if (alerts.familiars) return { id: 'star', text: 'Хватает осколков на новую звезду', act: { type: 'book', tab: 'familiars' } };
-    const hearth = contentConfig.noticeBoardCases.find((c) => c.id === 'case_hearth_ember');
-    if (hearth && !d.casesCompleted.includes(hearth.id)) {
-      return { id: 'case_hearth', text: `Дело: ${hearth.title}`, act: { type: 'travel', loc: hearth.glade } };
-    }
     const open = GLADE_ORDER.find((g) => ws.gladesUnlocked.includes(g) && !ws.masteredGlades.includes(g));
     if (open) {
       const title = contentConfig.glades?.[open]?.title || this.cfg.worldAndEnergy.glades.find((g) => g.id === open)?.name || open;

@@ -61,7 +61,7 @@ ZONES = [
    "finds": [{"id": "g1a_find_1", "kind": "rare", "label": "Обронённый оберег", "reward": {"sapphires": 10}},
              {"id": "g1a_find_2", "kind": "page", "label": "Обрывок страницы", "reward": {"rune_dust": 3}}],
    "story": {"kind": "cocoon", "id": "g1a_cocoon", "familiar": "fam_hedgehog", "label": "Нора в коконе из нитей"},
-   "seal": "seal_glade_1", "hearth": True},
+   "seal": "seal_glade_1"},
   {"id": "glade_1_b", "title": "Светлячковая поляна", "levels": [3, 4],
    "herbs": ["lunar_herb"] * 5 + ["glow_mushroom"] * 2 + ["amber_resin"] * 2, "hidden": ["glow_mushroom", "lunar_herb"],
    "puzzles": [{"id": "g1b_bramble", "kind": "burn_bramble", "label": "Сухой терновник", "requires": {"spell": "spell_fire"}, "hint": "Сжечь Огнём", "opens": "g1b_chest_2"}],
@@ -104,7 +104,11 @@ def build():
         for i in range(4 if zi > 0 else 3):
             x, y = spot(r, pts, 0.18 + 0.22 * i, 120, used, 160)
             n = 1 + (i % 2) + (1 if zi == 2 else 0)
-            groups.append({"id": f"{z['id'].replace('glade_1_', 'g1')}_group_{i + 1}", "enemies": ["enemy_briar"] * min(3, n),
+            # Этап 5: Сонная моль в каждой второй группе зон Б и В (дизайн 8.1: Куст-воришка и Сонная моль)
+            foes = ["enemy_briar"] * min(3, n)
+            if zi > 0 and i % 2 == 1:
+                foes[-1] = "enemy_dream_moth"
+            groups.append({"id": f"{z['id'].replace('glade_1_', 'g1')}_group_{i + 1}", "enemies": foes,
                            "level": lv[0] if i < 2 else lv[1], "x": x, "y": y, "wander": 90})
         vx, vy = spot(r, pts, 0.82, 260, used, 160)
         veteran = {"id": f"{z['id'].replace('glade_1_', 'g1')}_veteran", "enemies": ["enemy_briar", "enemy_briar"], "tier": "veteran", "level": lv[1] + 1, "x": vx, "y": vy, "wander": 60}
@@ -134,10 +138,6 @@ def build():
         if z.get("seal"):
             x, y = spot(r, pts, 0.4, 320, used)
             zone["seal"] = {"id": z["seal"], "x": x, "y": y}
-        if z.get("hearth"):
-            spot(r, pts, 0.15, 260, used)  # тянем ГСЧ как раньше, чтобы раскладка не сдвинулась
-            # Очаг пекаря — в первом кадре от входа (дело №1 открывается сразу)
-            zone["hearth"] = {"x": pts[1][0] - 200, "y": 1950}
         if z.get("barrier"):
             x, y = spot(r, pts, 0.75, 420, used)
             zone["barrier"] = {"id": z["barrier"], "x": x, "y": y, "chest": {"x": x + 90, "y": y - 70}}

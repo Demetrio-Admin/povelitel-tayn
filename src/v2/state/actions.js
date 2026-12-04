@@ -17,6 +17,20 @@ export const ACTIONS = {
   rescue_badger: { rpc: null, op: null, run: (s) => s.completeRescueBadger() },
   inspect_seal: { rpc: null, op: null, run: (s) => s.completeInspectAlienSeal() },
 
+  // Этап 5: сюжет пролога и Поляны 1 (движок сцен, story.js)
+  story_pick_hero: { rpc: 'init_profile', op: null, run: (s, p) => s.pickHeroStory(p.gender) },
+  story_reveal_well: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.revealWell() },
+  story_well_choose: { rpc: 'altar_summon', op: 'well_prologue', run: (s, p) => s.chooseWellFamiliar(p.familiarId) },
+  story_brew_step: { rpc: 'cauldron_craft_and_ascend', op: 'first_brew', run: (s, p) => s.brewStep(p.step) },
+  story_answer_gate: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.answerGate() },
+  // Свободно ставятся только отметки «был там / слышал строку»; шаги сюжета — своими действиями
+  story_flag: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s, p) => (['village_visited', 'glade_entered', 'session_end_line'].includes(p.flag) ? s.setStoryFlag(p.flag) : { ok: false, reason: 'unknown_flag' }) },
+  collect_clue: { rpc: 'claim_world_and_case', op: 'collect_clue', run: (s, p) => s.collectClue(p.clueId) },
+  choose_suspect: { rpc: 'claim_world_and_case', op: 'choose_suspect', run: (s, p) => s.chooseSuspect(p.suspectId) },
+  light_baker_oven: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s) => s.lightBakerOven() },
+  free_cocoon: { rpc: 'claim_world_and_case', op: 'free_cocoon', run: (s, p) => s.freeCocoon(p.zoneId, p.familiarId) },
+  awaken_glade: { rpc: 'claim_world_and_case', op: 'awaken_glade', run: (s, p) => s.awakenGladeRitual(p.gladeId) },
+
   // Котёл, ступени, звёзды, зелья
   brew_slot: { rpc: 'cauldron_craft_and_ascend', op: 'brew_slot', run: (s, p) => s.brewCauldronSlot(p.unitId, p.slotIdx) },
   ascend: { rpc: 'cauldron_craft_and_ascend', op: 'ascend', run: (s, p) => s.ascendUnit(p.unitId) },

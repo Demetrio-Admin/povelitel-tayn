@@ -320,6 +320,10 @@
       "boss_miller": {
         "name": "Удар Жернова",
         "kind": "telegraph"
+      },
+      "guardian_thornmother": {
+        "name": "Терновый вихрь",
+        "kind": "telegraph"
       }
     },
     "intentLeadSec": 3.5,
@@ -351,7 +355,8 @@
       "enemyAmp": 0.03,
       "allyAmp": 0.018,
       "float": [
-        "enemy_wisp"
+        "enemy_wisp",
+        "enemy_dream_moth"
       ],
       "floatLift": 10,
       "floatAmp": 6

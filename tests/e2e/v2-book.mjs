@@ -44,17 +44,12 @@ await withV2Browser(async ({ page, open, shot }) => {
   assert.equal(await page.locator('.v2-cat-peek').count(), 0);
   console.log('  ✓ Кот выглядывает после 20 секунд без дела и прячется по касанию');
 
-  assert.match(await page.textContent('.v2-next-goal'), /Алтар/, 'пока Хижина не обустроена, цель — Алтарь');
+  assert.match(await page.textContent('.v2-next-goal'), /печь Тихона/, 'после пролога цель — деревня');
   await page.click('[data-act="next-goal"]');
-  await page.waitForSelector('.v2-modal');
-  await page.click('[data-act="close-modal"]');
-  await page.evaluate(() => {
-    const gs = window.__koldovstvoV2.state;
-    Object.assign(gs.data.habitChecklist, { firstSummon: true, firstCauldron: true, firstHeroAtk: true });
-    gs.data.coins = 0;
-    gs._emit();
-  });
-  assert.match(await page.textContent('.v2-next-goal'), /очаг|Поляна|поляну/i);
+  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('VillageScene'), null, { timeout: 8000 });
+  console.log('  ✓ «Что дальше» ведёт в деревню');
+  await open('?preset=in_village&go=village', 'VillageScene');
+  assert.match(await page.textContent('.v2-next-goal'), /кокон/);
   await page.click('[data-act="next-goal"]');
   await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('ZoneScene'), null, { timeout: 8000 });
   console.log('  ✓ «Что дальше» ведёт на поляну');

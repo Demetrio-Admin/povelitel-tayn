@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { GameStateStore } from '../src/v2/state/GameState.js';
-import { migrateSave } from '../src/v2/state/save.js';
+import { MIGRATIONS } from '../src/v2/state/save.js';
 import { createInitialState } from '../src/v2/state/initialState.js';
 import { CombatEngine, activeBonds, simulateCombat, calcUnitStats } from '../engine/combatSim.js';
 import { combatXp, xpToNext } from '../src/v2/state/systems/familiars.js';
@@ -140,8 +140,8 @@ test('Сохранение v1 переходит в v2: уровни 1, новы
   for (const id of NEW) delete old.units[id];
   for (const u of Object.values(old.units)) { delete u.level; delete u.xp; }
   old.units.fam_fox.rank = 'blue';
-  const m = migrateSave(JSON.parse(JSON.stringify(old)), createInitialState());
-  assert.equal(m.saveVersion, 2);
+  const m = { ...createInitialState(), ...MIGRATIONS[2](JSON.parse(JSON.stringify(old))) };
+  m.units = { ...createInitialState().units, ...m.units };
   assert.equal(m.heroLevel, 1);
   assert.equal(m.units.fam_fox.level, 1);
   assert.equal(m.units.fam_fox.rank, 'blue');

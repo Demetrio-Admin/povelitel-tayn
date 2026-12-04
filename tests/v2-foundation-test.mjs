@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GameStateStore, SYSTEMS, mixinSystems } from '../src/v2/state/GameState.js';
-import { SAVE_KEY, SAVE_VERSION, migrateSave } from '../src/v2/state/save.js';
+import { MIGRATIONS, SAVE_KEY, SAVE_VERSION, migrateSave } from '../src/v2/state/save.js';
 import { createInitialState } from '../src/v2/state/initialState.js';
 import { ACTIONS } from '../src/v2/state/actions.js';
 import { PRESETS, applyPreset, parseDevLink, resolveGo } from '../src/v2/dev/devLinks.js';
@@ -38,28 +38,41 @@ test('Новое сохранение получает текущую верси
   assert.equal(s.saveVersion, SAVE_VERSION);
 });
 
-test('Сохранение прототипа без версии читается и сохраняет прогресс и ID', () => {
+test('Миграции 0 → 2 сохраняют прогресс и ID', () => {
+  const old = createInitialState();
+  delete old.saveVersion;
+  old.coins = 777;
+  old.units.fam_badger.rank = 'green';
+  for (const u of Object.values(old.units)) { delete u.level; delete u.xp; }
+  let d = JSON.parse(JSON.stringify(old));
+  for (const v of [1, 2]) d = MIGRATIONS[v](d, createInitialState()) || d;
+  assert.equal(d.coins, 777);
+  assert.equal(d.units.fam_badger.rank, 'green');
+  assert.equal(d.units.fam_badger.level, 1);
+});
+
+test('Этап 5: старое сохранение тестовой v2 сбрасывается, имя и герой остаются, кот скажет строку', () => {
   globalThis.localStorage = memoryStorage();
   const old = createInitialState();
   delete old.saveVersion;
   old.coins = 777;
+  old.onboardingStep = 4;
+  old.nickname = 'Марфа';
+  old.isGuest = false;
+  old.heroGender = 'warlock';
   old.units.fam_badger.unlocked = true;
-  old.units.fam_badger.rank = 'green';
-  old.worldState.harvestedNodes = { glade_1: { herb_1: true } };
-  old.worldState.defeatedGuards = { glade_1: { guard_1: true } };
   old.casesCompleted = ['case_hearth_ember'];
-  delete old.shop.traderBoughtToday; // поле, которого не было в ранних сборках
   localStorage.setItem(SAVE_KEY, JSON.stringify(old));
   const gs = new GameStateStore();
   gs.init({ id: 'u1', nickname: 'Т', isGuest: true });
   assert.equal(gs.data.saveVersion, SAVE_VERSION);
-  assert.equal(gs.data.coins, 777);
-  assert.equal(gs.data.units.fam_badger.rank, 'green');
-  assert.deepEqual(gs.data.worldState.harvestedNodes, { glade_1: { herb_1: true } });
-  assert.deepEqual(gs.data.worldState.defeatedGuards, { glade_1: { guard_1: true } });
-  assert.deepEqual(gs.data.casesCompleted, ['case_hearth_ember']);
-  assert.deepEqual(gs.data.shop.traderBoughtToday, {});
-  assert.ok(gs.data.units.fam_mirror_lynx, 'новые фамильяры дописаны');
+  assert.equal(gs.data.coins, createInitialState().coins);
+  assert.equal(gs.data.onboardingStep, 0);
+  assert.deepEqual(gs.data.casesCompleted, []);
+  assert.equal(gs.data.nickname, 'Марфа');
+  assert.equal(gs.data.heroGender, 'warlock');
+  assert.equal(gs.data.story.resetNotice, true);
+  assert.equal(SAVE_KEY, 'koldovstvo_v2_save_v1', 'ключ сохранения прежний');
 });
 
 test('Сохранение из будущей версии не портится', () => {

@@ -285,7 +285,8 @@ export function buildGladeWaves(cfg, gladeId, { tutorial = false, level = null, 
   // затем страж (вожак уровня стража; босс остаётся боссом) и один обычный кошмар рядом.
   if (!guardLevel) return [srcWaves[0].map((eid) => calcEnemyStats(cfg, eid, { level }))];
   const lastWave = srcWaves[srcWaves.length - 1];
-  const guardId = lastWave[0];
+  // Этап 5: у поляны может быть свой страж (Матушка-Терновница); без него — вожак последней волны
+  const guardId = glade.guardEnemy || lastWave[0];
   const guard = cfg.enemies[guardId]?.isBoss
     ? calcEnemyStats(cfg, guardId, { level: guardLevel, traits: cfg.monsters?.familyTraits?.[guardId] || [] })
     : calcEnemyStats(cfg, guardId, { level: guardLevel, tier: 'leader' });

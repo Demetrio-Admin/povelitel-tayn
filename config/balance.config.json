@@ -1959,6 +1959,14 @@
       "effect": { "immortalHeroSec": 4.0, "spellDmgBonusPct": 0.5 },
       "autoTrigger": "ally_low"
     },
+    "det_warmth": {
+      "name": "Отвар тепла",
+      "type": "detective",
+      "craftSec": 0,
+      "coins": 20,
+      "ingredients": { "lunar_herb": 2 },
+      "note": "Этап 5: первая варка пролога. Растапливает лёд и коконы."
+    },
     "det_insight": {
       "name": "Настой Прозрения",
       "type": "detective",
@@ -2081,6 +2089,31 @@
       "spd": 0.9,
       "special": { "intervalSec": 7.5, "shieldHpPct": 0.28, "healAllyHpPct": 0.16 }
     },
+    "enemy_dream_moth": {
+      "name": "Сонная моль",
+      "anchorFloor": 1,
+      "row": "back",
+      "hp": 240,
+      "atk": 20,
+      "def": 8,
+      "spd": 0.85
+    },
+    "guardian_thornmother": {
+      "name": "Матушка-Терновница",
+      "anchorFloor": 1,
+      "row": "front",
+      "hp": 340,
+      "atk": 19,
+      "def": 13,
+      "spd": 0.72,
+      "telegraph": {
+        "intervalSec": 9.0,
+        "durationSec": 2.0,
+        "atkMult": 2.2,
+        "target": "frontline",
+        "name": "Терновый вихрь"
+      }
+    },
     "enemy_golem": {
       "name": "Мельничный голем",
       "anchorFloor": 12,
@@ -2130,6 +2163,7 @@
         "waves": [["enemy_briar", "enemy_briar"]],
         "tutorialWaves": [["enemy_briar"]],
         "tutorialEnemyHp": 380,
+        "guardEnemy": "guardian_thornmother",
         "harvest": { "coins": 180, "lunar_herb": 8, "rune_dust": 5 },
         "raid": { "coins": 55, "lunar_herb": 3, "rune_dust": 2 },
         "secret": { "requiresSpell": "spell_ice", "rewards": {"sapphires": 15, "rune_dust": 10} }
@@ -3185,7 +3219,9 @@
       "enemy_stump": ["ice_armor"],
       "enemy_wisp": ["explosive"],
       "enemy_golem": ["shielded"],
-      "boss_miller": ["furious"]
+      "boss_miller": ["furious"],
+      "enemy_dream_moth": ["sleepy"],
+      "guardian_thornmother": ["healing"]
     },
     "recommend": { "greenAt": 1.2, "yellowAt": 0.85, "quickWinAt": 1.5 },
     "weakXpHint": "Тут скучно. Прибавь глубину сна."

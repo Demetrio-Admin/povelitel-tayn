@@ -38,6 +38,8 @@ export function createInitialState(guestUser = null) {
     heroChosen: false,
     hutSetupCelebrated: false,
     combatTips: {},
+    // Этап 5: сюжет главы (движок сцен) — флаги шагов, улики дела, выбор виновника, увиденные реплики
+    story: { flags: {}, clues: [], verdict: null, seenLines: {}, resetNotice: false },
     habitChecklist: {
       firstSummon: false,
       firstCauldron: false,

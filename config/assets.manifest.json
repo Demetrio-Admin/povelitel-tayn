@@ -5938,6 +5938,502 @@
       "replacePath": "assets/v2/icons/icon_trophy_moth_dust.webp",
       "brief": "s4",
       "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается icon_res_mill_pollen."
+    },
+    "bg_hut_yard_night": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Двор Хижины в ночь первого инея",
+      "replacePath": "assets/v2/backgrounds/bg_hut_yard_night.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается bg_porch_twilight.",
+      "bakedScene": true
+    },
+    "bg_hut_yard_day": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Двор Хижины днём, после пробуждения",
+      "replacePath": "assets/v2/backgrounds/bg_hut_yard_day.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается bg_porch_twilight.",
+      "bakedScene": true
+    },
+    "bg_village": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_porch_twilight.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Деревня Светлый Брод",
+      "replacePath": "assets/v2/backgrounds/bg_village.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается bg_porch_twilight.",
+      "bakedScene": true
+    },
+    "prop_cauldron_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Котёл под сугробом инея",
+      "replacePath": "assets/v2/props/prop_cauldron_frost.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_bramble_cursed."
+    },
+    "prop_moon_well": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/lunar_altar_01.webp",
+      "displayW": 96,
+      "displayH": 76,
+      "sourceW": 320,
+      "sourceH": 220,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лунный колодец ожил",
+      "replacePath": "assets/v2/props/prop_moon_well.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_altar_summon."
+    },
+    "prop_moon_well_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/lunar_altar_01.webp",
+      "displayW": 96,
+      "displayH": 76,
+      "sourceW": 320,
+      "sourceH": 220,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лунный колодец под инеем",
+      "replacePath": "assets/v2/props/prop_moon_well_frost.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_altar_summon."
+    },
+    "prop_book_lectern": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bookshelf_01.webp",
+      "displayW": 98,
+      "displayH": 86,
+      "sourceW": 300,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Книга Ясны на крыльце, открыта и светится",
+      "replacePath": "assets/v2/props/prop_book_lectern.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_investigation_wall."
+    },
+    "prop_book_lectern_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bookshelf_01.webp",
+      "displayW": 98,
+      "displayH": 86,
+      "sourceW": 300,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Книга Ясны под инеем",
+      "replacePath": "assets/v2/props/prop_book_lectern_frost.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_investigation_wall."
+    },
+    "prop_heart_oak_sleep": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_1.webp",
+      "displayW": 281,
+      "displayH": 290,
+      "sourceW": 581,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сердце поляны спит",
+      "replacePath": "assets/v2/props/prop_heart_oak_sleep.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_tree_autumn_1_frost."
+    },
+    "prop_heart_oak_awake": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_1.webp",
+      "displayW": 281,
+      "displayH": 290,
+      "sourceW": 581,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сердце поляны проснулось",
+      "replacePath": "assets/v2/props/prop_heart_oak_awake.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_tree_autumn_1."
+    },
+    "prop_wall_map": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_notice_board.webp",
+      "displayW": 77,
+      "displayH": 92,
+      "sourceW": 234,
+      "sourceH": 280,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Карта края на стене Хижины",
+      "replacePath": "assets/v2/props/prop_wall_map.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_notice_board."
+    },
+    "icon_item_baker_ember": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Уголёк пекаря",
+      "replacePath": "assets/v2/icons/icon_item_baker_ember.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается icon_item_warm_ember."
+    },
+    "icon_baker_ember": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Уголёк пекаря (иконка предмета)",
+      "replacePath": "assets/v2/icons/icon_baker_ember.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается icon_item_warm_ember."
+    },
+    "icon_trophy_thorn": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Трофей: шип Терновницы",
+      "replacePath": "assets/v2/icons/icon_trophy_thorn.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается icon_trait_thorny."
+    },
+    "icon_det_warmth": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/sprites/icon_compound.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Отвар тепла",
+      "replacePath": "assets/v2/icons/icon_det_warmth.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается icon_det_cleanse."
+    },
+    "clue_frost_in_oven": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_baker_hearth.webp",
+      "displayW": 66,
+      "displayH": 86,
+      "sourceW": 189,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 1: иней в горячей печи",
+      "replacePath": "assets/v2/clues/clue_frost_in_oven.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_baker_hearth."
+    },
+    "clue_seal_stone": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 2: печать на камне",
+      "replacePath": "assets/v2/clues/clue_seal_stone.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_alien_seal."
+    },
+    "clue_thorns_soot": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика 3: шипы и сажа",
+      "replacePath": "assets/v2/clues/clue_thorns_soot.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_thorn_soot_tracks."
+    },
+    "suspect_draft": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/portraits/portrait_cat_keeper.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Подозреваемый: сквозняк",
+      "replacePath": "assets/v2/clues/suspect_draft.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается portrait_cat_keeper."
+    },
+    "suspect_shadow": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Подозреваемый: тень в лесу",
+      "replacePath": "assets/v2/clues/suspect_shadow.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_spirit_tracks."
+    },
+    "npc_tikhon": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пекарь Тихон",
+      "replacePath": "assets/v2/npcs/npc_tikhon.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается npc_trader."
+    },
+    "portrait_tikhon": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Тихона: просит о помощи",
+      "replacePath": "assets/v2/portraits/portrait_tikhon.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается portrait_trader."
+    },
+    "portrait_tikhon_happy": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Тихона: печь горит",
+      "replacePath": "assets/v2/portraits/portrait_tikhon_happy.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается portrait_trader."
+    },
+    "npc_mitya": {
+      "status": "temp_existing",
+      "category": "npc",
+      "path": "assets/v2/npcs/npc_trader.webp",
+      "displayW": 77,
+      "displayH": 118,
+      "sourceW": 195,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мальчишка Митя",
+      "replacePath": "assets/v2/npcs/npc_mitya.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается npc_trader."
+    },
+    "portrait_mitya": {
+      "status": "temp_existing",
+      "category": "portrait",
+      "path": "assets/v2/portraits/portrait_trader.webp",
+      "displayW": 128,
+      "displayH": 128,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Портрет Мити: «не я!»",
+      "replacePath": "assets/v2/portraits/portrait_mitya.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается portrait_trader."
+    },
+    "guardian_thornmother_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_briar_idle.webp",
+      "displayW": 131,
+      "displayH": 120,
+      "sourceW": 334,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Матушка-Терновница (покой)",
+      "replacePath": "assets/v2/enemies/guardian_thornmother_idle.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается enemy_briar_idle."
+    },
+    "guardian_thornmother_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_briar_attack.webp",
+      "displayW": 141,
+      "displayH": 105,
+      "sourceW": 358,
+      "sourceH": 266,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Матушка-Терновница (удар)",
+      "replacePath": "assets/v2/enemies/guardian_thornmother_attack.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается enemy_briar_attack."
+    },
+    "guardian_thornmother_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_briar_idle.webp",
+      "displayW": 131,
+      "displayH": 120,
+      "sourceW": 334,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Матушка-Терновница (ранена)",
+      "replacePath": "assets/v2/enemies/guardian_thornmother_hit.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается enemy_briar_idle."
+    },
+    "guardian_thornmother_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_briar_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Матушка-Терновница",
+      "replacePath": "assets/v2/enemies/guardian_thornmother_icon.webp",
+      "brief": "s5",
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается enemy_briar_icon."
     }
   }
 }

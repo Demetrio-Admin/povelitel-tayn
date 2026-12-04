@@ -75,13 +75,18 @@ export function bindPrep(ui) {
 /** Карта паузы: портрет того, кто действует, одна строка и «надёжно»/«рискованно». Чисел нет. */
 export function pauseCardHtml(ui) {
   const card = ui.modal.opts.card;
+  // Обучение (18.1): первая карта паузы — кольцо на надёжном варианте и одна строка кота
+  if (ui.modal.opts.coach == null) ui.modal.opts.coach = gameState.markCombatTip('first_pause_card');
+  const coach = ui.modal.opts.coach;
+  const safeId = card.options.find((o) => o.risk === 'safe')?.id;
   return `
     <div class="v2-modal-backdrop v2-interactive v2-card-backdrop" role="dialog" aria-label="Карта паузы">
       <div class="v2-pause-card" data-card-kind="${esc(card.kind)}">
         <div class="v2-pause-title">${esc(card.title)}</div>
+        ${coach ? `<div class="v2-prep-cat v2-pause-coach"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>Бой встал. Выбери — и он пойдёт дальше. Надёжное — с зелёной меткой.</span></div>` : ''}
         <div class="v2-pause-options">
           ${card.options.map((o) => `
-            <button class="v2-pause-opt risk-${o.risk}" data-card-opt="${esc(o.id)}">
+            <button class="v2-pause-opt risk-${o.risk}${coach && o.id === safeId ? ' coach' : ''}" data-card-opt="${esc(o.id)}">
               <img src="${assetUrl(o.icon)}" alt="" />
               <span>${esc(o.label)}</span>
               <i>${o.risk === 'safe' ? 'надёжно' : 'рискованно'}</i>

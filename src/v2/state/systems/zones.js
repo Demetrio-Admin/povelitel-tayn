@@ -34,12 +34,11 @@ export class ZoneSystem {
     return (ws.zones[zoneId] ||= { nodes: {}, groups: {}, chests: {}, puzzles: {}, finds: {}, visits: 0 });
   }
 
-  /** Зона спит, пока поляна не пробуждена (страж побеждён; ритуал у Сердца — этап 5). */
+  /** Зона спит, пока поляна не пробуждена ритуалом у Сердца поляны (этап 5; ритуал — после стража). */
   zoneAwake(zoneId) {
     const z = this.zoneDef(zoneId);
     if (!z) return false;
-    const ws = this.data.worldState;
-    return (ws.awakenedGlades || []).includes(z.glade) || ws.masteredGlades.includes(z.glade);
+    return (this.data.worldState.awakenedGlades || []).includes(z.glade);
   }
 
   enterZone(zoneId) {

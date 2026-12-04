@@ -25,6 +25,7 @@ import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, H
 import { bindBook, bookHtml } from './book/bookOfYasna.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
+import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
 
 export class UIController {
   constructor(rootEl) {
@@ -148,8 +149,10 @@ export class UIController {
   }
 
   closeModal() {
+    const onClose = this.modal?.opts?.onClose;
     this.modal = null;
     this.render();
+    onClose?.();
   }
 
   openPreBattle({ title, enemyTip, rewards, onFight }) {
@@ -197,7 +200,9 @@ export class UIController {
     if (a.type === 'book') this.openBook(a.tab);
     else if (a.type === 'modal') this.openModal(a.name, a.tab ? { tab: a.tab } : {});
     else if (a.type === 'travel') {
-      if (gameState.data.worldState.currentLocation === a.loc) this.showToast('Цель здесь, на этой поляне.');
+      const ws = gameState.data.worldState;
+      const here = a.loc.startsWith('zone:') ? `zone:${ws.currentZone}` === a.loc && ws.currentLocation?.startsWith('glade_') : ws.currentLocation === a.loc;
+      if (here) this.showToast('Цель здесь — ищи кольцо.');
       else this.worldCtx?.onTravel?.(a.loc);
     }
   }
@@ -573,6 +578,8 @@ export class UIController {
     if (name === 'pause_card') return pauseCardHtml(this);
     if (name === 'hero_choice') return this._heroChoiceHtml(opts);
     if (name === 'summon_reveal') return this._summonRevealHtml(opts);
+    if (name === 'well_choice') return wellChoiceHtml(opts);
+    if (name === 'brew_recipe') return brewRecipeHtml(opts);
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -1309,6 +1316,8 @@ export class UIController {
 
     if (this.grimoireTab === 'cases') {
       return contentConfig.noticeBoardCases.map((c) => {
+        // Этап 5: дело пекаря — улики картинками и выбор виновника (storyUi.js)
+        if (c.id === 'case_hearth_ember') return caseStoryHtml(this);
         const done = s.casesCompleted.includes(c.id);
         const hasSpell = !c.requiresSpell || s.unlockedSpells.includes(c.requiresSpell);
         const hasPot = !c.requiresPotion || gameState.itemQty(c.requiresPotion) >= 1;
@@ -1651,6 +1660,7 @@ export class UIController {
     if (this.modal.name === 'book') bindBook(this);
     if (this.modal.name === 'prep') bindPrep(this);
     if (this.modal.name === 'pause_card') bindPauseCard(this);
+    bindStoryUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 
@@ -1997,7 +2007,7 @@ export class UIController {
       const glade = e.currentTarget.dataset.hearthTravel;
       this.closeModal();
       if (gameState.data.worldState.currentLocation === glade) {
-        this.showToast('Очаг стоит справа от тропы, недалеко от входа.');
+        this.showToast('Печь Тихона — посреди деревни.');
       } else {
         this.worldCtx?.onTravel?.(glade);
       }

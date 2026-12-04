@@ -97,6 +97,8 @@ export class BootScene extends Phaser.Scene {
     const loc = gameState.data.worldState.currentLocation;
     if (gameState.data.onboardingStep >= 4 && loc && loc.startsWith('glade_')) {
       this.scene.start('GladeScene', { gladeId: loc });
+    } else if (gameState.data.onboardingStep >= 4 && loc === 'village') {
+      this.scene.start('VillageScene');
     } else {
       this.scene.start('HubScene');
     }

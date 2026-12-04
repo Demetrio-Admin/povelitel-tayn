@@ -182,6 +182,13 @@ def main():
     for spec in specs:
         kind = spec['kind']
         if kind == 'group':
+            # Необязательная поза (например, «ранен») может прийти позже: группа подключается без неё
+            opt = set(spec.get('optional', []))
+            absent = {k for k in opt if not (inbox / f'{k}.png').exists()}
+            if absent:
+                spec = {**spec, 'keys': [k for k in spec['keys'] if k not in absent],
+                        'frames': [{'keys': [k for k in f['keys'] if k not in absent]} for f in spec['frames']]}
+                spec['frames'] = [f for f in spec['frames'] if f['keys']]
             missing = [k for k in spec['keys'] if not (inbox / f'{k}.png').exists()]
             if missing:
                 print(f'  · пропуск {spec["keys"]}: нет {missing}')

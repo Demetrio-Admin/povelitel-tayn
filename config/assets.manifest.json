@@ -1036,7 +1036,8 @@
       },
       "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя.",
       "art": "p1",
-      "sourceSha": "e914195566e4"
+      "sourceSha": "e914195566e4",
+      "faces": "left"
     },
     "enemy_briar_icon": {
       "status": "ready",
@@ -1074,7 +1075,8 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/enemies/enemy_stump_idle.webp",
-      "note": "Поляна 2, Башня 4–18 (monster-redesign/04.webp)."
+      "note": "Поляна 2, Башня 4–18 (monster-redesign/04.webp).",
+      "faces": "right"
     },
     "enemy_stump_icon": {
       "status": "temp_existing",
@@ -3863,7 +3865,8 @@
         "h": 26,
         "offsetY": 0
       },
-      "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя."
+      "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя.",
+      "faces": "left"
     }
   }
 }

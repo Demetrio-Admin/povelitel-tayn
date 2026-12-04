@@ -346,10 +346,44 @@ export class CombatScene extends Phaser.Scene {
     const [, idleH] = this._displaySizeForUnit(v.unit);
     const k = idleH / idle.displayH;
     v.sprite.setTexture(poseKey).setDisplaySize(Math.round(pose.displayW * k), Math.round(pose.displayH * k));
+    this._markRest(v);
     v.poseTimer?.remove(false);
-    v.poseTimer = this.time.delayedCall(ms, () => {
-      if (v.sprite?.active) v.sprite.setTexture(idleKey).setDisplaySize(...this._displaySizeForUnit(v.unit));
-    });
+    v.poseTimer = this.time.delayedCall(ms, () => this._restorePose(v));
+  }
+
+  _restorePose(v) {
+    v.poseTimer?.remove(false);
+    if (!v.sprite?.active) return;
+    v.sprite.setTexture(this._textureForUnit(v.unit)).setDisplaySize(...this._displaySizeForUnit(v.unit));
+    this._markRest(v);
+  }
+
+  /** Новый размер позы — новая точка отсчёта для дыхания. */
+  _markRest(v) {
+    v.restSX = v.sprite.scaleX;
+    v.restSY = v.sprite.scaleY;
+  }
+
+  /**
+   * Живость в покое без покадровой анимации: вдох-выдох (вытягивание по высоте с поджатием по ширине),
+   * короткий «выдох» паса и покачивание парящих. Только масштаб и высота: сдвиги по x (вздрагивание,
+   * выпад) остаются за твинами.
+   */
+  _breathe(dtSec) {
+    const t = this.time.now / 1000;
+    const ia = VIEW.idleMotion || {};
+    for (const v of [...this.playerViews, ...this.enemyViews]) {
+      if (!v.sprite?.active || !v.restSX) continue;
+      if (!v.unit.alive) {
+        v.sprite.setScale(v.restSX, v.restSY);
+        continue;
+      }
+      const w = Math.sin(t * (Math.PI * 2) / (ia.breathSec || 2.6) + v.breathPhase);
+      const amp = v.unit.side === 'enemy' ? (ia.enemyAmp ?? 0.03) : (ia.allyAmp ?? 0.018);
+      v.pulse = 1 + (v.pulse - 1) * Math.max(0, 1 - dtSec * 6);
+      v.sprite.setScale(v.restSX * (1 - w * amp * 0.5), v.restSY * (1 + w * amp) * v.pulse);
+      if (v.floats) v.sprite.y = v.baseY - (ia.floatLift ?? 10) - Math.sin(t * 2.1 + v.breathPhase) * (ia.floatAmp ?? 6);
+    }
   }
 
   _heroCastPose() {
@@ -422,7 +456,10 @@ export class CombatScene extends Phaser.Scene {
         .setOrigin(0.5, 1)
         .setDisplaySize(dw, dh)
         .setDepth(100 + py));
-      if (!isPlayer && !u.isEnemyTemplate) sprite.setFlipX(true);
+      // Враги смотрят влево, на отряд. Арт пакетов так и нарисован (faces: left); старый спрайт,
+      // нарисованный лицом вправо (faces: right), зеркалим. Герой-соперник (не шаблон врага) — всегда зеркально.
+      const facesRight = manifest.assets[tex]?.faces === 'right';
+      if (!isPlayer && (!u.isEnemyTemplate || facesRight)) sprite.setFlipX(true);
 
       // Полоса HP + щита под ногами
       const barW = Math.max(70, Math.min(112, dw * 0.82));
@@ -490,6 +527,12 @@ export class CombatScene extends Phaser.Scene {
         idx,
         baseX: px,
         baseY: py,
+        // Дыхание в покое: масштаб позы, фаза у каждого своя, парящие враги покачиваются в воздухе
+        restSX: sprite.scaleX,
+        restSY: sprite.scaleY,
+        breathPhase: idx * 1.7 + (isPlayer ? 0 : 0.9),
+        floats: (VIEW.idleMotion?.float || []).includes(u.id),
+        pulse: 1,
         headY,
         dw,
         dh,
@@ -645,6 +688,8 @@ export class CombatScene extends Phaser.Scene {
         if (!v) continue;
         const strong = ev.kind === 'reaction' || ev.kind === 'telegraph';
         this._flinch(v, strong);
+        // Поза «ранен» из пакета арта на сильный удар (реакция или удар с замаха)
+        if (strong && ev.side === 'enemy') this._swapPose(v, `${v.unit.id}_hit`, 320);
         if (ev.side === 'enemy' && (ev.kind === 'spell' || ev.kind === 'reaction') && !this._castPoseAt?.has(ev.t)) {
           // Одна поза на заклинание, даже если оно задело нескольких врагов
           this._castPoseAt = new Set([ev.t]);
@@ -773,7 +818,7 @@ export class CombatScene extends Phaser.Scene {
     const meta = VIEW.tags[tag] || {};
     const color = hexToInt(meta.color || '#ffd36e');
     // Спутник «выдыхает» пас
-    this.tweens.add({ targets: src.sprite, scaleY: src.sprite.scaleY * 1.08, duration: 120, yoyo: true });
+    src.pulse = 1.1;
     const seen = new Set();
     (ev.marks || []).forEach((m, k) => {
       if (seen.has(m.slot)) return;
@@ -942,6 +987,11 @@ export class CombatScene extends Phaser.Scene {
 
         // Телеграф: диск заполняется к удару
         if (it?.kind === 'telegraph' && it.active) {
+          // Поза замаха из пакета арта держится, пока идёт телеграф
+          if (!v.windup) {
+            v.windup = true;
+            this._swapPose(v, `${u.id}_telegraph`, 60000);
+          }
           const prog = 1 - it.sec / (it.total || 2);
           v.tgRing.setVisible(true);
           v.tgFill.setVisible(true).setScale(Math.max(0.05, prog));
@@ -949,6 +999,10 @@ export class CombatScene extends Phaser.Scene {
         } else {
           v.tgRing.setVisible(false);
           v.tgFill.setVisible(false);
+          if (v.windup) {
+            v.windup = false;
+            this._restorePose(v);
+          }
         }
 
         // Спутник готовит пас: свечение у ног нарастает за последнюю секунду
@@ -1176,6 +1230,7 @@ export class CombatScene extends Phaser.Scene {
       this._refreshViews();
       return;
     }
+    this._breathe(realDt);
     this._updateCoach();
     // В момент подсказки время замедляется в 5 раз: у новичка есть спокойные секунды на решение
     const coachSlow = this.coachPhase === 'now' ? 0.2 : 1;

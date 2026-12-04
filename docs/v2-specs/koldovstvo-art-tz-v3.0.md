@@ -273,6 +273,8 @@ Creature model sheet on a plain light-grey background: the same creature shown t
 
 ## 8. Пакет 3 — Поляны 1–4 и карта мира
 
+> **Обновление 04.12.2026 (решение владельца):** поляны рисуются в светлом волшебном стиле, тропу и композицию ChatGPT рисует сам, схемы к промпту не прикладываются. Готовые сообщения для ChatGPT — в [`koldovstvo-chatgpt-pack3.md`](koldovstvo-chatgpt-pack3.md); они заменяют промпты 8.1–8.3 и 7.2. Точки интерактива расставляются по готовой картине в `config/glade-layouts.json`, схема с легендой (`tools/art/glade-schemes.py`) служит проверкой этой расстановки.
+
 Для этапа «Поляны». Папка `art/inbox/p3/`. Прикрепить `ref_00_keyart` и готовый `bg_porch_twilight`.
 
 ### 8.1. Как делаем большие карты с прокруткой

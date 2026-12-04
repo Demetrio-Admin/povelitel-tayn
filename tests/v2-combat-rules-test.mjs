@@ -163,4 +163,18 @@ test('Умный игрок срывает ходы и собирает цепо
   assert.ok(chains >= 2, 'цепочки случаются в обычной игре');
 });
 
+test('Эт. 19 — предвратный: срыв хода не заменяет зелья (F2P дня 7, умный игрок)', () => {
+  // Срыв хода дал F2P +1 этаж без зелий; 19-й этаж усилен вторым Огоньком, чтобы прорыв снова требовал зелий
+  const f2p = { hero: { rank: 'blue', atkStage: 20, cauldronSlots: [true, true, false, false, false, false] }, spells: ['spell_fire', 'spell_ice'], familiars: [{ id: 'fam_badger', rank: 'blue', stars: 3 }, { id: 'fam_fox', rank: 'blue', stars: 3 }, { id: 'fam_owl', rank: 'blue', stars: 3 }], amulets: [{ id: 'amu_ember', rarity: 'rare', level: 10 }, { id: 'amu_oak', rarity: 'rare', level: 10 }, { id: 'amu_pendulum', rarity: 'rare', level: 10 }, { id: 'amu_eye', rarity: 'rare', level: 10 }], potions: { pot_frost_vial: 2, pot_smoke: 2 } };
+  const wr = (floor, squad) => {
+    let w = 0;
+    for (let s = 1; s <= 16; s++) if (simulateCombat(cfg, { mode: 'tower', floor, playerSquad: squad, controlMode: 'manual_ai', seed: 1000 + s * 37 }).victory) w += 1;
+    return w / 16;
+  };
+  const noPot = { ...f2p, potions: {} };
+  assert.ok(wr(18, noPot) >= 0.5, 'Эт. 18 проходится без зелий');
+  assert.ok(wr(19, noPot) < 0.5, 'Эт. 19 без зелий — нет');
+  assert.ok(wr(19, f2p) >= 0.5, 'Эт. 19 с зельями — да');
+});
+
 console.log(`\n✓ Правила боя v2: ${passed} проверок пройдено.`);

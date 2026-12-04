@@ -488,7 +488,8 @@
       { "from": 8, "to": 11, "waves": [["enemy_stump", "enemy_wisp"], ["enemy_stump", "enemy_wisp", "enemy_wisp"]] },
       { "from": 12, "to": 14, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
       { "from": 15, "to": 15, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] },
-      { "from": 16, "to": 19, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
+      { "from": 16, "to": 18, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
+      { "from": 19, "to": 19, "gate": "Предвратный этаж перед Эт. 20: второй Болотный огонёк в первой волне; без зелий не проходится и умелым игроком", "waves": [["enemy_golem", "enemy_wisp", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_stump"]] },
       { "from": 20, "to": 24, "waves": [["enemy_golem", "enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp", "enemy_wisp"]] },
       { "from": 25, "to": 25, "waves": [["enemy_golem", "enemy_wisp"], ["enemy_golem", "enemy_wisp"], ["boss_miller"]] }
     ]

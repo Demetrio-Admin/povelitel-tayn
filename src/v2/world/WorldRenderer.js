@@ -270,6 +270,11 @@ export class WorldStage {
     return `${prefix}_${dir}`;
   }
 
+  /** Позы героя из пакета арта: ходьба — покачиванием одной позы, без покадрового листа. */
+  _heroWalksStill() {
+    return manifest.assets[this._heroTexture('down')]?.walk === 'still';
+  }
+
   _heroWalkAnim(dir) {
     const prefix = this.heroGender === 'warlock' ? 'warlock' : 'witch';
     return `${prefix}_walk_${dir}`;
@@ -292,7 +297,7 @@ export class WorldStage {
 
     // Слой 1: контактная тень
     let shadow = null;
-    if (spec.shadow !== false && !spec.flatGround) {
+    if (spec.shadow !== false && !spec.flatGround && !spec.baked) {
       const sw = Math.max(28, (hb?.w || dw * 0.62) * 1.1);
       const sh = Math.max(12, (hb?.h || 20) * 0.75);
       shadow = this.scene.add.ellipse(spec.x, spec.y - 2, sw, sh, 0x120a06, 0.42)
@@ -307,12 +312,14 @@ export class WorldStage {
 
     if (spec.flipX) sprite.setFlipX(true);
     if (spec.alpha != null) sprite.setAlpha(spec.alpha);
+    // Предмет нарисован на самом фоне: остаётся касаемая зона, подпись и свечение
+    if (spec.baked) sprite.setVisible(false);
     if (spec.tint != null) sprite.setTint(spec.tint);
 
     // Подпись / контекстная кнопка над объектом
     let badge = null;
     if (spec.badgeText || spec.badgeIcon) {
-      const badgeY = spec.flatGround ? spec.y - dh * 0.55 - 8 : spec.y - dh - 8;
+      const badgeY = spec.badgeY ?? (spec.flatGround ? spec.y - dh * 0.55 - 8 : spec.y - dh - 8);
       badge = this._createBadge(spec.x, badgeY, spec.badgeText, spec.badgeColor || 0xffbe55, spec.badgeIcon);
     }
 
@@ -403,8 +410,10 @@ export class WorldStage {
   }
 
   _createBadge(x, y, text, colorHex, iconKey = null) {
-    const container = this.scene.add.container(x, y).setDepth(LAYER.BADGE);
     const pillW = Math.max(62, (text ? text.length * 8.5 : 0) + (iconKey ? 34 : 20));
+    // Подпись станции у стены не уходит за край экрана
+    x = Math.max(pillW / 2 + 6, Math.min(this.worldW - pillW / 2 - 6, x));
+    const container = this.scene.add.container(x, y).setDepth(LAYER.BADGE);
     container.setSize(pillW, 32);
     const plate = this.scene.add.graphics();
     plate.fillStyle(0x17121c, 0.98).fillRoundedRect(-pillW / 2, -16, pillW, 32, 11);
@@ -483,15 +492,18 @@ export class WorldStage {
       prop.onInteract(prop);
       return;
     }
-    const dist = Math.hypot(this.hero.x - prop.x, this.hero.y - prop.y);
+    // approach — точка на полу перед предметом (нарисованные станции у стен подходят сбоку)
+    const ax = prop.approach?.x ?? prop.x;
+    const ay = prop.approach?.y ?? prop.y;
+    const dist = Math.hypot(this.hero.x - ax, this.hero.y - ay);
     const reach = prop.interactRadius || 86;
     if (dist <= reach) {
       this.path = [];
       prop.onInteract(prop);
       return;
     }
-    const goalY = Math.min(this.walkBounds.maxY, prop.y + (prop.hb?.h ? prop.hb.h * 0.6 + 22 : 26));
-    this.walkTo(prop.x, goalY, () => {
+    const goalY = prop.approach ? ay : Math.min(this.walkBounds.maxY, prop.y + (prop.hb?.h ? prop.hb.h * 0.6 + 22 : 26));
+    this.walkTo(ax, goalY, () => {
       if (!prop.removed) prop.onInteract(prop);
     });
   }
@@ -834,6 +846,7 @@ export class WorldStage {
         this.hero.x += (dx / dist) * step;
         this.hero.y += (dy / dist) * step;
         this._playWalkAnim(dx, dy);
+        this._stepStillWalk(dtSec);
       }
       this.heroShadow.setPosition(this.hero.x, this.hero.y - 2);
       this.hero.setDepth(LAYER.ENTITY_BASE + this.hero.y);
@@ -878,6 +891,16 @@ export class WorldStage {
     }
     this.heroFacing = dir;
     this.hero.setFlipX(flipX);
+    if (this._heroWalksStill()) {
+      if (!this.heroWalking || this.hero.texture.key !== this._heroTexture(dir)) {
+        this.heroWalking = true;
+        this.hero.setTexture(this._heroTexture(dir));
+        const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
+        this.hero.setDisplaySize(hw, hh);
+        this.walkBaseScale = { x: this.hero.scaleX, y: this.hero.scaleY };
+      }
+      return;
+    }
     const animKey = this._heroWalkAnim(dir);
     if (!this.heroWalking || this.hero.anims.currentAnim?.key !== animKey) {
       this.heroWalking = true;
@@ -891,9 +914,22 @@ export class WorldStage {
     }
   }
 
+  /** Шаг для неподвижной позы: подскок и лёгкое сжатие на каждом шаге (около 2,6 шага в секунду). */
+  _stepStillWalk(dtSec) {
+    if (!this.heroWalking || !this.walkBaseScale) return;
+    this.walkPhase = (this.walkPhase || 0) + dtSec * Math.PI * 2 * 1.3;
+    const lift = Math.abs(Math.sin(this.walkPhase)) * 4;
+    const squash = 1 - Math.max(0, Math.cos(this.walkPhase * 2)) * 0.025;
+    this.hero.setOrigin(0.5, 1 + lift / this.hero.displayHeight);
+    this.hero.setScale(this.walkBaseScale.x * (2 - squash), this.walkBaseScale.y * squash);
+  }
+
   _stopWalk() {
     if (!this.heroWalking) return;
     this.heroWalking = false;
+    this.walkPhase = 0;
+    this.walkBaseScale = null;
+    this.hero.setOrigin(0.5, 1);
     this.hero.stop();
     this.hero.setTexture(this._heroTexture(this.heroFacing));
     const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);

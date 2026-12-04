@@ -314,11 +314,36 @@ export class CombatScene extends Phaser.Scene {
   }
 
   _displaySizeForUnit(u) {
-    if (u.isHero) return [97, 140]; // Раздел 7.2: H = 140 px в бою
+    if (u.isHero) return this._heroCombatSize(this._textureForUnit(u));
     const idleKey = `${u.id}_idle`;
     const meta = manifest.assets[idleKey];
     if (meta) return [meta.displayW, meta.displayH];
     return [92, 96];
+  }
+
+  /**
+   * Раздел 7.2: герой в бою ростом 140 px по позе «вбок». Остальные позы (каст) масштабируются тем же
+   * множителем, поэтому смена позы не меняет рост. Старые позы без данных в манифесте — 97×140.
+   */
+  _heroCombatSize(key) {
+    const side = manifest.assets[this._textureForUnit({ isHero: true })];
+    const meta = manifest.assets[key];
+    if (!side?.displayH || !meta?.displayH) return [97, 140];
+    const k = 140 / side.displayH;
+    return [Math.round(meta.displayW * k), Math.round(meta.displayH * k)];
+  }
+
+  /** Поза заклинания на полсекунды, если она есть в пакете арта. */
+  _heroCastPose() {
+    const hero = this.playerViews.find((v) => v.unit.isHero);
+    const castKey = gameState.data.heroGender === 'warlock' ? 'hero_warlock_cast' : 'hero_witch_cast';
+    if (!hero || manifest.assets[castKey]?.status !== 'ready' || !this.textures.exists(castKey)) return;
+    const idleKey = this._textureForUnit(hero.unit);
+    hero.sprite.setTexture(castKey).setDisplaySize(...this._heroCombatSize(castKey));
+    hero.castTimer?.remove(false);
+    hero.castTimer = this.time.delayedCall(520, () => {
+      if (hero.sprite.active) hero.sprite.setTexture(idleKey).setDisplaySize(...this._heroCombatSize(idleKey));
+    });
   }
 
   /** Позиции ног по строю: передний ряд ближе к центру, задний дальше, без наложений полос. */
@@ -609,6 +634,11 @@ export class CombatScene extends Phaser.Scene {
         if (!v) continue;
         const strong = ev.kind === 'reaction' || ev.kind === 'telegraph';
         this._flinch(v, strong);
+        if (ev.side === 'enemy' && (ev.kind === 'spell' || ev.kind === 'reaction') && !this._castPoseAt?.has(ev.t)) {
+          // Одна поза на заклинание, даже если оно задело нескольких врагов
+          this._castPoseAt = new Set([ev.t]);
+          this._heroCastPose();
+        }
         if (ev.kind === 'reaction') continue; // число реакции рисуем вместе с её названием
         const isFoe = ev.side === 'enemy';
         const big = ev.kind === 'spell' || ev.kind === 'special' || ev.kind === 'telegraph';

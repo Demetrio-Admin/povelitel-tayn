@@ -59,11 +59,11 @@
     "hero_witch_down": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/hero_down.webp",
+      "path": "assets/v2/heroes/hero_witch_down.webp",
       "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "displayH": 122,
+      "sourceW": 208,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -74,7 +74,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
+      "art": "p1",
+      "sourceSha": "01ecfd4c0f98",
+      "walk": "still"
     },
     "hero_witch_walk_down": {
       "status": "ready",
@@ -99,11 +102,11 @@
     "hero_witch_side": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/hero_side.webp",
+      "path": "assets/v2/heroes/hero_witch_side.webp",
       "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "displayH": 122,
+      "sourceW": 208,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -114,7 +117,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
+      "art": "p1",
+      "sourceSha": "12119d291486",
+      "walk": "still"
     },
     "hero_witch_walk_side": {
       "status": "ready",
@@ -139,11 +145,11 @@
     "hero_witch_up": {
       "status": "ready",
       "category": "hero",
-      "path": "assets/heroes/lunar-v1/hero_up.webp",
+      "path": "assets/v2/heroes/hero_witch_up.webp",
       "displayW": 83,
-      "displayH": 120,
-      "sourceW": 166,
-      "sourceH": 240,
+      "displayH": 122,
+      "sourceW": 208,
+      "sourceH": 306,
       "pivot": [
         0.5,
         1.0
@@ -154,7 +160,10 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый ассет из povelitel-tayn (lunar-v1); в бою масштабируется до H=140."
+      "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
+      "art": "p1",
+      "sourceSha": "bcc541a7742c",
+      "walk": "still"
     },
     "hero_witch_walk_up": {
       "status": "ready",
@@ -177,19 +186,27 @@
       "note": "8-кадровый spritesheet 166x240 из povelitel-tayn (lunar-v1)."
     },
     "hero_witch_cast": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "hero",
       "path": "assets/v2/heroes/hero_witch_cast.webp",
-      "displayW": 120,
-      "displayH": 140,
-      "sourceW": 240,
-      "sourceH": 280,
+      "displayW": 84,
+      "displayH": 100,
+      "sourceW": 210,
+      "sourceH": 249,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Ведьма: поза каста",
-      "note": "Опциональная боевая поза каста (Раздел 2 ТЗ v2.0)."
+      "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
+      "art": "p1",
+      "sourceSha": "04f1684be81c",
+      "hitbox": {
+        "w": 34,
+        "h": 20,
+        "offsetY": 0
+      },
+      "walk": "still"
     },
     "hero_witch_portrait": {
       "status": "temp_existing",
@@ -374,20 +391,26 @@
       "note": "Готовая обложка из povelitel-tayn."
     },
     "bg_hub_cottage": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "background",
-      "path": "assets/city-rooms/coven-v1.webp",
+      "path": "assets/v2/backgrounds/bg_hub_cottage.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 853,
-      "sourceH": 1844,
+      "sourceW": 720,
+      "sourceH": 1280,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Хижина (Слой 0: пол/двор)",
-      "replacePath": "assets/v2/backgrounds/bg_hub_cottage.webp",
-      "note": "Уютный интерьер ковена из v1 (coven-v1.webp)."
+      "label": "Хижина: интерьер со станциями",
+      "note": "Пакет 1. Станции нарисованы на фоне; в HubScene это касаемые зоны (baked).",
+      "paintedY": [
+        75,
+        885
+      ],
+      "art": "p1",
+      "sourceSha": "6f12e00a5849",
+      "bakedScene": true
     },
     "bg_glade_1": {
       "status": "placeholder",
@@ -485,7 +508,10 @@
       "path": "assets/sprites/torch_01.webp",
       "displayW": 52,
       "displayH": 84,
-      "pivot": [0.5, 1],
+      "pivot": [
+        0.5,
+        1
+      ],
       "label": "Погасший очаг пекаря"
     },
     "bg_porch_twilight": {
@@ -496,21 +522,32 @@
       "displayH": 960,
       "sourceW": 720,
       "sourceH": 1280,
-      "pivot": [0.5, 0.5],
-      "label": "Крыльцо: сумеречная тропа",
-      "note": "Слой земли без объектов: Хижина, терновник, деревья и герой отдельные."
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Крыльцо Хижины: сумерки",
+      "note": "Пакет 1. Дом с крыльцом нарисован на фоне; дверь — касаемая зона в HubScene.",
+      "art": "p1",
+      "sourceSha": "1a5a687396a0",
+      "bakedScene": true
     },
     "bg_combat_forest": {
       "status": "ready",
       "category": "background",
-      "path": "assets/v2/backgrounds/bg_combat_forest_twilight.webp",
+      "path": "assets/v2/backgrounds/bg_combat_forest.webp",
       "displayW": 540,
       "displayH": 960,
       "sourceW": 720,
       "sourceH": 1280,
-      "pivot": [0.5, 0.5],
+      "pivot": [
+        0.5,
+        0.5
+      ],
       "label": "Арена боя: Лунный лес",
-      "note": "Живописная площадка без вшитых юнитов, теней и HUD."
+      "note": "Пакет 1. Учебный бой и Поляна 1.",
+      "art": "p1",
+      "sourceSha": "526a3c29a25c"
     },
     "bg_combat_mill": {
       "status": "temp_existing",
@@ -933,13 +970,13 @@
       "note": "Портрет-иконка Зеркальная Рысь (Миф.) из monster-redesign."
     },
     "enemy_briar_idle": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "enemy",
-      "path": "assets/monster-redesign/03.webp",
-      "displayW": 104,
+      "path": "assets/v2/enemies/enemy_briar_idle.webp",
+      "displayW": 107,
       "displayH": 118,
-      "sourceW": 637,
-      "sourceH": 768,
+      "sourceW": 273,
+      "sourceH": 300,
       "pivot": [
         0.5,
         1.0
@@ -950,8 +987,9 @@
         "h": 26,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/enemies/enemy_briar_idle.webp",
-      "note": "Поляна 1, Башня 1–8 (monster-redesign/03.webp)."
+      "note": "Пакет 1. Смотрит влево.",
+      "art": "p1",
+      "sourceSha": "e914195566e4"
     },
     "enemy_briar_icon": {
       "status": "temp_existing",
@@ -3669,6 +3707,28 @@
       ],
       "label": "Иконка опыта/награды",
       "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+    },
+    "fam_badger_trapped": {
+      "status": "ready",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_badger_trapped.webp",
+      "displayW": 113,
+      "displayH": 92,
+      "sourceW": 315,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Моховой Барсук в терновнике",
+      "art": "p1",
+      "sourceSha": "719ad1430878",
+      "hitbox": {
+        "w": 53,
+        "h": 22,
+        "offsetY": 0
+      },
+      "note": "Пакет 1. Крыльцо, первые секунды."
     }
   }
 }

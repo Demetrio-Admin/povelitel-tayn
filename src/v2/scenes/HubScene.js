@@ -13,9 +13,41 @@
 
 import Phaser from 'phaser';
 import contentConfig from '../../../config/content.config.json';
+import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WorldStage, LAYER } from '../world/WorldRenderer.js';
+
+/** Дверь Хижины на фоне крыльца: x, точка подсказки и центр тёплого окна для вступления. */
+const PORCH_DOOR_LEGACY = { x: 270, hintY: 425, windowY: 400 };
+const PORCH_DOOR_PAINTED = { x: 292, hintY: 330, windowY: 290 };
+
+/**
+ * Станции Хижины на фоне пакета 1 (bg_hub_cottage вписан по ширине): x, y — основание нарисованного
+ * предмета, displayW/H — касаемая область, approach — точка на полу, куда подходит герой,
+ * badgeY — подпись ниже верхней панели для станций у задней стены.
+ */
+const HUB_PAINTED = {
+  tower: { x: 80, y: 300, displayW: 130, displayH: 210, badgeY: 236, approach: { x: 150, y: 345 } },
+  wall: { x: 262, y: 290, displayW: 230, displayH: 190, badgeY: 262, approach: { x: 262, y: 340 } },
+  arena: { x: 462, y: 312, displayW: 140, displayH: 230, badgeY: 252, approach: { x: 392, y: 352 } },
+  cauldron: { x: 74, y: 548, displayW: 150, displayH: 170, approach: { x: 185, y: 505 } },
+  altar: { x: 458, y: 556, displayW: 160, displayH: 200, approach: { x: 352, y: 515 } },
+  board: { x: 78, y: 712, displayW: 120, displayH: 130, approach: { x: 180, y: 690 } },
+  trader: { x: 452, y: 760, displayW: 140, displayH: 130, approach: { x: 360, y: 735 } },
+  exit: { x: 270, y: 842, displayW: 130, displayH: 120, approach: { x: 270, y: 790 } },
+};
+
+/** Нарисованная мебель Хижины: прямоугольники, сквозь которые герой не ходит (x — центр, y — низ). */
+const HUB_PAINTED_BLOCKS = [
+  { x: 72, y: 318, w: 170, h: 110 }, // портал Башни
+  { x: 262, y: 300, w: 270, h: 60 }, // стена расследования и шкаф
+  { x: 466, y: 330, w: 170, h: 120 }, // ниша Арены
+  { x: 70, y: 572, w: 170, h: 210 }, // котёл и очаг
+  { x: 462, y: 578, w: 180, h: 230 }, // алтарь
+  { x: 70, y: 760, w: 150, h: 160 }, // доска поручений
+  { x: 462, y: 790, w: 170, h: 160 }, // сундук торговца
+].map((b) => ({ ...b, offsetY: 0 }));
 
 export class HubScene extends Phaser.Scene {
   constructor() {
@@ -53,46 +85,36 @@ export class HubScene extends Phaser.Scene {
   _buildOnboardingPorch(step, ui) {
     audioAnchors.setMusicTheme('forest');
 
+    // Фон пакета 1: дом с крыльцом, деревья и забор нарисованы на самой картине
+    const painted = !!manifest.assets.bg_porch_twilight?.bakedScene;
+    this.porchDoor = painted ? PORCH_DOOR_PAINTED : PORCH_DOOR_LEGACY;
+
     this.stage = new WorldStage(this, {
       bgKey: 'bg_porch_twilight',
       wildlife: true,
       fireflyCount: 16,
-      walkBounds: { minX: 48, maxX: 492, minY: 460, maxY: 790 },
+      walkBounds: painted ? { minX: 40, maxX: 468, minY: 410, maxY: 800 } : { minX: 48, maxX: 492, minY: 460, maxY: 790 },
       heroStart: { x: 223, y: 705 },
       heroGender: gameState.data.heroGender,
     });
 
-    // Крыльцо и фасад Хижины сверху (живописный фасад из v1 coven_exterior-v1.webp)
     this.cottage = this.stage.addProp({
       id: 'cottage',
-      texture: 'prop_cottage_exterior',
-      x: 270,
-      y: 455,
-      displayW: 332,
-      displayH: 282,
-      hitbox: { w: 255, h: 48, offsetY: 0 },
+      ...(painted
+        ? { texture: 'prop_cottage_exterior', baked: true, x: 292, y: 392, displayW: 150, displayH: 150, hitbox: { w: 170, h: 30, offsetY: 0 } }
+        : { texture: 'prop_cottage_exterior', x: 270, y: 455, displayW: 332, displayH: 282, hitbox: { w: 255, h: 48, offsetY: 0 } }),
       glowColor: 0xffbe55,
-      glowAlpha: 0.14,
+      glowAlpha: painted ? 0.1 : 0.14,
       onInteract: step >= 3 ? () => this._enterCottage() : null,
       badgeText: step >= 3 ? 'Войти в Хижину' : null,
       badgeColor: 0x5ec46a,
     });
-
-    // Живое окружение крыльца: деревья, кусты, цветы, костёр, фонарь
-    this.stage.addProp({ texture: 'prop_tree_dark_2', x: 28, y: 267, sway: true, collides: false });
-    this.stage.addProp({ texture: 'prop_tree_autumn_2', x: 517, y: 276, sway: true, collides: false });
-    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 52, y: 475, sway: true });
-    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 490, y: 495, sway: true });
-    this.stage.addProp({ texture: 'decor_birch', x: 486, y: 780, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_1', x: 82, y: 556, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_2', x: 468, y: 618, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_purple', x: 130, y: 582, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_white', x: 174, y: 510, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 682, glowColor: 0xff6b2b, glowAlpha: 0.24 });
-    this.stage.addProp({ texture: 'decor_lantern_1', x: 404, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false });
-    this.stage.addProp({ texture: 'decor_signpost', x: 94, y: 775, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_purple', x: 455, y: 747, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_1', x: 40, y: 808, collides: false });
+    if (painted) {
+      // Забор справа: герой не проходит сквозь нарисованные столбы
+      this.stage.obstacles.push({ x: 505, y: 690, w: 70, h: 300, offsetY: 0 });
+    } else {
+      this._addLegacyPorchDecor();
+    }
 
     // Кот-хранитель у крыльца справа
     this.cat = this.stage.addProp({
@@ -113,6 +135,28 @@ export class HubScene extends Phaser.Scene {
       },
     });
 
+    this._buildPorchStep(step, ui);
+  }
+
+  /** Окружение старого фона крыльца (до пакета 1): деревья, кусты, костёр, фонарь. */
+  _addLegacyPorchDecor() {
+    this.stage.addProp({ texture: 'prop_tree_dark_2', x: 28, y: 267, sway: true, collides: false });
+    this.stage.addProp({ texture: 'prop_tree_autumn_2', x: 517, y: 276, sway: true, collides: false });
+    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 52, y: 475, sway: true });
+    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 490, y: 495, sway: true });
+    this.stage.addProp({ texture: 'decor_birch', x: 486, y: 780, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 82, y: 556, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_2', x: 468, y: 618, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 130, y: 582, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_white', x: 174, y: 510, sway: true, collides: false });
+    this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 682, glowColor: 0xff6b2b, glowAlpha: 0.24 });
+    this.stage.addProp({ texture: 'decor_lantern_1', x: 404, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false });
+    this.stage.addProp({ texture: 'decor_signpost', x: 94, y: 775, collides: false });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 455, y: 747, collides: false });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 40, y: 808, collides: false });
+  }
+
+  _buildPorchStep(step, ui) {
     if (step === 0) {
       // Барсук барахтается в терновнике прямо у крыльца (точные координаты совместимы с E2E)
       const trappedKey = this.textures.exists('fam_badger_trapped') ? 'fam_badger_trapped' : 'fam_badger_idle';
@@ -235,7 +279,7 @@ export class HubScene extends Phaser.Scene {
         ctaLabel: 'Войти в Хижину',
         onCta: () => this._enterCottage(),
       });
-      this._showTapHint(270, 425);
+      this._showTapHint(this.porchDoor.x, this.porchDoor.hintY);
     }
   }
 
@@ -271,7 +315,7 @@ export class HubScene extends Phaser.Scene {
     }
 
     cam.setZoom(1.45);
-    cam.centerOn(270, 400);
+    cam.centerOn(this.porchDoor.x, this.porchDoor.windowY);
     cam.zoomTo(1, 2600, 'Sine.easeInOut');
     cam.pan(270, 480, 2600, 'Sine.easeInOut');
 
@@ -409,7 +453,10 @@ export class HubScene extends Phaser.Scene {
     if (this.badger) {
       const b = this.badger;
       this.tweens.killTweensOf(b.sprite);
-      if (b.sprite.texture.key !== 'fam_badger_idle') b.sprite.setTexture('fam_badger_idle').setDisplaySize(b.dw, b.dh);
+      if (b.sprite.texture.key !== 'fam_badger_idle') {
+        const idle = manifest.assets.fam_badger_idle;
+        b.sprite.setTexture('fam_badger_idle').setDisplaySize(idle?.displayW ?? b.dw, idle?.displayH ?? b.dh);
+      }
       // Барсук отряхивается (короткая дрожь), подпрыгивает от радости и бежит к герою
       this.tweens.add({
         targets: b.sprite,
@@ -500,7 +547,7 @@ export class HubScene extends Phaser.Scene {
         ctaLabel: 'Войти в Хижину',
         onCta: () => this._enterCottage(),
       });
-      this._showTapHint(270, 425);
+      this._showTapHint(this.porchDoor.x, this.porchDoor.hintY);
     });
   }
 
@@ -535,7 +582,7 @@ export class HubScene extends Phaser.Scene {
     prop.badge?.destroy();
     prop.badge = null;
     if (!text) return;
-    const y = prop.flatGround ? prop.y - prop.dh * 0.55 - 8 : prop.y - prop.dh - 8;
+    const y = prop.badgeY ?? (prop.flatGround ? prop.y - prop.dh * 0.55 - 8 : prop.y - prop.dh - 8);
     prop.badge = this.stage._createBadge(prop.x, y, text, color);
   }
 
@@ -552,21 +599,27 @@ export class HubScene extends Phaser.Scene {
   _buildFullHub(ui) {
     audioAnchors.setMusicTheme('city');
 
-    // Компактная уютная 1-экранная Хижина 540×960 поверх живописного интерьера coven-v1.webp
+    // Хижина 540×960. Фон пакета 1: станции нарисованы на картине, в сцене — касаемые зоны над ними.
+    const painted = !!manifest.assets.bg_hub_cottage?.bakedScene;
     this.stage = new WorldStage(this, {
       bgKey: 'bg_hub_cottage',
       fireflyCount: 16,
       fireflyColor: 0xffcf6e,
-      walkBounds: { minX: 46, maxX: 494, minY: 280, maxY: 815 },
+      walkBounds: painted ? { minX: 46, maxX: 494, minY: 330, maxY: 800 } : { minX: 46, maxX: 494, minY: 280, maxY: 815 },
       heroStart: { x: 270, y: 655 },
       heroGender: gameState.data.heroGender,
     });
+    if (painted) this.stage.obstacles.push(...HUB_PAINTED_BLOCKS);
+    // Станция: на старом фоне — спрайт, на нарисованном — зона над предметом картины
+    const at = (key, legacy) => (painted
+      ? { ...legacy, ...HUB_PAINTED[key], baked: true, flatGround: false, bob: false, steam: false, hitbox: null, glowAlpha: 0.1 }
+      : legacy);
 
     const hc = gameState.data.habitChecklist;
 
     const st = {};
     // 1. Котёл Возвышения и зелий (левый центр у камина, с живым паром)
-    st.cauldron = this.stage.addProp({
+    st.cauldron = this.stage.addProp(at('cauldron', {
       id: 'station_cauldron',
       texture: 'prop_cauldron',
       x: 118,
@@ -576,11 +629,11 @@ export class HubScene extends Phaser.Scene {
       badgeText: !hc.firstCauldron ? 'Котёл • Сварить!' : 'Котёл',
       badgeColor: !hc.firstCauldron ? 0x5ec46a : 0xd4a44c,
       onInteract: () => ui?.openModal('cauldron'),
-    });
+    }));
 
     // 2. Алтарь Призыва (правый центр)
     const trialAvailable = hc.firstSummon && !gameState.data.mythicTrialDone;
-    st.altar = this.stage.addProp({
+    st.altar = this.stage.addProp(at('altar', {
       id: 'station_altar',
       texture: 'prop_altar_summon',
       x: 422,
@@ -591,10 +644,10 @@ export class HubScene extends Phaser.Scene {
       onInteract: () => ui?.openModal('altar', {
         tab: gameState.data.habitChecklist.firstSummon && !gameState.data.mythicTrialDone ? 'star' : 'lunar',
       }),
-    });
+    }));
 
     // 3. Книжный шкаф / Гримуар расследования (верх центр)
-    st.wall = this.stage.addProp({
+    st.wall = this.stage.addProp(at('wall', {
       id: 'station_wall',
       texture: 'prop_investigation_wall',
       x: 270,
@@ -603,10 +656,10 @@ export class HubScene extends Phaser.Scene {
       badgeText: 'Гримуар',
       badgeColor: 0x9b6bff,
       onInteract: () => ui?.openModal('grimoire'),
-    });
+    }));
 
     // 4. Древние врата в Башню испытаний (верх лево)
-    st.tower = this.stage.addProp({
+    st.tower = this.stage.addProp(at('tower', {
       id: 'station_tower',
       texture: 'prop_tower_portal',
       x: 96,
@@ -615,10 +668,10 @@ export class HubScene extends Phaser.Scene {
       badgeText: 'Башня',
       badgeColor: 0x9b6bff,
       onInteract: () => ui?.openModal('map_tower', { tab: 'tower' }),
-    });
+    }));
 
     // 5. Золотой дуэльный круг Арены на полу (верх право)
-    st.arena = this.stage.addProp({
+    st.arena = this.stage.addProp(at('arena', {
       id: 'station_arena',
       texture: 'prop_arena_gate',
       x: 436,
@@ -630,11 +683,11 @@ export class HubScene extends Phaser.Scene {
       badgeText: `Арена #${gameState.data.arena.rankPos}`,
       badgeColor: 0xd4a44c,
       onInteract: () => ui?.openModal('arena'),
-    });
+    }));
 
     // 6. Доска поручений (слева внизу) + бумажная птичка при открытых делах
     const openCases = contentConfig.noticeBoardCases.length - gameState.data.casesCompleted.length;
-    st.board = this.stage.addProp({
+    st.board = this.stage.addProp(at('board', {
       id: 'station_board',
       texture: 'prop_notice_board',
       x: 92,
@@ -643,20 +696,20 @@ export class HubScene extends Phaser.Scene {
       badgeText: openCases > 0 ? `Дела (${openCases})` : 'Дела',
       badgeColor: 0xd4a44c,
       onInteract: () => ui?.openModal('grimoire', { tab: 'cases' }),
-    });
+    }));
     if (openCases > 0) {
       this.stage.addProp({
         id: 'paper_bird',
         texture: 'prop_paper_bird',
-        x: 132,
-        y: 602,
+        x: painted ? 128 : 132,
+        y: painted ? 596 : 602,
         bob: true,
         collides: false,
       });
     }
 
     // 7. Заезжий торговец (живописный спрайт из v1 справа внизу)
-    st.trader = this.stage.addProp({
+    st.trader = this.stage.addProp(at('trader', {
       id: 'station_trader',
       texture: 'npc_trader',
       x: 446,
@@ -665,7 +718,7 @@ export class HubScene extends Phaser.Scene {
       badgeText: 'Торговец',
       badgeColor: 0xc87a42,
       onInteract: () => ui?.openModal('shop', { tab: 'trader' }),
-    });
+    }));
 
     // 8. Кот-хранитель и Моховой Барсук на ковре
     this.stage.addProp({
@@ -695,7 +748,7 @@ export class HubScene extends Phaser.Scene {
 
     // 9. Выход на Поляны (снизу центр)
     const anyHarvestReady = gameState.data.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
-    st.exit = this.stage.addProp({
+    st.exit = this.stage.addProp(at('exit', {
       id: 'exit_glade_1',
       texture: 'decor_signpost',
       x: 270,
@@ -706,7 +759,7 @@ export class HubScene extends Phaser.Scene {
       badgeText: anyHarvestReady ? 'Поляны • Урожай!' : 'На Поляну 1 →',
       badgeColor: anyHarvestReady ? 0xffbe55 : 0x5ec46a,
       onInteract: () => this._travelTo('glade_1'),
-    });
+    }));
 
     ui?.setMode('world', {
       scene: this,

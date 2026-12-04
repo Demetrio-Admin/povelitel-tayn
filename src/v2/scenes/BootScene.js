@@ -72,6 +72,9 @@ export class BootScene extends Phaser.Scene {
     for (const [key, entry] of Object.entries(manifest.assets)) {
       if (key === 'ui_welcome_cover' || SPELL_ART_KEYS.has(key)) continue;
       if (WALK_SHEETS.includes(key)) {
+        // Герой из пакета арта ходит одной позой: старый покадровый лист не нужен
+        const gender = key.includes('warlock') ? 'warlock' : 'witch';
+        if (manifest.assets[`hero_${gender}_down`]?.walk === 'still') continue;
         this.load.spritesheet(key, entry.path, { frameWidth: 166, frameHeight: 240 });
       } else {
         this.load.image(key, entry.path);

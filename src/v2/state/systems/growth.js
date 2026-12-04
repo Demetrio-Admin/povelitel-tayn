@@ -279,6 +279,8 @@ export class GrowthSystem {
       const name = this.cfg.worldAndEnergy.glades.find((x) => x.id === s.slice(9))?.name || s;
       titles.push(`${warlock ? growthConfig.depth.signLabelWarlock : growthConfig.depth.signLabel}: ${name}`);
     }
+    // Этап 9: звание Круга ведьм (с победы в Круге)
+    if (this.circleOpen && this.data.arena.circle?.wins) titles.push(this.circleTitle.name);
     return {
       nickname: this.data.nickname,
       heroLevel: this.heroLevel,

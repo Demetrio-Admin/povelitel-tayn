@@ -15,6 +15,9 @@ import { STORY } from '../state/systems/story.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WorldStage, LAYER } from '../world/WorldRenderer.js';
 import { travelTo } from './travel.js';
+import { playDream } from './dreamPlayer.js';
+import { gladeTitle } from '../state/systems/dreams.js';
+import { ITEM_NAMES } from '../ui/uiKit.js';
 
 const Y = STORY.yard.objects;
 
@@ -429,9 +432,42 @@ function buildHome(scene, ui) {
   }
 
   // Тихий финал первой сессии (17.2): Спорик найден, печать на камне — кот обещает сон
+  let talked = false;
   if (gameState.data.units.fam_hedgehog?.unlocked && gameState.story.clues.includes('clue_seal_stone') && !gameState.storyFlag('session_end_line')) {
     gameState.act('story_flag', { flag: 'session_end_line' });
     catSay(ui, STORY.sessionEndLine);
+    talked = true;
   }
+
+  // Этап 9: утренний сон — один в МСК-сутки, затем строка кота о подарке и тайнике дня
+  const dreamRes = scene.registry.get('dreamResult');
+  if (dreamRes) {
+    scene.registry.set('dreamResult', null);
+    if (dreamRes.ok) catSay(ui, dreamResultLine(dreamRes), {
+      ctaLabel: 'К тайнику', ctaIcon: 'prop_dream_cache',
+      onCta: () => travelTo(scene, `zone:${dreamRes.cache.zoneId}`),
+    });
+  } else if (!talked && gameState.dreamDue && !gameState.story.resetNotice) {
+    scene.time.delayedCall(450, () => playDreamInScene(scene, ui, gameState.nextDream, true));
+  }
+}
+
+/** Строка кота после сна: лунная капля (и большой подарок) и где стоит тайник дня. */
+export function dreamResultLine(r) {
+  const gift = Object.entries(r.gift || {}).map(([k, v]) => `${ITEM_NAMES[k] || (k === 'moonEnergy' ? 'энергия' : k.endsWith('_shards') ? 'осколки' : k)} +${v}`).join(', ');
+  const big = r.dream?.big ? 'Большой подарок сна! ' : '';
+  return `${big}Лунная капля: ${gift}. Сонный тайник ждёт на поляне «${gladeTitle(r.cache.glade)}» до полуночи.`;
+}
+
+/**
+ * Сон в сцене мира. fresh — сегодняшний сон (выдаёт подарок и тайник); иначе — пересмотр из Книги.
+ * После сна сцена перезапускается, чтобы вернуть мир и HUD.
+ */
+export function playDreamInScene(scene, ui, dream, fresh = false) {
+  if (!dream || !scene?.scene?.isActive()) return;
+  playDream(scene, dream, ui, () => {
+    if (fresh) scene.registry.set('dreamResult', gameState.act('watch_dream'));
+    scene.scene.restart(scene.sys.settings.data);
+  });
 }
 

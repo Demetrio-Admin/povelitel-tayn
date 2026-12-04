@@ -34,7 +34,11 @@ async function bootstrap() {
   const guest = await platformSDK.authGuestOrPlatform();
   gameState.init(guest, { reset });
   const devLink = parseDevLink(window.location.search);
-  if (devLink?.preset) applyPreset(gameState, devLink.preset, guest);
+  if (devLink?.preset) {
+    applyPreset(gameState, devLink.preset, guest);
+    // Этап 9: пресеты не включают утренний сон сами (проверки двора стабильны); go=dream — включает
+    if (devLink.go !== 'dream') gameState.dreams.lastDate = gameState.mskInfo.dateStr;
+  }
 
   const uiRoot = document.getElementById('v2-ui');
   const ui = new UIController(uiRoot);

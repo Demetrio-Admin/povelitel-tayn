@@ -7,7 +7,7 @@
  *   - Котёл (Возвышение 6 слотов + Сила магии 1–30 + Очередь варки зелий 1–3 слота и Ночной цвет);
  *   - Отряд и Амулеты (Ведьма/Колдун, привязка аккаунта, 2 стихии, боевой пояс зелий, Звёзды 1★–6★, 6 Амулетов 1–20);
  *   - Алтарь Призыва (Лунный ×1/×10, Звёздный ×1/×10 + Пробник Пепельного Волка 30/50, Лавка Звёздной пыли);
- *   - Арена и Гонка первой недели (отсчёт до 20:00 МСК, 3 соперника, выплата 20:00, 4 рейтинга Арена/Башня/Мощь/Алтарь);
+ *   - Круг ведьм (бывшая Арена, этап 9): окно в ui/circle/circleUi.js;
  *   - Магазин, Статус Архимага 1–12 и Заезжий торговец (14 SKU, лимит 3/нед, ×2 первый раз, VIP 1–12, обмен трав 2→1);
  *   - Карта Лунного края и Башня 1–25 (Поляны 1–4, 12-ч урожай, VIP 1 «Собрать все», Рейды 6⚡/12⚡, будущие главы);
  *   - Гримуар (Чужая печать + нить в Ведьмин городок, 4 дела Доски поручений, Коллекция);
@@ -29,6 +29,7 @@ import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './st
 import { caseById } from '../state/systems/story.js';
 import { DAILY } from '../state/systems/daily.js';
 import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtml, towerHtml } from './growth/growthUi.js';
+import { bindCircleUi, circleHtml, circleLetterHtml, dreamsBookHtml } from './circle/circleUi.js';
 import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
 
 export class UIController {
@@ -255,6 +256,19 @@ export class UIController {
       this._bindModalEvents();
     } else if (this.mode === 'intro') {
       const c = this.introCtx || {};
+      // Этап 9: утренний сон — та же основа, подпись внизу проявляется и тает
+      if (c.variant === 'dream') {
+        this.root.innerHTML = `
+          <div class="v2-cold-open v2-dream-open v2-interactive" data-act="skip-intro" data-dream-open role="button" aria-label="Пропустить сон">
+            <div class="v2-dream-caption">
+              <b>${esc(c.title)}</b>
+              <p>${esc(c.subtitle)}</p>
+            </div>
+            <span class="v2-dream-hint">${esc(c.hint || '')}</span>
+          </div>`;
+        this.root.querySelector('[data-act="skip-intro"]')?.addEventListener('pointerdown', () => this.introCtx?.onSkip?.());
+        return;
+      }
       this.root.innerHTML = `
         <div class="v2-cold-open v2-interactive" data-act="skip-intro" role="button" aria-label="Пропустить вступление">
           <div class="v2-cold-veil"></div>
@@ -575,6 +589,10 @@ export class UIController {
   // -------------------------------------------------------------------------
 
   /** Закладка «Задания» в Книге (этап 6). */
+  dreamsBodyHtml() {
+    return dreamsBookHtml();
+  }
+
   tasksBodyHtml() {
     return tasksHtml();
   }
@@ -598,6 +616,7 @@ export class UIController {
     if (name === 'hunt') return huntHtml();
     if (name === 'garden') return gardenHtml(this);
     if (name === 'diary') return diaryHtml(opts.floor);
+    if (name === 'circle_letter') return circleLetterHtml(opts.letterId);
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -650,13 +669,9 @@ export class UIController {
         </div>`;
       bodyHtml = this._grimoireBodyHtml();
     } else if (name === 'arena') {
-      title = 'Арена и Гонка недели';
-      tabsHtml = `
-        <div class="v2-tabs">
-          <button class="v2-tab ${this.arenaTab === 'arena' ? 'active' : ''}" data-tab="arena">Арена #${gameState.data.arena.rankPos}</button>
-          ${gameState.features.ratings.length > 1 ? `<button class="v2-tab ${this.arenaTab === 'race' ? 'active' : ''}" data-tab="race">Гонка (4 топа)</button>` : ''}
-        </div>`;
-      bodyHtml = this._arenaBodyHtml();
+      // Этап 9: Арена стала Кругом ведьм с одним рейтингом
+      title = 'Круг ведьм';
+      bodyHtml = circleHtml();
     } else if (name === 'shop') {
       title = 'Магазин, Архимаг и Торговец';
       tabsHtml = `
@@ -706,8 +721,8 @@ export class UIController {
       let rewardLine = '';
       if (meta?.mode === 'arena') {
         rewardLine = result.victory
-          ? `Ранг Арены: #${rewards?.oldRank ?? gameState.data.arena.rankPos} → <b>#${rewards?.newRank ?? gameState.data.arena.rankPos}</b> (+120 монет)`
-          : 'Позиция на Арене сохранена.';
+          ? `Место в Круге: #${rewards?.oldRank ?? gameState.data.arena.rankPos} → <b>#${rewards?.newRank ?? gameState.data.arena.rankPos}</b> (+120 монет, +${rewards?.circle?.circle_sign ?? 3} знака Круга)${rewards?.circle?.letter ? ' · новое письмо Матрёны' : ''}`
+          : 'Место в Круге сохранено.';
       } else if (result.victory) {
         const parts = Object.entries(rewards || {}).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || k)} <b>+${v}</b></span>`);
         rewardLine = parts.length ? `<div class="v2-victory-chips">${parts.join('')}</div>` : 'Этап уже пройден ранее.';
@@ -1349,86 +1364,6 @@ export class UIController {
     `;
   }
 
-  // --- Арена и 4 рейтинга Гонки первой недели ---
-  _arenaBodyHtml() {
-    const s = gameState.data;
-    const msk = gameState.mskInfo;
-    const urgent = msk.secToPayout <= 1800;
-
-    if (this.arenaTab === 'race') {
-      const rows = gameState.getLeaderboard(this.raceKind);
-      const valFor = (r) => {
-        if (this.raceKind === 'arena') return `#${r.rankPos} (⚔${r.power})`;
-        if (this.raceKind === 'tower') return `Эт. ${r.maxTowerFloor}`;
-        if (this.raceKind === 'power') return `⚔ ${r.power}`;
-        return `${r.weekSummons} призывов`;
-      };
-      return `
-        <div class="v2-card">
-          <b>Гонка первой недели (7 дней)</b>
-          <div class="v2-muted">Топ-1: 3 000 сапф., 120 миф. оск., Лег. амулет, Золотая рамка • Топ-3: 1 800 сапф., 70 оск. • Топ-10: 1 000 сапф., 35 оск.</div>
-          <div class="v2-subtabs">
-            ${[['arena', 'Арена'], ['tower', 'Башня'], ['power', 'Мощь'], ['altar', 'Алтарь']].map(([k, lbl]) => `
-              <button class="v2-mini-btn ${this.raceKind === k ? 'accent' : ''}" data-race-kind="${k}">${lbl}</button>
-            `).join('')}
-          </div>
-        </div>
-        ${rows.slice(0, 12).map((r, idx) => `
-          <div class="v2-lb-row ${r.isMe ? 'me' : ''}">
-            <span><b>#${idx + 1}</b> ${esc(r.nickname)} ${r.archmageLevel > 0 ? `<span class="v2-tag-chip">VIP ${r.archmageLevel}</span>` : ''}</span>
-            <b>${esc(valFor(r))}</b>
-          </div>
-        `).join('')}
-      `;
-    }
-
-    const attempts = gameState.arenaAttacksRemaining;
-    const maxBuys = gameState.vipInfo.extraArenaBuys || 0;
-    const bought = s.arena.extraBuysToday || 0;
-    const nextBuyPrice = balanceConfig.arenaAndShop.extraAttackSapphires[bought] || 400;
-    const canPayout = s.arena.lastPayoutDate !== msk.dateStr;
-    const opponents = gameState.getArenaOpponents();
-
-    return `
-      <div class="v2-card">
-        <div class="v2-row">
-          <b>Ваше место: #${s.arena.rankPos}</b>
-          <span class="${urgent ? 'v2-countdown-urgent' : 'v2-tag-chip'}">До 20:00 МСК: ${fmtDur(msk.secToPayout)}</span>
-        </div>
-        <div class="v2-row">
-          <span class="v2-muted">Попыток: <b>${attempts}</b> • Защита: Мощь ${gameState.squadPower}</span>
-          <button class="v2-mini-btn ${canPayout ? 'emerald' : ''}" data-act="claim-arena-payout" ${canPayout ? '' : 'disabled'}>
-            ${canPayout ? 'Выплата 20:00' : 'Выплата получена'}
-          </button>
-        </div>
-        <div class="v2-row">
-          <span class="v2-muted">Докупка попыток VIP (${bought}/${maxBuys})</span>
-          <button class="v2-mini-btn" data-act="buy-arena-attempt" ${bought < maxBuys && s.sapphires >= nextBuyPrice ? '' : 'disabled'}>+1 (${nextBuyPrice} сапф.)</button>
-        </div>
-      </div>
-
-      ${opponents.map((opp) => `
-        <div class="v2-card">
-          <div class="v2-row">
-            <div>
-              <b>#${opp.rankPos} ${esc(opp.nickname)}</b>
-              <div class="v2-muted">⚔ Мощь ${opp.power} • VIP ${opp.archmageLevel}</div>
-            </div>
-            <button class="v2-mini-btn ${attempts > 0 ? 'accent' : ''}" data-arena-fight="${opp.id}" ${attempts > 0 ? '' : 'disabled'}>В бой!</button>
-          </div>
-        </div>
-      `).join('')}
-
-      ${s.arena.battleLog.length ? `
-        <div class="v2-card">
-          <b>Последние бои Арены</b>
-          ${s.arena.battleLog.slice(0, 4).map((b) => `
-            <div class="v2-muted">${b.victory ? '✓ Победа' : '✗ Поражение'} vs ${esc(b.opponent)} (#${b.oldRank}→#${b.newRank})</div>
-          `).join('')}
-        </div>` : ''}
-    `;
-  }
-
   // --- Магазин 100k+, VIP 1–12 и Заезжий торговец ---
   _shopBodyHtml() {
     const s = gameState.data;
@@ -1649,6 +1584,7 @@ export class UIController {
     bindStoryUi(this);
     bindDailyUi(this);
     bindGrowthUi(this);
+    bindCircleUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 
@@ -1910,7 +1846,7 @@ export class UIController {
       const res = gameState.claimDailyArenaPayout();
       if (res.ok) {
         audioAnchors.playVictoryCoins();
-        this.showToast(`Награда 20:00 МСК получена (+${res.tier.sapphires} сапф.)!`);
+        this.showToast(`Выплата Круга 20:00: +${res.tier.sapphires} сапфиров`);
       }
       this.render();
     });
@@ -1921,7 +1857,7 @@ export class UIController {
         this.closeModal();
         this.worldCtx?.onStartCombat?.({
           mode: 'arena',
-          title: `Арена • #${opp.rankPos} ${opp.nickname}`,
+          title: `Круг ведьм • #${opp.rankPos} ${opp.nickname}`,
           returnScene: 'HubScene',
           defender: opp,
           defenderSquad: opp.defenseSquad,

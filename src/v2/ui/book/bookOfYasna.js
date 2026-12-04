@@ -210,6 +210,7 @@ const RENDER = {
   hero: heroHtml,
   settings: settingsHtml,
   tasks: (ui) => ui.tasksBodyHtml?.() || '',
+  dreams: (ui) => ui.dreamsBodyHtml?.() || '',
 };
 
 /** Книга целиком: портрет, вкладки-закладки, текущая страница. */

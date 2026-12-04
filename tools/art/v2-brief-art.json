@@ -2813,6 +2813,254 @@
         "standIn": "portrait_tikhon",
         "spec": {}
       }
+    ],
+    "s9": [
+      {
+        "key": "dream_01_first_frost",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 1 «Девочка в инее»: маленькая Ясна дышит на окно, иней рисует мотылька",
+        "standIn": "bg_hut_yard_night",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_02_cat_in_basket",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 2 «Котёнок в корзине»: корзина у порога Хижины, в ней котёнок",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_03_moth_of_weaver",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 3 «Мотылёк из нити»: серебряный мотылёк в ночном лесу, нить уходит в темноту",
+        "standIn": "bg_glade_1c_sleep",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_04_coven_letter",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 4 «Письмо Ковена»: письмо с сургучом трёх лун при свече",
+        "standIn": "bg_hub_cottage",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_05_mill_young",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 5 «Мельница молодая»: колесо крутится, молодые Ясна и Гордей",
+        "standIn": "bg_glade_4_bright",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_06_sleepless_tea",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 6 «Отвар бессонника»: Ясна варит горький отвар у котла ночью",
+        "standIn": "bg_hut_yard_night",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_07_witch_city",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 7 «Огни Ведьминого Града»: город на холме, ведьмины огни в окнах",
+        "standIn": "bg_world_map",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_circle",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Круг ведьм: каменный круг на поляне, ведьмины костры, шапка окна Круга",
+        "standIn": "bg_combat_arena",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "bg_combat_circle",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон боя Круга ведьм: каменный круг ночью",
+        "standIn": "bg_combat_arena",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "icon_item_circle_sign",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Знак Круга ведьм",
+        "standIn": "icon_item_tower_sign",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_moon_drop",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лунная капля — подарок сна",
+        "standIn": "icon_cur_moon_energy",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "prop_dream_cache",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сонный тайник дня: сундучок в сиреневом тумане",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 210,
+          "displayH": 70
+        }
+      },
+      {
+        "key": "ui_matryona_letter",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Письмо Матрёны: свёрнутая берестяная грамота",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 270,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "frame_circle_guest",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Гостья Круга»",
+        "standIn": "ui_rank_frame_white",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_silver",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Ведьма Круга»",
+        "standIn": "ui_rank_frame_blue",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_gold",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Старшая Круга»",
+        "standIn": "ui_rank_frame_gold",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_moon",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Хозяйка Круга»",
+        "standIn": "ui_rank_frame_purple",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_tab_dreams",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги «Сны»: полумесяц с мотыльком",
+        "standIn": "ui_tab_story",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
     ]
   }
 }

@@ -14,7 +14,12 @@
 | Поляна 3 с Льдом | `v2.html?preset=after_glade_3&go=glade_3` |
 | Глава пройдена, Хижина | `v2.html?preset=chapter_end&go=hub` |
 | Башня, этаж 15 | `v2.html?preset=chapter_end&go=combat:tower:15` |
+| Поляна 2 по сюжету | `v2.html?preset=after_glade_1&go=glade_2` |
+| Утренний сон и тайник дня | `v2.html?preset=after_glade_1&go=dream` |
+| Круг ведьм (окно на дворе) | `v2.html?preset=chapter_end&go=hub` |
 | Много ресурсов | `v2.html?preset=rich&go=hub` |
 
 Пресеты: `fresh`, `after_prologue`, `in_village`, `after_glade_1`, `after_glade_3`, `chapter_end`, `rich`.
-Сцены `go`: `hub`, `glade_N`, `combat:tutorial`, `combat:glade_N[:guard_N]`, `combat:tower:N`.
+Сцены `go`: `hub`, `village`, `dream`, `glade_N`, `zone:glade_N_x`, `combat:tutorial`, `combat:glade_N[:guard_N]`, `combat:tower:N`.
+
+С пресетом сегодняшний сон считается просмотренным, чтобы проверки двора не ждали мультфильм. `go=dream` оставляет сон, и он начинается при входе на двор.

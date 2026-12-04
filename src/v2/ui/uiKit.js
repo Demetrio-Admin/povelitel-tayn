@@ -26,6 +26,8 @@ export const ITEM_NAMES = {
   night_bloom: 'Ночной цвет',
   lunar_token: 'Лунный жетон',
   tower_sign: 'Знак Башни',
+  circle_sign: 'Знак Круга',
+  moonEnergy: 'Энергия',
   star_token: 'Звёздный жетон',
   fam_ash_wolf_shards: 'Осколки Пепельного Волка',
   pot_smoke: 'Дымовая склянка',

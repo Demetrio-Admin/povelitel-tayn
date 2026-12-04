@@ -320,5 +320,25 @@
     {"kind": "portrait", "key": "portrait_savva", "folder": "portraits", "category": "portrait", "label": "Портрет Саввы"},
     {"kind": "portrait", "key": "portrait_gordey", "folder": "portraits", "category": "portrait", "label": "Портрет Гордея"},
     {"kind": "portrait", "key": "portrait_matryona", "folder": "portraits", "category": "portrait", "label": "Портрет Матрёны Ярой"}
+  ],
+  "s9": [
+    {"kind": "bg", "key": "dream_01_first_frost", "folder": "backgrounds", "category": "background", "label": "Сон 1 «Девочка в инее»: маленькая Ясна дышит на окно, иней рисует мотылька", "fit": "width"},
+    {"kind": "bg", "key": "dream_02_cat_in_basket", "folder": "backgrounds", "category": "background", "label": "Сон 2 «Котёнок в корзине»: корзина у порога Хижины, в ней котёнок", "fit": "width"},
+    {"kind": "bg", "key": "dream_03_moth_of_weaver", "folder": "backgrounds", "category": "background", "label": "Сон 3 «Мотылёк из нити»: серебряный мотылёк в ночном лесу, нить уходит в темноту", "fit": "width"},
+    {"kind": "bg", "key": "dream_04_coven_letter", "folder": "backgrounds", "category": "background", "label": "Сон 4 «Письмо Ковена»: письмо с сургучом трёх лун при свече", "fit": "width"},
+    {"kind": "bg", "key": "dream_05_mill_young", "folder": "backgrounds", "category": "background", "label": "Сон 5 «Мельница молодая»: колесо крутится, молодые Ясна и Гордей", "fit": "width"},
+    {"kind": "bg", "key": "dream_06_sleepless_tea", "folder": "backgrounds", "category": "background", "label": "Сон 6 «Отвар бессонника»: Ясна варит горький отвар у котла ночью", "fit": "width"},
+    {"kind": "bg", "key": "dream_07_witch_city", "folder": "backgrounds", "category": "background", "label": "Сон 7 «Огни Ведьминого Града»: город на холме, ведьмины огни в окнах", "fit": "width"},
+    {"kind": "bg", "key": "bg_circle", "folder": "backgrounds", "category": "background", "label": "Круг ведьм: каменный круг на поляне, ведьмины костры, шапка окна Круга", "fit": "width"},
+    {"kind": "bg", "key": "bg_combat_circle", "folder": "backgrounds", "category": "background", "label": "Фон боя Круга ведьм: каменный круг ночью", "fit": "width"},
+    {"kind": "portrait", "key": "icon_item_circle_sign", "folder": "icons", "category": "icon", "label": "Знак Круга ведьм", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "icon_moon_drop", "folder": "icons", "category": "icon", "label": "Лунная капля — подарок сна", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "prop_dream_cache", "folder": "props", "category": "prop", "label": "Сонный тайник дня: сундучок в сиреневом тумане", "sourceH": 210, "displayH": 70},
+    {"kind": "sprite", "key": "ui_matryona_letter", "folder": "props", "category": "prop", "label": "Письмо Матрёны: свёрнутая берестяная грамота", "sourceH": 270, "displayH": 90},
+    {"kind": "portrait", "key": "frame_circle_guest", "folder": "icons", "category": "icon", "label": "Рамка звания «Гостья Круга»", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "frame_circle_silver", "folder": "icons", "category": "icon", "label": "Рамка звания «Ведьма Круга»", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "frame_circle_gold", "folder": "icons", "category": "icon", "label": "Рамка звания «Старшая Круга»", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "frame_circle_moon", "folder": "icons", "category": "icon", "label": "Рамка звания «Хозяйка Круга»", "size": 192, "displayH": 64},
+    {"kind": "portrait", "key": "ui_tab_dreams", "folder": "ui", "category": "ui", "label": "Закладка Книги «Сны»: полумесяц с мотыльком", "size": 192, "displayH": 64}
   ]
 }

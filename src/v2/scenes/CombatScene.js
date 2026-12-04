@@ -133,7 +133,7 @@ export class CombatScene extends Phaser.Scene {
       : this.meta.mode === 'rift'
         ? 'bg_combat_rift'
       : this.meta.mode === 'arena'
-        ? 'bg_combat_arena'
+        ? 'bg_combat_circle'
         : this.meta.gladeId === 'glade_4'
           ? 'bg_combat_mill'
           : 'bg_combat_forest';

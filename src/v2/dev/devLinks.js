@@ -15,8 +15,7 @@ function unlock(store, ids) {
   for (const id of ids) {
     const u = store.data.units[id];
     if (!u) continue;
-    u.unlocked = true;
-    u.stars = Math.max(1, u.stars || 1);
+    store.unlockFamiliar(id);
     if (!store.data.squadSlots.includes(id) && store.data.squadSlots.length < store.data.squadFamiliarCap) {
       store.data.squadSlots.push(id);
     }
@@ -76,6 +75,9 @@ export const PRESETS = {
       PRESETS.chapter_end.build(s);
       s.data.coins += 200000;
       s.data.sapphires += 50000;
+      // Этап 2: все 16 фамильяров и опытный герой — для проверки карточек и отряда из 4
+      unlock(s, s.cfg.familiars.order);
+      s.data.heroLevel = 20;
       for (const k of Object.keys(s.data.inventory)) s.data.inventory[k] += 300;
     },
   },

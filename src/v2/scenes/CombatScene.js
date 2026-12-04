@@ -65,8 +65,15 @@ const MIXED_BACK_Y = {
 // Безопасный отступ от края: при наезде камеры на реакции (×1,06) края кадра срезаются
 const EDGE = 26;
 const PLAYER_HERO = [96, 600];
-const PLAYER_FRONT = { 1: [[206, 630]], 2: [[204, 665], [214, 500]], 3: [[196, 680], [206, 560], [216, 440]] };
-const PLAYER_BACK = { 1: [[138, 440]], 2: [[140, 430], [150, 690]], 3: [[132, 420], [146, 690], [60, 450]] };
+// Этап 2: 4 места в отряде — четвёртый ряд не наезжает на героя
+const PLAYER_FRONT = {
+  1: [[206, 630]], 2: [[204, 665], [214, 500]], 3: [[196, 680], [206, 560], [216, 440]],
+  4: [[192, 705], [204, 595], [214, 485], [222, 378]],
+};
+const PLAYER_BACK = {
+  1: [[138, 440]], 2: [[140, 430], [150, 690]], 3: [[132, 420], [146, 690], [60, 450]],
+  4: [[132, 410], [146, 700], [56, 455], [48, 760]],
+};
 
 function hexToInt(hex) {
   return parseInt(String(hex || '#ffffff').replace('#', ''), 16);
@@ -401,7 +408,7 @@ export class CombatScene extends Phaser.Scene {
         if (u.isHero) pos[i] = PLAYER_HERO;
         else (u.row === 'front' ? front : back).push(i);
       });
-      const place = (list, table) => list.forEach((i, k) => { pos[i] = (table[list.length] || table[3])[k] || table[3][k % 3]; });
+      const place = (list, table) => list.forEach((i, k) => { pos[i] = (table[list.length] || table[4])[k] || table[4][k % 4]; });
       place(front, PLAYER_FRONT);
       place(back, PLAYER_BACK);
       return pos;

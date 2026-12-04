@@ -141,9 +141,14 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
   const evo = isHero ? calcHeroEvolution(cfg, unitSpec.atkStage || 1) : null;
   const tankHpMult = def.role === 'tank' ? 1 + (amuletBonuses?.tankHpPct || 0) : 1;
 
-  const hp = Math.round((def.hp * rankMult * starMult + slotHp) * auraStatMult * tankHpMult);
-  const atk = Math.round((baseAtk * rankMult * starMult + slotAtk) * auraStatMult * auraAtkMult);
-  const armor = Math.round((def.def * rankMult * starMult + slotDef) * auraStatMult);
+  // Уровень (этап 2): герой +3%/ур., фамильяр +4%/ур. Уровень 1 (и старые сохранения без уровня) = ×1.
+  const lvl = Math.max(1, Math.floor(unitSpec.level || 1));
+  const lvlPct = isHero ? cfg.levels?.heroStatPerLevelPct || 0 : cfg.levels?.familiarStatPerLevelPct || 0;
+  const levelMult = 1 + lvlPct * (lvl - 1);
+
+  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult);
+  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult);
+  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult);
   const spd = +(def.spd * (1 + slotSpdPct) * (evo ? evo.spdMult : 1)).toFixed(3);
   const crit = Math.min(0.85, +(def.crit + slotCrit + (isHero ? amuletBonuses?.heroCritPct || 0 : 0)).toFixed(4));
 
@@ -155,6 +160,7 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
     row: def.row || (cfg.combat.frontlineRoles.includes(def.role) ? 'front' : 'back'),
     rank: rankDef.id,
     stars,
+    level: lvl,
     atkStage: isHero ? unitSpec.atkStage || 1 : null,
     evo,
     hp,
@@ -293,6 +299,22 @@ function makeFighter(stats, side, slotIdx, cfg) {
   };
 }
 
+export function squadFamiliarCap(cfg) {
+  return cfg.combat?.squadFormat?.familiars || 3;
+}
+
+/** Активные связки (12.7): все участники связки стоят в отряде. */
+export function activeBonds(cfg, familiarIds = []) {
+  const set = new Set(familiarIds);
+  return (cfg.bonds || []).filter((b) => b.members.every((m) => set.has(m)));
+}
+
+function mergeBondEffects(bonds) {
+  const fx = {};
+  for (const b of bonds) Object.assign(fx, b.effects || {});
+  return fx;
+}
+
 export class CombatEngine {
   constructor(cfg, spec) {
     this.cfg = cfg;
@@ -326,7 +348,7 @@ export class CombatEngine {
         0,
         cfg,
       ),
-      ...(pSquad.familiars || []).slice(0, 3).map((f, idx) =>
+      ...(pSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f, idx) =>
         makeFighter(
           calcUnitStats(cfg, f, { amuletBonuses: this.playerAmulets, squadAuras: this.playerAuras }),
           'player',
@@ -335,6 +357,18 @@ export class CombatEngine {
         ),
       ),
     ];
+
+    // Связки отряда игрока (этап 2)
+    this.playerBonds = activeBonds(cfg, (pSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f) => f.id));
+    this.bondFx = mergeBondEffects(this.playerBonds);
+    this.bondAutoTimer = this.bondFx.autoReaction ? this.bondFx.everySec || 8 : null;
+    for (const u of this.players) {
+      if (u.defConfig?.stealthSec) u.stealthSec = u.defConfig.stealthSec;
+      if (u.id === 'fam_ash_wolf' && this.bondFx.wolfRevives) u.revivesLeft = this.bondFx.wolfRevives;
+      if (u.id === 'fam_leshy' && this.bondFx.leshyPassIntervalMult && u.passTimer != null) {
+        u.passTimer *= this.bondFx.leshyPassIntervalMult;
+      }
+    }
 
     this.playerSparks = cfg.combat.initialSparks;
     this.playerSparkAccum = 0;
@@ -356,7 +390,7 @@ export class CombatEngine {
       this.enemySpells = (dSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, 2);
       this.waves = [[
         calcUnitStats(cfg, { id: 'hero', ...(dSquad.hero || {}) }, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
-        ...(dSquad.familiars || []).slice(0, 3).map((f) =>
+        ...(dSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f) =>
           calcUnitStats(cfg, f, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
         ),
       ]];
@@ -400,6 +434,13 @@ export class CombatEngine {
         if (u.alive) u.shield = Math.max(u.shield, Math.round(u.maxHp * this.playerAmulets.waveStartShieldPct));
       }
     }
+    // «Панцирь для всех» (Черепах): щит отряду в начале каждой волны
+    for (const src of this.players) {
+      const pct = src.alive ? src.defConfig?.pass?.waveStartShieldPct : 0;
+      if (!pct) continue;
+      const mult = this.bondFx?.shieldMult || 1;
+      for (const u of this.players) if (u.alive) u.shield += Math.round(src.maxHp * pct * mult);
+    }
     if (this.mode === 'arena' && this.enemyAmulets?.waveStartShieldPct > 0) {
       for (const u of this.enemies) {
         if (u.alive) u.shield = Math.max(u.shield, Math.round(u.maxHp * this.enemyAmulets.waveStartShieldPct));
@@ -442,15 +483,21 @@ export class CombatEngine {
     return (side === 'player' ? this.players : this.enemies).filter((u) => u.alive);
   }
 
-  _pickDefaultTarget(targets) {
+  _visible(targets) {
     const alive = targets.filter((u) => u.alive);
+    const seen = alive.filter((u) => !(u.stealthSec > 0));
+    return seen.length ? seen : alive;
+  }
+
+  _pickDefaultTarget(targets) {
+    const alive = this._visible(targets);
     if (!alive.length) return null;
     const front = alive.filter((u) => u.row === 'front' && !u.knockedBack);
     return front[0] || alive[0];
   }
 
   _pickHighestThreat(targets) {
-    const alive = targets.filter((u) => u.alive);
+    const alive = this._visible(targets);
     if (!alive.length) return null;
     return alive.slice().sort((a, b) => {
       if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
@@ -511,10 +558,19 @@ export class CombatEngine {
       }
     }
 
+    // Связки игрока (этап 2)
+    const fx = this.bondFx || {};
+    if (attacker?.side === 'player') {
+      if (fx.boarVsKnockdownPct && attacker.id === 'fam_root_boar' && target.tags.knockdown) dmg *= 1 + fx.boarVsKnockdownPct;
+      if (fx.markVulnerablePct && target.tags.lunar_mark) dmg *= 1 + fx.markVulnerablePct;
+    }
+    if (target.side === 'player' && fx.frontDamageTakenPct && target.row === 'front') dmg *= 1 - fx.frontDamageTakenPct;
+
     // Крит
     let isCrit = false;
     if (attacker && opts.canCrit !== false) {
-      if (this.rng() < attacker.crit) {
+      const critBonus = attacker.side === 'player' && fx.critVsBackPct && target.row === 'back' ? fx.critVsBackPct : 0;
+      if (this.rng() < attacker.crit + critBonus) {
         dmg *= this.cfg.combat.critMultiplier;
         isCrit = true;
       }
@@ -581,7 +637,8 @@ export class CombatEngine {
     }
     if (unit.hp <= 0) {
       // Возрождение Пепельного Волка (1 раз за бой)
-      if (unit.id === 'fam_ash_wolf' && !unit.revivedUsed && unit.defConfig?.reviveOnce) {
+      if (unit.id === 'fam_ash_wolf' && unit.defConfig?.reviveOnce && (!unit.revivedUsed || unit.revivesLeft > 1)) {
+        if (unit.revivedUsed) unit.revivesLeft -= 1;
         unit.revivedUsed = true;
         unit.hp = Math.max(1, Math.round(unit.maxHp * unit.defConfig.reviveOnce.hpPct));
         const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
@@ -893,9 +950,10 @@ export class CombatEngine {
   }
 
   _runFamiliarPass(unit, def, foes, allies, dur) {
+    if (def.pass) return this._runGenericPass(unit, def, foes, allies, dur);
 
     if (unit.id === 'fam_badger') {
-      const sh = Math.round(unit.maxHp * def.teamShieldHpPct);
+      const sh = Math.round(unit.maxHp * def.teamShieldHpPct * (unit.side === 'player' ? this.bondFx?.shieldMult || 1 : 1));
       for (const a of allies) a.shield += sh;
       const tgt = this._pickDefaultTarget(foes);
       if (tgt) {
@@ -964,6 +1022,72 @@ export class CombatEngine {
     }
   }
 
+  /** Особый приём новых фамильяров (этап 2) — описан данными в units.<id>.pass. */
+  _runGenericPass(unit, def, foes, allies, dur) {
+    const p = def.pass;
+    const fx = unit.side === 'player' ? this.bondFx || {} : {};
+    const visible = this._visible(foes);
+    let targets;
+    switch (p.target) {
+      case 'all': targets = visible; break;
+      case 'front_row': targets = visible.filter((f) => f.row === 'front'); if (!targets.length) targets = visible.slice(0, 1); break;
+      case 'backline': {
+        const back = visible.filter((f) => f.row === 'back' || f.defConfig?.role === 'support');
+        targets = [(back.length ? back : visible).slice().sort((a, b) => a.hp - b.hp)[0]];
+        break;
+      }
+      case 'lowest_hp': targets = [visible.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]]; break;
+      case 'highest': targets = [this._pickHighestThreat(visible)]; break;
+      default: targets = [this._pickDefaultTarget(visible)];
+    }
+    targets = targets.filter(Boolean);
+    const tagDur = dur * (p.heatDurationMult || 1);
+    for (const t of targets) {
+      let mult = p.dmgMult || 0;
+      if (p.executeBelowPct && t.hp / t.maxHp < p.executeBelowPct) mult *= p.executeMult || 2;
+      if (mult > 0) this._applyDamage(unit, t, unit.atk * mult, { isPass: true, isFireOrBurn: p.tag === 'heat' });
+      if (!t.alive) continue;
+      if (p.tag) this._applyTag(t, p.tag, tagDur, unit);
+      if (p.stunSec) {
+        t.stunSec = Math.max(t.stunSec, p.stunSec);
+        if (fx.stunThornsAtkMult) this._applyDamage(unit, t, unit.atk * fx.stunThornsAtkMult, { isPass: true, canCrit: false });
+      }
+      if (p.slowPct) {
+        t.debuffs.slowPct = Math.max(t.debuffs.slowPct, p.slowPct);
+        t.debuffs.slowSec = Math.max(t.debuffs.slowSec, dur);
+      }
+    }
+    if (fx.heatSpreads && p.tag === 'heat' && targets[0]) {
+      const next = visible.find((f) => f.alive && !targets.includes(f));
+      if (next) this._applyTag(next, 'heat', tagDur, unit);
+    }
+    if (p.teamShieldHpPct) {
+      const sh = Math.round(unit.maxHp * p.teamShieldHpPct * (fx.shieldMult || 1));
+      for (const a of allies) a.shield += sh;
+    }
+    if (p.healLowestPct) {
+      const hurt = allies.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (hurt) {
+        this._applyHeal(unit, hurt, hurt.maxHp * p.healLowestPct);
+        if (p.cleanse) {
+          hurt.blindNextAttack = false;
+          hurt.stunSec = 0;
+          hurt.debuffs.burnSec = 0; hurt.debuffs.burnDps = 0;
+        }
+      }
+    }
+    if (p.teamHealPct || (fx.sporesHealPct && p.tag === 'spores')) {
+      const pct = (p.teamHealPct || 0) + (p.tag === 'spores' ? fx.sporesHealPct || 0 : 0);
+      for (const a of allies) this._applyHeal(unit, a, a.maxHp * pct);
+    }
+    if (p.teamSpdPct) {
+      for (const a of allies) {
+        a.spdBonusPct = Math.max(a.spdBonusPct, p.teamSpdPct);
+        a.spdBonusSec = Math.max(a.spdBonusSec, p.teamSpdSec || dur);
+      }
+    }
+  }
+
   _tickUnit(unit, dt) {
     if (!unit.alive) return;
 
@@ -976,7 +1100,11 @@ export class CombatEngine {
       if (unit.spdBonusSec <= 0) unit.spdBonusPct = 0;
     }
 
+    if (unit.stealthSec > 0) unit.stealthSec = Math.max(0, unit.stealthSec - dt);
+    const frostHeld = unit.side === 'enemy' && this.bondFx?.frostPersists
+      && this.players.some((p) => p.alive && ['fam_raven', 'fam_snow_ermine', 'fam_frost_elk'].includes(p.id));
     for (const [tag, meta] of Object.entries(unit.tags)) {
+      if (tag === 'frost' && frostHeld) continue;
       meta.remaining -= dt;
       if (meta.remaining <= 0) delete unit.tags[tag];
     }
@@ -1064,7 +1192,8 @@ export class CombatEngine {
     if (unit.passTimer != null) {
       unit.passTimer -= dt;
       if (unit.passTimer <= 0) {
-        unit.passTimer = unit.defConfig.passIntervalSec;
+        unit.passTimer = unit.defConfig.passIntervalSec
+          * (unit.id === 'fam_leshy' && unit.side === 'player' && this.bondFx?.leshyPassIntervalMult ? this.bondFx.leshyPassIntervalMult : 1);
         this._triggerFamiliarPass(unit);
       }
     }
@@ -1269,6 +1398,19 @@ export class CombatEngine {
     // ИИ Защитника на Арене (без зелий)
     if (this.mode === 'arena') {
       this._runAutoAI('enemy');
+    }
+
+    // Связка «Пар»: «Клубы пара» сами каждые N секунд
+    if (this.bondAutoTimer != null) {
+      this.bondAutoTimer -= dt;
+      if (this.bondAutoTimer <= 0) {
+        this.bondAutoTimer = this.bondFx.everySec || 8;
+        const tgt = this._pickHighestThreat(this._alive('enemy'));
+        if (tgt) {
+          tgt.blindNextAttack = true;
+          this._viewEvent({ type: 'bond', bond: 'steam', side: 'enemy', slot: tgt.slotIdx });
+        }
+      }
     }
 
     // Тик всех бойцов

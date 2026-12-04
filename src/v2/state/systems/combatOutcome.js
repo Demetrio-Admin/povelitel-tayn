@@ -4,7 +4,19 @@
  */
 
 
+import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
+
 export class CombatOutcomeSystem {
+  /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
+  combatEnemyLevel(meta) {
+    if (meta.enemyLevel) return meta.enemyLevel;
+    if (meta.mode === 'tower') return Math.max(1, Math.round((meta.floor || 1) * 1.4));
+    if (meta.mode === 'tutorial') return 1;
+    const g = chapter1.glades.find((x) => x.id === meta.gladeId);
+    if (!g) return 1;
+    return meta.guardId ? g.guard.level : g.levels[0];
+  }
+
   // Единая фиксация результата боя (PvE / Поляны 1–4 / Башня / Арена / Пробник Мифического)
   applyCombatOutcome(meta, result) {
     if (result?.actionsLog) {
@@ -40,8 +52,7 @@ export class CombatOutcomeSystem {
       }
       // Открываем следующую поляну, нового фамильяра, слот отряда и новую стихию!
       if (glade?.unlocksFamiliar && !this.data.units[glade.unlocksFamiliar].unlocked) {
-        this.data.units[glade.unlocksFamiliar].unlocked = true;
-        this.data.units[glade.unlocksFamiliar].stars = 1;
+        this.unlockFamiliar(glade.unlocksFamiliar);
         this.activateTriggerOffer('boost');
       }
       if (glade?.squadFamiliarCap && glade.squadFamiliarCap > this.data.squadFamiliarCap) {
@@ -82,6 +93,12 @@ export class CombatOutcomeSystem {
           else this.addItem(k, v);
         }
       }
+    }
+
+    // Опыт за победу (этап 2): по уровню кошмаров, слабые враги дают 10%
+    if (meta.mode !== 'mythic_trial') {
+      const xp = this.grantCombatXp(this.combatEnemyLevel(meta), result?.enemiesDefeated || result?.totalWaves || 1);
+      rewards = { ...rewards, xp: xp.xp };
     }
 
     this._emit('combat_victory', { meta, result, rewards });

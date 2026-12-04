@@ -1463,3 +1463,29 @@ html, body {
 .v2-power span { font-size: 10px; color: #6b4a2a; }
 .v2-power.is-locked img { filter: grayscale(1) opacity(0.45); }
 .v2-power.is-locked::after { content: '🔒'; font-size: 12px; }
+
+/* --- Этап 2: карточка фамильяра, уровни, вещи ранга, связки --- */
+.v2-fam-open { background: none; border: 0; padding: 0; cursor: pointer; }
+.v2-fam-meta { display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+.v2-fam-meta img, .v2-glyph { width: 18px; height: 18px; }
+.v2-glyph { display: inline-grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.14); font-size: 11px; font-weight: 700; border: 1px dashed rgba(255,255,255,.4); }
+.v2-rarity { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: rgba(255,255,255,.1); }
+.v2-rarity.rarity-rare { color: #8fd0ff; }
+.v2-rarity.rarity-legendary { color: #ffcf6a; }
+.v2-rarity.rarity-mythic { color: #e59cff; }
+.v2-fam-detail { display: flex; flex-direction: column; gap: 8px; }
+.v2-fam-detail-head { display: flex; gap: 10px; align-items: center; }
+.v2-fam-detail-head img { width: 96px; height: 96px; object-fit: contain; }
+.v2-fam-detail-head > div { display: flex; flex-direction: column; gap: 2px; }
+.v2-rank-chip { align-self: flex-start; font-size: 11px; padding: 1px 8px; border-radius: 8px; border: 1px solid var(--rank); color: var(--rank); }
+.v2-xp { position: relative; height: 12px; border-radius: 6px; background: rgba(0,0,0,.35); overflow: hidden; margin: 4px 0; }
+.v2-xp span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #6fd18b, #c7f27a); }
+.v2-xp i { position: relative; font-size: 9px; font-style: normal; padding-left: 6px; }
+.v2-rank-slots { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 6px 0; }
+.v2-rank-slot { display: grid; grid-template-columns: 24px 1fr auto; gap: 6px; align-items: center; padding: 4px 6px; border-radius: 8px; background: rgba(255,255,255,.06); }
+.v2-rank-slot img { width: 24px; height: 24px; }
+.v2-rank-slot > div { display: flex; flex-direction: column; font-size: 12px; }
+.v2-rank-slot.done { opacity: .65; }
+.v2-bond { padding: 4px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; }
+.v2-bond.is-active b { color: #8ff0a4; }
+.v2-bonds-line { margin: 4px 0; font-size: 12px; }

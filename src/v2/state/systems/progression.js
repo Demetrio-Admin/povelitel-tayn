@@ -79,7 +79,9 @@ export class ProgressionSystem {
     const u = this.data.units[unitId];
     const def = this.cfg.units[unitId];
     if (!u || !def || unitId === 'hero') return null;
-    const table = def.rarity === 'mythic' ? this.cfg.stars.mythicShards : this.cfg.stars.baseShards;
+    const rarity = this.cfg.familiars?.units?.[unitId]?.rarity;
+    const tableKey = this.cfg.familiars?.rarities?.[rarity]?.shardTable || (def.rarity === 'mythic' ? 'mythicShards' : 'baseShards');
+    const table = this.cfg.stars[tableKey];
     if (!u.unlocked) return table[0];
     if (u.stars >= 6) return null;
     return table[u.stars];
@@ -93,14 +95,13 @@ export class ProgressionSystem {
 
     u.shards -= need;
     if (!u.unlocked) {
-      u.unlocked = true;
-      u.stars = 1;
+      this.unlockFamiliar(unitId);
       if (this.data.squadSlots.length < this.data.squadFamiliarCap && !this.data.squadSlots.includes(unitId)) {
         this.data.squadSlots.push(unitId);
       }
       this.activateTriggerOffer('boost');
-      this._emit('star_promote', { unitId, unlocked: true, stars: 1 });
-      return { ok: true, unlocked: true, stars: 1 };
+      this._emit('star_promote', { unitId, unlocked: true, stars: u.stars });
+      return { ok: true, unlocked: true, stars: u.stars };
     }
 
     u.stars += 1;

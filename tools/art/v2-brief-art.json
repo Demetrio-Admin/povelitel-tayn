@@ -213,6 +213,548 @@
           "displayW": 480
         }
       }
+    ],
+    "s2": [
+      {
+        "key": "fam_stone_turtle_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Каменный Черепах Валун (стойка)",
+        "standIn": "fam_badger_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_stone_turtle_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Каменный Черепах Валун (приём)",
+        "standIn": "fam_badger_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_stone_turtle_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Каменный Черепах Валун",
+        "standIn": "fam_badger_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_root_boar_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Кабан-Корнелом (стойка)",
+        "standIn": "fam_badger_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_root_boar_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Кабан-Корнелом (приём)",
+        "standIn": "fam_badger_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_root_boar_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Кабан-Корнелом",
+        "standIn": "fam_badger_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_herb_toad_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Жаба-Травница (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_herb_toad_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Жаба-Травница (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_herb_toad_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Жаба-Травница",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Плющевая Белка (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Плющевая Белка (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Плющевая Белка",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ember_salamander_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Саламандра Уголёк (стойка)",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ember_salamander_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Саламандра Уголёк (приём)",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ember_salamander_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Саламандра Уголёк",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_snow_ermine_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Снежная Горностайка (стойка)",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_snow_ermine_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Снежная Горностайка (приём)",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_snow_ermine_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Снежная Горностайка",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_frost_elk_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Морозный Лось (стойка)",
+        "standIn": "fam_raven_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_frost_elk_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Морозный Лось (приём)",
+        "standIn": "fam_raven_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_frost_elk_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Морозный Лось",
+        "standIn": "fam_raven_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_shadow_bat_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Летучая мышь Тень (стойка)",
+        "standIn": "fam_owl_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_shadow_bat_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Летучая мышь Тень (приём)",
+        "standIn": "fam_owl_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_shadow_bat_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Летучая мышь Тень",
+        "standIn": "fam_owl_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_leshy_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Леший Мохнач (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_leshy_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Леший Мохнач (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_leshy_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Леший Мохнач",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_path_guardian",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Страж",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_shieldbearer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Щитоносец",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_ram",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Таран",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_archer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Стрелок",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_hunter",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Охотник",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_healer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Целитель",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_enchanter",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Чародей",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_empowerer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Знахарь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_earth",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Земля",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_fire",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Огонь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_ice",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Лёд",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_nature",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Природа",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_moon",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Луна",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_moss_collar",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Моховой ошейник",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_warm_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Тёплый уголёк",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_moss_pillow",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Моховая подушка",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_rune_pebble",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Рунный камушек",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_paw_charm",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Оберег на лапу",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      }
     ]
   }
 }

@@ -191,7 +191,7 @@ await test('7. Поляны 1–4, 12-ч урожай + VIP 1 Сбор всех,
     gs.applyCombatOutcome({ mode: 'glade', gladeId: `glade_${i}`, guardId: `guard_${i}` }, { victory: true });
   }
   assert.deepEqual(gs.data.worldState.gladesUnlocked, ['glade_1', 'glade_2', 'glade_3', 'glade_4']);
-  assert.equal(gs.data.squadFamiliarCap, 3);
+  assert.equal(gs.data.squadFamiliarCap, 4);
   assert.ok(gs.data.unlockedSpells.includes('spell_ice'));
   assert.ok(gs.data.unlockedSpells.includes('spell_whirlwind'));
 

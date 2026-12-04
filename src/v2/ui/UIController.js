@@ -557,6 +557,7 @@ export class UIController {
           <button class="v2-tab ${this.cauldronTab === 'ascend' ? 'active' : ''}" data-tab="ascend">Возвышение</button>
           <button class="v2-tab ${this.cauldronTab === 'power' ? 'active' : ''}" data-tab="power">Сила магии</button>
           <button class="v2-tab ${this.cauldronTab === 'potions' ? 'active' : ''}" data-tab="potions">Зелья</button>
+          <button class="v2-tab ${this.cauldronTab === 'treats' ? 'active' : ''}" data-tab="treats">Лакомства</button>
         </div>`;
       bodyHtml = this._cauldronBodyHtml();
     } else if (name === 'altar') {
@@ -770,7 +771,7 @@ export class UIController {
             const costStr = `${sl.coins}м, ` + Object.entries(sl.items).map(([k, v]) => `${(ITEM_NAMES[k] || k).split(' ')[0]} ${gameState.itemQty(k)}/${v}`).join(', ');
             return `
               <button class="v2-cauldron-slot ${done ? 'done' : check.ok ? 'can' : ''}" data-brew-slot="${idx}" ${done || !check.ok ? 'disabled' : ''}>
-                <b>${done ? '✓ ' : ''}${SLOT_LABELS[sl.kind] || sl.kind}</b>
+                <b>${done ? '✓ ' : ''}${esc(balanceConfig.rankItems?.items?.[sl.item]?.name || SLOT_LABELS[sl.kind] || sl.kind)}</b>
                 <span style="font-size:10px;opacity:.9">${done ? 'Впитано' : esc(costStr)}</span>
               </button>
             `;
@@ -780,6 +781,17 @@ export class UIController {
           ${rankDef.nextRank ? `Возвысить → ${getRankDef(balanceConfig, rankDef.nextRank).name}` : 'Высший ранг MVP достигнут'}
         </button>
       `;
+    }
+
+    if (this.cauldronTab === 'treats') {
+      return `<div class="v2-muted">Лакомства дают фамильяру опыт. Выше уровня героя не поднимут.</div>
+        ${Object.entries(balanceConfig.levels.treats).map(([tid, t]) => {
+          const can = gameState.canCraftTreat(tid).ok;
+          const need = `${t.coins} м., ` + Object.entries(t.ingredients).map(([k, v]) => `${(ITEM_NAMES[k] || k).split(' ')[0]} ${gameState.itemQty(k)}/${v}`).join(', ');
+          return `<div class="v2-card"><div class="v2-row"><b>${esc(t.name)}</b><span class="v2-tag-chip">+${t.xp} опыта • есть ${gameState.itemQty(tid)}</span></div>
+            <div class="v2-muted">${esc(need)}</div>
+            <button class="v2-mini-btn ${can ? 'accent' : ''}" data-craft-treat="${tid}" ${can ? '' : 'disabled'}>Сварить</button></div>`;
+        }).join('')}`;
     }
 
     if (this.cauldronTab === 'power') {
@@ -1631,6 +1643,13 @@ export class UIController {
     // Котёл
     this.root.querySelectorAll('[data-pick-unit]').forEach((el) => {
       el.addEventListener('click', () => { this.cauldronUnitId = el.dataset.pickUnit; this.render(); });
+    });
+    this.root.querySelectorAll('[data-craft-treat]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = gameState.act('craft_treat', { treatId: el.dataset.craftTreat });
+        if (res.ok) audioAnchors.playCauldronBubble();
+        this.render();
+      });
     });
     this.root.querySelectorAll('[data-brew-slot]').forEach((el) => {
       el.addEventListener('click', () => {

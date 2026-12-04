@@ -4369,6 +4369,771 @@
       "replacePath": "assets/v2/ui/ui_next_bar_9s.webp",
       "brief": "s1",
       "note": "Заглушка до арта из ТЗ (пакет s1); пока показывается ui_bar_frame_9s."
+    },
+    "fam_stone_turtle_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_badger_idle.webp",
+      "displayW": 117,
+      "displayH": 86,
+      "sourceW": 334,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Каменный Черепах Валун (стойка)",
+      "replacePath": "assets/v2/familiars/fam_stone_turtle_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_idle."
+    },
+    "fam_stone_turtle_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_badger_pass.webp",
+      "displayW": 155,
+      "displayH": 76,
+      "sourceW": 442,
+      "sourceH": 216,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Каменный Черепах Валун (приём)",
+      "replacePath": "assets/v2/familiars/fam_stone_turtle_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_pass."
+    },
+    "fam_stone_turtle_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_badger_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Каменный Черепах Валун",
+      "replacePath": "assets/v2/familiars/fam_stone_turtle_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_icon."
+    },
+    "fam_root_boar_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_badger_idle.webp",
+      "displayW": 117,
+      "displayH": 86,
+      "sourceW": 334,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Кабан-Корнелом (стойка)",
+      "replacePath": "assets/v2/familiars/fam_root_boar_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_idle."
+    },
+    "fam_root_boar_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_badger_pass.webp",
+      "displayW": 155,
+      "displayH": 76,
+      "sourceW": 442,
+      "sourceH": 216,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Кабан-Корнелом (приём)",
+      "replacePath": "assets/v2/familiars/fam_root_boar_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_pass."
+    },
+    "fam_root_boar_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_badger_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Кабан-Корнелом",
+      "replacePath": "assets/v2/familiars/fam_root_boar_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_badger_icon."
+    },
+    "fam_herb_toad_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_idle.webp",
+      "displayW": 82,
+      "displayH": 75,
+      "sourceW": 244,
+      "sourceH": 224,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Жаба-Травница (стойка)",
+      "replacePath": "assets/v2/familiars/fam_herb_toad_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_idle."
+    },
+    "fam_herb_toad_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_pass.webp",
+      "displayW": 83,
+      "displayH": 86,
+      "sourceW": 248,
+      "sourceH": 257,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Жаба-Травница (приём)",
+      "replacePath": "assets/v2/familiars/fam_herb_toad_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_pass."
+    },
+    "fam_herb_toad_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_hedgehog_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Жаба-Травница",
+      "replacePath": "assets/v2/familiars/fam_herb_toad_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_icon."
+    },
+    "fam_ivy_squirrel_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_idle.webp",
+      "displayW": 82,
+      "displayH": 75,
+      "sourceW": 244,
+      "sourceH": 224,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Плющевая Белка (стойка)",
+      "replacePath": "assets/v2/familiars/fam_ivy_squirrel_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_idle."
+    },
+    "fam_ivy_squirrel_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_pass.webp",
+      "displayW": 83,
+      "displayH": 86,
+      "sourceW": 248,
+      "sourceH": 257,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Плющевая Белка (приём)",
+      "replacePath": "assets/v2/familiars/fam_ivy_squirrel_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_pass."
+    },
+    "fam_ivy_squirrel_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_hedgehog_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Плющевая Белка",
+      "replacePath": "assets/v2/familiars/fam_ivy_squirrel_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_icon."
+    },
+    "fam_ember_salamander_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/chapter3/companion_fox.webp",
+      "displayW": 92,
+      "displayH": 90,
+      "sourceW": 470,
+      "sourceH": 324,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Саламандра Уголёк (стойка)",
+      "replacePath": "assets/v2/familiars/fam_ember_salamander_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_idle."
+    },
+    "fam_ember_salamander_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_fox_pass.webp",
+      "displayW": 106,
+      "displayH": 99,
+      "sourceW": 212,
+      "sourceH": 198,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Саламандра Уголёк (приём)",
+      "replacePath": "assets/v2/familiars/fam_ember_salamander_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_pass."
+    },
+    "fam_ember_salamander_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/chapter3/icon_companion_fox.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 103,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Саламандра Уголёк",
+      "replacePath": "assets/v2/familiars/fam_ember_salamander_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_icon."
+    },
+    "fam_snow_ermine_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/chapter3/companion_fox.webp",
+      "displayW": 92,
+      "displayH": 90,
+      "sourceW": 470,
+      "sourceH": 324,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Снежная Горностайка (стойка)",
+      "replacePath": "assets/v2/familiars/fam_snow_ermine_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_idle."
+    },
+    "fam_snow_ermine_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_fox_pass.webp",
+      "displayW": 106,
+      "displayH": 99,
+      "sourceW": 212,
+      "sourceH": 198,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Снежная Горностайка (приём)",
+      "replacePath": "assets/v2/familiars/fam_snow_ermine_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_pass."
+    },
+    "fam_snow_ermine_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/chapter3/icon_companion_fox.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 103,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Снежная Горностайка",
+      "replacePath": "assets/v2/familiars/fam_snow_ermine_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_fox_icon."
+    },
+    "fam_frost_elk_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_raven_idle_painted.webp",
+      "displayW": 92,
+      "displayH": 94,
+      "sourceW": 184,
+      "sourceH": 188,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Морозный Лось (стойка)",
+      "replacePath": "assets/v2/familiars/fam_frost_elk_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_raven_idle."
+    },
+    "fam_frost_elk_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_raven_pass.webp",
+      "displayW": 106,
+      "displayH": 103,
+      "sourceW": 212,
+      "sourceH": 206,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Морозный Лось (приём)",
+      "replacePath": "assets/v2/familiars/fam_frost_elk_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_raven_pass."
+    },
+    "fam_frost_elk_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_raven_icon_painted.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Морозный Лось",
+      "replacePath": "assets/v2/familiars/fam_frost_elk_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_raven_icon."
+    },
+    "fam_shadow_bat_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_owl_idle_painted.webp",
+      "displayW": 88,
+      "displayH": 92,
+      "sourceW": 176,
+      "sourceH": 184,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Летучая мышь Тень (стойка)",
+      "replacePath": "assets/v2/familiars/fam_shadow_bat_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_owl_idle."
+    },
+    "fam_shadow_bat_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_owl_pass.webp",
+      "displayW": 101,
+      "displayH": 101,
+      "sourceW": 202,
+      "sourceH": 202,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Летучая мышь Тень (приём)",
+      "replacePath": "assets/v2/familiars/fam_shadow_bat_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_owl_pass."
+    },
+    "fam_shadow_bat_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_owl_icon_painted.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Летучая мышь Тень",
+      "replacePath": "assets/v2/familiars/fam_shadow_bat_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_owl_icon."
+    },
+    "fam_leshy_idle": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_idle.webp",
+      "displayW": 82,
+      "displayH": 75,
+      "sourceW": 244,
+      "sourceH": 224,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Леший Мохнач (стойка)",
+      "replacePath": "assets/v2/familiars/fam_leshy_idle.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_idle."
+    },
+    "fam_leshy_pass": {
+      "status": "temp_existing",
+      "category": "familiar",
+      "path": "assets/v2/familiars/fam_hedgehog_pass.webp",
+      "displayW": 83,
+      "displayH": 86,
+      "sourceW": 248,
+      "sourceH": 257,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Леший Мохнач (приём)",
+      "replacePath": "assets/v2/familiars/fam_leshy_pass.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_pass."
+    },
+    "fam_leshy_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/familiars/fam_hedgehog_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Леший Мохнач",
+      "replacePath": "assets/v2/familiars/fam_leshy_icon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается fam_hedgehog_icon."
+    },
+    "icon_path_guardian": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Страж",
+      "replacePath": "assets/v2/icons/icon_path_guardian.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_shieldbearer": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Щитоносец",
+      "replacePath": "assets/v2/icons/icon_path_shieldbearer.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_ram": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Таран",
+      "replacePath": "assets/v2/icons/icon_path_ram.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_archer": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Стрелок",
+      "replacePath": "assets/v2/icons/icon_path_archer.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_hunter": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Охотник",
+      "replacePath": "assets/v2/icons/icon_path_hunter.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_healer": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Целитель",
+      "replacePath": "assets/v2/icons/icon_path_healer.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_enchanter": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Чародей",
+      "replacePath": "assets/v2/icons/icon_path_enchanter.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_path_empowerer": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Путь: Знахарь",
+      "replacePath": "assets/v2/icons/icon_path_empowerer.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_elem_earth": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Земля",
+      "replacePath": "assets/v2/icons/icon_elem_earth.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_elem_fire": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Огонь",
+      "replacePath": "assets/v2/icons/icon_elem_fire.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_elem_ice": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Лёд",
+      "replacePath": "assets/v2/icons/icon_elem_ice.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_elem_nature": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Природа",
+      "replacePath": "assets/v2/icons/icon_elem_nature.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_elem_moon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Стихия: Луна",
+      "replacePath": "assets/v2/icons/icon_elem_moon.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_item_moss_collar": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Вещь ранга: Моховой ошейник",
+      "replacePath": "assets/v2/icons/icon_item_moss_collar.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_item_warm_ember": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Вещь ранга: Тёплый уголёк",
+      "replacePath": "assets/v2/icons/icon_item_warm_ember.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_item_moss_pillow": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Вещь ранга: Моховая подушка",
+      "replacePath": "assets/v2/icons/icon_item_moss_pillow.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_item_rune_pebble": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Вещь ранга: Рунный камушек",
+      "replacePath": "assets/v2/icons/icon_item_rune_pebble.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
+    },
+    "icon_item_paw_charm": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Вещь ранга: Оберег на лапу",
+      "replacePath": "assets/v2/icons/icon_item_paw_charm.webp",
+      "brief": "s2",
+      "note": "Заглушка до арта из ТЗ (пакет s2); пока показывается icon_sight_sense."
     }
   }
 }

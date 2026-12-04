@@ -363,3 +363,14 @@ console.log(`• Оценка стоимости 6★ Мифического (${
 console.log(`• Порог VIP 12 (Верховный Архимаг): ${cfg.arenaAndShop.archmageThresholds[11].toLocaleString('ru-RU')} ₽ (достижим китом на Неделе 1–2 без потолка) ✓`);
 console.log(`• Прогрессия ATK героя: Ст.1=${calcHeroAtk(cfg, 1)}, Ст.10=${calcHeroAtk(cfg, 10)}, Ст.20=${calcHeroAtk(cfg, 20)}, Ст.30=${calcHeroAtk(cfg, 30)}, Ст.100=${calcHeroAtk(cfg, 100).toLocaleString('ru-RU')}`);
 console.log('========================================================================');
+
+// ---------------------------------------------------------------------------
+// 6) Модель экономики по дням (этап 2 переделки v2; пересчёт на этапах 3, 7, 8)
+// ---------------------------------------------------------------------------
+{
+  const { printEconomy } = await import('./v2-economy-model.mjs');
+  const chapter = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/chapter1/chapter.json'), 'utf8'));
+  console.log('\n6) МОДЕЛЬ ЭКОНОМИКИ ПО ДНЯМ (ЦЕЛИ: ГЛАВА 1 ЗА 7–10 ДНЕЙ, БАШНЯ 18–19 НА 7-Й ДЕНЬ БЕЗ ПОКУПОК)');
+  console.log('------------------------------------------------------------------------');
+  printEconomy(cfg, chapter, 10);
+}

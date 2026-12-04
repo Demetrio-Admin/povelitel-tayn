@@ -22,12 +22,30 @@ function unlock(store, ids) {
   }
 }
 
-function finishPrologue(store) {
+/** Пролог П1–П9 теми же действиями, что в игре (этап 5). Первым из Колодца — Черепах. */
+function finishPrologue(store, { well = 'fam_stone_turtle' } = {}) {
   store.act('rescue_badger');
   store.completeTutorialCombat();
   store.act('inspect_seal');
-  store.act('choose_hero', { gender: store.data.heroGender || 'witch' });
-  store.enterHubInterior();
+  store.act('story_pick_hero', { gender: store.data.heroGender || 'witch' });
+  store.act('story_reveal_well');
+  store.act('story_well_choose', { familiarId: well });
+  for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) {
+    store.act('story_brew_step', { step });
+  }
+  store.act('story_answer_gate');
+}
+
+/** Сюжет Поляны 1 целиком: улики, Спорик, страж, ритуал, виновник, печь. */
+function finishGlade1Story(store) {
+  store.act('collect_clue', { clueId: 'clue_frost_in_oven' });
+  store.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' });
+  store.act('collect_clue', { clueId: 'clue_seal_stone' });
+  store.act('collect_clue', { clueId: 'clue_thorns_soot' });
+  masterGlade(store, 'glade_1', 'guard_1');
+  store.act('awaken_glade', { gladeId: 'glade_1' });
+  store.act('choose_suspect', { suspectId: 'shadow' });
+  store.act('light_baker_oven');
 }
 
 function masterGlade(store, gladeId, guardId) {
@@ -41,15 +59,20 @@ export const PRESETS = {
     label: 'Пролог пройден, Поляна 1 открыта',
     build: (s) => {
       finishPrologue(s);
-      s.data.squadFamiliarCap = Math.max(2, s.data.squadFamiliarCap);
-      unlock(s, ['fam_hedgehog']);
+    },
+  },
+  in_village: {
+    label: 'Пролог пройден, первая улика в деревне найдена',
+    build: (s) => {
+      finishPrologue(s);
+      s.act('collect_clue', { clueId: 'clue_frost_in_oven' });
     },
   },
   after_glade_1: {
-    label: 'Поляна 1 пробуждена',
+    label: 'Поляна 1 пробуждена, дело пекаря закрыто',
     build: (s) => {
       PRESETS.after_prologue.build(s);
-      masterGlade(s, 'glade_1', 'guard_1');
+      finishGlade1Story(s);
     },
   },
   after_glade_3: {
@@ -104,11 +127,12 @@ export function applyPreset(store, presetId, guestUser = null) {
 
 /**
  * Переводит go в { scene, data } для Phaser. Неизвестное значение → null (обычный старт).
- *   hub · glade_N · zone:glade_1_b · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
+ *   hub · village · glade_N · zone:glade_1_b · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
  */
 export function resolveGo(go) {
   if (!go) return null;
   if (go === 'hub') return { scene: 'HubScene', data: {} };
+  if (go === 'village') return { scene: 'VillageScene', data: {} };
   if (/^glade_\d+$/.test(go)) return { scene: 'GladeScene', data: { gladeId: go } };
   const parts = go.split(':');
   if (parts[0] === 'zone' && parts[1]) return { scene: 'ZoneScene', data: { zoneId: parts[1] } };

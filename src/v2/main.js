@@ -22,6 +22,7 @@ import { BootScene } from './scenes/BootScene.js';
 import { HubScene } from './scenes/HubScene.js';
 import { GladeScene } from './scenes/GladeScene.js';
 import { ZoneScene } from './scenes/ZoneScene.js';
+import { VillageScene } from './scenes/VillageScene.js';
 import { CombatScene } from './scenes/CombatScene.js';
 import { applyPreset, parseDevLink, resolveGo } from './dev/devLinks.js';
 
@@ -56,7 +57,7 @@ async function bootstrap() {
     input: {
       activePointers: 2,
     },
-    scene: [BootScene, HubScene, GladeScene, ZoneScene, CombatScene],
+    scene: [BootScene, HubScene, GladeScene, ZoneScene, VillageScene, CombatScene],
   });
 
   game.registry.set('ui', ui);

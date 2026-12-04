@@ -71,6 +71,11 @@ export class CombatOutcomeSystem {
         }
       }
       if (glade?.unlocksSpell) this.unlockSpell(glade.unlocksSpell);
+      // Этап 5: Терновница роняет уголёк пекаря (дело №1) и свой шип (трофей на ранг Ежа)
+      if (meta.gladeId === 'glade_1' && meta.guardId && !this.data.casesCompleted.includes('case_hearth_ember') && this.itemQty('baker_ember') < 1) {
+        rewards.baker_ember = 1;
+        rewards.trophy_thorn = 1;
+      }
       if (gladeIdx >= 0 && gladeIdx + 1 < this.cfg.worldAndEnergy.glades.length) {
         this.unlockGlade(this.cfg.worldAndEnergy.glades[gladeIdx + 1].id);
       }

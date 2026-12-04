@@ -54,19 +54,17 @@ test('Красная точка: хватает осколков на звезд
   assert.equal(gs.hasBookAlert, true);
 });
 
-test('«Что дальше»: обустройство → дело очага → поляна → Башня', () => {
+test('«Что дальше»: шаги сюжета → поляна → Башня', () => {
   const gs = fresh('after_prologue');
-  let g = gs.nextGoal;
-  assert.equal(g.id, 'setup:first_summon');
-  assert.deepEqual(g.progress, { done: 2, total: 5 });
-  Object.assign(gs.data.habitChecklist, { firstSummon: true, firstCauldron: true, firstHeroAtk: true });
-  gs.data.coins = 0;
-  assert.equal(gs.nextGoal.id, 'case_hearth');
-  assert.equal(gs.nextGoal.act.loc, 'glade_1');
-  gs.data.casesCompleted.push('case_hearth_ember');
-  assert.equal(gs.nextGoal.id, 'glade:glade_1');
+  assert.equal(gs.nextGoal.id, 'story:v1_village');
+  assert.equal(gs.nextGoal.act.loc, 'village');
+  const v = fresh('in_village');
+  assert.equal(v.nextGoal.id, 'story:g1_cocoon');
+  assert.equal(v.nextGoal.act.loc, 'zone:glade_1_a');
+  const g1 = fresh('after_glade_1');
+  assert.equal(g1.storyStep, null);
+  assert.equal(g1.nextGoal.id, 'glade:glade_2');
   const end = fresh('chapter_end');
-  Object.assign(end.data.habitChecklist, { firstSummon: true, firstCauldron: true, firstHeroAtk: true });
   end.data.casesCompleted = ['case_hearth_ember', 'case_invisible_thief', 'case_lying_miller_hand', 'case_poisoned_well'];
   end.data.coins = 0;
   assert.equal(end.nextGoal.id, 'tower');

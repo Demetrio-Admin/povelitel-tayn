@@ -1285,6 +1285,359 @@
           "displayH": 64
         }
       }
+    ],
+    "s5": [
+      {
+        "key": "bg_hut_yard_night",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Двор Хижины в ночь первого инея",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "bg_hut_yard_day",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Двор Хижины днём, после пробуждения",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "bg_village",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Деревня Светлый Брод",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "prop_cauldron_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Котёл под сугробом инея",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_moon_well",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунный колодец ожил",
+        "standIn": "prop_altar_summon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_moon_well_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунный колодец под инеем",
+        "standIn": "prop_altar_summon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_book_lectern",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Ясны на крыльце, открыта и светится",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_book_lectern_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Ясны под инеем",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_heart_oak_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сердце поляны спит",
+        "standIn": "prop_tree_autumn_1_frost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_oak_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сердце поляны проснулось",
+        "standIn": "prop_tree_autumn_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_wall_map",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Карта края на стене Хижины",
+        "standIn": "prop_notice_board",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 70
+        }
+      },
+      {
+        "key": "icon_item_baker_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Уголёк пекаря",
+        "standIn": "icon_item_warm_ember",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_baker_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Уголёк пекаря (иконка предмета)",
+        "standIn": "icon_item_warm_ember",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_trophy_thorn",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Трофей: шип Терновницы",
+        "standIn": "icon_trait_thorny",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_det_warmth",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Отвар тепла",
+        "standIn": "icon_det_cleanse",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "clue_frost_in_oven",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 1: иней в горячей печи",
+        "standIn": "prop_baker_hearth",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_stone",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2: печать на камне",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_thorns_soot",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3: шипы и сажа",
+        "standIn": "prop_thorn_soot_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "suspect_draft",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Подозреваемый: сквозняк",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "suspect_shadow",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Подозреваемый: тень в лесу",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "npc_tikhon",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Пекарь Тихон",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "portrait_tikhon",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Тихона: просит о помощи",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "portrait_tikhon_happy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Тихона: печь горит",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "npc_mitya",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Мальчишка Митя",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "portrait_mitya",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Мити: «не я!»",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "guardian_thornmother_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (покой)",
+        "standIn": "enemy_briar_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (удар)",
+        "standIn": "enemy_briar_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (ранена)",
+        "standIn": "enemy_briar_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Матушка-Терновница",
+        "standIn": "enemy_briar_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
     ]
   }
 }

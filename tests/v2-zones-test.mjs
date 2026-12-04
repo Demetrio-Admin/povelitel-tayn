@@ -117,11 +117,15 @@ test('Группа даёт добычу, возвращается через 30
   assert.equal(gs.groupReady(ZA, vet.id, at + 60 * 60 * 1000), true);
 });
 
-test('Страж в зоне C пробуждает поляну: зоны больше не спят', () => {
+test('Страж в зоне C, затем ритуал у Сердца поляны: зоны больше не спят', () => {
   const gs = fresh();
-  for (const z of zonesOfGlade('glade_1').map((id) => ZONES.zones[id])) assert.equal(gs.zoneAwake(z.id), false);
+  const zones = zonesOfGlade('glade_1');
+  for (const id of zones) assert.equal(gs.zoneAwake(id), false);
+  assert.equal(gs.act('awaken_glade', { gladeId: 'glade_1' }).reason, 'guard', 'ритуал только после стража');
   gs.applyCombatOutcome({ mode: 'glade', gladeId: 'glade_1', guardId: 'guard_1' }, { victory: true, actionsLog: [], stats: {} });
-  for (const z of zonesOfGlade('glade_1').map((id) => ZONES.zones[id])) assert.equal(gs.zoneAwake(z.id), true);
+  for (const id of zones) assert.equal(gs.zoneAwake(id), false, 'страж побеждён, но поляна ещё спит');
+  assert.equal(gs.act('awaken_glade', { gladeId: 'glade_1' }).ok, true);
+  for (const id of zones) assert.equal(gs.zoneAwake(id), true);
 });
 
 test('Вход в зону: счёт визитов, 0–2 события, событие берётся один раз', () => {

@@ -1523,3 +1523,26 @@ html, body {
 .v2-charms-btn i span { display: block; height: 100%; background: linear-gradient(90deg, #c9a8ff, #ffe3a8); }
 .v2-charms-btn.ready { box-shadow: 0 0 14px #c9a8ff; }
 .v2-what-worked { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.06); font-size: 12px; }
+
+/* --- Этап 5: Колодец пролога, рецепт картинками, дело пекаря --- */
+.v2-well-choice .v2-well-in { width: min(94%, 460px); margin: auto; display: flex; flex-direction: column; gap: 12px; }
+.v2-well-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.v2-well-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px;
+  background: rgba(20, 28, 48, 0.86); border: 2px solid rgba(159, 200, 255, 0.55); color: #f3ead7; font: inherit; cursor: pointer; }
+.v2-well-pick img { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 0 10px rgba(159, 200, 255, 0.6)); }
+.v2-well-pick b { font-size: 13px; text-align: center; }
+.v2-recipe { display: flex; align-items: center; justify-content: center; }
+.v2-recipe-page { background: rgba(246, 232, 200, 0.96); border-radius: 18px; padding: 18px 16px; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
+.v2-recipe-row { display: flex; align-items: center; gap: 6px; font-size: 28px; color: #5a3b1a; font-weight: 700; }
+.v2-recipe-row img { width: 56px; height: 56px; object-fit: contain; }
+.v2-clues { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.v2-clue { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; text-align: center; }
+.v2-clue img { width: 72px; height: 72px; object-fit: contain; border-radius: 10px; background: rgba(0, 0, 0, 0.15); }
+.v2-clue .is-silhouette { filter: brightness(0) opacity(0.35); }
+.v2-suspects { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.v2-suspect { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px; border-radius: 12px; border: 2px solid rgba(155, 107, 255, 0.5);
+  background: rgba(30, 20, 46, 0.6); color: inherit; font: inherit; cursor: pointer; }
+.v2-suspect img { width: 64px; height: 64px; object-fit: contain; }
+.v2-case-ask { margin-top: 6px; }
+.v2-pause-coach { margin: 6px 0; }
+.v2-pause-opt.coach { animation: v2-coach-pulse 1.4s ease-out infinite; }

@@ -89,10 +89,12 @@ async function run() {
       gs.completeRescueBadger();
       gs.completeTutorialCombat();
       gs.completeInspectAlienSeal();
-      gs.enterHubInterior();
-      // Опытный игрок: Хижина уже обустроена (Алтарь, Котёл, Сила магии), герой выбран.
-      gs.data.heroChosen = true;
-      Object.assign(gs.data.habitChecklist, { firstSummon: true, firstCauldron: true, firstHeroAtk: true });
+      // Этап 5: пролог П6–П9 теми же действиями, что в игре (Колодец, первая варка, Тихон)
+      gs.act('story_pick_hero', { gender: 'witch' });
+      gs.act('story_reveal_well');
+      gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+      for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) gs.act('story_brew_step', { step });
+      gs.act('story_answer_gate');
       gs.data.coins += 2500;
       gs.data.sapphires += 500;
       gs.addItem('lunar_herb', 10);
@@ -165,8 +167,8 @@ async function run() {
     // Дела в Книге
     await page.click('[data-act="open-book"]');
     await page.click('[data-book-tab="cases"]');
-    // Дело №1 закрывается в мире (подойти к очагу на Поляне 1), в Книге — только переход к нему.
-    assert.equal(await page.locator('[data-hearth-travel="glade_1"]').count(), 1, 'Дело очага ведёт в мир');
+    // Дело №1 (этап 5): улики картинками, виновник выбирается в Книге, печь разжигается в деревне.
+    assert.equal(await page.locator('[data-case-story="case_hearth_ember"] .v2-clue').count(), 3, 'Дело очага: три улики картинками');
     await page.click('[data-complete-case="case_invisible_thief"]');
     await page.click('[data-book-tab="bestiary"]');
     await page.click('[data-act="close-modal"]');

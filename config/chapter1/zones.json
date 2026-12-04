@@ -226,8 +226,7 @@
         "x": 843,
         "y": 1152
       },
-      "seal": { "id": "seal_glade_1", "x": 1116, "y": 1475 },
-      "hearth": { "x": 757, "y": 1950 }
+      "seal": { "id": "seal_glade_1", "x": 1116, "y": 1475 }
     },
     "glade_1_b": {
       "id": "glade_1_b",
@@ -379,7 +378,7 @@
         { "id": "g1b_group_1", "enemies": ["enemy_briar"], "level": 3, "x": 1043, "y": 1997, "wander": 90 },
         {
           "id": "g1b_group_2",
-          "enemies": ["enemy_briar", "enemy_briar"],
+          "enemies": ["enemy_briar", "enemy_dream_moth"],
           "level": 3,
           "x": 585,
           "y": 1396,
@@ -388,7 +387,7 @@
         { "id": "g1b_group_3", "enemies": ["enemy_briar"], "level": 4, "x": 874, "y": 874, "wander": 90 },
         {
           "id": "g1b_group_4",
-          "enemies": ["enemy_briar", "enemy_briar"],
+          "enemies": ["enemy_briar", "enemy_dream_moth"],
           "level": 4,
           "x": 876,
           "y": 359,
@@ -607,7 +606,7 @@
         },
         {
           "id": "g1c_group_2",
-          "enemies": ["enemy_briar", "enemy_briar", "enemy_briar"],
+          "enemies": ["enemy_briar", "enemy_briar", "enemy_dream_moth"],
           "level": 5,
           "x": 538,
           "y": 1365,
@@ -623,7 +622,7 @@
         },
         {
           "id": "g1c_group_4",
-          "enemies": ["enemy_briar", "enemy_briar", "enemy_briar"],
+          "enemies": ["enemy_briar", "enemy_briar", "enemy_dream_moth"],
           "level": 6,
           "x": 648,
           "y": 395,

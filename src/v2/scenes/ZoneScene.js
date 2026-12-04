@@ -10,8 +10,10 @@
 import Phaser from 'phaser';
 import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
+import { travelTo } from './travel.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
-import { WorldStage } from '../world/WorldRenderer.js';
+import { WorldStage, LAYER } from '../world/WorldRenderer.js';
+import { STORY } from '../state/systems/story.js';
 import { ZONES } from '../state/systems/zones.js';
 import { herbUses } from '../ui/book/bookOfYasna.js';
 import { ITEM_NAMES } from '../ui/uiKit.js';
@@ -58,7 +60,8 @@ export class ZoneScene extends Phaser.Scene {
     const painted = manifest.assets[bgKey]?.paintedGlade && this.textures.exists(bgKey);
     const W = ZONES.world.w;
     const H = ZONES.world.h;
-    const start = this.entry === 'top' ? { x: z.exits.find((e) => e.y < H / 2)?.x || W / 2, y: 420 } : z.heroStart;
+    const stay = this.entry === 'stay' && this.lastHero?.zoneId === this.zoneId ? this.lastHero : null;
+    const start = stay ? { x: stay.x, y: stay.y } : this.entry === 'top' ? { x: z.exits.find((e) => e.y < H / 2)?.x || W / 2, y: 420 } : z.heroStart;
     this.stage = new WorldStage(this, {
       bgKey,
       worldW: W,
@@ -89,6 +92,15 @@ export class ZoneScene extends Phaser.Scene {
     this._addStory(z, ui);
     this._addEvents(enter.events || []);
     this._addExits(z);
+    this._storyRing();
+    // Сцена переиспользуется при restart: запоминаем, где стоял герой (вход «stay»)
+    this.events.once('shutdown', () => {
+      if (this.stage?.hero) this.lastHero = { zoneId: this.zoneId, x: this.stage.hero.x, y: this.stage.hero.y };
+    });
+    if (z.glade === 'glade_1' && gameState.prologueDone && !gameState.storyFlag('glade_entered')) {
+      gameState.act('story_flag', { flag: 'glade_entered' });
+      ui?.showDialogue({ ...gameState.storyLine(STORY.steps.find((st) => st.id === 'g1_cocoon').lines[0]) });
+    }
 
     const gladeTitle = 'Светлячковая опушка';
     ui?.setMode('world', {
@@ -102,11 +114,7 @@ export class ZoneScene extends Phaser.Scene {
           this.stage.spawnFloatingText(this.stage.hero.x, this.stage.hero.y - 125, revealed.length ? 'Скрытое проявлено!' : 'Вокруг чисто', revealed.length ? '#9b6bff' : '#4fc3f7');
         });
       },
-      onTravel: (loc) => {
-        gameState.setLocation(loc);
-        if (loc === 'hub') this.scene.start('HubScene');
-        else this.scene.start('GladeScene', { gladeId: loc });
-      },
+      onTravel: (loc) => travelTo(this, loc),
       onStartCombat: (spec) => this.scene.start('CombatScene', spec),
     });
   }
@@ -257,43 +265,77 @@ export class ZoneScene extends Phaser.Scene {
   _addStory(z, ui) {
     const s = z.story;
     const cat = (text) => ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text });
+    const story = gameState.story;
+    this.storyProps = {};
     if (s.kind === 'guard') {
       const defeated = !!gameState.data.worldState.defeatedGuards[z.glade]?.[s.id];
+      const guardTex = z.glade === 'glade_1' ? 'guardian_thornmother_idle' : 'enemy_briar_idle';
       if (!defeated) {
-        this.stage.addProp({
-          id: s.id, texture: 'enemy_briar_idle', x: s.x, y: s.y, bob: true, tint: 0xd8f0ff,
-          glowColor: 0xff3b4e, badgeText: `♛ ${s.label} · ур. 7`, badgeColor: 0xff3b4e,
+        this.storyProps.guard = this.stage.addProp({
+          id: s.id, texture: guardTex, x: s.x, y: s.y, bob: true,
+          glowColor: 0xff3b4e, badgeText: `♛ ${s.label}`, badgeColor: 0xff3b4e,
           onInteract: () => this.scene.start('CombatScene', {
             mode: 'glade', gladeId: z.glade, guardId: s.id, title: s.label, returnScene: 'ZoneScene', returnData: { zoneId: this.zoneId },
           }),
         });
       }
+      // Улика 3: шипы и сажа у логова — видны только Взглядом
+      if (z.glade === 'glade_1' && !story.clues.includes('clue_thorns_soot')) {
+        this.storyProps.tracks = this.stage.addProp({
+          id: 'clue_thorns_soot', texture: 'prop_thorn_soot_tracks', x: s.x + 140, y: s.y + 300, flatGround: true, hiddenUntilSight: true,
+          glowColor: 0x9b6bff, badgeText: 'Шипы и сажа', badgeColor: 0x9b6bff,
+          onInteract: (prop) => this._takeClue('clue_thorns_soot', prop),
+        });
+      }
     } else if (s.kind === 'heart') {
       const awake = gameState.zoneAwake(this.zoneId);
-      this.stage.addProp({
-        id: s.id, texture: 'prop_tree_autumn_1', x: s.x, y: s.y, glowColor: awake ? 0xffcf5a : 0x9fc8ff,
-        badgeText: awake ? 'Сердце поляны бьётся' : s.label, badgeColor: awake ? 0xffcf5a : 0x9fc8ff,
-        onInteract: () => cat(awake ? 'Проснулась. Слышишь? Это светлячки так храпят.' : 'Сердце спит. Его держит та колючая дама в чаще.'),
+      const guardDown = gameState.data.worldState.masteredGlades.includes(z.glade);
+      this.storyProps.heart = this.stage.addProp({
+        id: s.id, texture: awake ? 'prop_heart_oak_awake' : 'prop_heart_oak_sleep', x: s.x, y: s.y,
+        glowColor: awake ? 0xffcf5a : guardDown ? 0xffbe55 : 0x9fc8ff,
+        badgeText: awake ? 'Сердце поляны бьётся' : guardDown ? 'Пробудить Сердце' : s.label, badgeColor: awake ? 0xffcf5a : 0x9fc8ff,
+        onInteract: () => {
+          if (awake) return cat('Проснулась. Слышишь? Это светлячки так храпят.');
+          if (!guardDown) return cat('Сердце спит. Его держит та колючая дама в чаще.');
+          ui?.showDialogue({
+            speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: 'Положи ладонь на кору. Тепло вернётся само.',
+            ctaLabel: 'Ритуал пробуждения',
+            onCta: () => this._ritual(z),
+          });
+        },
       });
     } else if (s.kind === 'cocoon') {
       const freed = !!gameState.data.units[s.familiar]?.unlocked;
-      this.stage.addProp({
-        id: s.id, texture: freed ? 'decor_bush_1' : 'prop_bramble_cursed', x: s.x, y: s.y,
+      this.storyProps.cocoon = this.stage.addProp({
+        id: s.id, texture: freed ? 'prop_cocoon_burrow_open' : 'prop_cocoon_burrow', x: s.x, y: s.y,
         glowColor: freed ? null : 0x9b6bff, badgeText: freed ? null : s.label, badgeColor: 0x9b6bff,
-        onInteract: freed ? null : () => cat('Кто-то сопит в коконе. Тут нужен Отвар тепла.'),
+        onInteract: freed ? null : () => {
+          const pot = STORY.brew.potion;
+          if (gameState.itemQty(pot) < 1) return cat('Кто-то сопит в коконе. Тут нужен Отвар тепла — свари в Котле.');
+          ui?.showDialogue({
+            speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: 'Кто-то сопит в коконе. Плесни Отвар тепла.',
+            ctaLabel: 'Отвар тепла', ctaIcon: `icon_${pot}`,
+            onCta: () => {
+              const r = gameState.act('free_cocoon', { zoneId: this.zoneId, familiarId: s.familiar });
+              if (!r?.ok) return;
+              audioAnchors.playClueChime();
+              ui?.openModal('summon_reveal', {
+                unitId: s.familiar,
+                onClose: () => {
+                  ui?.showDialogue({ ...gameState.storyLine({ who: 'sporik', text: STORY.glade1Lines.sporik }) });
+                  this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
+                },
+              });
+            },
+          });
+        },
       });
     }
-    if (z.seal && !gameState.data.worldState.alienSealsFound.includes(z.seal.id)) {
-      this.stage.addProp({
+    if (z.seal && !story.clues.includes('clue_seal_stone')) {
+      this.storyProps.seal = this.stage.addProp({
         id: z.seal.id, texture: 'prop_alien_seal', x: z.seal.x, y: z.seal.y, flatGround: true, hiddenUntilSight: true,
         glowColor: 0x9b6bff, badgeText: 'Чужая печать', badgeColor: 0x9b6bff,
-        onInteract: (prop) => {
-          if (gameState.recordAlienSeal(z.seal.id)) {
-            audioAnchors.playClueChime();
-            this.stage.spawnFloatingText(prop.x, prop.y - 42, 'Улика найдена!', '#9b6bff');
-            this.stage.removeProp(prop);
-          }
-        },
+        onInteract: (prop) => this._takeClue('clue_seal_stone', prop),
       });
     }
     if (z.barrier) {
@@ -310,29 +352,44 @@ export class ZoneScene extends Phaser.Scene {
       });
       this.stage.addProp({ id: 'secret_chest', texture: opened ? 'prop_chest_open' : 'prop_chest_closed', x: b.chest.x, y: b.chest.y, glowColor: opened ? null : 0xffbe55 });
     }
-    if (z.hearth) this._addHearth(ui, z.hearth);
   }
 
-  _addHearth(ui, { x, y }) {
-    const caseId = 'case_hearth_ember';
-    const done = gameState.data.casesCompleted.includes(caseId);
-    const litArt = manifest.assets.prop_baker_hearth_lit?.status === 'ready';
-    const addLit = () => this.stage.addProp({ id: 'baker_hearth_lit', texture: litArt ? 'prop_baker_hearth_lit' : 'decor_campfire', x, y, glowColor: 0xffb05c, glowAlpha: 0.29, badgeText: 'Очаг горит' });
-    if (done) { addLit(); return; }
-    this.stage.addProp({
-      id: 'baker_hearth', texture: 'prop_baker_hearth', x, y, badgeText: 'Погасший очаг', badgeIcon: 'icon_gift_fire', badgeColor: 0xe59d66,
-      onInteract: (prop) => ui?.showDialogue({
-        speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: 'У пекаря опять погас очаг. Здесь поможет Огонь.',
-        ctaLabel: 'Разжечь', ctaIcon: 'icon_gift_fire',
-        onCta: () => {
-          if (!gameState.completeCase(caseId).ok || prop.removed) return;
-          audioAnchors.playSpellCast('spell_fire');
-          this.stage.removeProp(prop);
-          addLit();
-          ui?.showToast('Очаг снова горит. Награда за дело получена.');
-        },
-      }),
+  _takeClue(clueId, prop) {
+    const r = gameState.act('collect_clue', { clueId });
+    if (!r?.ok) return;
+    audioAnchors.playClueChime();
+    this.stage.spawnFloatingText(prop.x, prop.y - 42, `Улика ${r.count} из ${r.total}: ${STORY.clues[clueId].label}`, '#9b6bff');
+    this.stage.removeProp(prop);
+    this._storyRing();
+  }
+
+  /** Ритуал пробуждения у Сердца поляны: зоны просыпаются, кот говорит про глубину сна (18.1). */
+  _ritual(z) {
+    const r = gameState.act('awaken_glade', { gladeId: z.glade });
+    if (!r?.ok) return;
+    audioAnchors.playVictoryCoins?.();
+    const h = this.storyProps.heart;
+    this.stage.spawnBurst(h.x, h.y - 120, 0xffcf5a, 36);
+    this.cameras.main.flash(500, 255, 230, 160);
+    this.time.delayedCall(900, () => {
+      this.ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: STORY.glade1Lines.ritual });
+      this.scene.restart({ zoneId: this.zoneId, entry: 'stay' });
     });
+  }
+
+  /** Кольцо обучения на цели сюжета в этой зоне (одно действие за раз). */
+  _storyRing() {
+    for (const r of this.ringObjs || []) { this.tweens.killTweensOf(r); r.destroy(); }
+    this.ringObjs = [];
+    const step = gameState.storyStep;
+    if (!step || step.scene !== this.zoneId) return;
+    const p = this.storyProps?.[step.focus];
+    if (!p || p.removed) return;
+    for (let i = 0; i < 2; i++) {
+      const ring = this.add.circle(p.x, p.y - Math.min(80, p.dh * 0.5), 26).setStrokeStyle(4, 0xffbe55, 1).setFillStyle(0xffbe55, 0.1).setDepth(LAYER.FX + 2);
+      this.tweens.add({ targets: ring, scale: { from: 0.6, to: 2.1 }, alpha: { from: 1, to: 0 }, duration: 1100, delay: i * 550, repeat: -1, ease: 'Cubic.easeOut' });
+      this.ringObjs.push(ring);
+    }
   }
 
   _addEvents(events) {

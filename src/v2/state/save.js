@@ -8,10 +8,10 @@
  */
 
 export const SAVE_KEY = 'koldovstvo_v2_save_v1';
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** Вложенные объекты, которые дополняются полями нового сохранения (новые ключи получают значения по умолчанию). */
-const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist'];
+const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist', 'story'];
 
 export const MIGRATIONS = {
   // 0 → 1: сохранения прототипа до введения версии. Форма данных та же, только появляется saveVersion.
@@ -22,6 +22,15 @@ export const MIGRATIONS = {
     const units = {};
     for (const [id, u] of Object.entries(d.units || {})) units[id] = { level: 1, xp: 0, ...u };
     return { heroLevel: 1, heroXp: 0, ...d, units };
+  },
+  // 2 → 3 (этап 5): пролог и Поляна 1 переписаны по сюжету, старый прогресс тестовой v2 в новый сюжет
+  // не ложится. Решение плана от 04.12: сбрасываем прогресс, оставляем имя и выбор героя, кот говорит
+  // одну строку (story.resetNotice). Ключ сохранения и ID предметов прежние.
+  3: (d, base) => {
+    if (!base) return d;
+    const keep = { userId: d.userId, nickname: d.nickname, isGuest: d.isGuest, heroGender: d.heroGender };
+    const hadProgress = (d.onboardingStep || 0) > 0;
+    return { ...base, ...keep, version: d.version || base.version, story: { ...base.story, resetNotice: hadProgress } };
   },
 };
 

@@ -16,6 +16,7 @@ import Phaser from 'phaser';
 import balanceConfig from '../../../config/balance.config.json';
 import contentConfig from '../../../config/content.config.json';
 import { gameState } from '../state/GameState.js';
+import { travelTo } from './travel.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import manifest from '../../../config/assets.manifest.json';
 import gladeLayouts from '../../../config/glade-layouts.json';
@@ -331,11 +332,7 @@ export class GladeScene extends Phaser.Scene {
           }
         });
       },
-      onTravel: (loc) => {
-        gameState.setLocation(loc);
-        if (loc === 'hub') this.scene.start('HubScene');
-        else this.scene.start('GladeScene', { gladeId: loc });
-      },
+      onTravel: (loc) => travelTo(this, loc),
       onStartCombat: (spec) => this.scene.start('CombatScene', spec),
     });
 

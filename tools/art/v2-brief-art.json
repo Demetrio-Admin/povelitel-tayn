@@ -1772,6 +1772,70 @@
           "displayH": 64
         }
       }
+    ],
+    "s7": [
+      {
+        "key": "bg_combat_rift",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон боя в Разломе сна: трещины в инее, сон глубже всего",
+        "standIn": "bg_combat_tower",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "bg_combat_tower_deep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон верхних этажей Башни снов (26–100)",
+        "standIn": "bg_combat_tower",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "ui_weaver_diary_page",
+        "kind": "sprite",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Страница дневника Ткача (виньетка с нитью)",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "icon_item_tower_sign",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Знак Башни снов",
+        "standIn": "icon_res_lunar_shard",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_depth_leader",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Корона вожака глубины сна",
+        "standIn": "icon_trait_enraged",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
     ]
   }
 }

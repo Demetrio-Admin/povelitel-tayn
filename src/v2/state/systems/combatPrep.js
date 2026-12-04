@@ -6,10 +6,10 @@
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
-import { buildGladeWaves, buildTowerWaves, calcTowerTargetPower, simulateCombat } from '../../../../engine/combatSim.js';
+import { buildGladeWaves, buildRiftWaves, buildTowerWaves, calcTowerTargetPower, simulateCombat } from '../../../../engine/combatSim.js';
 
 /** Режимы, где бой идёт с решениями (карты паузы, «Чары», зелье в дорогу). */
-const DECISION_MODES = new Set(['glade', 'tower', 'hunt', 'rift', 'echo']);
+const DECISION_MODES = new Set(['glade', 'tower', 'hunt', 'rift', 'echo', 'leader']);
 
 export class CombatPrepSystem {
   /** Уровни кошмаров для движка: { enemyLevel, guardLevel } или {} для старых режимов. */
@@ -42,6 +42,7 @@ export class CombatPrepSystem {
     let waves;
     if (meta.enemies) waves = this.zoneGroupWaves(meta);
     else if (meta.mode === 'tower') waves = buildTowerWaves(this.cfg, meta.floor || 1);
+    else if (meta.mode === 'rift') waves = buildRiftWaves(this.cfg, meta.riftLevel || 1, meta.riftTraits || []);
     else waves = buildGladeWaves(this.cfg, meta.gladeId || 'glade_1', { level: sp.enemyLevel ?? null, guardLevel: sp.guardLevel ?? null });
     const rules = contentConfig.combatView.enemyRules || {};
     const T = this.cfg.monsters?.traits || {};
@@ -112,6 +113,7 @@ export class CombatPrepSystem {
       floor: meta.floor,
       ...this.combatSpecFor(meta),
       ...(meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
+      ...(meta.mode === 'rift' ? { riftLevel: meta.riftLevel || 1, riftTraits: meta.riftTraits || [] } : {}),
       decisions: this.usesDecisions(meta),
       playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.itemQty(travel) } : squad.potions },
       ...extra,

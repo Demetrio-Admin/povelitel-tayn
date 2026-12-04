@@ -193,7 +193,13 @@ export function calcSquadPower(cfg, squadSpec) {
 }
 
 export function calcTowerTargetPower(cfg, floor) {
-  return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, Math.max(1, floor) - 1));
+  // Этап 7: после softAfter кривая положе (дизайн 10.4), иначе этажи 26–100 и глубина V недостижимы
+  const lc = cfg.monsters?.levelCurve;
+  const f = Math.max(1, floor);
+  if (lc?.powerGrowthAfter && f > lc.softAfter) {
+    return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, lc.softAfter - 1) * Math.pow(lc.powerGrowthAfter, f - lc.softAfter));
+  }
+  return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, f - 1));
 }
 
 export function calcTowerEnemyStats(cfg, enemyId, floor = null) {
@@ -268,7 +274,41 @@ export function calcEnemyStats(cfg, enemyId, { level = null, tier = 'common', tr
   return st;
 }
 
+/**
+ * Этап 7: этажи Башни после mvpMaxFloor (26–100). Шаблон по кругу из tower.deepTemplates, кошмары по
+ * кривой уровней (calcEnemyStats) со свойствами этажа; каждый bossEvery-й этаж — босс уровня этажа.
+ */
+function buildDeepTowerWaves(cfg, floor) {
+  const T = cfg.tower;
+  const deep = T.deep;
+  const tpl = deep.templates[(floor - T.mvpMaxFloor - 1) % deep.templates.length];
+  // Уровень кошмара — как этаж Башни: сдвиг towerFloorOffset + бонус этажа
+  const level = floor + (T.floorLevelBonus || 0) + (cfg.monsters?.levelCurve?.towerFloorOffset || 0);
+  const traits = deep.traitCycle[floor % deep.traitCycle.length];
+  const waves = tpl.map((wave) => wave.map((eid, i) => calcEnemyStats(cfg, eid, { level, tier: i === 0 && floor % 2 === 0 ? 'veteran' : 'common', traits: i === 0 ? traits : [] })));
+  if (floor % (T.bossEvery || 5) === 0) {
+    const bossId = deep.bosses[Math.floor(floor / (T.bossEvery || 5)) % deep.bosses.length];
+    const boss = calcEnemyStats(cfg, bossId, { level, tier: cfg.enemies[bossId]?.isBoss ? 'common' : 'leader', traits: [...new Set([...(cfg.monsters?.familyTraits?.[bossId] || []), ...traits])] });
+    waves.push([boss]);
+  }
+  return waves;
+}
+
+/** Этап 7: Разлом сна уровня L — две волны и босс уровня L + bossBonus; свойства недели на всех. */
+export function buildRiftWaves(cfg, riftLevel = 1, weekTraits = []) {
+  const R = cfg.rift;
+  const L = Math.max(1, riftLevel);
+  const level = R.baseLevel + R.levelStep * (L - 1);
+  const pack = R.packs[(L - 1) % R.packs.length];
+  const waves = pack.map((wave) => wave.map((eid, i) => calcEnemyStats(cfg, eid, { level, tier: i === 0 ? 'veteran' : 'common', traits: i === 0 ? weekTraits : weekTraits.slice(0, 1) })));
+  const bossId = R.bosses[(L - 1) % R.bosses.length];
+  const boss = calcEnemyStats(cfg, bossId, { level: level + R.bossBonus, tier: cfg.enemies[bossId]?.isBoss ? 'common' : 'leader', traits: weekTraits });
+  waves.push([boss]);
+  return waves;
+}
+
 export function buildTowerWaves(cfg, floor) {
+  if (cfg.tower.deep && floor > cfg.tower.mvpMaxFloor) return buildDeepTowerWaves(cfg, floor);
   const tpl = cfg.tower.floorTemplates.find((t) => floor >= t.from && floor <= t.to)
     || cfg.tower.floorTemplates[cfg.tower.floorTemplates.length - 1];
   const f = floor + (cfg.tower.floorLevelBonus || 0);
@@ -448,6 +488,8 @@ export class CombatEngine {
       this.waves = spec.waves;
     } else if (this.mode === 'tower') {
       this.waves = buildTowerWaves(cfg, spec.floor || 1);
+    } else if (this.mode === 'rift') {
+      this.waves = buildRiftWaves(cfg, spec.riftLevel || 1, spec.riftTraits || []);
     } else {
       this.waves = buildGladeWaves(cfg, spec.gladeId || 'glade_1', { tutorial: !!spec.tutorial, level: spec.enemyLevel ?? null, guardLevel: spec.guardLevel ?? null });
     }

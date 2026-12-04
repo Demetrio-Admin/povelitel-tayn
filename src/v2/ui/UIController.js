@@ -16,7 +16,7 @@
 
 import balanceConfig from '../../../config/balance.config.json';
 import contentConfig from '../../../config/content.config.json';
-import { getRankDef, calcHeroAtk, calcTowerTargetPower } from '../../../engine/combatSim.js';
+import { getRankDef, calcHeroAtk } from '../../../engine/combatSim.js';
 import { gameState } from '../state/GameState.js';
 import { platformSDK } from '../platform/PlatformSDK.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
@@ -27,6 +27,7 @@ import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from
 import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
 import { DAILY } from '../state/systems/daily.js';
+import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtml, towerHtml } from './growth/growthUi.js';
 import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
 
 export class UIController {
@@ -577,6 +578,11 @@ export class UIController {
     return tasksHtml();
   }
 
+  /** Профиль и рейтинг «Сильнейшие ведьмы края» на странице героя (этап 7). */
+  profileBodyHtml() {
+    return gameState.features.tower ? profileHtml() + ratingHtml() : '';
+  }
+
   _modalHtml() {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
@@ -590,6 +596,7 @@ export class UIController {
     if (name === 'frol') return frolHtml();
     if (name === 'hunt') return huntHtml();
     if (name === 'garden') return gardenHtml(this);
+    if (name === 'diary') return diaryHtml(opts.floor);
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -627,8 +634,10 @@ export class UIController {
       tabsHtml = `
         <div class="v2-tabs">
           <button class="v2-tab ${this.mapTab === 'map' ? 'active' : ''}" data-tab="map">Поляны 1–4</button>
-          <button class="v2-tab ${this.mapTab === 'tower' ? 'active' : ''}" data-tab="tower">Башня 1–25</button>
+          <button class="v2-tab ${this.mapTab === 'tower' ? 'active' : ''}" data-tab="tower">Башня снов</button>
+          ${gameState.riftOpen ? `<button class="v2-tab ${this.mapTab === 'rift' ? 'active' : ''}" data-tab="rift">Разломы</button>` : ''}
         </div>`;
+      if (this.mapTab === 'rift' && !gameState.riftOpen) this.mapTab = 'tower';
       bodyHtml = this._mapTowerBodyHtml();
     } else if (name === 'grimoire') {
       title = 'Гримуар и Доска дел';
@@ -1182,9 +1191,6 @@ export class UIController {
       const energyPrice = balanceConfig.worldAndEnergy.energyRefillSapphires[
         Math.min(balanceConfig.worldAndEnergy.energyRefillSapphires.length - 1, s.shop.energyRefillsToday || 0)
       ];
-      const anyReady = s.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
-      const maxBossRaids = balanceConfig.worldAndEnergy.bossDailyRaids + (gameState.vipInfo.extraBossRaids || 0);
-      const bossLeft = Math.max(0, maxBossRaids - (s.shop.bossRaidsToday || 0));
 
       const curLoc = s.worldState.currentLocation || 'hub';
       const mapPins = [
@@ -1202,7 +1208,7 @@ export class UIController {
           <img class="v2-worldmap-img" src="${assetUrl('bg_world_map')}" alt="Карта Лунного края" />
           ${mapPins.map((p) => {
             const isHere = curLoc === p.id;
-            const ready = p.id.startsWith('glade_') && gameState.isGladeHarvestReady(p.id);
+            const ready = p.id.startsWith('glade_') && s.worldState.gladesUnlocked.includes(p.id) && !s.worldState.masteredGlades.includes(p.id);
             return `
               <button
                 class="v2-map-pin ${p.unlocked ? 'open' : 'locked'} ${isHere ? 'here' : ''} ${p.future ? 'future' : ''}"
@@ -1224,18 +1230,13 @@ export class UIController {
           </div>
           <div class="v2-row">
             <button class="v2-mini-btn accent" data-travel="hub">В Хижину</button>
-            <button class="v2-mini-btn ${gameState.vipInfo.collectAllGlades && anyReady ? 'emerald' : ''}" data-act="collect-all-glades" ${gameState.vipInfo.collectAllGlades && anyReady ? '' : 'disabled'}>
-              ${gameState.vipInfo.collectAllGlades ? 'Собрать со всех полян' : 'Собрать все (VIP 1)'}
-            </button>
           </div>
         </div>
         ${balanceConfig.worldAndEnergy.glades.map((g, idx) => {
           const unlocked = s.worldState.gladesUnlocked.includes(g.id);
           const mastered = s.worldState.masteredGlades.includes(g.id);
-          const harvestReady = gameState.isGladeHarvestReady(g.id);
-          const harvestList = Object.entries(g.harvest)
-            .filter(([k]) => k !== 'pactBonus')
-            .map(([k, v]) => `${ITEM_NAMES[k] || k} ×${v}`).join(', ');
+          const hg = DAILY.hunt.glades[g.id];
+          const huntList = hg ? [`монеты ×${hg.coins}`, ...Object.entries(hg.herbs).map(([k, v]) => `${ITEM_NAMES[k] || k} ×${v}`)].join(', ') : '';
           return `
             <div class="v2-card" style="opacity:${unlocked ? 1 : 0.55}">
               <div class="v2-row">
@@ -1244,11 +1245,12 @@ export class UIController {
                   ? `<button class="v2-mini-btn accent" data-travel="${g.id}">Войти</button>`
                   : `<span class="v2-muted">Пройдите Поляну ${idx}</span>`}
               </div>
-              <div class="v2-muted">Охота: ${esc(harvestList)}</div>
+              <div class="v2-muted">Охота: ${esc(huntList)}</div>
               ${mastered ? `
                 <div class="v2-subtabs">
                   <button class="v2-mini-btn emerald" data-open-hunt="${g.id}">Охота (${DAILY.hunt.energyCost}⚡)</button>
-                </div>` : ''}
+                </div>
+                ${depthRowHtml(g.id)}` : ''}
             </div>
           `;
         }).join('')}
@@ -1259,30 +1261,9 @@ export class UIController {
       `;
     }
 
-    const nextFloor = Math.min(balanceConfig.tower.mvpMaxFloor, s.maxTowerFloor + 1);
-    return `
-      <div class="v2-card">
-        <div class="v2-row">
-          <b>Пройдено этажей: ${s.maxTowerFloor} / ${balanceConfig.tower.mvpMaxFloor}</b>
-          <span class="v2-tag-chip">След. Эт. ${nextFloor}</span>
-        </div>
-        <div class="v2-muted">Рекомендуемая мощь Эт. ${nextFloor}: ${calcTowerTargetPower(balanceConfig, nextFloor)} (ваша мощь: ${gameState.squadPower})</div>
-        <button class="v2-btn emerald" data-tower-floor="${nextFloor}">Штурмовать Этаж ${nextFloor}</button>
-      </div>
-      ${[1, 5, 10, 15, 20, 25].map((f) => {
-        const ms = balanceConfig.tower.milestoneRewards[String(f)];
-        const bonusNote = ms?.unlocksSpell ? ' • Открывает Астрал!' : ms?.amulet ? ` • Амулет (${RARITY_LABELS[ms.amulet.rarity]})` : '';
-        return `
-          <div class="v2-card">
-            <div class="v2-row">
-              <b>Этаж ${f}${f % 5 === 0 ? ' • Веха' : ''}${bonusNote}</b>
-              <button class="v2-mini-btn ${f <= nextFloor ? 'accent' : ''}" data-tower-floor="${f}" ${f <= nextFloor ? '' : 'disabled'}>
-                ${f <= s.maxTowerFloor ? 'Повторить' : f === nextFloor ? 'В бой' : `Мощь ${calcTowerTargetPower(balanceConfig, f)}`}
-              </button>
-            </div>
-          </div>`;
-      }).join('')}
-    `;
+    // Этап 7: Башня снов на 100 этажей и Разломы сна (growthUi.js)
+    if (this.mapTab === 'rift') return riftHtml();
+    return towerHtml();
   }
 
   // --- Гримуар, Доска дел, Коллекция ---
@@ -1664,6 +1645,7 @@ export class UIController {
     if (this.modal.name === 'pause_card') bindPauseCard(this);
     bindStoryUi(this);
     bindDailyUi(this);
+    bindGrowthUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 

@@ -127,7 +127,7 @@ export class ZoneSystem {
     if (!g || !z) return null;
     return {
       mode: 'glade', gladeId: z.glade, zoneId, groupId,
-      enemies: g.enemies, tier: g.tier || 'common', enemyLevel: g.level,
+      enemies: g.enemies, tier: g.tier || 'common', enemyLevel: g.level + (this.depthLevelBonus?.(z.glade) || 0),
       title: g.tier === 'veteran' ? 'Матёрый кошмар' : z.title,
       returnScene: 'ZoneScene', returnData: { zoneId },
     };
@@ -150,6 +150,10 @@ export class ZoneSystem {
       rewards.lunar_herb = 3;
       rewards.sapphires = 5;
     }
+    // Этап 7: глубина сна множит добычу
+    const z = this.zoneDef(meta.zoneId);
+    const mult = z ? this.depthLootMult?.(z.glade) || 1 : 1;
+    if (mult !== 1) for (const k of Object.keys(rewards)) rewards[k] = Math.round(rewards[k] * mult);
     for (const [k, v] of Object.entries(rewards)) {
       if (k === 'coins') this.data.coins += v;
       else if (k === 'sapphires') this.data.sapphires += v;

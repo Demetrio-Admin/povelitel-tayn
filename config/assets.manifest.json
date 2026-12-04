@@ -6621,6 +6621,91 @@
       "replacePath": "assets/v2/icons/icon_item_lunar_token.webp",
       "brief": "s6",
       "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается icon_res_lunar_shard."
+    },
+    "bg_combat_rift": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/chapter2/arena_lab.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Фон боя в Разломе сна: трещины в инее, сон глубже всего",
+      "replacePath": "assets/v2/backgrounds/bg_combat_rift.webp",
+      "brief": "s7",
+      "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается bg_combat_tower."
+    },
+    "bg_combat_tower_deep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/chapter2/arena_lab.webp",
+      "displayW": 540,
+      "displayH": 960,
+      "sourceW": 720,
+      "sourceH": 1280,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Фон верхних этажей Башни снов (26–100)",
+      "replacePath": "assets/v2/backgrounds/bg_combat_tower_deep.webp",
+      "brief": "s7",
+      "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается bg_combat_tower."
+    },
+    "ui_weaver_diary_page": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/v2/props/prop_paper_bird.webp",
+      "displayW": 46,
+      "displayH": 42,
+      "sourceW": 166,
+      "sourceH": 150,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Страница дневника Ткача (виньетка с нитью)",
+      "replacePath": "assets/v2/ui/ui_weaver_diary_page.webp",
+      "brief": "s7",
+      "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается prop_paper_bird."
+    },
+    "icon_item_tower_sign": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_lunar_shard.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Знак Башни снов",
+      "replacePath": "assets/v2/icons/icon_item_tower_sign.webp",
+      "brief": "s7",
+      "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается icon_res_lunar_shard."
+    },
+    "icon_depth_leader": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_sight_sense.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Корона вожака глубины сна",
+      "replacePath": "assets/v2/icons/icon_depth_leader.webp",
+      "brief": "s7",
+      "note": "Заглушка до арта из ТЗ (пакет s7); пока показывается icon_trait_enraged."
     }
   }
 }

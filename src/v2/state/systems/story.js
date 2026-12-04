@@ -102,6 +102,8 @@ export class StorySystem {
     this.data.squadFamiliarCap = Math.max(2, this.data.squadFamiliarCap);
     if (!this.data.squadSlots.includes(familiarId)) this.data.squadSlots.push(familiarId);
     this.data.habitChecklist.firstSummon = true;
+    // Первый призыв Колодца уже случился (выбор из трёх): дальше обычные шансы
+    this.data.altars.lunarPulls = Math.max(1, this.data.altars.lunarPulls || 0);
     this.story.wellPick = familiarId;
     this.setStoryFlag('well_chosen');
     return { ok: true, familiarId };

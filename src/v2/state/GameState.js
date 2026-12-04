@@ -28,6 +28,7 @@ import { FamiliarSystem } from './systems/familiars.js';
 import { CombatPrepSystem } from './systems/combatPrep.js';
 import { ZoneSystem } from './systems/zones.js';
 import { StorySystem } from './systems/story.js';
+import { DailySystem } from './systems/daily.js';
 
 export { SAVE_KEY, SAVE_VERSION };
 
@@ -91,6 +92,7 @@ export class GameStateStore {
   }
 
   _emit(eventName = 'change', payload = null) {
+    this._dailyOnEvent?.(eventName, payload); // этап 6: задания дня и семена огорода считаются по событиям
     this.save();
     for (const fn of this.listeners) fn(this.data, eventName, payload);
   }
@@ -130,6 +132,7 @@ export const SYSTEMS = [
   CombatPrepSystem,
   ZoneSystem,
   StorySystem,
+  DailySystem,
 ];
 
 mixinSystems(GameStateStore, SYSTEMS);

@@ -101,6 +101,7 @@ export class CombatScene extends Phaser.Scene {
       defenderSquad: data.defenderSquad || data.defender?.defenseSquad || null,
       enemyLevel: data.enemyLevel ?? null,
       guardLevel: data.guardLevel ?? null,
+      huntTarget: data.huntTarget || null,
       prepDone: !!data.prepDone,
     };
   }

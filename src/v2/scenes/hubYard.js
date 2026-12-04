@@ -385,11 +385,24 @@ function buildHome(scene, ui) {
     });
     st.board = scene.stage.addProp({
       id: 'station_board', texture: Y.board.texture, x: Y.board.x, y: Y.board.y, badgeText: Y.board.label, badgeColor: 0xd4a44c,
-      onInteract: () => ui?.openBook('cases'),
+      onInteract: () => ui?.openBook(gameState.dailyOpen ? 'tasks' : 'cases'),
     });
     st.pier = scene.stage.addProp({
       id: 'station_trader', texture: Y.pier.texture, x: Y.pier.x, y: Y.pier.y, bob: true, badgeText: Y.pier.label, badgeColor: 0xc87a42,
-      onInteract: () => ui?.openModal('shop', { tab: 'trader' }),
+      onInteract: () => ui?.openModal(gameState.dailyOpen ? 'frol' : 'shop', { tab: 'trader' }),
+    });
+  }
+  // Этап 6 «Каждый день»: огород, тропа Охоты; Доска просьб ведёт в «Задания»
+  if (gameState.dailyOpen) {
+    const ripe = gameState.gardenBeds().some((b) => b.ripe);
+    st.garden = scene.stage.addProp({
+      id: 'station_garden', texture: Y.garden.texture, x: Y.garden.x, y: Y.garden.y, displayW: 96, displayH: 60, flatGround: true, collides: false,
+      glowColor: ripe ? 0x5ec46a : undefined, badgeText: ripe ? 'Огород: созрело!' : Y.garden.label, badgeColor: 0x5ec46a,
+      onInteract: () => ui?.openModal('garden'),
+    });
+    st.hunt = scene.stage.addProp({
+      id: 'station_hunt', texture: Y.hunt.texture, x: Y.hunt.x, y: Y.hunt.y, displayW: 52, displayH: 74, collides: false,
+      badgeText: Y.hunt.label, badgeColor: 0xff8a5c, onInteract: () => ui?.openModal('hunt'),
     });
   }
   if (gameState.features.arena) {

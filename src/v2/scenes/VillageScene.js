@@ -72,6 +72,21 @@ export class VillageScene extends Phaser.Scene {
       onInteract: () => ui?.showDialogue({ speaker: 'Митя', portrait: 'portrait_mitya', text: 'Не я! Я только сажей рисовал. На заборе. Немножко.' }),
     });
 
+    // Этап 6: тёплый каравай от Тихона — раз в день после раскрытого дела
+    if (gameState.karavaiReady) {
+      this.stage.addProp({
+        id: 'village_karavai', texture: 'prop_karavai', x: V.tikhon.x + 70, y: V.tikhon.y + 40, displayW: 64, displayH: 46, collides: false, bob: true,
+        glowColor: 0xffb05c, badgeText: 'Каравай', badgeColor: 0xffb05c,
+        onInteract: (prop) => {
+          const res = gameState.act('claim_karavai');
+          if (!res.ok) return;
+          this.stage.spawnBurst(prop.x, prop.y, 0xffb05c, 14);
+          this.stage.removeProp(prop);
+          say('tikhon', 'С пылу с жару! Каждое утро — тебе первый каравай.');
+        },
+      });
+    }
+
     // Окна загораются с каждым раскрытым делом (14.2)
     const lit = s.casesCompleted.length;
     for (let i = 0; i < Math.min(4, lit); i++) {

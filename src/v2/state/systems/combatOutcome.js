@@ -40,7 +40,11 @@ export class CombatOutcomeSystem {
     }
 
     let rewards = {};
-    if (meta.mode === 'tutorial') {
+    if (meta.mode === 'hunt') {
+      // Этап 6: Охота вместо рейдов — энергия и выбранная добыча при победе
+      const r = this.resolveHunt(meta.gladeId, meta.huntTarget);
+      rewards = r.ok ? r.rewards : {};
+    } else if (meta.mode === 'tutorial') {
       rewards = this.completeTutorialCombat();
     } else if (meta.mode === 'mythic_trial') {
       const r = this.claimMythicTrialReward();

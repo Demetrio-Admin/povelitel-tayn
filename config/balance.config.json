@@ -419,7 +419,8 @@
         "unlocksFamiliar": "fam_badger",
         "squadFamiliarCap": 1,
         "waves": [["enemy_briar", "enemy_briar"]],
-        "tutorialWaves": [["enemy_briar", "enemy_briar"]],
+        "tutorialWaves": [["enemy_briar"]],
+        "tutorialEnemyHp": 380,
         "harvest": { "coins": 180, "lunar_herb": 8, "rune_dust": 5 },
         "raid": { "coins": 55, "lunar_herb": 3, "rune_dust": 2 },
         "secret": { "requiresSpell": "spell_ice", "rewards": { "sapphires": 15, "rune_dust": 10 } }

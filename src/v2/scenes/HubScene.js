@@ -27,6 +27,10 @@ export class HubScene extends Phaser.Scene {
     const step = gameState.data.onboardingStep;
     this.stage = null;
     this.unsub = null;
+    this.stations = null;
+    this.tapHint = null;
+    this.pendingCelebrate = false;
+    this._setupSig = null;
 
     if (step < 4) {
       this._buildOnboardingPorch(step, ui);
@@ -38,6 +42,7 @@ export class HubScene extends Phaser.Scene {
       if (evt === 'hero_gender' && this.stage) {
         this.stage.setHeroGender(state.heroGender);
       }
+      if (this.stations) this._refreshSetupFocus();
     });
 
     this.events.once('shutdown', () => {
@@ -95,7 +100,7 @@ export class HubScene extends Phaser.Scene {
       texture: 'npc_cat_keeper',
       x: 420,
       y: 565,
-      bob: true,
+      bob: step !== 0,
       glowColor: 0xffbe55,
       onInteract: () => {
         ui?.showDialogue({
@@ -110,12 +115,22 @@ export class HubScene extends Phaser.Scene {
 
     if (step === 0) {
       // Барсук барахтается в терновнике прямо у крыльца (точные координаты совместимы с E2E)
+      const trappedKey = this.textures.exists('fam_badger_trapped') ? 'fam_badger_trapped' : 'fam_badger_idle';
       this.badger = this.stage.addProp({
         id: 'trapped_badger',
-        texture: 'fam_badger_idle',
+        texture: trappedKey,
         x: 315,
         y: 635,
-        bob: true,
+      });
+      // Барсук дёргается в колючках: живое «барахтанье» вместо ровного покачивания
+      this.tweens.add({
+        targets: this.badger.sprite,
+        x: { from: 311, to: 319 },
+        duration: 140,
+        yoyo: true,
+        repeat: -1,
+        repeatDelay: 700,
+        ease: 'Sine.easeInOut',
       });
       this.bramble = this.stage.addProp({
         id: 'cursed_bramble',
@@ -132,27 +147,37 @@ export class HubScene extends Phaser.Scene {
         onInteract: () => this._burnBrambleAndStartTutorial(ui),
       });
 
-      this.time.delayedCall(450, () => {
-        const line = contentConfig.onboarding60s[1];
-        ui?.showDialogue({
-          speaker: 'Кот-хранитель',
-          portrait: line.portrait,
-          text: line.text,
-          hint: 'Освободи Барсука: примени Огонь к терновнику.',
-          ctaLabel: 'Огонь',
-          ctaIcon: 'icon_gift_fire',
-          onCta: () => this._burnBrambleAndStartTutorial(ui),
+      const startPorch = () => {
+        ui?.setMode('world', {
+          scene: this,
+          locationTitle: 'Крыльцо Хижины',
+          highlightSight: false,
+          onSight: () => this._onSightButton(ui),
+          onTravel: (loc) => this._travelTo(loc),
+          onStartCombat: (spec) => this.scene.start('CombatScene', spec),
         });
-      });
+        this._catJumpIn(() => {
+          if (!this.bramble || this.bramble.removed) return;
+          const line = contentConfig.onboarding60s[1];
+          ui?.showDialogue({
+            speaker: 'Кот-хранитель',
+            portrait: line.portrait,
+            text: line.text,
+            hint: 'Коснись терновника или кнопки «Огонь».',
+            ctaLabel: 'Огонь',
+            ctaIcon: 'icon_gift_fire',
+            onCta: () => this._burnBrambleAndStartTutorial(ui),
+          });
+          this._showTapHint(this.bramble.x, this.bramble.y - 42);
+        });
+      };
 
-      ui?.setMode('world', {
-        scene: this,
-        locationTitle: 'Крыльцо Хижины',
-        highlightSight: false,
-        onSight: () => this._onSightButton(ui),
-        onTravel: (loc) => this._travelTo(loc),
-        onStartCombat: (spec) => this.scene.start('CombatScene', spec),
-      });
+      // Холодное открытие 3–4 с только при первом запуске сцены: без видео, из уже загруженного арта
+      if (!this.registry.get('coldOpenPlayed')) {
+        this._playColdOpen(ui, startPorch);
+      } else {
+        startPorch();
+      }
     } else if (step === 1) {
       this._spawnTutorialBriarAndFight(ui);
     } else if (step === 2) {
@@ -190,6 +215,7 @@ export class HubScene extends Phaser.Scene {
         portrait: 'portrait_cat_keeper',
         text: 'На земле чужой знак! Нажми «Взгляд сквозь морок» справа.',
       });
+      this._showTapHint(345, 650);
     } else if (step === 3) {
       this.stage.addProp({ texture: 'fam_badger_idle', x: 168, y: 690, bob: true });
       this.stage.addProp({ texture: 'prop_alien_seal', x: 345, y: 650, flatGround: true });
@@ -209,12 +235,155 @@ export class HubScene extends Phaser.Scene {
         ctaLabel: 'Войти в Хижину',
         onCta: () => this._enterCottage(),
       });
+      this._showTapHint(270, 425);
     }
+  }
+
+  /**
+   * Холодное открытие (3–4 с): туман расходится, камера отъезжает от тёплого окна Хижины,
+   * на земле на миг вспыхивает чужая печать (зацепка любопытства), название игры и строка-интрига.
+   * Любой тап пропускает. Ничего не загружает: только уже загруженный фон крыльца и спрайт печати.
+   */
+  _playColdOpen(ui, done) {
+    this.registry.set('coldOpenPlayed', true);
+    this.stage.inputLocked = true;
+    const cam = this.cameras.main;
+    let finished = false;
+    const objs = [];
+
+    for (let i = 0; i < 7; i++) {
+      const fog = this.add.ellipse(
+        Phaser.Math.Between(-40, 580),
+        Phaser.Math.Between(360, 900),
+        Phaser.Math.Between(260, 420),
+        Phaser.Math.Between(90, 150),
+        0xcfd8e8,
+        0.24,
+      ).setDepth(LAYER.ATMOS + 5);
+      objs.push(fog);
+      this.tweens.add({
+        targets: fog,
+        x: fog.x + Phaser.Math.Between(-110, 110),
+        alpha: 0,
+        duration: 3000,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    cam.setZoom(1.45);
+    cam.centerOn(270, 400);
+    cam.zoomTo(1, 2600, 'Sine.easeInOut');
+    cam.pan(270, 480, 2600, 'Sine.easeInOut');
+
+    this.time.delayedCall(1250, () => {
+      if (finished) return;
+      const seal = this.add.image(345, 650, 'prop_alien_seal')
+        .setDisplaySize(96, 58)
+        .setDepth(LAYER.SHADOW + 4)
+        .setAlpha(0);
+      objs.push(seal);
+      this.tweens.add({ targets: seal, alpha: 0.9, duration: 240, yoyo: true, hold: 260 });
+    });
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      for (const o of objs) {
+        this.tweens.killTweensOf(o);
+        o.destroy();
+      }
+      cam.zoomEffect.reset();
+      cam.panEffect.reset();
+      cam.setZoom(1);
+      cam.setScroll(0, 0);
+      this.stage.inputLocked = false;
+      done();
+    };
+
+    ui?.setMode('intro', {
+      title: 'Колдовство',
+      subtitle: 'Кто-то метит твой дом…',
+      onSkip: finish,
+    });
+    this.time.delayedCall(3300, finish);
+  }
+
+  /** Кот с забора запрыгивает к крыльцу: движение притягивает взгляд к говорящему персонажу. */
+  _catJumpIn(onLanded) {
+    const cat = this.cat;
+    if (!cat) {
+      onLanded();
+      return;
+    }
+    const tx = cat.x;
+    const ty = cat.y;
+    const fenceKey = this.textures.exists('npc_cat_keeper_fence') ? 'npc_cat_keeper_fence' : null;
+    cat.sprite.setPosition(575, ty - 90);
+    cat.shadow?.setAlpha(0);
+    const arc = { t: 0 };
+    this.tweens.add({
+      targets: arc,
+      t: 1,
+      duration: 620,
+      ease: 'Sine.easeOut',
+      onUpdate: () => {
+        cat.sprite.x = 575 + (tx - 575) * arc.t;
+        cat.sprite.y = (ty - 90) + 90 * arc.t - Math.sin(arc.t * Math.PI) * 70;
+      },
+      onComplete: () => {
+        cat.sprite.setPosition(tx, ty);
+        cat.shadow?.setAlpha(1);
+        if (fenceKey) cat.sprite.setTexture(fenceKey);
+        const sx = cat.sprite.scaleX;
+        const sy = cat.sprite.scaleY;
+        this.tweens.add({
+          targets: cat.sprite,
+          scaleX: { from: sx * 1.12, to: sx },
+          scaleY: { from: sy * 0.84, to: sy },
+          duration: 220,
+          ease: 'Back.easeOut',
+        });
+        this.stage.spawnBurst(tx, ty - 6, 0xb8a586, 8);
+        onLanded();
+      },
+    });
+  }
+
+  /** Расходящиеся кольца над целью: «коснись здесь» без слов и стрелок. */
+  _showTapHint(x, y) {
+    this._hideTapHint();
+    const rings = [];
+    for (let i = 0; i < 2; i++) {
+      const ring = this.add.circle(x, y, 22)
+        .setStrokeStyle(4, 0xffbe55, 1)
+        .setFillStyle(0xffbe55, 0.12)
+        .setDepth(LAYER.FX + 2);
+      this.tweens.add({
+        targets: ring,
+        scale: { from: 0.6, to: 2.1 },
+        alpha: { from: 1, to: 0 },
+        duration: 1100,
+        delay: i * 550,
+        repeat: -1,
+        ease: 'Cubic.easeOut',
+      });
+      rings.push(ring);
+    }
+    this.tapHint = rings;
+  }
+
+  _hideTapHint() {
+    for (const r of this.tapHint || []) {
+      this.tweens.killTweensOf(r);
+      r.destroy();
+    }
+    this.tapHint = null;
   }
 
   _burnBrambleAndStartTutorial(ui) {
     if (!this.bramble || this.bramble.removed) return;
     this.stage.inputLocked = true;
+    this._hideTapHint();
     ui?.hideDialogue();
     audioAnchors.playSpellCast('spell_fire');
 
@@ -238,17 +407,36 @@ export class HubScene extends Phaser.Scene {
     gameState.completeRescueBadger();
 
     if (this.badger) {
+      const b = this.badger;
+      this.tweens.killTweensOf(b.sprite);
+      if (b.sprite.texture.key !== 'fam_badger_idle') b.sprite.setTexture('fam_badger_idle').setDisplaySize(b.dw, b.dh);
+      // Барсук отряхивается (короткая дрожь), подпрыгивает от радости и бежит к герою
       this.tweens.add({
-        targets: [this.badger.sprite, this.badger.shadow],
-        x: 165,
-        y: 695,
-        duration: 550,
-        ease: 'Back.easeOut',
+        targets: b.sprite,
+        x: { from: b.x - 5, to: b.x + 5 },
+        duration: 60,
+        yoyo: true,
+        repeat: 3,
+        onComplete: () => {
+          this.tweens.add({
+            targets: [b.sprite, b.shadow],
+            x: 165,
+            y: 695,
+            duration: 520,
+            ease: 'Back.easeOut',
+          });
+        },
       });
-      this.stage.spawnFloatingText(175, 625, '+ Моховой Барсук!', '#5ec46a');
+      this.time.delayedCall(420, () => this.stage.spawnBurst(240, 640, 0x5ec46a, 10));
     }
+    ui?.showCompanionCard({
+      icon: 'fam_badger_icon',
+      name: 'Моховой Барсук',
+      role: 'Танк · сбивает врагов с ног',
+      line: 'Теперь он с тобой!',
+    });
 
-    this.time.delayedCall(950, () => this._spawnTutorialBriarAndFight(ui));
+    this.time.delayedCall(1700, () => this._spawnTutorialBriarAndFight(ui));
   }
 
   _spawnTutorialBriarAndFight(ui) {
@@ -286,6 +474,8 @@ export class HubScene extends Phaser.Scene {
   }
 
   _triggerPorchSight(ui) {
+    if (gameState.data.onboardingStep !== 2) return;
+    this._hideTapHint();
     audioAnchors.playClueChime();
     this.stage.triggerSightWave(() => {
       if (this.tracks) this.tracks.stayRevealed = true;
@@ -294,20 +484,67 @@ export class HubScene extends Phaser.Scene {
     this.stage.spawnFloatingText(345, 595, 'Улика: Чужая печать!', '#9b6bff');
     ui?.setSightHighlight(false);
 
+    this._runSealTrail(345, 650);
+
+    // Дверь Хижины становится целью: незакрытый вопрос остаётся, но игрок идёт домой готовиться.
+    if (this.cottage && !this.cottage.onInteract) {
+      this.cottage.onInteract = () => this._enterCottage();
+      this._setBadge(this.cottage, 'Войти в Хижину', 0x5ec46a);
+    }
+
     this.time.delayedCall(650, () => {
       ui?.showDialogue({
         speaker: 'Кот-хранитель',
-        portrait: 'portrait_cat_keeper',
+        portrait: 'portrait_cat_keeper_alarm',
         text: 'Стоп. Это чужая печать… Кто-то метит твой дом.',
         ctaLabel: 'Войти в Хижину',
         onCta: () => this._enterCottage(),
       });
+      this._showTapHint(270, 425);
     });
+  }
+
+  /** Следы печати: цепочка светящихся точек убегает к краю опушки — «кто-то здесь был и ушёл туда». */
+  _runSealTrail(x0, y0) {
+    const pts = [[x0, y0], [400, 700], [455, 735], [505, 790], [560, 845]];
+    let delay = 250;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      for (let k = 0; k < 4; k++) {
+        const t = k / 4;
+        const dot = this.add.circle(ax + (bx - ax) * t, ay + (by - ay) * t, 4, 0xb99bff, 0)
+          .setDepth(LAYER.FX + 1);
+        this.tweens.add({
+          targets: dot,
+          alpha: { from: 0, to: 0.95 },
+          scale: { from: 0.4, to: 1.25 },
+          duration: 260,
+          delay,
+          yoyo: true,
+          hold: 900,
+          onComplete: () => dot.destroy(),
+        });
+        delay += 70;
+      }
+    }
+  }
+
+  /** Подпись над объектом можно заменить на лету: подсказки следуют за текущей целью без перезапуска сцены. */
+  _setBadge(prop, text, color) {
+    prop.badge?.destroy();
+    prop.badge = null;
+    if (!text) return;
+    const y = prop.flatGround ? prop.y - prop.dh * 0.55 - 8 : prop.y - prop.dh - 8;
+    prop.badge = this.stage._createBadge(prop.x, y, text, color);
   }
 
   _enterCottage() {
     const ui = this.registry.get('ui');
+    if (gameState.data.onboardingStep !== 3) return;
+    this._hideTapHint();
     ui?.hideDialogue();
+    this.registry.set('heroChoicePending', !gameState.data.heroChosen);
     gameState.enterHubInterior();
     this.scene.restart();
   }
@@ -327,8 +564,9 @@ export class HubScene extends Phaser.Scene {
 
     const hc = gameState.data.habitChecklist;
 
+    const st = {};
     // 1. Котёл Возвышения и зелий (левый центр у камина, с живым паром)
-    this.stage.addProp({
+    st.cauldron = this.stage.addProp({
       id: 'station_cauldron',
       texture: 'prop_cauldron',
       x: 118,
@@ -342,7 +580,7 @@ export class HubScene extends Phaser.Scene {
 
     // 2. Алтарь Призыва (правый центр)
     const trialAvailable = hc.firstSummon && !gameState.data.mythicTrialDone;
-    this.stage.addProp({
+    st.altar = this.stage.addProp({
       id: 'station_altar',
       texture: 'prop_altar_summon',
       x: 422,
@@ -350,11 +588,13 @@ export class HubScene extends Phaser.Scene {
       glowColor: !hc.firstSummon || trialAvailable ? 0xf59b42 : 0x9b6bff,
       badgeText: !hc.firstSummon ? 'Алтарь • 1-й призыв!' : trialAvailable ? 'Алтарь • Волк!' : 'Алтарь',
       badgeColor: !hc.firstSummon || trialAvailable ? 0xf59b42 : 0x9b6bff,
-      onInteract: () => ui?.openModal('altar', { tab: trialAvailable ? 'star' : 'lunar' }),
+      onInteract: () => ui?.openModal('altar', {
+        tab: gameState.data.habitChecklist.firstSummon && !gameState.data.mythicTrialDone ? 'star' : 'lunar',
+      }),
     });
 
     // 3. Книжный шкаф / Гримуар расследования (верх центр)
-    this.stage.addProp({
+    st.wall = this.stage.addProp({
       id: 'station_wall',
       texture: 'prop_investigation_wall',
       x: 270,
@@ -366,7 +606,7 @@ export class HubScene extends Phaser.Scene {
     });
 
     // 4. Древние врата в Башню испытаний (верх лево)
-    this.stage.addProp({
+    st.tower = this.stage.addProp({
       id: 'station_tower',
       texture: 'prop_tower_portal',
       x: 96,
@@ -378,7 +618,7 @@ export class HubScene extends Phaser.Scene {
     });
 
     // 5. Золотой дуэльный круг Арены на полу (верх право)
-    this.stage.addProp({
+    st.arena = this.stage.addProp({
       id: 'station_arena',
       texture: 'prop_arena_gate',
       x: 436,
@@ -394,7 +634,7 @@ export class HubScene extends Phaser.Scene {
 
     // 6. Доска поручений (слева внизу) + бумажная птичка при открытых делах
     const openCases = contentConfig.noticeBoardCases.length - gameState.data.casesCompleted.length;
-    this.stage.addProp({
+    st.board = this.stage.addProp({
       id: 'station_board',
       texture: 'prop_notice_board',
       x: 92,
@@ -416,7 +656,7 @@ export class HubScene extends Phaser.Scene {
     }
 
     // 7. Заезжий торговец (живописный спрайт из v1 справа внизу)
-    this.stage.addProp({
+    st.trader = this.stage.addProp({
       id: 'station_trader',
       texture: 'npc_trader',
       x: 446,
@@ -435,14 +675,17 @@ export class HubScene extends Phaser.Scene {
       y: 576,
       bob: true,
       onInteract: () => {
+        const h = gameState.data.habitChecklist;
         ui?.showDialogue({
           speaker: 'Кот-хранитель',
           portrait: 'portrait_cat_keeper',
-          text: !hc.firstSummon
-            ? 'Загляни к Алтарю — там ждёт твой первый бесплатный спутник!'
-            : !hc.firstCauldron
-              ? 'Свари первый отвар в Котле и усиль атаку — потом айда на Поляну 1.'
-              : 'Тропы Лунного края открываются по мере побед. Не забудь собрать 12-часовой урожай!',
+          text: !h.firstSummon
+            ? 'Загляни к Алтарю — там ждёт твой первый спутник!'
+            : !h.firstCauldron
+              ? 'Свари первый отвар в Котле — и Барсук станет крепче.'
+              : !h.firstHeroAtk
+                ? 'Теперь усиль свою магию в Котле — и айда по следам печати.'
+                : 'Следы печати ведут на Светлячковую опушку. Не забудь собрать 12-часовой урожай!',
         });
       },
     });
@@ -452,7 +695,7 @@ export class HubScene extends Phaser.Scene {
 
     // 9. Выход на Поляны (снизу центр)
     const anyHarvestReady = gameState.data.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
-    this.stage.addProp({
+    st.exit = this.stage.addProp({
       id: 'exit_glade_1',
       texture: 'decor_signpost',
       x: 270,
@@ -472,6 +715,92 @@ export class HubScene extends Phaser.Scene {
       onSight: () => this._onSightButton(ui),
       onTravel: (loc) => this._travelTo(loc),
       onStartCombat: (spec) => this.scene.start('CombatScene', spec),
+    });
+
+    // Пошаговое раскрытие: пока Хижина не обустроена, подписан только объект текущей цели.
+    this.stations = st;
+    this.stationBadges = Object.fromEntries(Object.entries(st).map(([k, p]) => [k, { text: p.badgeText, color: p.badgeColor }]));
+    this.setupWasComplete = gameState.hutSetup.complete;
+    this._refreshSetupFocus();
+
+    // Первый вход: выбор героя одним касанием (кем ты будешь в этой истории).
+    if (this.registry.get('heroChoicePending') && !gameState.data.heroChosen) {
+      this.registry.set('heroChoicePending', false);
+      ui?.openModal('hero_choice', {
+        onPick: (g) => {
+          this.stage.spawnBurst(this.stage.hero.x, this.stage.hero.y - 40, 0xffbe55, 18);
+          ui?.showDialogue({
+            speaker: 'Кот-хранитель',
+            portrait: 'portrait_cat_keeper',
+            text: g === 'warlock'
+              ? 'Колдун, значит. Хижина рада хозяину! Начнём с Алтаря — там ждёт спутник.'
+              : 'Ведьма, значит. Хижина рада хозяйке! Начнём с Алтаря — там ждёт спутник.',
+          });
+        },
+      });
+    }
+  }
+
+  /** Какая станция отвечает за текущий шаг «Обустройства Хижины». */
+  _setupFocusKey(stepId) {
+    return { first_summon: 'altar', first_cauldron: 'cauldron', first_hero_atk: 'cauldron' }[stepId] || null;
+  }
+
+  _refreshSetupFocus() {
+    const st = this.stations;
+    if (!st || !this.stage) return;
+    const setup = gameState.hutSetup;
+    const focus = setup.complete ? null : this._setupFocusKey(setup.current?.id);
+    const focusText = {
+      first_summon: 'Алтарь • 1-й призыв!',
+      first_cauldron: 'Котёл • Сварить!',
+      first_hero_atk: 'Котёл • Сила магии',
+    }[setup.current?.id];
+
+    const sig = `${setup.complete}|${setup.current?.id}`;
+    if (sig === this._setupSig) return;
+    this._setupSig = sig;
+
+    for (const [key, prop] of Object.entries(st)) {
+      const base = this.stationBadges[key];
+      if (setup.complete) {
+        this._setBadge(prop, key === 'altar' ? (gameState.data.mythicTrialDone ? 'Алтарь' : 'Алтарь • Волк!')
+          : key === 'cauldron' ? 'Котёл' : base.text, base.color);
+      } else if (key === focus) {
+        this._setBadge(prop, focusText, 0xf59b42);
+      } else {
+        this._setBadge(prop, null);
+      }
+    }
+    // Арена до обустройства — просто узор на полу.
+    if (st.arena) st.arena.onInteract = setup.complete ? () => this.registry.get('ui')?.openModal('arena') : null;
+
+    if (focus) {
+      const p = st[focus];
+      this._showTapHint(p.x, p.y - p.dh * 0.45);
+    } else {
+      this._hideTapHint();
+    }
+
+    if (setup.complete && !this.setupWasComplete) {
+      this.setupWasComplete = true;
+      this.pendingCelebrate = gameState.markHutSetupCelebrated();
+    }
+  }
+
+  /** Финал обустройства: Кот подводит итог и указывает дальше по следу (конец на подъёме). */
+  _celebrateHutSetup() {
+    const ui = this.registry.get('ui');
+    const exit = this.stations?.exit;
+    if (!exit) return;
+    audioAnchors.playVictoryCoins();
+    this.stage.spawnBurst(this.stage.hero.x, this.stage.hero.y - 50, 0x5ec46a, 22);
+    this._setBadge(exit, 'По следу печати →', 0x5ec46a);
+    this._showTapHint(exit.x, exit.y - 40);
+    ui?.showDialogue({
+      speaker: 'Кот-хранитель',
+      portrait: 'portrait_cat_keeper',
+      text: contentConfig.hutSetup.doneLine,
     });
   }
 
@@ -495,5 +824,9 @@ export class HubScene extends Phaser.Scene {
 
   update(_time, delta) {
     this.stage?.update(Math.min(0.05, delta / 1000));
+    if (this.pendingCelebrate && !this.registry.get('ui')?.modal) {
+      this.pendingCelebrate = false;
+      this._celebrateHutSetup();
+    }
   }
 }

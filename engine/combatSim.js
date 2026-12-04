@@ -417,9 +417,10 @@ export class CombatEngine {
     if (idx === 0 && this.spec.tutorial) {
       const badger = this.players.find((u) => u.id === 'fam_badger');
       if (badger) badger.passTimer = 1.8;
+      const tutorialHp = this.cfg.worldAndEnergy.glades.find((g) => g.id === (this.spec.gladeId || 'glade_1'))?.tutorialEnemyHp ?? 150;
       for (const e of this.enemies) {
-        e.hp = 150;
-        e.maxHp = 150;
+        e.hp = tutorialHp;
+        e.maxHp = tutorialHp;
       }
     }
 

@@ -104,6 +104,8 @@ function createInitialState(guestUser = null) {
     archmageLevel: 0,
     maxTowerFloor: 0,
     onboardingStep: 0,
+    heroChosen: false,
+    hutSetupCelebrated: false,
     habitChecklist: {
       firstSummon: false,
       firstCauldron: false,
@@ -411,6 +413,43 @@ export class GameStateStore {
     this.data.nickname = clean;
     this.data.isGuest = false;
     this._emit('nickname', clean);
+    return true;
+  }
+
+  /** Выбор героя одним касанием при первом входе в Хижину (эффект владения). */
+  chooseHero(gender) {
+    this.data.heroChosen = true;
+    this.setHeroGender(gender);
+  }
+
+  /**
+   * «Обустройство Хижины»: 2 из 5 шагов уже засчитаны за крыльцо (эффект форы),
+   * оставшиеся 3 — привычный цикл Алтарь → Котёл → Сила магии.
+   */
+  get hutSetup() {
+    const d = this.data;
+    const done = {
+      rescue_badger: !!d.units.fam_badger?.unlocked,
+      porch_seal: (d.worldState.alienSealsFound || []).includes('seal_porch_01'),
+      first_summon: !!d.habitChecklist.firstSummon,
+      first_cauldron: !!d.habitChecklist.firstCauldron,
+      first_hero_atk: !!d.habitChecklist.firstHeroAtk,
+    };
+    const steps = contentConfig.hutSetup.steps.map((st) => ({ ...st, done: !!done[st.id] }));
+    const doneCount = steps.filter((st) => st.done).length;
+    return {
+      steps,
+      doneCount,
+      total: steps.length,
+      current: steps.find((st) => !st.done) || null,
+      complete: doneCount === steps.length,
+    };
+  }
+
+  markHutSetupCelebrated() {
+    if (this.data.hutSetupCelebrated) return false;
+    this.data.hutSetupCelebrated = true;
+    this._emit('hut_setup_done');
     return true;
   }
 

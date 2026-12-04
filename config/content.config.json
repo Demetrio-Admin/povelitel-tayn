@@ -7,7 +7,10 @@
   "onboarding60s": [
     {
       "step": 1,
-      "timeSec": [0, 5],
+      "timeSec": [
+        0,
+        5
+      ],
       "scene": "hub_porch",
       "action": "spawn_trapped_badger",
       "speaker": null,
@@ -16,7 +19,10 @@
     },
     {
       "step": 2,
-      "timeSec": [5, 15],
+      "timeSec": [
+        5,
+        15
+      ],
       "scene": "hub_porch",
       "speaker": "npc_cat_keeper",
       "portrait": "portrait_cat_keeper",
@@ -27,7 +33,10 @@
     },
     {
       "step": 3,
-      "timeSec": [15, 35],
+      "timeSec": [
+        15,
+        35
+      ],
       "scene": "combat_tutorial",
       "speaker": "npc_cat_keeper",
       "portrait": "portrait_cat_keeper",
@@ -37,7 +46,10 @@
     },
     {
       "step": 4,
-      "timeSec": [35, 60],
+      "timeSec": [
+        35,
+        60
+      ],
       "scene": "hub_porch",
       "promptAction": "sight_sense",
       "speaker": "npc_cat_keeper",
@@ -47,12 +59,24 @@
     },
     {
       "step": 5,
-      "timeSec": [60, 180],
+      "timeSec": [
+        60,
+        180
+      ],
       "scene": "hub_cottage",
       "checklist": [
-        { "id": "first_summon", "text": "Соверши первый призыв в Алтаре (Тёрновый Ёж Спорик)." },
-        { "id": "first_cauldron", "text": "Свари первый постоянный отвар в Котле Возвышения." },
-        { "id": "first_hero_atk", "text": "Усиль базовую атаку героя до ступени 2." }
+        {
+          "id": "first_summon",
+          "text": "Соверши первый призыв в Алтаре (Тёрновый Ёж Спорик)."
+        },
+        {
+          "id": "first_cauldron",
+          "text": "Свари первый постоянный отвар в Котле Возвышения."
+        },
+        {
+          "id": "first_hero_atk",
+          "text": "Усиль базовую атаку героя до ступени 2."
+        }
       ]
     }
   ],
@@ -109,7 +133,10 @@
       "requiresPotion": null,
       "requiresSpell": "spell_fire",
       "replica": "Очаг гаснет сам собой — разожги его Лунным Огнём.",
-      "rewards": { "coins": 140, "rune_dust": 3 }
+      "rewards": {
+        "coins": 140,
+        "rune_dust": 3
+      }
     },
     {
       "id": "case_invisible_thief",
@@ -119,7 +146,11 @@
       "requiresPotion": "det_insight",
       "cluesTotal": 3,
       "replica": "Корзины пустеют без следа. Нужен Настой Прозрения.",
-      "rewards": { "coins": 220, "sapphires": 20, "amber_resin": 4 }
+      "rewards": {
+        "coins": 220,
+        "sapphires": 20,
+        "amber_resin": 4
+      }
     },
     {
       "id": "case_lying_miller_hand",
@@ -129,7 +160,11 @@
       "requiresPotion": "det_truth",
       "cluesTotal": 3,
       "replica": "Паромщик прячет глаза. Капли Правды развяжут ему язык.",
-      "rewards": { "coins": 320, "sapphires": 25, "silver_dew": 4 }
+      "rewards": {
+        "coins": 320,
+        "sapphires": 25,
+        "silver_dew": 4
+      }
     },
     {
       "id": "case_poisoned_well",
@@ -139,13 +174,98 @@
       "requiresPotion": "det_cleanse",
       "cluesTotal": 3,
       "replica": "Вода стала горькой от чужой печати. Свари Очищающий отвар.",
-      "rewards": { "coins": 480, "sapphires": 35, "mill_pollen": 3 }
+      "rewards": {
+        "coins": 480,
+        "sapphires": 35,
+        "mill_pollen": 3
+      }
     }
   ],
   "defeatSmartHints": [
-    { "condition": "telegraph_killed", "text": "«Удар Жернова» снял почти весь отряд — сбейте телеграф Льдом, Флаконом Стужи или спрячьтесь Дымовой склянкой." },
-    { "condition": "enemy_low_hp", "text": "Осталось {hpPct}% HP — возьмите Флакон Стужи или усильте амулет на 1 уровень." },
-    { "condition": "enemy_shielded", "text": "Враги закрылись щитами — возьмите Лунную Сову под «Сорвать покров» или Лунную воду." },
-    { "condition": "default", "text": "Дождитесь «паса» фамильяра перед кастом героя — стихийная реакция даёт до ×1.8 урона." }
-  ]
+    {
+      "condition": "telegraph_killed",
+      "text": "«Удар Жернова» снял почти весь отряд — сбейте телеграф Льдом, Флаконом Стужи или спрячьтесь Дымовой склянкой."
+    },
+    {
+      "condition": "enemy_low_hp",
+      "text": "Осталось {hpPct}% HP — возьмите Флакон Стужи или усильте амулет на 1 уровень."
+    },
+    {
+      "condition": "enemy_shielded",
+      "text": "Враги закрылись щитами — возьмите Лунную Сову под «Сорвать покров» или Лунную воду."
+    },
+    {
+      "condition": "default",
+      "text": "Дождитесь «паса» фамильяра перед кастом героя — стихийная реакция даёт до ×1.8 урона."
+    }
+  ],
+  "familiarBlurbs": {
+    "fam_badger": {
+      "role": "Танк",
+      "pass": "Сбивает врага с ног — бей Огнём для «Добивания»."
+    },
+    "fam_hedgehog": {
+      "role": "Брузер",
+      "pass": "Окутывает врагов спорами — Огонь вызывает «Выжигание»."
+    },
+    "fam_fox": {
+      "role": "Урон",
+      "pass": "Осыпает врагов искрами — Огонь даёт «Вспышку» по всем."
+    },
+    "fam_owl": {
+      "role": "Поддержка",
+      "pass": "Лечит отряд и вешает Лунную метку — срывай покров Льдом."
+    },
+    "fam_raven": {
+      "role": "Контроль",
+      "pass": "Покрывает врага инеем — Огонь вызывает «Треск брони»."
+    },
+    "fam_ash_wolf": {
+      "role": "Мифический · Урон",
+      "pass": "Тлеющий пепел на всех врагах и один раз за бой восстаёт из пепла."
+    },
+    "fam_mirror_lynx": {
+      "role": "Мифический · Контроль",
+      "pass": "Крадёт щиты и отражает следующий вражеский каст."
+    }
+  },
+  "hutSetup": {
+    "title": "Обустройство Хижины",
+    "steps": [
+      {
+        "id": "rescue_badger",
+        "label": "Барсук спасён"
+      },
+      {
+        "id": "porch_seal",
+        "label": "Печать найдена"
+      },
+      {
+        "id": "first_summon",
+        "label": "Первый спутник",
+        "hint": "Призови спутника в Алтаре.",
+        "cta": "К алтарю",
+        "act": "open-altar"
+      },
+      {
+        "id": "first_cauldron",
+        "label": "Первый отвар",
+        "hint": "Свари отвар в Котле — герой станет крепче.",
+        "cta": "К котлу",
+        "act": "open-cauldron"
+      },
+      {
+        "id": "first_hero_atk",
+        "label": "Сила магии",
+        "hint": "Усиль атаку героя в Котле.",
+        "cta": "Усилить",
+        "act": "open-magic-power"
+      }
+    ],
+    "heroChoice": {
+      "speaker": "Кот-хранитель",
+      "text": "Кстати, а кто ты у нас?"
+    },
+    "doneLine": "Хижина ожила! А следы печати ведут на Светлячковую опушку…"
+  }
 }

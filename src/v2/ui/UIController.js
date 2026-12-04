@@ -145,6 +145,11 @@ export class UIController {
       this.combatCtx = ctx;
       this.dialogue = null;
       this.modal = null;
+      this.companionCard = null;
+    } else if (mode === 'intro') {
+      this.introCtx = ctx;
+      this.dialogue = null;
+      this.modal = null;
     }
     this.render();
   }
@@ -164,6 +169,17 @@ export class UIController {
       this.toast = null;
       if (this.mode === 'world') this.render();
     }, 2600);
+  }
+
+  /** Карточка нового спутника (эффект владения: имя, роль, «теперь он с тобой»), гаснет сама. */
+  showCompanionCard(card) {
+    this.companionCard = card;
+    if (this.mode === 'world') this.render();
+    clearTimeout(this._companionTimer);
+    this._companionTimer = setTimeout(() => {
+      this.companionCard = null;
+      if (this.mode === 'world') this.render();
+    }, 2400);
   }
 
   showDialogue(dlg) {
@@ -220,10 +236,21 @@ export class UIController {
 
   render() {
     if (this.mode === 'world') {
-      this.root.innerHTML = this._worldHtml() + this._dialogueHtml() + this._modalHtml();
+      this.root.innerHTML = this._worldHtml() + this._companionCardHtml() + this._dialogueHtml() + this._modalHtml();
       this._bindWorldEvents();
       this._bindDialogueEvents();
       this._bindModalEvents();
+    } else if (this.mode === 'intro') {
+      const c = this.introCtx || {};
+      this.root.innerHTML = `
+        <div class="v2-cold-open v2-interactive" data-act="skip-intro" role="button" aria-label="Пропустить вступление">
+          <div class="v2-cold-veil"></div>
+          <div class="v2-cold-title">
+            <h1>${esc(c.title)}</h1>
+            <p>${esc(c.subtitle)}</p>
+          </div>
+        </div>`;
+      this.root.querySelector('[data-act="skip-intro"]')?.addEventListener('pointerdown', () => this.introCtx?.onSkip?.());
     } else if (this.mode === 'combat') {
       this.root.innerHTML = `<div id="v2-combat-hud" style="display:flex;flex-direction:column;justify-content:space-between;height:100%;"></div>` + this._modalHtml();
       this._renderCombatHudOnly();
@@ -239,11 +266,9 @@ export class UIController {
     const isOnboarding = s.onboardingStep < 4;
     const portraitKey = s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait';
     const hc = s.habitChecklist;
-    const nextHabit = isOnboarding ? null
-      : !hc.firstSummon ? ['Первый спутник', 'Призови Спорика в Алтаре.', 'open-altar', 'К алтарю']
-      : !hc.firstCauldron ? ['Первый отвар', 'Свари постоянный отвар в Котле.', 'open-cauldron', 'К котлу']
-      : !hc.firstHeroAtk ? ['Сила магии', 'Усиль базовую атаку героя.', 'open-magic-power', 'Усилить']
-      : null;
+    // Пока Хижина не обустроена, интерфейс раскрывается по шагу: ни Арены, ни Магазина, ни акций.
+    const setup = gameState.hutSetup;
+    const settling = !isOnboarding && !setup.complete;
 
     const activeOffers = gameState.getActiveTriggerOffers();
     const anyHarvestReady = s.worldState.masteredGlades.some((gid) => gameState.isGladeHarvestReady(gid));
@@ -268,15 +293,15 @@ export class UIController {
         <div class="v2-quick-row">
           <span class="v2-loc-pill">${esc(this.worldCtx?.locationTitle || 'Лунный край')}</span>
           <div class="v2-quick-btns v2-interactive">
-            ${!isOnboarding && activeOffers.length ? `<button class="v2-mini-btn offer-pulse" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
-            ${!isOnboarding ? `
+            ${!isOnboarding && !settling && activeOffers.length ? `<button class="v2-mini-btn offer-pulse" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
+            ${!isOnboarding && !settling ? `
               <button class="v2-mini-btn accent" data-act="open-arena">Арена</button>
               <button class="v2-mini-btn" data-act="open-shop">Магазин</button>` : ''}
             <button class="v2-mini-btn" data-act="toggle-mute" aria-label="${audioAnchors.muted ? 'Включить звук' : 'Выключить звук'}" title="Звук">${audioAnchors.muted ? '🔇' : '🔊'}</button>
           </div>
         </div>
-        ${nextHabit ? `<div class="v2-goal-strip v2-interactive"><span><b>${nextHabit[0]}</b><span>${nextHabit[1]}</span></span><button class="v2-mini-btn" data-act="${nextHabit[2]}">${nextHabit[3]}</button></div>` : ''}
-        ${!isOnboarding && notice ? `
+        ${settling ? this._hutSetupHtml(setup) : ''}
+        ${!isOnboarding && !settling && notice ? `
           <div class="v2-alert-banner v2-interactive">
             <span>⚔ ${esc(notice.by)} обогнал вас на Арене (#${notice.oldRank}→#${notice.newRank})!</span>
             <div style="display:flex;gap:4px;">
@@ -287,7 +312,7 @@ export class UIController {
         ${this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : ''}
       </div>
 
-      ${(!isOnboarding || s.onboardingStep >= 2) ? `<button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
+      ${(!isOnboarding || s.onboardingStep >= 2) ? `<button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse coach' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
         <img src="${assetUrl('icon_sight_sense')}" alt="" />
         <span>Взгляд</span>
       </button>` : ''}
@@ -299,7 +324,7 @@ export class UIController {
             <span>Отряд</span>
           </button>
           <button class="v2-medallion" data-act="open-cauldron">
-            ${!hc.firstCauldron || !hc.firstHeroAtk || s.cauldronQueue.some((j) => j.completesAt <= Date.now()) ? '<span class="v2-dot"></span>' : ''}
+            ${(hc.firstSummon && (!hc.firstCauldron || !hc.firstHeroAtk)) || s.cauldronQueue.some((j) => j.completesAt <= Date.now()) ? '<span class="v2-dot"></span>' : ''}
             <img src="${assetUrl('ui_icon_cauldron')}" alt="" />
             <span>Котёл</span>
           </button>
@@ -316,12 +341,46 @@ export class UIController {
     `;
   }
 
+  /** Полоса «Обустройство Хижины»: фора 2/5, один понятный следующий шаг и кнопка к нему. */
+  _hutSetupHtml(setup) {
+    const cur = setup.current;
+    if (!cur) return '';
+    return `
+      <div class="v2-setup-strip v2-interactive" role="region" aria-label="${esc(contentConfig.hutSetup.title)}">
+        <div class="v2-setup-head">
+          <b>${esc(contentConfig.hutSetup.title)}</b>
+          <span class="v2-setup-count">${setup.doneCount}/${setup.total}</span>
+        </div>
+        <div class="v2-setup-pips" aria-hidden="true">
+          ${setup.steps.map((st) => `<i class="${st.done ? 'done' : st.id === cur.id ? 'cur' : ''}"></i>`).join('')}
+        </div>
+        <div class="v2-setup-next">
+          <span><b>${esc(cur.label)}</b>${cur.hint ? `<span>${esc(cur.hint)}</span>` : ''}</span>
+          ${cur.act ? `<button class="v2-mini-btn accent coach" data-act="${cur.act}">${esc(cur.cta)}</button>` : ''}
+        </div>
+      </div>`;
+  }
+
+  _companionCardHtml() {
+    const c = this.companionCard;
+    if (!c) return '';
+    return `
+      <div class="v2-companion-card" role="status">
+        <img src="${assetUrl(c.icon)}" alt="" />
+        <div>
+          <div class="v2-companion-line">${esc(c.line)}</div>
+          <div class="v2-companion-name">${esc(c.name)}</div>
+          <div class="v2-companion-role">${esc(c.role)}</div>
+        </div>
+      </div>`;
+  }
+
   _dialogueHtml() {
     if (!this.dialogue) return '';
     const d = this.dialogue;
     return `
       <div class="v2-dialogue v2-interactive${gameState.data.onboardingStep < 4 ? ' is-intro' : ''}" role="region" aria-label="Реплика персонажа">
-        <img src="${assetUrl(d.portrait || 'portrait_cat_keeper')}" alt="" />
+        <img src="${assetUrl(d.portrait) || assetUrl('portrait_cat_keeper')}" alt="" />
         <div class="v2-dialogue-body">
           <div class="v2-dialogue-name">${esc(d.speaker)}</div>
           <div class="v2-dialogue-text">${esc(d.text)}</div>
@@ -379,6 +438,7 @@ export class UIController {
       </div>
 
       <div class="v2-combat-bottom">
+        <div class="v2-coach-line" data-ref="coach" role="status" hidden></div>
         <div class="v2-fam-strip" data-ref="fam-strip"></div>
         <div class="v2-sparks-row">
           ${sparksHtml}
@@ -420,7 +480,14 @@ export class UIController {
     const waveEl = host.querySelector('[data-ref="wave"]');
     if (waveEl) waveEl.textContent = `${ctx.title} • Волна ${st.wave}/${st.totalWaves}`;
     const timerEl = host.querySelector('[data-ref="timer"]');
-    if (timerEl) timerEl.textContent = `⏱ ${rem} с • Искр: ${st.sparks}/${st.maxSparks}`;
+    if (timerEl) timerEl.textContent = st.isTutorial ? `Искры магии: ${st.sparks}/${st.maxSparks}` : `⏱ ${rem} с • Искр: ${st.sparks}/${st.maxSparks}`;
+
+    const coachEl = host.querySelector('[data-ref="coach"]');
+    if (coachEl) {
+      const text = st.coach?.text || '';
+      coachEl.hidden = !text;
+      if (coachEl.textContent !== text) coachEl.textContent = text;
+    }
 
     const autoBtn = host.querySelector('[data-act="toggle-auto"]');
     if (autoBtn) autoBtn.classList.toggle('active', !!st.autoEnabled);
@@ -472,8 +539,10 @@ export class UIController {
       const sp = balanceConfig.spells[sid];
       const can = st.sparks >= sp.sparkCost;
       const rxName = st.readyReactions[sid];
-      btn.disabled = !can;
-      btn.classList.toggle('ready-rx', !!(can && rxName));
+      const locked = !!st.coach?.locked;
+      btn.disabled = !can || locked;
+      btn.classList.toggle('ready-rx', !!(can && rxName && !locked));
+      btn.classList.toggle('coach', st.coach?.spell === sid);
       const rxTag = btn.querySelector('.rx-tag');
       if (rxTag) {
         if (rxName) {
@@ -503,6 +572,8 @@ export class UIController {
   _modalHtml() {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
+    if (name === 'hero_choice') return this._heroChoiceHtml(opts);
+    if (name === 'summon_reveal') return this._summonRevealHtml(opts);
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -607,16 +678,16 @@ export class UIController {
       bodyHtml = `
         ${crestHtml}
         <div class="v2-card ${result.victory ? 'v2-victory-card-inner' : ''}">
-          <div class="v2-row">
-            <span>Время боя: <b>${result.elapsedSec} с</b></span>
-            <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
-          </div>
-          <div class="v2-muted">
-            Верификация реплея (digest ${result.digest}): <b style="color:${replayMatched ? '#5ec46a' : '#ff3b4e'}">${replayMatched ? 'ПОДТВЕРЖДЕНО ✓' : 'ОШИБКА'}</b>
-          </div>
+          ${meta?.mode === 'tutorial'
+            ? `<div class="v2-row"><span>Твоя первая реакция: <b>Добивание</b></span><span>×${result.stats.reactionsTriggered}</span></div>`
+            : `<div class="v2-row">
+                 <span>Время боя: <b>${result.elapsedSec} с</b></span>
+                 <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
+               </div>`}
+          <span hidden data-replay="${replayMatched ? 'verified' : 'mismatch'}" data-digest="${esc(result.digest)}"></span>
           ${result.victory
             ? `<div>${rewardLine}</div>
-               <div class="v2-muted">Здоровье всего отряда полностью восстановлено бесплатно.</div>`
+               <div class="v2-muted">${meta?.mode === 'tutorial' ? 'Травы и пыль пригодятся в Котле Хижины.' : 'Здоровье всего отряда полностью восстановлено бесплатно.'}</div>`
             : `<div style="color:#ffbe55">${esc(hint)}</div>`}
         </div>
         <div class="v2-row">
@@ -640,6 +711,42 @@ export class UIController {
         </div>
       </div>
     `;
+  }
+
+  /** Выбор героя одним касанием: два портрета, без экрана настроек (эффект владения). */
+  _heroChoiceHtml(opts) {
+    const hc = contentConfig.hutSetup.heroChoice;
+    const card = (g, label) => `
+      <button class="v2-hero-pick" data-pick-hero="${g}" aria-label="${label}">
+        <img src="${assetUrl(`hero_${g}_portrait`)}" alt="" />
+        <span>${label}</span>
+      </button>`;
+    return `
+      <div class="v2-modal-backdrop v2-interactive v2-hero-choice" role="dialog" aria-label="Выбор героя">
+        <div class="v2-hero-choice-in">
+          <div class="v2-hero-choice-line"><b>${esc(opts?.speaker || hc.speaker)}</b>${esc(opts?.text || hc.text)}</div>
+          <div class="v2-hero-picks">${card('witch', 'Ведьма')}${card('warlock', 'Колдун')}</div>
+        </div>
+      </div>`;
+  }
+
+  /** Показ нового спутника после призыва: пик эмоции на конце сцены (правило «пик-конец»). */
+  _summonRevealHtml(opts) {
+    const id = opts.unitId;
+    const blurb = contentConfig.familiarBlurbs?.[id] || {};
+    const name = balanceConfig.units[id]?.name || id;
+    return `
+      <div class="v2-modal-backdrop v2-interactive v2-summon-reveal" role="dialog" aria-label="Новый спутник: ${esc(name)}">
+        <div class="v2-reveal-rays" aria-hidden="true"></div>
+        <div class="v2-reveal-in">
+          <div class="v2-reveal-kicker">Новый спутник!</div>
+          <img class="v2-reveal-art" src="${assetUrl(`${id}_idle`)}" alt="" />
+          <div class="v2-reveal-name">${esc(name)}</div>
+          ${blurb.role ? `<div class="v2-reveal-role">${esc(blurb.role)}</div>` : ''}
+          ${blurb.pass ? `<div class="v2-reveal-pass"><b>Пас:</b> ${esc(blurb.pass)}</div>` : ''}
+          <button class="v2-btn gold" data-act="reveal-take">Забрать</button>
+        </div>
+      </div>`;
   }
 
   // --- Котёл ---
@@ -1584,9 +1691,27 @@ export class UIController {
       if (res.ok) {
         audioAnchors.playSummonFlash();
         this.lastSummonDrops = res.drops;
+        // Новый спутник получает собственный показ; остальной улов виден в Алтаре.
+        const fresh = res.drops.find((d) => d.kind === 'familiar' && d.isNew);
+        if (fresh) {
+          this.modal = { name: 'summon_reveal', opts: { unitId: fresh.unitId } };
+        }
       }
       this.render();
     };
+    this.root.querySelector('[data-act="reveal-take"]')?.addEventListener('click', () => {
+      audioAnchors.playUiClick();
+      this.lastSummonDrops = null;
+      this.closeModal();
+    });
+    this.root.querySelectorAll('[data-pick-hero]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const fn = this.modal?.opts?.onPick;
+        gameState.chooseHero(el.dataset.pickHero);
+        this.closeModal();
+        fn?.(el.dataset.pickHero);
+      });
+    });
     this.root.querySelector('[data-act="summon-lunar"]')?.addEventListener('click', () => doSummon('lunar', 1));
     this.root.querySelector('[data-act="summon-lunar-10"]')?.addEventListener('click', () => doSummon('lunar', 10));
     this.root.querySelector('[data-act="summon-star"]')?.addEventListener('click', () => doSummon('star', 1));

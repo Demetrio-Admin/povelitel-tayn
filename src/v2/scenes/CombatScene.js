@@ -69,6 +69,10 @@ export class CombatScene extends Phaser.Scene {
     this.lastEventIdx = 0;
     this.prevHpMap = new Map();
     this.handledEnd = false;
+    this.hitStopSec = 0;
+    // Тренер учебного боя: ждём «пас» Барсука -> замедление и подсказка -> первая реакция -> свободный бой
+    this.coachPhase = this.meta.mode === 'tutorial' ? 'wait' : 'free';
+    this.coachFlashText = null;
 
     audioAnchors.setMusicTheme('combat');
 
@@ -150,7 +154,7 @@ export class CombatScene extends Phaser.Scene {
       title: this.meta.title,
       isTutorial,
       spells: this.engine.playerSpells,
-      potions: this.engine.playerPotions,
+      potions: isTutorial ? {} : this.engine.playerPotions,
       onCastSpell: (spellId) => this._handlePlayerSpell(spellId),
       onUsePotion: (potionId) => this._handlePlayerPotion(potionId),
       onToggleAuto: () => {
@@ -299,6 +303,7 @@ export class CombatScene extends Phaser.Scene {
 
   _handlePlayerSpell(spellId) {
     if (this.engine.finished) return;
+    if (this.coachPhase === 'wait') return;
     const sp = balanceConfig.spells[spellId];
     if (!sp || this.engine.playerSparks < sp.sparkCost) return;
 
@@ -366,7 +371,17 @@ export class CombatScene extends Phaser.Scene {
       const ev = this.engine.events[this.lastEventIdx++];
       if (ev.type === 'reaction') {
         audioAnchors.playReactionHit();
-        this.cameras.main.shake(140, 0.007);
+        // Стоп-кадр 0,12 с и короткий наезд камеры: удар ощущается тяжёлым
+        this.hitStopSec = 0.12;
+        this.cameras.main.shake(160, 0.009);
+        this.cameras.main.zoomTo(1.06, 90, 'Quad.easeOut', true, (_cam, progress) => {
+          if (progress === 1) this.cameras.main.zoomTo(1, 220, 'Quad.easeOut', true);
+        });
+        if (this.coachPhase === 'now') {
+          this.coachPhase = 'free';
+          this.coachFlashText = 'Вот так! Метка спутника + заклинание = реакция';
+          this.time.delayedCall(2200, () => { this.coachFlashText = null; });
+        }
         const burst = this.add.image(WORLD_W * 0.65, 480, 'vfx_reaction_burst')
           .setDisplaySize(165, 165)
           .setDepth(700);
@@ -415,6 +430,10 @@ export class CombatScene extends Phaser.Scene {
         this.prevHpMap.set(u, u.hp);
 
         if (!u.alive) {
+          if (!v.deathFx && u.side === 'enemy') {
+            v.deathFx = true;
+            this._spawnDeathFx(v);
+          }
           v.sprite.setAlpha(0.18);
           v.shadow.setAlpha(0.12);
           v.barBg.setVisible(false);
@@ -469,6 +488,69 @@ export class CombatScene extends Phaser.Scene {
     }
   }
 
+  /** Враг рассыпается светлячками, монетки летят к счётчику: награда видна сразу. */
+  _spawnDeathFx(v) {
+    const cx = v.baseX;
+    const cy = v.baseY - v.dh * 0.5;
+    for (let i = 0; i < 16; i++) {
+      const dot = this.add.circle(cx + (Math.random() - 0.5) * v.dw * 0.6, cy + (Math.random() - 0.5) * v.dh * 0.6, 2 + Math.random() * 2.5, 0xffd56e, 0.95)
+        .setDepth(720);
+      this.tweens.add({
+        targets: dot,
+        x: dot.x + (Math.random() - 0.5) * 120,
+        y: dot.y - 60 - Math.random() * 110,
+        alpha: 0,
+        duration: 900 + Math.random() * 600,
+        ease: 'Sine.easeOut',
+        onComplete: () => dot.destroy(),
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      const coin = this.add.circle(cx, cy, 6, 0xf5c04a, 1).setStrokeStyle(2, 0x9a6a1c).setDepth(730);
+      this.tweens.add({
+        targets: coin,
+        x: { from: cx, to: cx + (Math.random() - 0.5) * 90 },
+        y: { from: cy, to: cy - 40 - Math.random() * 40 },
+        duration: 260,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          this.tweens.add({
+            targets: coin,
+            x: 40,
+            y: 40,
+            scale: 0.5,
+            duration: 520 + i * 60,
+            ease: 'Cubic.easeIn',
+            onComplete: () => coin.destroy(),
+          });
+        },
+      });
+    }
+  }
+
+  _updateCoach() {
+    if (this.coachPhase === 'free') return;
+    const e = this.engine;
+    const target = e.enemies.find((x) => x.alive && x.tags?.knockdown);
+    if (this.coachPhase === 'wait' && target && e.playerSparks >= 1) {
+      this.coachPhase = 'now';
+      this.selectedEnemyIdx = target.slotIdx;
+    } else if (this.coachPhase === 'now' && !target) {
+      this.coachPhase = 'wait';
+    }
+  }
+
+  _coachHudState() {
+    if (this.coachPhase === 'wait') {
+      return { text: 'Барсук готовит удар… жди метку', spell: null, locked: true };
+    }
+    if (this.coachPhase === 'now') {
+      return { text: 'Враг сбит с ног! Жми Огонь!', spell: 'spell_fire', locked: false };
+    }
+    if (this.coachFlashText) return { text: this.coachFlashText, spell: null, locked: false };
+    return null;
+  }
+
   _syncCombatHud() {
     const e = this.engine;
     const focusEnemy = e.enemies[this.selectedEnemyIdx]?.alive
@@ -497,6 +579,8 @@ export class CombatScene extends Phaser.Scene {
       readyReactions,
       potions: e.playerPotions,
       potionsUsed: e.potionsUsedCount,
+      isTutorial: this.meta.mode === 'tutorial',
+      coach: this._coachHudState(),
       familiars: e.players.slice(1).map((f) => ({
         id: f.id,
         name: f.name,
@@ -543,7 +627,16 @@ export class CombatScene extends Phaser.Scene {
 
   update(_time, delta) {
     if (this.handledEnd) return;
-    const dt = Math.min(0.05, delta / 1000) * this.speedMult;
+    const realDt = Math.min(0.05, delta / 1000);
+    if (this.hitStopSec > 0) {
+      this.hitStopSec = Math.max(0, this.hitStopSec - realDt);
+      this._refreshViews();
+      return;
+    }
+    this._updateCoach();
+    // В момент подсказки время замедляется в 5 раз: у новичка есть спокойные секунды на решение
+    const coachSlow = this.coachPhase === 'now' ? 0.2 : 1;
+    const dt = realDt * this.speedMult * coachSlow;
     this.simAccum += dt;
 
     while (this.simAccum >= this.engine.tickSec && !this.engine.finished) {

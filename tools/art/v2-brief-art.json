@@ -755,6 +755,233 @@
           "displayH": 48
         }
       }
+    ],
+    "s3": [
+      {
+        "key": "icon_trait_shielded",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Щитоносный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_swift",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Быстрый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_thorny",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Шипастый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_healing",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Лечащий",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_explosive",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Взрывной",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_summoner",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Зовущий",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_ice_armor",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Ледяной панцирь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_enraged",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Яростный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_invisible",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Невидимый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_sleepy",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Сонный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "ui_tier_crown_frost",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Корона вожака",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 40
+        }
+      },
+      {
+        "key": "ui_pause_card_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Карточка варианта",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_pause_card_selected_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Карточка под пальцем",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_pause_banner_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Лента заголовка карты паузы",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_badge_safe",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Значок «надёжно»",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 24
+        }
+      },
+      {
+        "key": "ui_badge_risky",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Значок «рискованно»",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 24
+        }
+      },
+      {
+        "key": "ui_btn_chary_empty",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Чары», не готовы",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 256,
+          "displayH": 72
+        }
+      },
+      {
+        "key": "ui_btn_chary_full",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Чары», готовы",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 256,
+          "displayH": 72
+        }
+      },
+      {
+        "key": "ui_icon_cat_decides",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Кот решает»",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "size": 192,
+          "displayH": 40
+        }
+      }
     ]
   }
 }

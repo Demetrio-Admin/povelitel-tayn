@@ -3108,27 +3108,37 @@
         "name": "Щитоносный",
         "text": "Щит на первые удары",
         "counter": "Сорвать покров (Луна)",
-        "shieldHpPct": 0.3
+        "shieldHpPct": 0.3,
+        "icon": "icon_trait_shielded"
       },
-      "fast": { "name": "Быстрый", "text": "Бьёт чаще", "counter": "Иней замедляет", "spdMult": 1.4 },
+      "fast": {
+        "name": "Быстрый",
+        "text": "Бьёт чаще",
+        "counter": "Иней замедляет",
+        "spdMult": 1.4,
+        "icon": "icon_trait_swift"
+      },
       "thorny": {
         "name": "Шипастый",
         "text": "Возвращает часть урона",
         "counter": "Бить издалека, лечить",
-        "reflectPct": 0.15
+        "reflectPct": 0.15,
+        "icon": "icon_trait_thorny"
       },
       "healing": {
         "name": "Лечащий",
         "text": "Лечит соседей",
         "counter": "Споры режут лечение",
         "everySec": 6,
-        "healPct": 0.12
+        "healPct": 0.12,
+        "icon": "icon_trait_healing"
       },
       "explosive": {
         "name": "Взрывной",
         "text": "Взрыв при смерти",
         "counter": "Танк впереди, щит",
-        "atkMult": 1.6
+        "atkMult": 1.6,
+        "icon": "icon_trait_explosive"
       },
       "summoner": {
         "name": "Зовущий",
@@ -3136,33 +3146,38 @@
         "counter": "Бить его первым",
         "everySec": 12,
         "maxAlive": 4,
-        "hpPct": 0.5
+        "hpPct": 0.5,
+        "icon": "icon_trait_summoner"
       },
       "ice_armor": {
         "name": "Ледяной панцирь",
         "text": "Броня, пока не треснет",
         "counter": "Треск брони (Иней + Огонь)",
-        "defMult": 2
+        "defMult": 2,
+        "icon": "icon_trait_ice_armor"
       },
       "furious": {
         "name": "Яростный",
         "text": "Сильнее при половине жизни",
         "counter": "Добить быстро: «Чары»",
         "atkMult": 1.5,
-        "belowPct": 0.5
+        "belowPct": 0.5,
+        "icon": "icon_trait_enraged"
       },
       "invisible": {
         "name": "Невидимый",
         "text": "Не получает урон, пока не проявлен",
         "counter": "Сова, Настой прозрения",
-        "stealthSec": 6
+        "stealthSec": 6,
+        "icon": "icon_trait_invisible"
       },
       "sleepy": {
         "name": "Сонный",
         "text": "Усыпляет одного фамильяра",
         "counter": "Лекарь будит",
         "everySec": 9,
-        "sleepSec": 3
+        "sleepSec": 3,
+        "icon": "icon_trait_sleepy"
       }
     },
     "familyTraits": {

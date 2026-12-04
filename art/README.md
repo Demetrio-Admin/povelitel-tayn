@@ -3,7 +3,7 @@
 Сюда загружаются PNG из ChatGPT по [Арт-ТЗ v3.0](../docs/v2-specs/koldovstvo-art-tz-v3.0.md).
 
 - `reference/` — листы-эталоны пакета 0 (`ref_00_keyart.png`, `ref_01_witch_sheet.png`, …). В игру не попадают.
-- `inbox/p1/` … `inbox/p4/` — игровые картинки пакетов. Имя файла — ключ из ТЗ, например `fam_badger_idle.png`.
+- `inbox/p1/` … `inbox/p3/` — игровые картинки пакетов арт-ТЗ v3.0 (пакет 4 устарел). `inbox/s1/` … `inbox/s5/` — пакеты к этапам 1–5 переделки v2, ТЗ — [`docs/v2-specs/koldovstvo-chatgpt-stages-1-5.md`](../docs/v2-specs/koldovstvo-chatgpt-stages-1-5.md). Имя файла — ключ из ТЗ, например `fam_badger_idle.png`.
 
 Обрезку, размер, WebP, путь в `public/assets/v2/` и запись в `config/assets.manifest.json` выполняет импорт. Исходные PNG остаются здесь как исходники.
 

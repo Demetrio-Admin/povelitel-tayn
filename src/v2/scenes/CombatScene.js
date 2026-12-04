@@ -92,6 +92,11 @@ export class CombatScene extends Phaser.Scene {
       floor: data.floor || 1,
       title: data.title || 'Бой',
       returnScene: data.returnScene || 'HubScene',
+      returnData: data.returnData || null,
+      zoneId: data.zoneId || null,
+      groupId: data.groupId || null,
+      enemies: data.enemies || null,
+      tier: data.tier || null,
       defender: data.defender || null,
       defenderSquad: data.defenderSquad || data.defender?.defenseSquad || null,
       enemyLevel: data.enemyLevel ?? null,
@@ -219,7 +224,7 @@ export class CombatScene extends Phaser.Scene {
       },
       onRetreat: () => {
         if (isTutorial) return;
-        this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId });
+        this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) });
       },
     });
     this._syncCombatHud();
@@ -231,7 +236,7 @@ export class CombatScene extends Phaser.Scene {
       ui.openPrep(this.meta, {
         onGo: () => this.scene.restart({ ...this.meta, prepDone: true }),
         onQuickWin: () => this._quickWin(),
-        onBack: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId }),
+        onBack: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) }),
       });
     }
   }
@@ -246,7 +251,7 @@ export class CombatScene extends Phaser.Scene {
       rewards: r.rewards,
       replayMatched: true,
       quick: true,
-      onContinue: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId }),
+      onContinue: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) }),
       onRetry: () => this.scene.restart({ ...this.meta, prepDone: false }),
     });
   }
@@ -1298,6 +1303,7 @@ export class CombatScene extends Phaser.Scene {
       onContinue: () => {
         this.scene.start(this.meta.returnScene, {
           gladeId: this.meta.gladeId,
+          ...(this.meta.returnData || {}),
           openMillChoice: shouldOpenMill,
         });
       },

@@ -104,13 +104,14 @@ export function applyPreset(store, presetId, guestUser = null) {
 
 /**
  * Переводит go в { scene, data } для Phaser. Неизвестное значение → null (обычный старт).
- *   hub · glade_N · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
+ *   hub · glade_N · zone:glade_1_b · combat:tutorial · combat:glade_N[:guard_N] · combat:tower:N · combat:arena
  */
 export function resolveGo(go) {
   if (!go) return null;
   if (go === 'hub') return { scene: 'HubScene', data: {} };
   if (/^glade_\d+$/.test(go)) return { scene: 'GladeScene', data: { gladeId: go } };
   const parts = go.split(':');
+  if (parts[0] === 'zone' && parts[1]) return { scene: 'ZoneScene', data: { zoneId: parts[1] } };
   if (parts[0] !== 'combat') return null;
   const mode = parts[1] || 'glade';
   if (mode === 'tutorial') return { scene: 'CombatScene', data: { mode: 'tutorial', gladeId: 'glade_1', title: 'Учебный бой', returnScene: 'HubScene' } };

@@ -70,6 +70,9 @@ export function createInitialState(guestUser = null) {
     // Очередь варки боевых зелий с таймерами (1–3 слота по Подписке и VIP 5)
     cauldronQueue: [],
     worldState: {
+      zones: {}, // этап 4: { [zoneId]: { nodes, groups, chests, puzzles, finds, visits } }
+      awakenedGlades: [],
+      currentZone: null,
       currentLocation: 'hub',
       gladesUnlocked: ['glade_1'],
       masteredGlades: [],

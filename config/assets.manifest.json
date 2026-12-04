@@ -432,112 +432,140 @@
       "bakedScene": true
     },
     "bg_glade_1": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_1.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 1: Светлячковая опушка",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "eed0d2102572",
+      "paintedGlade": true
     },
     "bg_glade_2": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_2.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 2: Грибная тропа",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "9fe06e0d58d7",
+      "paintedGlade": true
     },
     "bg_glade_3": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_3.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 3: Зеркальный пруд",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "d59e25d0a223",
+      "paintedGlade": true
     },
     "bg_glade_4_dusk": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_4_dusk.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 4: Старая мельница (сумерки)",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "9c276bc9fe3e",
+      "paintedGlade": true
     },
     "bg_glade_4_bright": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_4_bright.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 4: Старая мельница (светлая)",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "ccb36ec34ec2",
+      "paintedGlade": true
     },
     "bg_glade_4_pact": {
-      "status": "placeholder",
+      "status": "ready",
       "category": "background",
       "path": "assets/v2/backgrounds/bg_glade_4_pact.webp",
-      "displayW": 540,
-      "displayH": 960,
-      "sourceW": 1080,
+      "displayW": 960,
+      "displayH": 1440,
+      "sourceW": 1280,
       "sourceH": 1920,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Поляна 4: Старая мельница (уговор)",
-      "note": "Ждёт картину из пакета 3 (схема — art/schemes). Пока на сцене запасной тайловый террейн; файл не грузится на старте (lazy).",
-      "lazy": true
+      "note": "Пакет 3. Цельная картина поляны по схеме art/schemes; объекты, узлы и деревья переднего плана — отдельные спрайты (config/glade-layouts.json).",
+      "lazy": true,
+      "art": "p3",
+      "sourceSha": "8b771ce6f80d",
+      "paintedGlade": true
     },
     "prop_baker_hearth": {
       "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/torch_01.webp",
-      "displayW": 52,
-      "displayH": 84,
+      "path": "assets/v2/props/prop_baker_hearth.webp",
+      "displayW": 66,
+      "displayH": 86,
       "pivot": [
         0.5,
-        1
+        1.0
       ],
-      "label": "Погасший очаг пекаря"
+      "label": "Погасший очаг пекаря",
+      "sourceW": 189,
+      "sourceH": 245,
+      "art": "p3",
+      "sourceSha": "3c4fa03deba7",
+      "hitbox": {
+        "w": 0,
+        "h": 0,
+        "offsetY": 0
+      },
+      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий."
     },
     "bg_porch_twilight": {
       "status": "ready",
@@ -623,20 +651,25 @@
       "note": "Боевой фон асинхронной Арены (arena_duel.webp)."
     },
     "bg_world_map": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "background",
-      "path": "assets/world-map/world-map-v2.webp",
+      "path": "assets/v2/backgrounds/bg_world_map.webp",
       "displayW": 540,
       "displayH": 960,
-      "sourceW": 1024,
+      "sourceW": 720,
       "sourceH": 1280,
       "pivot": [
         0.5,
         0.5
       ],
-      "label": "Карта Лунного края v2.0",
-      "replacePath": "assets/v2/backgrounds/bg_world_map.webp",
-      "note": "Иллюстрированная карта Лунного края из v1 (world-map-v2.webp)."
+      "label": "Карта Лунного края",
+      "note": "Пакет 3. Карта целиком по ширине.",
+      "paintedY": [
+        75,
+        885
+      ],
+      "art": "p3",
+      "sourceSha": "75fce4c40fa3"
     },
     "fam_badger_idle": {
       "status": "ready",
@@ -1360,13 +1393,13 @@
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "prop_chest_closed": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/chest_01.webp",
-      "displayW": 64,
-      "displayH": 54,
-      "sourceW": 120,
-      "sourceH": 96,
+      "path": "assets/v2/props/prop_chest_closed.webp",
+      "displayW": 68,
+      "displayH": 61,
+      "sourceW": 204,
+      "sourceH": 184,
       "pivot": [
         0.5,
         1.0
@@ -1377,17 +1410,18 @@
         "h": 20,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_chest_closed.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Тайник за преградой.",
+      "art": "p3",
+      "sourceSha": "fe434085552b"
     },
     "prop_chest_open": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/chest_01_open.webp",
-      "displayW": 64,
-      "displayH": 66,
-      "sourceW": 120,
-      "sourceH": 128,
+      "path": "assets/v2/props/prop_chest_open.webp",
+      "displayW": 68,
+      "displayH": 61,
+      "sourceW": 204,
+      "sourceH": 184,
       "pivot": [
         0.5,
         1.0
@@ -1398,8 +1432,9 @@
         "h": 20,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_chest_open.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Тайник за преградой.",
+      "art": "p3",
+      "sourceSha": "ed4748927615"
     },
     "prop_notice_board": {
       "status": "ready",
@@ -1446,46 +1481,48 @@
       "sourceSha": "d95502c52415"
     },
     "prop_hot_spring": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/water_patch_01.webp",
-      "displayW": 128,
-      "displayH": 70,
-      "sourceW": 260,
-      "sourceH": 140,
+      "path": "assets/v2/props/prop_hot_spring.webp",
+      "displayW": 117,
+      "displayH": 98,
+      "sourceW": 292,
+      "sourceH": 245,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Горячий ручей (преграда под Лёд)",
       "hitbox": {
-        "w": 110,
-        "h": 46,
+        "w": 118,
+        "h": 40,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_hot_spring.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Преграда Поляны 1 под Лёд: горячий и замёрзший ключ в одном кадре.",
+      "art": "p3",
+      "sourceSha": "5fda9f0c4e5b"
     },
     "prop_frozen_spring": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/ice_floor_01.webp",
-      "displayW": 128,
-      "displayH": 70,
-      "sourceW": 260,
-      "sourceH": 140,
+      "path": "assets/v2/props/prop_frozen_spring.webp",
+      "displayW": 117,
+      "displayH": 98,
+      "sourceW": 292,
+      "sourceH": 245,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Замёрзший ручей (проходим после Льда)",
       "hitbox": {
-        "w": 0,
-        "h": 0,
+        "w": 118,
+        "h": 40,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_frozen_spring.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Преграда Поляны 1 под Лёд: горячий и замёрзший ключ в одном кадре.",
+      "art": "p3",
+      "sourceSha": "331dca695bec"
     },
     "prop_alien_seal": {
       "status": "ready",
@@ -1510,88 +1547,92 @@
       "sourceSha": "833196ae7f0e"
     },
     "prop_tree_autumn_1": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/tree_autumn_01.webp",
-      "displayW": 180,
-      "displayH": 270,
-      "sourceW": 300,
-      "sourceH": 420,
+      "path": "assets/v2/props/prop_tree_autumn_1.webp",
+      "displayW": 281,
+      "displayH": 290,
+      "sourceW": 581,
+      "sourceH": 600,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Осеннее дерево 1 (225% H, хитбокс по стволу)",
+      "label": "Осенний дуб",
       "hitbox": {
         "w": 44,
         "h": 24,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_tree_autumn_1.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
+      "art": "p3",
+      "sourceSha": "ead36c3e2c32"
     },
     "prop_tree_autumn_2": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/tree_autumn_02.webp",
-      "displayW": 170,
-      "displayH": 260,
-      "sourceW": 280,
-      "sourceH": 400,
+      "path": "assets/v2/props/prop_tree_autumn_2.webp",
+      "displayW": 276,
+      "displayH": 290,
+      "sourceW": 571,
+      "sourceH": 600,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Осеннее дерево 2 (215% H, хитбокс по стволу)",
-      "hitbox": {
-        "w": 42,
-        "h": 24,
-        "offsetY": 0
-      },
-      "replacePath": "assets/v2/props/prop_tree_autumn_2.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
-    },
-    "prop_tree_dark_1": {
-      "status": "temp_existing",
-      "category": "prop",
-      "path": "assets/sprites/tree_dark_01.webp",
-      "displayW": 185,
-      "displayH": 280,
-      "sourceW": 300,
-      "sourceH": 440,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Хвойное/тёмное дерево 1 (233% H)",
-      "hitbox": {
-        "w": 46,
-        "h": 24,
-        "offsetY": 0
-      },
-      "replacePath": "assets/v2/props/prop_tree_dark_1.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
-    },
-    "prop_tree_dark_2": {
-      "status": "temp_existing",
-      "category": "prop",
-      "path": "assets/sprites/tree_dark_02.webp",
-      "displayW": 175,
-      "displayH": 270,
-      "sourceW": 280,
-      "sourceH": 420,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Хвойное/тёмное дерево 2 (225% H)",
+      "label": "Осенний клён",
       "hitbox": {
         "w": 44,
         "h": 24,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/prop_tree_dark_2.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
+      "art": "p3",
+      "sourceSha": "863c1705dafd"
+    },
+    "prop_tree_dark_1": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_dark_1.webp",
+      "displayW": 202,
+      "displayH": 290,
+      "sourceW": 417,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Тёмная ель",
+      "hitbox": {
+        "w": 44,
+        "h": 24,
+        "offsetY": 0
+      },
+      "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
+      "art": "p3",
+      "sourceSha": "f9297fa4a190"
+    },
+    "prop_tree_dark_2": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_dark_2.webp",
+      "displayW": 267,
+      "displayH": 290,
+      "sourceW": 553,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Старая сосна",
+      "hitbox": {
+        "w": 44,
+        "h": 24,
+        "offsetY": 0
+      },
+      "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
+      "art": "p3",
+      "sourceSha": "a70f8d07f58d"
     },
     "prop_tower_portal": {
       "status": "temp_existing",
@@ -1699,13 +1740,13 @@
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
     "node_lunar_herb": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/moon_herb_01.webp",
-      "displayW": 56,
-      "displayH": 52,
-      "sourceW": 112,
-      "sourceH": 100,
+      "path": "assets/v2/props/node_lunar_herb.webp",
+      "displayW": 52,
+      "displayH": 56,
+      "sourceW": 223,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
@@ -1716,17 +1757,18 @@
         "h": 16,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_lunar_herb.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "bcfcbd248ff0"
     },
     "node_rune_dust": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/rune_sigil_01.webp",
-      "displayW": 64,
-      "displayH": 44,
-      "sourceW": 180,
-      "sourceH": 100,
+      "path": "assets/v2/props/node_rune_dust.webp",
+      "displayW": 52,
+      "displayH": 72,
+      "sourceW": 175,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
@@ -1737,134 +1779,141 @@
         "h": 18,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_rune_dust.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "5cda7809d087"
     },
     "node_glow_mushroom": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/mushroom_blue_01.webp",
-      "displayW": 54,
-      "displayH": 50,
-      "sourceW": 92,
-      "sourceH": 86,
+      "path": "assets/v2/props/node_glow_mushroom.webp",
+      "displayW": 67,
+      "displayH": 66,
+      "sourceW": 245,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Узел: Светящийся гриб",
       "hitbox": {
-        "w": 36,
+        "w": 40,
         "h": 16,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_glow_mushroom.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "06a026078101"
     },
     "node_amber_resin": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/resin_log_01.webp",
-      "displayW": 74,
-      "displayH": 56,
-      "sourceW": 168,
-      "sourceH": 132,
+      "path": "assets/v2/props/node_amber_resin.webp",
+      "displayW": 65,
+      "displayH": 92,
+      "sourceW": 169,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
       ],
       "label": "Узел: Янтарная смола",
       "hitbox": {
-        "w": 54,
-        "h": 22,
-        "offsetY": 0
-      },
-      "replacePath": "assets/v2/props/node_amber_resin.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
-    },
-    "node_silver_dew": {
-      "status": "temp_existing",
-      "category": "prop",
-      "path": "assets/sprites/moon_plant_01.webp",
-      "displayW": 60,
-      "displayH": 56,
-      "sourceW": 120,
-      "sourceH": 106,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Серебряная роса (moon_plant_01.webp)",
-      "hitbox": {
-        "w": 36,
-        "h": 16,
-        "offsetY": 0
-      },
-      "replacePath": "assets/v2/props/node_silver_dew.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
-    },
-    "node_lunar_shard": {
-      "status": "temp_existing",
-      "category": "prop",
-      "path": "assets/sprites/field_crystal.webp",
-      "displayW": 58,
-      "displayH": 68,
-      "sourceW": 176,
-      "sourceH": 220,
-      "pivot": [
-        0.5,
-        1.0
-      ],
-      "label": "Узел: Лунный осколок (field_crystal.webp)",
-      "hitbox": {
-        "w": 40,
+        "w": 46,
         "h": 18,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_lunar_shard.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "a510c98a5625"
+    },
+    "node_silver_dew": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/v2/props/node_silver_dew.webp",
+      "displayW": 58,
+      "displayH": 64,
+      "sourceW": 219,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Узел: Серебряная роса",
+      "hitbox": {
+        "w": 38,
+        "h": 16,
+        "offsetY": 0
+      },
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "fe20dca8279d"
+    },
+    "node_lunar_shard": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/v2/props/node_lunar_shard.webp",
+      "displayW": 54,
+      "displayH": 66,
+      "sourceW": 197,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Узел: Лунный осколок",
+      "hitbox": {
+        "w": 44,
+        "h": 18,
+        "offsetY": 0
+      },
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "69d808d83fdd"
     },
     "node_mill_pollen": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/flower_white_01.webp",
-      "displayW": 58,
-      "displayH": 54,
-      "sourceW": 96,
-      "sourceH": 92,
+      "path": "assets/v2/props/node_mill_pollen.webp",
+      "displayW": 47,
+      "displayH": 56,
+      "sourceW": 200,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Узел: Мельничная пыльца (flower_white_01.webp)",
+      "label": "Узел: Мельничная пыльца",
       "hitbox": {
-        "w": 36,
+        "w": 40,
         "h": 16,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_mill_pollen.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "1fb812d9feff"
     },
     "node_night_bloom": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "prop",
-      "path": "assets/sprites/flower_purple_01.webp",
-      "displayW": 60,
-      "displayH": 58,
-      "sourceW": 96,
-      "sourceH": 92,
+      "path": "assets/v2/props/node_night_bloom.webp",
+      "displayW": 55,
+      "displayH": 66,
+      "sourceW": 199,
+      "sourceH": 240,
       "pivot": [
         0.5,
         1.0
       ],
-      "label": "Узел: Ночной цвет (flower_purple_01.webp)",
+      "label": "Узел: Ночной цвет",
       "hitbox": {
-        "w": 36,
+        "w": 38,
         "h": 16,
         "offsetY": 0
       },
-      "replacePath": "assets/v2/props/node_night_bloom.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "8d7a57a85b44"
     },
     "prop_paper_bird": {
       "status": "ready",
@@ -2283,52 +2332,55 @@
       "sourceSha": "f0093a113096"
     },
     "icon_res_glow_mushroom": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "icon",
-      "path": "assets/sprites/icon_mushroom.webp",
+      "path": "assets/v2/icons/icon_res_glow_mushroom.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 64,
-      "sourceH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Светящийся гриб",
-      "replacePath": "assets/v2/icons/resources/icon_res_glow_mushroom.webp",
-      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "ae082d177dfa"
     },
     "icon_res_amber_resin": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "icon",
-      "path": "assets/sprites/icon_resin.webp",
+      "path": "assets/v2/icons/icon_res_amber_resin.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 64,
-      "sourceH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Янтарная смола",
-      "replacePath": "assets/v2/icons/resources/icon_res_amber_resin.webp",
-      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "994062275c4e"
     },
     "icon_res_lunar_shard": {
-      "status": "temp_existing",
+      "status": "ready",
       "category": "icon",
-      "path": "assets/sprites/icon_shard.webp",
+      "path": "assets/v2/icons/icon_res_lunar_shard.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 64,
-      "sourceH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Лунный осколок",
-      "replacePath": "assets/v2/icons/resources/icon_res_lunar_shard.webp",
-      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовая иконка из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "art": "p3",
+      "sourceSha": "35ecde148b19"
     },
     "icon_cur_coins": {
       "status": "ready",
@@ -2382,49 +2434,55 @@
       "sourceSha": "c8a0aae3b72c"
     },
     "icon_res_silver_dew": {
-      "status": "placeholder",
-      "category": "icon_resources",
-      "path": "assets/v2/icons/resources/icon_res_silver_dew.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_silver_dew.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Серебряная роса",
-      "note": "Ресурс Поляны 3."
+      "note": "Ресурс Поляны 3.",
+      "art": "p3",
+      "sourceSha": "7e5ea925c729"
     },
     "icon_res_mill_pollen": {
-      "status": "placeholder",
-      "category": "icon_resources",
-      "path": "assets/v2/icons/resources/icon_res_mill_pollen.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_mill_pollen.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Мельничная пыльца",
-      "note": "Ресурс Поляны 4."
+      "note": "Ресурс Поляны 4.",
+      "art": "p3",
+      "sourceSha": "384d10a23d7c"
     },
     "icon_res_night_bloom": {
-      "status": "placeholder",
-      "category": "icon_resources",
-      "path": "assets/v2/icons/resources/icon_res_night_bloom.webp",
+      "status": "ready",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_night_bloom.webp",
       "displayW": 64,
       "displayH": 64,
-      "sourceW": 128,
-      "sourceH": 128,
+      "sourceW": 192,
+      "sourceH": 192,
       "pivot": [
         0.5,
         0.5
       ],
       "label": "Ночной цвет",
-      "note": "Особый ресурс Поляны 4 (союз с духом)."
+      "note": "Особый ресурс Поляны 4 (союз с духом).",
+      "art": "p3",
+      "sourceSha": "86517f294c07"
     },
     "icon_cur_star_dust": {
       "status": "placeholder",
@@ -5457,6 +5515,429 @@
       "replacePath": "assets/v2/ui/ui_icon_cat_decides.webp",
       "brief": "s3",
       "note": "Заглушка до арта из ТЗ (пакет s3); пока показывается portrait_cat_keeper."
+    },
+    "prop_baker_hearth_lit": {
+      "status": "ready",
+      "category": "prop",
+      "path": "assets/v2/props/prop_baker_hearth_lit.webp",
+      "displayW": 66,
+      "displayH": 86,
+      "sourceW": 189,
+      "sourceH": 245,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "prop_baker_hearth_lit",
+      "art": "p3",
+      "sourceSha": "6b0877a1a475",
+      "hitbox": {
+        "w": 0,
+        "h": 0,
+        "offsetY": 0
+      },
+      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий."
+    },
+    "bg_glade_1a": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 1А «Ручей у опушки», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_1a.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается bg_glade_1.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_1a_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 1А во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_1a_sleep.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается bg_glade_1.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_1b_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 1Б во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_1b_sleep.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается bg_glade_1.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_1c": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 1В «Терновая чаща», наяву",
+      "replacePath": "assets/v2/backgrounds/bg_glade_1c.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается bg_glade_1.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "bg_glade_1c_sleep": {
+      "status": "temp_existing",
+      "category": "background",
+      "path": "assets/v2/backgrounds/bg_glade_1.webp",
+      "displayW": 1536,
+      "displayH": 2304,
+      "sourceW": 1280,
+      "sourceH": 1920,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Зона 1В во сне",
+      "replacePath": "assets/v2/backgrounds/bg_glade_1c_sleep.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается bg_glade_1.",
+      "paintedGlade": true,
+      "lazy": true
+    },
+    "prop_cocoon_burrow": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Кокон на норе Спорика",
+      "replacePath": "assets/v2/props/prop_cocoon_burrow.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_bramble_cursed."
+    },
+    "prop_cocoon_burrow_open": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/bush_01.webp",
+      "displayW": 82,
+      "displayH": 70,
+      "sourceW": 160,
+      "sourceH": 136,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Кокон растоплен",
+      "replacePath": "assets/v2/props/prop_cocoon_burrow_open.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается decor_bush_1."
+    },
+    "npc_mandrake": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/node_lunar_herb.webp",
+      "displayW": 52,
+      "displayH": 56,
+      "sourceW": 223,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мандрагора-бегунья",
+      "replacePath": "assets/v2/props/npc_mandrake.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается node_lunar_herb."
+    },
+    "npc_mandrake_frozen": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/node_lunar_herb.webp",
+      "displayW": 52,
+      "displayH": 56,
+      "sourceW": 223,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мандрагора замерла",
+      "replacePath": "assets/v2/props/npc_mandrake_frozen.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается node_lunar_herb."
+    },
+    "node_lunar_herb_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/node_lunar_herb.webp",
+      "displayW": 52,
+      "displayH": 56,
+      "sourceW": 223,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лунная трава под инеем",
+      "replacePath": "assets/v2/props/node_lunar_herb_frost.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается node_lunar_herb."
+    },
+    "prop_bramble_burnt": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_bramble_cursed.webp",
+      "displayW": 106,
+      "displayH": 100,
+      "sourceW": 318,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Терновник после Огня",
+      "replacePath": "assets/v2/props/prop_bramble_burnt.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_bramble_cursed."
+    },
+    "prop_boulder_moss": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/sprites/rock_medium_01.webp",
+      "displayW": 92,
+      "displayH": 70,
+      "sourceW": 200,
+      "sourceH": 154,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Валун для Барсука",
+      "replacePath": "assets/v2/props/prop_boulder_moss.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается decor_rock_medium."
+    },
+    "prop_owl_stone": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Камень со скрытым знаком",
+      "replacePath": "assets/v2/props/prop_owl_stone.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_alien_seal."
+    },
+    "prop_owl_stone_revealed": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_alien_seal.webp",
+      "displayW": 96,
+      "displayH": 77,
+      "sourceW": 301,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Знак проявлен Совой",
+      "replacePath": "assets/v2/props/prop_owl_stone_revealed.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_alien_seal."
+    },
+    "prop_tree_autumn_1_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_1.webp",
+      "displayW": 281,
+      "displayH": 290,
+      "sourceW": 581,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Осенний дуб во сне",
+      "replacePath": "assets/v2/props/prop_tree_autumn_1_frost.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_tree_autumn_1."
+    },
+    "prop_tree_autumn_2_frost": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_tree_autumn_2.webp",
+      "displayW": 276,
+      "displayH": 290,
+      "sourceW": 571,
+      "sourceH": 600,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Осенний клён во сне",
+      "replacePath": "assets/v2/props/prop_tree_autumn_2_frost.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_tree_autumn_2."
+    },
+    "prop_thorn_soot_tracks": {
+      "status": "temp_existing",
+      "category": "prop",
+      "path": "assets/v2/props/prop_spirit_tracks.webp",
+      "displayW": 120,
+      "displayH": 78,
+      "sourceW": 369,
+      "sourceH": 240,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Улика: следы шипов и сажи",
+      "replacePath": "assets/v2/props/prop_thorn_soot_tracks.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается prop_spirit_tracks."
+    },
+    "icon_res_mandrake": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_glow_mushroom.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Корень мандрагоры",
+      "replacePath": "assets/v2/icons/icon_res_mandrake.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается icon_res_glow_mushroom."
+    },
+    "enemy_dream_moth_idle": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_idle.webp",
+      "displayW": 74,
+      "displayH": 122,
+      "sourceW": 184,
+      "sourceH": 306,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сонная моль (покой)",
+      "replacePath": "assets/v2/enemies/enemy_dream_moth_idle.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается enemy_wisp_idle."
+    },
+    "enemy_dream_moth_attack": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_attack.webp",
+      "displayW": 133,
+      "displayH": 114,
+      "sourceW": 333,
+      "sourceH": 285,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сонная моль (удар)",
+      "replacePath": "assets/v2/enemies/enemy_dream_moth_attack.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается enemy_wisp_attack."
+    },
+    "enemy_dream_moth_hit": {
+      "status": "temp_existing",
+      "category": "enemy",
+      "path": "assets/v2/enemies/enemy_wisp_hit.webp",
+      "displayW": 106,
+      "displayH": 123,
+      "sourceW": 264,
+      "sourceH": 307,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сонная моль (ранен)",
+      "replacePath": "assets/v2/enemies/enemy_dream_moth_hit.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается enemy_wisp_hit."
+    },
+    "enemy_dream_moth_icon": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/enemies/enemy_wisp_icon.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Иконка: Сонная моль",
+      "replacePath": "assets/v2/enemies/enemy_dream_moth_icon.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается enemy_wisp_icon."
+    },
+    "icon_trophy_moth_dust": {
+      "status": "temp_existing",
+      "category": "icon",
+      "path": "assets/v2/icons/icon_res_mill_pollen.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 192,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Трофей: мотыльковая пыльца",
+      "replacePath": "assets/v2/icons/icon_trophy_moth_dust.webp",
+      "brief": "s4",
+      "note": "Заглушка до арта из ТЗ (пакет s4); пока показывается icon_res_mill_pollen."
     }
   }
 }

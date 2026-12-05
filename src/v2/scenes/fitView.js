@@ -1,11 +1,14 @@
 /**
- * src/v2/scenes/fitView.js — экран телефона во всю высоту (как в основной ветке).
+ * src/v2/scenes/fitView.js — экран как в основной игре: 720 логических точек в ширину (9:16 → 720×1280).
  *
- * Игра запускается в режиме EXPAND: ширина остаётся 540, а на вытянутых телефонах (9:19.5)
- * высота растёт до ~1170. Мир (карта главы, поляны) просто показывает больше. Сцены с раскладкой
- * 540×960 (бой, крыльцо) ставят эту раскладку по центру, а фон растягивают «под обрез» на весь экран.
+ * Игра запускается в режиме EXPAND: ширина 720, на вытянутых телефонах (9:19.5) высота растёт до ~1560.
+ * Герой ростом 122 точки — как в основной игре (120), на телефоне шириной 390 px это около 65 px.
+ * Мир (карта главы) просто показывает больше. Сцены с раскладкой 540×960 (бой, крыльцо) приближаются
+ * по ширине экрана и стоят по центру, фон растягивается «под обрез» на весь экран.
  */
 
+export const VIEW_W = 720;
+export const VIEW_H = 1280;
 export const BASE_W = 540;
 export const BASE_H = 960;
 
@@ -24,9 +27,12 @@ export function onViewResize(scene, fn) {
 export function centerFixedLayout(scene, { cover = null } = {}) {
   const cam = scene.cameras.main;
   onViewResize(scene, (w, h) => {
-    cam.setScroll(-(w - BASE_W) / 2, -(h - BASE_H) / 2);
+    const z = w / BASE_W; // раскладка 540 во всю ширину экрана
+    scene.baseZoom = z;
+    cam.setZoom(z);
+    cam.centerOn(BASE_W / 2, BASE_H / 2);
     if (cover) {
-      const k = Math.max(w / BASE_W, h / BASE_H);
+      const k = Math.max(w / z / BASE_W, h / z / BASE_H);
       cover.setPosition(BASE_W / 2, BASE_H / 2).setDisplaySize(BASE_W * k, BASE_H * k);
     }
   });

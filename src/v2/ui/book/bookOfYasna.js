@@ -1,5 +1,6 @@
 /**
- * src/v2/ui/book/bookOfYasna.js — Книга Ясны: всё меню игры одной книгой с закладками (дизайн v3.3, раздел 18).
+ * src/v2/ui/book/bookOfYasna.js — Книга Ясны: страницы профиля героя, Журнала и разделов меню (дизайн v3.3, раздел 18;
+ * окна — как меню основной игры, см. ui/hud.js BOOK_GROUPS).
  *
  * Закладка появляется, когда в ней что-то есть (gameState.bookTabs). Содержимое старых окон переезжает
  * в закладки по одному: Отряд → «Фамильяры», Гримуар → «История» и «Дела», «Сила магии» Котла →
@@ -13,6 +14,7 @@ import { getRankDef } from '../../../../engine/combatSim.js';
 import { gameState } from '../../state/GameState.js';
 import { ITEM_NAMES, SPELL_ICONS, assetUrl, esc, isStandIn } from '../uiKit.js';
 import { bindFamiliarCard, elementBadge, familiarCardHtml, heroLevelHtml } from './familiarCard.js';
+import { BOOK_GROUPS, groupOfTab, groupTabs } from '../hud.js';
 
 const BOOK = contentConfig.bookOfYasna;
 
@@ -213,28 +215,36 @@ const RENDER = {
   dreams: (ui) => ui.dreamsBodyHtml?.() || '',
 };
 
-/** Книга целиком: портрет, вкладки-закладки, текущая страница. */
+/**
+ * Окно Книги: портрет, закладки окна и текущая страница. Книга делится на окна, как меню основной игры:
+ * портрет открывает «Профиль героя» (ступени героя и фамильяры), «Журнал» — сюжет, дела, задания и сны,
+ * пункты «Меню» — Фамильяров, Травник, Бестиарий и Настройки. Закладки видны, только если в окне их несколько.
+ */
 export function bookHtml(ui) {
-  const tabs = gameState.bookTabs;
+  if (!BOOK_GROUPS[ui.bookGroup]) ui.bookGroup = groupOfTab(ui.bookTab);
+  let tabs = groupTabs(ui.bookGroup);
+  if (!tabs.length) { ui.bookGroup = 'journal'; tabs = groupTabs('journal'); }
   if (!tabs.includes(ui.bookTab)) ui.bookTab = tabs[0];
+  const group = BOOK_GROUPS[ui.bookGroup];
   const alerts = gameState.bookAlerts;
   const s = gameState.data;
   const pageBg = isStandIn('ui_book_page') ? '' : `style="background-image:url(${assetUrl('ui_book_page')})"`;
+  const many = tabs.length > 1;
   return `
-    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(BOOK.title)}">
-      <div class="v2-book" ${pageBg}>
+    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(group.title)}">
+      <div class="v2-book${many ? '' : ' is-single'}" data-book-group="${ui.bookGroup}" ${pageBg}>
         <div class="v2-book-head">
           <img class="v2-book-portrait" src="${assetUrl(s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait')}" alt="" />
-          <div class="v2-book-title"><b>${esc(BOOK.title)}</b><span>${esc(BOOK.tabs[ui.bookTab]?.label || '')}</span></div>
-          <button class="v2-close-btn" data-act="close-modal" aria-label="Закрыть Книгу">✕</button>
+          <div class="v2-book-title"><b>${esc(group.title)}</b>${many ? `<span>${esc(BOOK.tabs[ui.bookTab]?.label || '')}</span>` : ''}</div>
+          <button class="v2-close-btn" data-act="close-modal" aria-label="Закрыть">✕</button>
         </div>
-        <nav class="v2-book-tabs" aria-label="Закладки">
+        ${many ? `<nav class="v2-book-tabs" aria-label="Закладки">
           ${tabs.map((t) => `
             <button class="v2-book-tab ${t === ui.bookTab ? 'active' : ''}" data-book-tab="${t}" aria-label="${esc(BOOK.tabs[t].label)}" title="${esc(BOOK.tabs[t].label)}">
               ${tabIcon(BOOK.tabs[t].icon, BOOK.tabs[t].label)}
               ${alerts[t] ? '<span class="v2-dot"></span>' : ''}
             </button>`).join('')}
-        </nav>
+        </nav>` : ''}
         <div class="v2-book-page" data-book-page="${ui.bookTab}">${(RENDER[ui.bookTab] || (() => ''))(ui)}</div>
       </div>
     </div>`;

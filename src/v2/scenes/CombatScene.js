@@ -793,8 +793,9 @@ export class CombatScene extends Phaser.Scene {
         // Стоп-кадр 0,12 с и короткий наезд камеры: удар ощущается тяжёлым
         this.hitStopSec = 0.12;
         this.cameras.main.shake(160, 0.009);
-        this.cameras.main.zoomTo(1.06, 90, 'Quad.easeOut', true, (_cam, progress) => {
-          if (progress === 1) this.cameras.main.zoomTo(1, 220, 'Quad.easeOut', true);
+        const z0 = this.baseZoom || 1;
+        this.cameras.main.zoomTo(z0 * 1.06, 90, 'Quad.easeOut', true, (_cam, progress) => {
+          if (progress === 1) this.cameras.main.zoomTo(z0, 220, 'Quad.easeOut', true);
         });
         if (this.coachPhase === 'now') {
           this.coachPhase = 'free';

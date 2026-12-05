@@ -3331,6 +3331,156 @@
       "replacePath": "assets/v2/ui/ui_portrait_frame.webp",
       "note": "Готовый UI-ассет из povelitel-tayn (replacePath сохранён для v2-арта)."
     },
+    "ui_hud_journal": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/ui/craft-journal.webp",
+      "displayW": 96,
+      "displayH": 96,
+      "sourceW": 256,
+      "sourceH": 256,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Журнал (кнопка HUD)",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_hud_menu": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_menu.webp",
+      "displayW": 96,
+      "displayH": 96,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Меню (кнопка HUD)",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_hud_close": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_close.webp",
+      "displayW": 96,
+      "displayH": 96,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Закрыть меню",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_hud_settings": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_settings.webp",
+      "displayW": 96,
+      "displayH": 96,
+      "sourceW": 128,
+      "sourceH": 128,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Настройки (меню)",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_menu_panel": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/ui/craft-menu.webp",
+      "displayW": 96,
+      "displayH": 65,
+      "sourceW": 1168,
+      "sourceH": 792,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Панель меню с серпом",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_act_hand": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_hand.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка действия: рука",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_act_talk": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_talk.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка действия: поговорить",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_act_gather": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_gather.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка действия: собрать",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_act_inspect": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_inspect.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка действия: осмотреть",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
+    "ui_act_brew": {
+      "status": "temp_existing",
+      "category": "ui",
+      "path": "assets/sprites/icon_alchemy.webp",
+      "displayW": 64,
+      "displayH": 64,
+      "sourceW": 64,
+      "sourceH": 64,
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "label": "Кнопка действия: варить",
+      "note": "HUD основной игры (v0.8.2): тот же арт, что на grimuar.mobi, чтобы v2 выглядела как основная игра."
+    },
     "ui_icon_squad": {
       "status": "ready",
       "category": "icon",

@@ -24,7 +24,7 @@ await withV2Browser(async ({ page, open, shot }) => {
       return { x: x - cam.scrollX, y: y - cam.scrollY };
     }, [pt.x, pt.y]);
     const fb = await page.locator('#v2-frame').boundingBox();
-    await page.touchscreen.tap(fb.x + fb.width * scr.x / 540, fb.y + fb.width * scr.y / 540);
+    await page.touchscreen.tap(fb.x + fb.width * scr.x / 720, fb.y + fb.width * scr.y / 720);
   };
 
   // Поляна 2: сюжет ведёт в 2А, зона открыта

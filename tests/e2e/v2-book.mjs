@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * tests/e2e/v2-book.mjs — этап 1: HUD (портрет, валюты, «Что дальше», кот в углу) и Книга Ясны с закладками.
+ * tests/e2e/v2-book.mjs — HUD как в основной игре (портрет — профиль героя, «Журнал», «Меню»), «Что дальше», кот в углу
+ * и окна Книги Ясны.
  */
 
 import assert from 'node:assert/strict';
@@ -14,20 +15,53 @@ await withV2Browser(async ({ page, open, shot }) => {
   const goal = await page.textContent('.v2-next-goal');
   assert.match(goal, /Что дальше/);
   await shot('book_01_hud');
-  console.log('  ✓ HUD: портрет, валюты и «Что дальше»');
-
-  await page.click('[data-act="open-book"]');
-  await page.waitForSelector('.v2-book');
-  const tabs = await page.$$eval('[data-book-tab]', (els) => els.map((e) => e.dataset.bookTab));
-  for (const t of ['story', 'familiars', 'herbal', 'hero', 'settings']) assert.ok(tabs.includes(t), `закладка ${t}`);
-  assert.ok(!tabs.includes('tasks'), 'пустая закладка «Задания» не показана');
-  for (const t of tabs) {
-    await page.click(`[data-book-tab="${t}"]`);
-    await page.waitForSelector(`[data-book-page="${t}"]`);
-    await shot(`book_tab_${t}`);
+  for (const sel of ['.v2-hud-portrait', '.v2-hud-level', '.v2-hud-res', '[data-act="open-book"]', '[data-act="open-menu"]']) {
+    assert.equal(await page.locator(sel).count(), 1, `HUD: ${sel}`);
   }
-  console.log(`  ✓ Книга: ${tabs.length} закладок открываются`);
+  console.log('  ✓ HUD как в основной игре: портрет, уровень, валюты, «Журнал», «Меню» и «Что дальше»');
 
+  // Как в основной игре: портрет — профиль героя, «Журнал» — сюжет и дела, «Меню» — остальные разделы
+  await page.click('[data-act="open-book"]');
+  await page.waitForSelector('.v2-book[data-book-group="journal"]');
+  const tabs = await page.$$eval('[data-book-tab]', (els) => els.map((e) => e.dataset.bookTab));
+  assert.ok(!tabs.includes('tasks'), 'пустая закладка «Задания» не показана');
+  assert.ok(!tabs.includes('settings') && !tabs.includes('hero'), 'в Журнале только сюжет и дела');
+  assert.equal(await page.locator('[data-book-page="story"]').count(), 1, 'Журнал открывается на истории');
+  await shot('book_journal');
+  await page.click('[data-act="close-modal"]');
+
+  await page.click('[data-act="open-hero"]');
+  await page.waitForSelector('.v2-book[data-book-group="hero"]');
+  const heroTabs = await page.$$eval('[data-book-tab]', (els) => els.map((e) => e.dataset.bookTab));
+  assert.deepEqual(heroTabs, ['hero', 'familiars'], 'профиль героя: ступени героя и фамильяры');
+  assert.match(await page.textContent('.v2-book-title'), /Профиль героя/);
+  await shot('book_hero');
+  await page.click('[data-act="close-modal"]');
+
+  await page.click('[data-act="open-menu"]');
+  await page.waitForSelector('.v2-menu-panel');
+  const items = await page.$$eval('[data-menu]', (els) => els.map((e) => e.dataset.menu));
+  for (const id of ['map', 'familiars', 'herbal', 'bestiary', 'settings']) assert.ok(items.includes(id), `в меню есть ${id}`);
+  assert.ok(!items.includes('arena'), 'Круг ведьм — после главы 1');
+  await shot('book_menu');
+  for (const id of ['familiars', 'herbal', 'bestiary', 'settings']) {
+    if (!(await page.locator('.v2-menu-panel').count())) await page.click('[data-act="open-menu"]');
+    await page.click(`[data-menu="${id}"]`);
+    await page.waitForSelector(`.v2-book.is-single[data-book-group="${id}"]`);
+    assert.equal(await page.locator('[data-book-tab]').count(), 0, `${id}: окно одного раздела без закладок`);
+    await shot(`book_menu_${id}`);
+    await page.click('[data-act="close-modal"]');
+  }
+  await page.click('[data-act="open-menu"]');
+  await page.click('[data-act="open-menu"]');
+  assert.equal(await page.locator('.v2-menu-panel').count(), 0, 'повторное касание «Меню» закрывает меню');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.v2-menu-panel').count(), 1, 'Esc открывает меню');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.v2-menu-panel').count(), 0, 'Esc закрывает меню');
+  console.log('  ✓ Портрет — профиль героя, «Журнал», «Меню» с разделами (касание и Esc)');
+
+  await page.click('[data-act="open-hero"]');
   await page.click('[data-book-tab="familiars"]');
   assert.equal(await page.locator('[data-tab="amulets"]').count(), 0, 'амулетов нет');
   await page.evaluate(() => { window.__koldovstvoV2.state.addFamiliarShards('fam_badger', 40); window.__koldovstvoV2.ui.render(); });

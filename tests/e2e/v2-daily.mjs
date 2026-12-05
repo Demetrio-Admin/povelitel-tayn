@@ -25,7 +25,16 @@ await withV2Browser(async ({ page, open, shot }) => {
       return { x: p.x - cam.scrollX, y: p.y + d - cam.scrollY };
     }, pt));
     const fb = await page.locator('#v2-frame').boundingBox();
-    await page.touchscreen.tap(fb.x + fb.width * pt.x / 540, fb.y + fb.width * pt.y / 540);
+    const tx = fb.x + fb.width * pt.x / 720;
+    const ty = fb.y + fb.width * pt.y / 720;
+    // У края карты предмет может оказаться под кнопками HUD — тогда, как игрок, жмём круглую кнопку действия
+    const covered = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName !== 'CANVAS', [tx, ty]);
+    if (covered) {
+      await page.waitForFunction((pid) => window.__koldovstvoV2.ui.stage?.focus?.id === pid, id, { timeout: 3000 });
+      await page.click('[data-act="world-action"]');
+    } else {
+      await page.touchscreen.tap(tx, ty);
+    }
   };
   const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
   const closeModal = async () => { const b = page.locator('[data-act="close-modal"]'); if (await b.count()) await b.first().click(); };

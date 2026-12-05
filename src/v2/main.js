@@ -17,6 +17,7 @@ import Phaser from 'phaser';
 import balanceConfig from '../../config/balance.config.json';
 import { platformSDK } from './platform/PlatformSDK.js';
 import { gameState } from './state/GameState.js';
+import { VIEW_W, VIEW_H } from './scenes/fitView.js';
 import { UIController } from './ui/UIController.js';
 import { BootScene } from './scenes/BootScene.js';
 import { HubScene } from './scenes/HubScene.js';
@@ -51,8 +52,9 @@ async function bootstrap() {
       // EXPAND: на вытянутых телефонах экран во всю высоту, ширина мира остаётся 540
       mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
-      width: balanceConfig.viewport.width,
-      height: balanceConfig.viewport.height,
+      // Как в основной игре: 720 логических точек в ширину (раскладки 540×960 приближаются сами)
+      width: VIEW_W,
+      height: VIEW_H,
     },
     render: {
       pixelArt: false,

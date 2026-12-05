@@ -24,7 +24,7 @@ import { audioAnchors } from '../audio/AudioAnchors.js';
 import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
 import { bindBook, bookHtml } from './book/bookOfYasna.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
-import { CAT_IDLE_MS, catPeekHtml, nextGoalHtml, topBarHtml } from './hud.js';
+import { CAT_IDLE_MS, catPeekHtml, contextBtnHtml, groupOfTab, menuHtml, nextGoalHtml, sightBtnHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
 import { caseById } from '../state/systems/story.js';
 import { DAILY } from '../state/systems/daily.js';
@@ -67,6 +67,9 @@ export class UIController {
     this.exchangeFrom = 'lunar_herb';
     this.exchangeTo = 'glow_mushroom';
     this.bookTab = 'story';
+    this.bookGroup = 'journal';
+    this.worldFocus = null; // что сделает круглая кнопка действия (рядом с предметом), см. WorldStage
+    this.stage = null;
     this.catPeek = null;
     this.catSeed = 0;
 
@@ -80,6 +83,8 @@ export class UIController {
       this.lastInputAt = Date.now();
     }, { capture: true });
     setInterval(() => this._tickCatPeek(), 1000);
+    // Клавиатура как в основной игре: Esc — меню, E / Пробел / Enter — действие рядом (ходьба — WorldStage)
+    globalThis.addEventListener?.('keydown', (e) => this._onKey(e));
 
     // Живое обновление таймеров (очередь варки, отсчёт 20:00 МСК, акции 2ч) без лишних перерисовок
     setInterval(() => {
@@ -200,11 +205,58 @@ export class UIController {
     this.render();
   }
 
-  /** Открывает Книгу Ясны на закладке (по умолчанию — последней открытой). */
-  openBook(tab = null) {
+  /**
+   * Открывает окно Книги Ясны: group — 'hero' (портрет), 'journal' («Журнал») или раздел меню;
+   * без group — окно, где лежит закладка tab (сюжет и дела — Журнал, герой и фамильяры — профиль).
+   */
+  openBook(tab = null, group = null) {
+    this.bookGroup = group || (tab ? groupOfTab(tab) : 'journal');
     if (tab) this.bookTab = tab;
+    this.famCard = null;
     this.catPeek = null;
     this.openModal('book');
+  }
+
+  /** «Меню» как в основной игре: окно с круглыми кнопками; повторное касание закрывает. */
+  toggleMenu() {
+    if (this.modal?.name === 'menu') this.closeModal();
+    else if (!this.modal && this.mode === 'world') this.openModal('menu');
+  }
+
+  onMenuItem(id) {
+    this.modal = null;
+    if (id === 'map') this.openModal('map_tower', { tab: 'map' });
+    else if (id === 'arena') this.openModal('arena');
+    else this.openBook(id === 'familiars' ? 'familiars' : id, id);
+  }
+
+  /** Круглая кнопка действия: WorldStage сообщает, что рядом (или null), кнопка перерисовывается отдельно. */
+  setWorldFocus(focus) {
+    const key = focus ? `${focus.id}|${focus.label}|${focus.icon}` : '';
+    if (key === this.worldFocusKey) return;
+    this.worldFocusKey = key;
+    this.worldFocus = focus;
+    const slot = this.mode === 'world' ? this.root.querySelector('.v2-ctx-slot') : null;
+    if (!slot) return;
+    slot.innerHTML = contextBtnHtml(this.dialogue ? null : focus);
+    slot.querySelector('[data-act="world-action"]')?.addEventListener('click', () => this.stage?.actOnFocus());
+  }
+
+  _onKey(e) {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (this.mode !== 'world') return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (this.modal) this.closeModal();
+      else if (this.dialogue) this.hideDialogue();
+      else this.toggleMenu();
+      return;
+    }
+    if (e.repeat || this.modal || this.dialogue) return;
+    if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (this.stage?.actOnFocus()) e.preventDefault();
+    }
   }
 
   /** Касание по строке «Что дальше»: ведёт к цели. */
@@ -310,26 +362,23 @@ export class UIController {
     const notice = s.arena.pendingNotice;
 
     const f = gameState.features;
-    return `
-      <div class="v2-top-bar${isOnboarding ? ' v2-top-intro' : ''}">
-        ${topBarHtml(this)}
-        ${!isOnboarding && !settling && f.arena && notice ? `
+    const notes = [
+      !isOnboarding && !settling && f.arena && notice ? `
           <div class="v2-alert-banner v2-interactive">
             <span>⚔ ${esc(notice.by)} обогнал вас на Арене (#${notice.oldRank}→#${notice.newRank})!</span>
             <div style="display:flex;gap:4px;">
               <button class="v2-mini-btn accent" style="min-height:30px" data-act="open-arena">Отбить</button>
               <button class="v2-mini-btn" style="min-width:30px;min-height:30px" data-act="dismiss-arena-notice">✕</button>
             </div>
-          </div>` : ''}
-        ${!isOnboarding && !settling && f.triggerOffers && activeOffers.length ? `<button class="v2-mini-btn offer-pulse v2-interactive" data-act="open-trigger-offer">🔥 Акция</button>` : ''}
-        ${this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : ''}
-      </div>
-
-      ${(!isOnboarding || s.onboardingStep >= 2) ? `<button class="v2-sight-btn v2-interactive ${this.worldCtx?.highlightSight ? 'pulse coach' : ''}" data-act="sight" aria-label="Взгляд сквозь морок">
-        <img src="${assetUrl('icon_sight_sense')}" alt="" />
-        <span>Взгляд</span>
-      </button>` : ''}
-
+          </div>` : '',
+      !isOnboarding && !settling && f.triggerOffers && activeOffers.length ? '<button class="v2-mini-btn offer-pulse v2-interactive" data-act="open-trigger-offer">🔥 Акция</button>' : '',
+      this.toast ? `<div class="v2-goal-strip v2-interactive" style="border-color:var(--magic-amber)"><span>✦ ${esc(this.toast)}</span></div>` : '',
+    ].filter(Boolean).join('');
+    return `
+      ${topBarHtml(this)}
+      ${notes ? `<div class="v2-hud-notes">${notes}</div>` : ''}
+      ${(!isOnboarding || s.onboardingStep >= 2) ? sightBtnHtml(this.worldCtx?.highlightSight) : ''}
+      <div class="v2-ctx-slot">${contextBtnHtml(this.dialogue ? null : this.worldFocus)}</div>
       ${!isOnboarding ? nextGoalHtml() : ''}
       ${catPeekHtml(this)}
     `;
@@ -617,6 +666,7 @@ export class UIController {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
     if (name === 'book') return bookHtml(this);
+    if (name === 'menu') return menuHtml(this);
     if (name === 'prep') return prepHtml(this);
     if (name === 'pause_card') return pauseCardHtml(this);
     if (name === 'hero_choice') return this._heroChoiceHtml(opts);
@@ -1557,7 +1607,10 @@ export class UIController {
     const on = (sel, fn) => this.root.querySelector(sel)?.addEventListener('click', fn);
     on('[data-act="sight"]', () => this.worldCtx?.onSight?.());
     on('[data-act="open-squad"]', () => this.openBook('familiars'));
-    on('[data-act="open-book"]', () => this.openBook());
+    on('[data-act="open-hero"]', () => this.openBook('hero', 'hero'));
+    on('[data-act="open-book"]', () => this.openBook(null, 'journal'));
+    on('[data-act="open-menu"]', () => { audioAnchors.playUiClick(); this.toggleMenu(); });
+    on('[data-act="world-action"]', () => this.stage?.actOnFocus());
     on('[data-act="next-goal"]', () => this.followNextGoal());
     on('[data-act="cat-peek"]', () => {
       this.catPeek = null;
@@ -1593,6 +1646,13 @@ export class UIController {
   _bindModalEvents() {
     if (!this.modal) return;
     if (this.modal.name === 'book') bindBook(this);
+    if (this.modal.name === 'menu') {
+      const bg = this.root.querySelector('[data-menu-backdrop]');
+      bg?.addEventListener('click', (e) => { if (e.target === bg) this.closeModal(); });
+      this.root.querySelectorAll('[data-menu]').forEach((el) => {
+        el.addEventListener('click', () => this.onMenuItem(el.dataset.menu));
+      });
+    }
     if (this.modal.name === 'prep') bindPrep(this);
     if (this.modal.name === 'pause_card') bindPauseCard(this);
     bindStoryUi(this);

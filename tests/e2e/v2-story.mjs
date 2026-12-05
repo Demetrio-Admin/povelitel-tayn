@@ -25,7 +25,7 @@ await withV2Browser(async ({ page, open, shot }) => {
       return { x: x - cam.scrollX, y: y - cam.scrollY };
     }, [pt.x, pt.y]);
     const fb = await frame();
-    await page.touchscreen.tap(fb.x + fb.width * scr.x / 540, fb.y + fb.width * scr.y / 540);
+    await page.touchscreen.tap(fb.x + fb.width * scr.x / 720, fb.y + fb.width * scr.y / 720);
   };
   const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
 

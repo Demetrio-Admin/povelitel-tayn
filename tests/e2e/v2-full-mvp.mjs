@@ -106,14 +106,16 @@ async function run() {
       window.__koldovstvoV2.game.scene.start('HubScene');
     });
     await page.waitForSelector('[data-act="open-book"]', { timeout: 5000 });
-    // Этап 1 v2: семи окон больше нет — всё меню в Книге Ясны; Магазин, акции и амулеты спрятаны
+    // Семи окон нет: меню как в основной игре («Журнал», «Меню», портрет — профиль); Магазин, акции и амулеты спрятаны
     assert.equal(await page.locator('.v2-bottom-dock, [data-act="open-shop"], [data-act="open-trigger-offer"]').count(), 0);
 
-    // 1. Книга → Настройки (привязка имени) и Фамильяры (звезда 1★→2★)
-    await page.click('[data-act="open-book"]');
-    await page.click('[data-book-tab="settings"]');
+    // 1. Меню → Настройки (привязка имени), профиль героя → Фамильяры (звезда 1★→2★)
+    await page.click('[data-act="open-menu"]');
+    await page.click('[data-menu="settings"]');
     await page.fill('#v2-nick-input', 'Ведьма Луна');
     await page.click('[data-act="link-account"]');
+    await page.click('[data-act="close-modal"]');
+    await page.click('[data-act="open-hero"]');
     await page.click('[data-book-tab="familiars"]');
     await page.click('[data-promote-star="fam_badger"]');
     const badgerStars = await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_badger.stars);
@@ -173,7 +175,10 @@ async function run() {
     // Дело №1 (этап 5): улики картинками, виновник выбирается в Книге, печь разжигается в деревне.
     assert.equal(await page.locator('[data-case-story="case_hearth_ember"] .v2-clue').count(), 3, 'Дело очага: три улики картинками');
     assert.equal(await page.locator('[data-case-story="case_invisible_thief"] .v2-clue').count(), 3, 'Дело Агафьи: три улики картинками');
-    await page.click('[data-book-tab="bestiary"]');
+    await page.click('[data-act="close-modal"]');
+    await page.click('[data-act="open-menu"]');
+    await page.click('[data-menu="bestiary"]');
+    await page.waitForSelector('[data-book-page="bestiary"]');
     await page.click('[data-act="close-modal"]');
     console.log('  ✓ Поляна 4 (Старая мельница), развилка «Уговор», урожай и Дела в Книге');
 

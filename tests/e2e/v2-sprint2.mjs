@@ -140,7 +140,7 @@ async function run() {
 
     // 4. П5–П6: «Взгляд сквозь морок» -> «Чужая печать» -> выбор героя (этап 5: двор вместо интерьера)
     const W = () => window.__koldovstvoV2;
-    const tapAt = async (pt) => page.touchscreen.tap(frameBox.x + frameBox.width * pt.x / 540, frameBox.y + frameBox.width * pt.y / 540);
+    const tapAt = async (pt) => page.touchscreen.tap(frameBox.x + frameBox.width * pt.x / 720, frameBox.y + frameBox.width * pt.y / 720);
     const propPt = async (id, dy = -30) => {
       // Двор — часть большой карты: подводим героя, чтобы предмет был в кадре
       const near = await page.evaluate((pid) => {
@@ -150,7 +150,7 @@ async function run() {
         const cam = sc.cameras.main;
         const sx = p.x - cam.scrollX;
         const sy = p.y - cam.scrollY;
-        if (sx > 60 && sx < 480 && sy > 200 && sy < 760) return false;
+        if (sx > 80 && sx < 640 && sy > 260 && sy < 1000) return false;
         sc.stage.placeHero(p.x, p.y + 140);
         return true;
       }, id);
@@ -230,9 +230,9 @@ async function run() {
     await page.waitForTimeout(400);
     const c = await propPt('yard_cauldron', 0);
     const ch = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScenes(true)[0].stage.props.find((p) => p.id === 'yard_cauldron').dh);
-    const cx = frameBox.x + frameBox.width * c.x / 540;
-    const cy = frameBox.y + frameBox.width * (c.y - ch * 0.55) / 540;
-    const r = frameBox.width * 40 / 540;
+    const cx = frameBox.x + frameBox.width * c.x / 720;
+    const cy = frameBox.y + frameBox.width * (c.y - ch * 0.55) / 720;
+    const r = frameBox.width * 40 / 720;
     await page.mouse.move(cx + r, cy);
     await page.mouse.down();
     for (let i = 0; i < 90; i++) {
@@ -271,7 +271,7 @@ async function run() {
     await page.waitForFunction(() => window.__koldovstvoV2.state.data.story.clues.includes('clue_frost_in_oven'), null, { timeout: 6000 });
     await page.waitForTimeout(1400); // деревня перерисовывается после улики
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '05_village_clue.png') });
-    await page.getByRole('button', { name: 'Книга Ясны', exact: true }).tap();
+    await page.getByRole('button', { name: 'Журнал', exact: true }).tap();
     await page.click('[data-book-tab="cases"]');
     assert.equal(await page.locator('.v2-clue.is-found').count(), 1, 'Улика 1 из 3 в деле пекаря');
     await page.click('[data-act="close-modal"]');

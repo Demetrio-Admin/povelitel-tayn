@@ -11,6 +11,9 @@
  * ни сцена, ни карта не задают его вручную. Физика: основания деревьев, камней, домов, заборов, жителей,
  * зверей и кошмаров, вода и закрытые замки непроходимы; касание ведёт героя в обход, а к недостижимой
  * точке — до ближайшего места, откуда можно подойти (src/v2/world/mapNav.js). ?debug показывает основания.
+ *
+ * Управление — как в основной игре (src/v2/world/controls.js): джойстик под пальцем, короткое касание — идти,
+ * круглая кнопка действия рядом с предметом, WASD/стрелки и E/Пробел.
  */
 
 import manifest from '../../../config/assets.manifest.json';
@@ -18,6 +21,7 @@ import { worldSize, footprintRect, isSoftBody } from './scale.js';
 import { buildMapNav, route } from './mapNav.js';
 import { mapStaticSolids } from './mapSolids.js';
 import { onViewResize } from '../scenes/fitView.js';
+import { CONTROLS, actionFor, clearKeys, installKeys, joyVector, joystickView, keyVector } from './controls.js';
 import { paintTerrainChunk, chunkTouches, CHUNK } from '../../world/terrainPaint.js';
 
 export const WORLD_W = 540;
@@ -137,19 +141,49 @@ export class WorldStage {
     this._spawnFireflies(fireflyCount, fireflyColor);
     if (this.wildlifeEnabled) this._startWildlife();
 
-    // Тап-ходьба с учётом прокрутки камеры (screen Y отсекает верхний/нижний HTML HUD)
+    // Управление как в основной игре: палец ведёт — джойстик, короткое касание — идти или к предмету
+    this.joy = { x: 0, y: 0 };
+    this.touch = null;
+    this.focus = null;
+    this.focusTimer = 0;
+    this.ui = scene.registry?.get?.('ui') || null;
+    if (this.ui) this.ui.stage = this;
+    installKeys();
     scene.input.on('pointerdown', (pointer) => {
       if (this.inputLocked || this.destroyed) return;
-      if (pointer.y < 86 || pointer.y > scene.scale.height - 85) return; // экран бывает выше 960 (EXPAND)
-      const wx = pointer.worldX;
-      const wy = pointer.worldY;
-      const hitProp = this._pickPropAt(wx, wy);
-      if (hitProp) {
-        this.walkToProp(hitProp);
-        return;
-      }
-      this.walkTo(wx, wy);
+      // Верхний HUD и нижний ряд кнопок (в точках экрана 720 в ширину)
+      if (pointer.y < 150 || pointer.y > scene.scale.height - 115) return;
+      this.touch = { id: pointer.id, x: pointer.x, y: pointer.y, t: scene.time.now, moved: false };
     });
+    scene.input.on('pointermove', (pointer) => {
+      const t = this.touch;
+      if (!t || pointer.id !== t.id || !pointer.isDown) return;
+      if (this.inputLocked || this.destroyed) { this._endTouch(); return; }
+      const dx = pointer.x - t.x;
+      const dy = pointer.y - t.y;
+      if (!t.moved && Math.hypot(dx, dy) > CONTROLS.tapMaxMove) {
+        t.moved = true;
+        this.path = [];
+        this.pendingAction = null;
+        this.joyView = this.joyView || joystickView();
+      }
+      if (!t.moved) return;
+      const v = joyVector(dx, dy);
+      this.joy.x = v.x;
+      this.joy.y = v.y;
+      const W = scene.scale.width;
+      const H = scene.scale.height;
+      this.joyView?.show(t.x / W, t.y / H, (t.x + v.kx) / W, (t.y + v.ky) / H);
+    });
+    const end = (pointer) => {
+      const t = this.touch;
+      if (!t || pointer.id !== t.id) return;
+      const tap = !t.moved && scene.time.now - t.t <= CONTROLS.tapMaxMs;
+      this._endTouch();
+      if (tap && !this.inputLocked && !this.destroyed) this._onTap(pointer.worldX, pointer.worldY);
+    };
+    scene.input.on('pointerup', end);
+    scene.input.on('pointerupoutside', end);
 
     scene.events.once('shutdown', () => this.destroy());
   }
@@ -638,26 +672,27 @@ export class WorldStage {
   }
 
   _createBadge(x, y, text, colorHex, iconKey = null) {
-    const pillW = Math.max(62, (text ? text.length * 8.5 : 0) + (iconKey ? 34 : 20));
+    // Подпись как метки основной игры: 22 точки на экране 720 (около 12 px на телефоне)
+    const pillW = Math.max(80, (text ? text.length * 11.5 : 0) + (iconKey ? 46 : 26));
     // Подпись у края мира не уходит за экран
     x = Math.max(pillW / 2 + 6, Math.min(this.worldW - pillW / 2 - 6, x));
     const container = this.scene.add.container(x, y).setDepth(LAYER.BADGE);
-    container.setSize(pillW, 32);
+    container.setSize(pillW, 40);
     const plate = this.scene.add.graphics();
-    plate.fillStyle(0x17121c, 0.98).fillRoundedRect(-pillW / 2, -16, pillW, 32, 11);
-    plate.lineStyle(2, 0xbc955f, 0.95).strokeRoundedRect(-pillW / 2, -16, pillW, 32, 11);
-    plate.lineStyle(1, colorHex, 0.45).strokeRoundedRect(-pillW / 2 + 3, -13, pillW - 6, 26, 8);
+    plate.fillStyle(0x17121c, 0.92).fillRoundedRect(-pillW / 2, -20, pillW, 40, 13);
+    plate.lineStyle(2, 0xbc955f, 0.95).strokeRoundedRect(-pillW / 2, -20, pillW, 40, 13);
+    plate.lineStyle(1, colorHex, 0.45).strokeRoundedRect(-pillW / 2 + 3, -17, pillW - 6, 34, 10);
     container.add(plate);
     let tx = 0;
     if (iconKey && this.scene.textures.exists(iconKey)) {
-      const ic = this.scene.add.image(-pillW / 2 + 16, 0, iconKey).setDisplaySize(22, 22);
+      const ic = this.scene.add.image(-pillW / 2 + 20, 0, iconKey).setDisplaySize(28, 28);
       container.add(ic);
-      tx = 10;
+      tx = 12;
     }
     if (text) {
       const lbl = this.scene.add.text(tx, 0, text, {
         fontFamily: '"PT Sans", sans-serif',
-        fontSize: '13px',
+        fontSize: '21px',
         fontStyle: 'bold',
         color: '#f5ebd6',
       }).setOrigin(0.5);
@@ -680,7 +715,7 @@ export class WorldStage {
       if (p.hiddenUntilSight && this.sightRevealSec <= 0) continue;
       if (p.badge?.alpha > 0.5 &&
           Math.abs(px - p.badge.x) <= Math.max(30, p.badge.width / 2) &&
-          Math.abs(py - p.badge.y) <= 23) return p;
+          Math.abs(py - p.badge.y) <= 28) return p;
       const hitW = Math.max(58, Math.min(p.dw, 300) * 0.95);
       const hitH = Math.max(58, Math.min(p.dh, 320) * 1.05);
       const topY = p.flatGround ? p.y - hitH / 2 - 22 : p.y - hitH - 20;
@@ -750,10 +785,7 @@ export class WorldStage {
       prop.onInteract(prop);
       return;
     }
-    const ax = prop.approach?.x ?? prop.x;
-    const depth = prop.obstacle ? prop.obstacle.h : 0;
-    const ay = prop.approach?.y ?? (prop.flatGround ? prop.y + 30 : prop.y + Math.min(60, depth * 0.3 + 26));
-    const reach = prop.interactRadius || 96;
+    const { ax, ay, reach } = this._approachOf(prop);
     if (Math.hypot(this.hero.x - ax, this.hero.y - ay) <= reach) {
       this.path = [];
       prop.onInteract(prop);
@@ -764,6 +796,95 @@ export class WorldStage {
       if (Math.hypot(this.hero.x - ax, this.hero.y - ay) <= reach + 60) prop.onInteract(prop);
       else this.spawnFloatingText(this.hero.x, this.hero.y - 130, 'Отсюда не подойти', '#cfe6ff');
     });
+  }
+
+  /** Короткое касание мира: к предмету (подойти и взаимодействовать) или просто идти туда. */
+  _onTap(wx, wy) {
+    const hitProp = this._pickPropAt(wx, wy);
+    if (hitProp) this.walkToProp(hitProp);
+    else this.walkTo(wx, wy);
+  }
+
+  _endTouch() {
+    this.touch = null;
+    this.joy.x = 0;
+    this.joy.y = 0;
+    this.joyView?.hide();
+  }
+
+  /** Точка, откуда герой берёт предмет, и досягаемость (как в walkToProp). */
+  _approachOf(prop) {
+    const ax = prop.approach?.x ?? prop.x;
+    const depth = prop.obstacle ? prop.obstacle.h : 0;
+    const ay = prop.approach?.y ?? (prop.flatGround ? prop.y + 30 : prop.y + Math.min(60, depth * 0.3 + 26));
+    return { ax, ay, reach: prop.interactRadius || 96 };
+  }
+
+  /** Ближайший предмет, с которым можно что-то сделать отсюда (для круглой кнопки действия). */
+  _nearestInteractable() {
+    const hx = this.hero.x;
+    const hy = this.hero.y;
+    let best = null;
+    let bd = Infinity;
+    for (const p of this.props) {
+      if (p.removed || !p.onInteract) continue;
+      if (p.hiddenUntilSight && this.sightRevealSec <= 0 && !p.stayRevealed) continue;
+      if (Math.abs(p.x - hx) > 420 || Math.abs(p.y - hy) > 420) continue;
+      const { ax, ay, reach } = this._approachOf(p);
+      const d = Math.hypot(hx - ax, hy - ay);
+      if (d <= reach + CONTROLS.focusSlack && d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  _updateFocus() {
+    const locked = this.inputLocked || this.path.length > 0;
+    const p = locked ? null : this._nearestInteractable();
+    this.focus = p;
+    if (!this.ui?.setWorldFocus) return;
+    this.ui.setWorldFocus(p ? { id: p.id || p.texture, ...actionFor(p) } : null);
+  }
+
+  /** Кнопка действия, E или Пробел: взаимодействовать с тем, что рядом. true — было с чем. */
+  actOnFocus() {
+    if (this.inputLocked || this.destroyed) return false;
+    const p = this.focus && !this.focus.removed ? this.focus : this._nearestInteractable();
+    if (!p) return false;
+    this.walkToProp(p);
+    return true;
+  }
+
+  /** Свободна ли точка для ног героя (сетка проходимости уже учитывает его размер). */
+  _free(x, y) {
+    const g = this.nav();
+    const i = Math.round(x / g.cell);
+    const j = Math.round(y / g.cell);
+    if (i < 0 || j < 0 || i >= g.cols || j >= g.rows) return false;
+    return !g.blocked[j * g.cols + i];
+  }
+
+  /** Шаг джойстиком или клавишами: вдоль препятствия скользит, в препятствие не входит. */
+  _stepFree(vx, vy, dtSec) {
+    const step = this.heroSpeed * dtSec;
+    const dx = vx * step;
+    const dy = vy * step;
+    const h = this.hero;
+    let nx = h.x;
+    let ny = h.y;
+    const stuck = !this._free(h.x, h.y); // стоит в закрытой клетке (поставлен сценой) — выпускаем
+    if (stuck || this._free(h.x + dx, h.y + dy)) { nx += dx; ny += dy; }
+    else if (Math.abs(dx) > 0.01 && this._free(h.x + dx, h.y)) nx += dx;
+    else if (Math.abs(dy) > 0.01 && this._free(h.x, h.y + dy)) ny += dy;
+    if (nx !== h.x || ny !== h.y) {
+      h.setPosition(nx, ny);
+      this._playWalkAnim(vx, vy);
+      this._stepStillWalk(dtSec);
+    } else {
+      this._playWalkAnim(vx, vy);
+      this._stopWalk();
+    }
+    this.heroShadow.setPosition(h.x, h.y - 2);
+    h.setDepth(LAYER.ENTITY_BASE + h.y);
   }
 
   triggerSightWave(onReveal = null) {
@@ -813,7 +934,7 @@ export class WorldStage {
   spawnFloatingText(x, y, text, color = '#ffbe55') {
     const t = this.scene.add.text(x, y, text, {
       fontFamily: '"Philosopher", serif',
-      fontSize: '18px',
+      fontSize: '27px',
       fontStyle: 'bold',
       color,
       stroke: '#1f140e',
@@ -956,6 +1077,12 @@ export class WorldStage {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this._endTouch();
+    clearKeys();
+    if (this.ui?.stage === this) {
+      this.ui.stage = null;
+      this.ui.setWorldFocus?.(null);
+    }
     for (const t of this.wildlifeTimers) t.remove(false);
     this.wildlifeTimers = [];
     for (const l of this.leaves) l?.destroy?.();
@@ -973,7 +1100,23 @@ export class WorldStage {
 
   update(dtSec) {
     if (this.destroyed) return;
-    // 1. Ходьба героя по пути
+    // 1. Ходьба: джойстик и клавиши — сразу, без пути; иначе — по пути касания
+    const keys = this.inputLocked || this.ui?.modal ? { x: 0, y: 0 } : keyVector();
+    const vx = this.joy.x || keys.x;
+    const vy = this.joy.y || keys.y;
+    if ((vx || vy) && !this.inputLocked) {
+      if (this.path.length) { this.path = []; this.pendingAction = null; }
+      this._stepFree(vx, vy, dtSec);
+      this.freeWalking = true;
+    } else if (this.freeWalking) {
+      this.freeWalking = false;
+      this._stopWalk();
+    }
+    this.focusTimer -= dtSec;
+    if (this.focusTimer <= 0) {
+      this.focusTimer = 0.12;
+      this._updateFocus();
+    }
     if (this.path.length) {
       const next = this.path[0];
       const dx = next.x - this.hero.x;

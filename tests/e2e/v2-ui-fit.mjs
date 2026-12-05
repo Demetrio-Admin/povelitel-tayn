@@ -8,7 +8,9 @@
  *   - ничего не вылезает вбок и не обрезано, прокрутки вбок нет;
  *   - прокручивается только тело окна (шапка, вкладки и «Закрыть» на месте), и только у длинных списков;
  *   - окна с вкладками одной высоты на всех вкладках;
- *   - кнопки не меньше 40 px.
+ *   - кнопки не меньше 40 px;
+ *   - HUD как в основной игре (портрет, уровень, валюты, «Журнал», «Меню», «Взгляд», «Что дальше», кнопка действия)
+ *     целиком на экране и не наезжает сам на себя; окно «Меню» целиком видно.
  */
 
 import assert from 'node:assert/strict';
@@ -92,6 +94,10 @@ async function checkSize(width, height) {
     const problems = [];
     const check = async (label) => {
       await page.waitForTimeout(150);
+      // Окно меряем после появления (анимации «выскакивания» уменьшают кнопки на первые полсекунды)
+      await page.evaluate(() => Promise.all(document.getAnimations()
+        .filter((a) => a.effect?.getTiming?.().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {}))));
       const m = await page.evaluate(measure);
       assert.ok(m, `${label}: окно открылось`);
       for (const i of m.issues) problems.push(`${label}: ${i}`);
@@ -116,16 +122,78 @@ async function checkSize(width, height) {
       }
       if (heights.size) assert.equal(heights.size, 1, `${width}×${height} ${name}: окно с вкладками одной высоты (${[...heights].join(', ')})`);
     }
+    // Окна Книги: профиль героя и Журнал (с закладками) — одной высоты на всех закладках; разделы меню — по содержимому
     const bookTabs = await page.evaluate(() => window.__koldovstvoV2.state.bookTabs);
-    const bookHeights = new Set();
+    const bookHeights = {};
+    const bookCheck = async (label) => {
+      const m = await check(label);
+      const g = await page.evaluate(() => (document.querySelectorAll('[data-book-tab]').length > 1 ? window.__koldovstvoV2.ui.bookGroup : null));
+      if (g) (bookHeights[g] ||= new Set()).add(m.h);
+    };
     for (const t of bookTabs) {
       await page.evaluate((tab) => { const ui = window.__koldovstvoV2.ui; ui.closeModal(); ui.openBook(tab); }, t);
-      bookHeights.add((await check(`book_${t}`)).h);
+      await bookCheck(`book_${t}`);
     }
-    await page.evaluate(() => { const ui = window.__koldovstvoV2.ui; ui.closeModal(); ui.famCard = 'fam_badger'; ui.openBook('familiars'); });
-    bookHeights.add((await check('book_famcard')).h);
-    assert.equal(bookHeights.size, 1, `${width}×${height}: Книга одной высоты на всех закладках (${[...bookHeights].join(', ')})`);
+    for (const g of ['familiars', 'herbal', 'bestiary', 'settings']) {
+      await page.evaluate((grp) => { const ui = window.__koldovstvoV2.ui; ui.closeModal(); ui.openBook(null, grp); }, g);
+      await bookCheck(`book_${g}`);
+    }
+    await page.evaluate(() => { const ui = window.__koldovstvoV2.ui; ui.closeModal(); ui.openBook('familiars'); ui.famCard = 'fam_badger'; ui.render(); });
+    await bookCheck('book_famcard');
+    for (const [g, hs] of Object.entries(bookHeights)) {
+      assert.equal(hs.size, 1, `${width}×${height}: окно Книги «${g}» одной высоты на всех закладках (${[...hs].join(', ')})`);
+    }
     await page.evaluate(() => { const ui = window.__koldovstvoV2.ui; ui.famCard = null; ui.closeModal(); });
+
+    // HUD как в основной игре: всё на экране, ничего не наезжает друг на друга, кнопки не меньше 40 px; меню целиком видно
+    await page.evaluate(() => {
+      const ui = window.__koldovstvoV2.ui;
+      const st = ui.stage;
+      st._updateFocus = () => {};
+      ui.setWorldFocus({ id: 'test', label: 'Поговорить', icon: 'ui_act_talk' });
+    });
+    const hud = await page.evaluate(() => {
+      const frame = document.querySelector('#v2-frame').getBoundingClientRect();
+      const q = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const parts = {
+        portrait: '.v2-hud-portrait', level: '.v2-hud-level', caption: '.v2-hud-caption', res: '.v2-hud-res', loc: '.v2-hud .v2-loc-pill',
+        journal: '[data-act="open-book"]', menu: '[data-act="open-menu"]', sight: '.v2-sight-btn', goal: '.v2-next-goal', action: '.v2-ctx-btn',
+      };
+      const issues = [];
+      const boxes = {};
+      for (const [k, sel] of Object.entries(parts)) {
+        const r = q(sel);
+        if (!r) { issues.push(`нет ${k}`); continue; }
+        boxes[k] = r;
+        if (r.left < frame.left - 1 || r.right > frame.right + 1 || r.top < frame.top - 1 || r.bottom > frame.bottom + 1) issues.push(`${k} за краем экрана`);
+      }
+      const hit = (a, b) => a && b && a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      for (const [a, b] of [['caption', 'res'], ['level', 'res'], ['res', 'journal'], ['res', 'menu'], ['loc', 'menu'], ['loc', 'journal'],
+        ['portrait', 'level'], ['sight', 'goal'], ['action', 'goal'], ['action', 'menu']]) {
+        if (hit(boxes[a], boxes[b])) issues.push(`${a} наезжает на ${b}`);
+      }
+      for (const k of ['portrait', 'journal', 'menu', 'sight', 'goal', 'action']) {
+        const r = boxes[k];
+        if (r && (r.width < 39.5 || r.height < 39.5)) issues.push(`${k} меньше 40 px: ${Math.round(r.width)}×${Math.round(r.height)}`);
+      }
+      return issues;
+    });
+    for (const i of hud) problems.push(`hud: ${i}`);
+    await page.click('[data-act="open-menu"]');
+    const menu = await page.evaluate(() => {
+      const frame = document.querySelector('#v2-frame').getBoundingClientRect();
+      const p = document.querySelector('.v2-menu-panel').getBoundingClientRect();
+      const issues = [];
+      if (p.left < frame.left || p.right > frame.right || p.top < frame.top || p.bottom > frame.bottom) issues.push('меню за краем экрана');
+      for (const b of document.querySelectorAll('.v2-menu-panel button')) {
+        const r = b.getBoundingClientRect();
+        if (r.width < 39.5 || r.height < 39.5) issues.push(`кнопка меню меньше 40 px: «${b.textContent.trim()}»`);
+        if (r.bottom > p.bottom + 1 || r.right > p.right + 1) issues.push(`кнопка за краем меню: «${b.textContent.trim()}»`);
+      }
+      return issues;
+    });
+    for (const i of menu) problems.push(`menu: ${i}`);
+    await page.click('[data-act="open-menu"]');
 
     // Бой: «Сборы», карта паузы и итог
     await open('?preset=after_glade_3&go=combat:glade_4:guard_4', 'CombatScene');
@@ -144,7 +212,7 @@ async function checkSize(width, height) {
     await check('combat_result');
 
     assert.deepEqual(problems, [], `${width}×${height}: окна должны помещаться в экран`);
-    console.log(`  ✓ ${width}×${height}: ${WINDOWS.reduce((n, w) => n + w[1].length, 0) + bookTabs.length + 4} окон и вкладок помещаются, без лишней прокрутки`);
+    console.log(`  ✓ ${width}×${height}: ${WINDOWS.reduce((n, w) => n + w[1].length, 0) + bookTabs.length + 8} окон и вкладок, HUD и меню помещаются, без лишней прокрутки`);
   }, { viewport: { width, height } });
 }
 

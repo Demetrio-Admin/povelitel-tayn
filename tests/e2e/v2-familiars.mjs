@@ -9,8 +9,8 @@ import { withV2Browser } from './v2-harness.mjs';
 
 await withV2Browser(async ({ page, open, shot }) => {
   await open('?preset=rich&go=hub');
-  await page.waitForSelector('[data-act="open-book"]');
-  await page.click('[data-act="open-book"]');
+  await page.waitForSelector('[data-act="open-hero"]');
+  await page.click('[data-act="open-hero"]');
   await page.click('[data-book-tab="familiars"]');
   const cards = await page.locator('[data-fam-card]').count();
   assert.equal(cards, 16, 'в Книге 16 фамильяров');

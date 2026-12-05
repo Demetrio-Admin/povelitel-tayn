@@ -9,7 +9,7 @@
  * Все числа берутся из config/balance.config.json.
  */
 
-import balanceConfig from '../../../config/balance.config.json' with { type: 'json' };
+import balanceConfig from './config.js';
 import { createInitialState } from './initialState.js';
 import { SAVE_KEY, SAVE_VERSION, isFutureSave, migrateSave } from './save.js';
 import { runAction } from './actions.js';
@@ -32,6 +32,7 @@ import { DailySystem } from './systems/daily.js';
 import { GrowthSystem } from './systems/growth.js';
 import { CircleSystem } from './systems/circle.js';
 import { DreamSystem } from './systems/dreams.js';
+import { PowersSystem } from './systems/powers.js';
 
 export { SAVE_KEY, SAVE_VERSION };
 
@@ -139,6 +140,7 @@ export const SYSTEMS = [
   GrowthSystem,
   CircleSystem,
   DreamSystem,
+  PowersSystem,
 ];
 
 mixinSystems(GameStateStore, SYSTEMS);

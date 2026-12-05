@@ -4,7 +4,7 @@
  * «Сильнейшие ведьмы края» в Книге.
  */
 
-import balanceConfig from '../../../../config/balance.config.json';
+import balanceConfig from '../../game/config.js';
 import { calcTowerTargetPower } from '../../../../engine/combatSim.js';
 import { gameState } from '../../game/GameState.js';
 import { GROWTH } from '../../game/systems/growth.js';

@@ -135,6 +135,9 @@ for (const [key, [pixelWidth, pixelHeight]] of Object.entries(MONSTER_REDESIGN_D
 DISPLAY_SIZE.world_map_01 = [WORLD_MAP.width, WORLD_MAP.height];
 for (const key of Object.keys(WORLD_MAP_FILES).filter(k => k.startsWith('map_marker_'))) DISPLAY_SIZE[key] = [96, 96];
 DISPLAY_SIZE.map_current_ribbon = [130, 42];
+// Новая версия (этап 3): значок пятой силы — Вихря (своя картинка, public/assets/next).
+ASSET_FILES.icon_whirlwind = 'assets/next/icon_whirlwind.webp';
+DISPLAY_SIZE.icon_whirlwind = [64, 64];
 
 /** Рисунки-заглушки, не готовые к релизу. Оба героя используют финальные PNG.
  *  v0.38.0: вся графика главы III пока прототипная (список финальной — docs/design/chapter-3-art-inventory-v0.1.md). */

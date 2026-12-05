@@ -14,10 +14,11 @@
  *   - Моральная развилка Старой мельницы (Изгнать vs Уговор) и модалка 2-часовых триггер-акций.
  */
 
-import balanceConfig from '../../../config/balance.config.json';
+import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
-import { getRankDef, calcHeroAtk } from '../../../engine/combatSim.js';
+import { getRankDef } from '../../../engine/combatSim.js';
 import { gameState } from '../game/GameState.js';
+import { POWERS, powerOfSpell } from '../config/powers.js';
 import { platformSDK } from '../game/PlatformSDK.js';
 import { audioAnchors } from './audio/AudioAnchors.js';
 
@@ -455,15 +456,19 @@ export class UIController {
 
     const spellsHtml = (ctx.spells || []).map((sid) => {
       const sp = balanceConfig.spells[sid];
+      const power = powerOfSpell(sid);
+      const lvl = power ? gameState.powerLevel(power) : 0;   // этап 3: уровень силы на кнопке
       return `
-        <button class="v2-cast-btn v2-interactive" data-spell="${sid}">
+        <button class="v2-cast-btn v2-interactive" data-spell="${sid}"${power ? ` style="--pw:${POWERS[power].css}"` : ''}>
           <span class="rx-tag" style="display:none"></span>
           <span class="cost">✦${sp.sparkCost}</span>
+          ${lvl ? `<span class="v2-cast-lvl">${lvl}</span>` : ''}
           <img src="${assetUrl(SPELL_ICONS[sid])}" alt="" />
-          <span>${esc(sp.name)}</span>
+          <span class="v2-cast-name">${esc(sp.name)}</span>
         </button>
       `;
     }).join('');
+    const deckCount = (ctx.spells || []).length + (ctx.decisions ? 1 : Math.min(2, Object.keys(ctx.potions || {}).filter((pid) => (ctx.potions[pid] || 0) > 0).length));
 
     const potionIds = Object.keys(ctx.potions || {}).filter((pid) => (ctx.potions[pid] || 0) > 0).slice(0, 2);
     const potionsHtml = potionIds.map((pid) => {
@@ -501,7 +506,7 @@ export class UIController {
           <div class="v2-spark-meter"><span data-ref="spark-fill" style="width:0%"></span></div>
           <div class="v2-chain" data-ref="chain" role="status" hidden><b data-ref="chain-n"></b><i><span data-ref="chain-fill"></span></i></div>
         </div>
-        <div class="v2-action-deck">
+        <div class="v2-action-deck${deckCount >= 5 ? ' is-tight' : deckCount === 4 ? ' is-four' : ''}">
           ${spellsHtml}
           ${ctx.decisions
             ? `<button class="v2-cast-btn v2-interactive v2-charms-btn" data-act="charms" disabled>
@@ -941,24 +946,6 @@ export class UIController {
         }).join('')}`;
     }
 
-    if (this.cauldronTab === 'power') {
-      const stage = s.heroAtkStage;
-      const cost = gameState.nextHeroAtkCost;
-      const can = s.coins >= cost.coins && (cost.rune_dust === 0 || gameState.itemQty('rune_dust') >= cost.rune_dust);
-      return `
-        <div class="v2-card">
-          <div class="v2-row">
-            <b>Базовая атака героя</b>
-            <span class="v2-tag-chip">Ступень ${stage} / ${balanceConfig.heroProgression.maxStage}</span>
-          </div>
-          <div>Текущий ATK: <b>${calcHeroAtk(balanceConfig, stage)}</b> → след.: <b>${calcHeroAtk(balanceConfig, stage + 1)}</b></div>
-          <div class="v2-muted">Вехи эволюции выстрела: Ст. 5 (комета 1.25/с) → Ст. 10 (+15%) → Ст. 20 (двойной залп) → Ст. 30 (тройной веер + искра)</div>
-          <div class="v2-muted">Цена: ${cost.coins} монет${cost.rune_dust ? ` + ${cost.rune_dust} Рунической пыли` : ''}</div>
-          <button class="v2-btn emerald" data-act="upgrade-hero-atk" ${can ? '' : 'disabled'}>Усилить до Ст. ${stage + 1}</button>
-        </div>
-      `;
-    }
-
     // Вкладка Зелья + живая очередь варки (1–3 слота)
     const now = Date.now();
     const vipBrewNote = gameState.vipInfo.instantCombatBrew
@@ -1224,16 +1211,8 @@ export class UIController {
       </div>
 
       <div class="v2-card">
-        <b>Активные стихии в бою (выберите до 2):</b>
-        <div class="v2-subtabs">
-          ${Object.entries(balanceConfig.spells).map(([sid, sp]) => {
-            const unlocked = s.unlockedSpells.includes(sid);
-            const active = s.activeSpells.includes(sid);
-            return `<button class="v2-mini-btn ${active ? 'emerald' : ''}" data-toggle-spell="${sid}" ${unlocked ? '' : 'disabled'}>
-              ${active ? '✓ ' : ''}${esc(sp.name)} (✦${sp.sparkCost})
-            </button>`;
-          }).join('')}
-        </div>
+        <b>Силы в бою:</b>
+        <div class="v2-muted">Слотов нет — в бой идут все открытые силы: ${gameState.openPowers.map((id) => `${esc(POWERS[id].name)} ${gameState.powerLevel(id)}`).join(' · ') || 'пока ни одной'}. Уровни поднимаются в Книге, «Силы».</div>
         <b>Боевой пояс зелий (до 2 видов):</b>
         <div class="v2-subtabs">
           ${combatPotIds.map((pid) => {
@@ -1635,7 +1614,7 @@ export class UIController {
       el.addEventListener('click', () => this.openModal('cauldron'));
     });
     on('[data-act="open-altar"]', () => this.openModal('altar', { tab: 'lunar' }));
-    on('[data-act="open-magic-power"]', () => this.openModal('cauldron', { tab: 'power' }));
+    on('[data-act="open-magic-power"]', () => this.openBook('powers', 'hero'));   // этап 3: силы — в Книге
     on('[data-act="open-grimoire"]', () => this.openBook('story'));
     on('[data-act="open-map"]', () => this.openModal('map_tower'));
     on('[data-act="open-arena"]', () => this.openModal('arena'));
@@ -1716,11 +1695,6 @@ export class UIController {
         audioAnchors.playSummonFlash();
         this.showToast(`Возвышение выполнено! Новый ранг: ${getRankDef(balanceConfig, res.rank).name}`);
       }
-      this.render();
-    });
-    this.root.querySelector('[data-act="upgrade-hero-atk"]')?.addEventListener('click', () => {
-      const res = gameState.upgradeHeroAtk();
-      if (res.ok) audioAnchors.playCauldronBubble();
       this.render();
     });
     this.root.querySelectorAll('[data-brew-potion]').forEach((el) => {
@@ -1829,9 +1803,6 @@ export class UIController {
         }
         this.render();
       });
-    });
-    this.root.querySelectorAll('[data-toggle-spell]').forEach((el) => {
-      el.addEventListener('click', () => { gameState.toggleActiveSpell(el.dataset.toggleSpell); this.render(); });
     });
     this.root.querySelectorAll('[data-toggle-belt]').forEach((el) => {
       el.addEventListener('click', () => { gameState.toggleCombatPotion(el.dataset.toggleBelt); this.render(); });

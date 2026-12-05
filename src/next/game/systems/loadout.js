@@ -21,18 +21,9 @@ export class LoadoutSystem {
     return true;
   }
 
-  toggleActiveSpell(spellId) {
-    if (!this.data.unlockedSpells.includes(spellId)) return false;
-    const idx = this.data.activeSpells.indexOf(spellId);
-    if (idx >= 0) {
-      if (this.data.activeSpells.length <= 1) return false;
-      this.data.activeSpells.splice(idx, 1);
-    } else {
-      if (this.data.activeSpells.length >= 2) this.data.activeSpells.shift();
-      this.data.activeSpells.push(spellId);
-    }
-    this._emit('spells_change');
-    return true;
+  /** Новая версия (этап 3): слотов заклинаний нет — в бою все открытые силы. */
+  toggleActiveSpell() {
+    return false;
   }
 
   toggleCombatPotion(potionId) {

@@ -6,6 +6,7 @@ import { ENEMY_DIFFICULTY } from '../config/enemyRanks.js';
 import { COVEN_ROLES } from '../config/covens.js';
 import { xpProgress } from '../state/heroProgress.js';
 import * as vitals from '../state/vitals.js';
+import { VITALS } from '../config/balance.hero.js';
 
 const img = (key, alt = '') => el('img', { src: `${import.meta.env.BASE_URL}${ASSET_FILES[key]?.split('?')[0] || ASSET_FILES.icon_lock}`, alt });
 const text = (value, cls = '') => el('div', { class: cls, text: value });
@@ -52,18 +53,19 @@ export function showHeroProfile({ state, session, service = session ? new HeroPr
         details ? text(r.wonAt ? `Победа: ${profileDate(r.wonAt)}` : 'Дата старой победы неизвестна', 'hp-sub') : null));
     };
     const gifts = el('div', { class: 'hp-gifts' });
-    const note = text('Отмечены дары, выбранные для боя.', 'hp-sub hp-gift-note'); note.setAttribute('aria-live', 'polite');
+    const note = text('Все открытые силы — и в мире, и в бою. Уровни поднимаются в Книге, «Силы».', 'hp-sub hp-gift-note'); note.setAttribute('aria-live', 'polite');
     for (const g of p.gifts) {
-      const b = el('button', { type: 'button', class: 'hp-gift' + (g.active ? ' equipped' : '') + (!g.level ? ' locked' : ''), 'aria-label': `${g.name}: ${g.level ? `уровень ${g.level}, ${g.active ? 'в бою' : 'изучен'}` : 'не открыт'}` },
+      const b = el('button', { type: 'button', class: 'hp-gift' + (g.active ? ' equipped' : '') + (!g.level ? ' locked' : ''), 'aria-label': `${g.name}: ${g.level ? `уровень ${g.level}` : 'не открыта'}` },
         el('span', { class: 'hp-gift-disc' }, img(g.icon), el('span', { class: 'hp-gift-level', text: g.level ? String(g.level) : '—' })),
-        el('span', { text: g.name }), el('small', { text: g.level ? (g.active ? 'В бою' : 'Изучен') : 'Не открыт' }));
-      b.onclick = () => { note.textContent = `${g.name}: ${g.level ? `уровень ${g.level}. ${g.active ? 'Выбран для боя.' : 'Изучен, для боя не выбран.'}` : 'Этот дар ещё не открыт.'}`; };
+        el('span', { text: g.name }), el('small', { text: g.level ? `Уровень ${g.level}` : 'Не открыта' }));
+      b.onclick = () => { note.textContent = `${g.name}: ${g.level ? `уровень ${g.level}, работает в мире и в бою.` : 'эта сила ещё не открыта — её даст сюжет.'}`; };
       gifts.append(b);
     }
     const amulets = el('div', { class: 'hp-amulets' });
     for (const a of p.amulets) amulets.append(el('div', {}, img(a.icon), text(`${a.name}${a.level ? ` +${a.level}` : ''}`)));
     if (!p.amulets.length) amulets.append(text('Амулеты не надеты', 'hp-sub'));
-    sheets.hero.append(section('Дары'), gifts, note, section('Надетые амулеты'), amulets, section('Самый сильный побеждённый'), record(false));
+    void amulets;   // новая версия (этап 3): амулетов нет — их место заняли уровни сил
+    sheets.hero.append(section('Силы'), gifts, note, section('Самый сильный побеждённый'), record(false));
     sheets.feats.append(section('Сильнейшая победа'), record(true), section('Магическая Дуэль'),
       text(`Рейтинг: ${num(p.duel?.rating ?? 1000)} · ${p.league}`), text(`Победы: ${p.duel?.wins || 0} · поражения: ${p.duel?.losses || 0}`, 'hp-sub'),
       section('Приключения'), text(`Побеждено типов противников: ${p.uniqueWins || 0}`),
@@ -71,7 +73,8 @@ export function showHeroProfile({ state, session, service = session ? new HeroPr
       text(`Глава III: ${p.chapters?.[2] ? 'пройдена' : 'не завершена'}`, 'hp-sub'));
     if (p.coven) sheets.feats.append(section('Ковен'), text(`Вклад в этом цикле: ${p.coven.given || 0} очков`));
     const v = own && state ? vitals.view(state) : null;
-    const rows = [[own ? 'Здоровье' : 'Максимум здоровья', v ? `${Math.ceil(v.hp)} / ${v.maxHp}` : p.stats.maxHp], [own ? 'Мана' : 'Максимум маны', v ? `${Math.floor(v.mana)} / ${v.maxMana}` : p.stats.maxMana], ['Сила магии', `+${Math.round((p.stats.damageMult - 1) * 100)}%`], ['Восстановление маны', `${p.stats.manaRegen.toLocaleString('ru-RU')} / с`]];
+    // новая версия (этап 3): здоровья в мире нет (оно — в бою у отряда); мана — 10 в минуту, дома 100
+    const rows = [[own ? 'Мана' : 'Максимум маны', v ? `${Math.floor(v.mana)} / ${v.maxMana}` : p.stats.maxMana], ['Восстановление маны', `${Math.round(VITALS.manaRegenWorld * 60)} в минуту, дома ${Math.round(VITALS.manaRegenHouse * 60)}`]];
     sheets.info.append(section('Характеристики'), ...rows.map(([k, val]) => el('div', { class: 'hp-stat' }, text(k), text(String(val), 'hp-gold'))),
       section('Сведения об игроке'), text(`Регистрация: ${profileDate(p.registeredAt)}`, 'hp-sub'),
       text(`Был в игре: ${profileDate(p.lastSeenAt)}`, 'hp-sub'), text('Время показано в вашем часовом поясе', 'hp-sub'));

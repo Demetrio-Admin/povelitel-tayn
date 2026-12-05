@@ -5,7 +5,7 @@
 //   ForestNodeObject— сердце рощи за воротами: Целебный сбор + Астрал (одна операция сервера, 20 маны)
 // Применение сюжетных предметов идёт через services.actions.use(item) — атомарно (сервер или JS-зеркало).
 import { COLORS } from '../config/game.config.js';
-import { WORLD_MANA_COST } from '../config/balance.abilities.js';
+import { worldRuleMana } from '../cloud/playerModel.js';
 import { ITEMS } from '../config/balance.progression.js';
 import { STORY_ITEMS } from '../config/storyItems.js';
 import { EV } from '../config/events.js';
@@ -75,7 +75,7 @@ export class GateObject extends InteractiveObject {
     if (st === 'marks' && this.hasCompound) return 'Проявить знаки';
     return 'Древние ворота';
   }
-  manaCost() { return this.stage === 'seal' ? WORLD_MANA_COST.seal : 0; }
+  manaCost() { return this.stage === 'seal' ? worldRuleMana(this.id) : 0; }
   // ворота видны всегда; до победы над Стражем они просто «молчат»
   refresh() { if (this.removed) return; this.sprite.setVisible(true); for (const g of this.glows || []) g.setVisible(true); }
   isDone() { return this.opened; }
@@ -181,7 +181,7 @@ export class SealSigilObject extends InteractiveObject {
   get markerColor() { return SEAL; }
   get label() { return 'Астрал'; }
   isDone() { return this.state.hasEvent(this.cfg.doneEvent); }
-  manaCost() { return this.abilities.isUnlocked('seal') && !this.isDone() && !this.waiting() ? WORLD_MANA_COST.seal : 0; }
+  manaCost() { return this.abilities.isUnlocked('seal') && !this.isDone() && !this.waiting() ? worldRuleMana(this.id) : 0; }
 
   async interact(abilityId) {
     if (!this.isAvailable()) return;
@@ -299,7 +299,7 @@ export class ForestNodeObject extends InteractiveObject {
   get markerIcon() { return this.stage === 'repair' ? 'icon_bundle' : 'icon_inspect'; }
   get markerColor() { return 0x7be2c8; }
   get label() { return this.stage === 'repair' ? 'Оживить сердце рощи' : 'Сердце рощи'; }
-  manaCost() { return this.stage === 'repair' ? WORLD_MANA_COST.seal : 0; }
+  manaCost() { return 0; }   // новая версия: сюжет маной не платят
   isDone() { return this.restored; }
   get markerY() { return this.baseY - 150; }
 

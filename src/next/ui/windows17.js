@@ -50,7 +50,7 @@ export const windows17 = {
     };
     this.openModal({
       title: 'Кошелёк', color: SAPPHIRE, text: '', content,
-      buttons: [{ label: 'Закрыть', primary: true }, { label: 'Дары', onClick: () => this.openGifts() }],
+      buttons: [{ label: 'Закрыть', primary: true }, { label: 'Силы', onClick: () => this.openPowers() }],
     });
   },
 

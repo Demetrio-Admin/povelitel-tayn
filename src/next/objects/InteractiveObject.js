@@ -154,7 +154,7 @@ export class InteractiveObject {
 
   rejectWrongAbility(abilityId) {
     if (!abilityId || !this.ability || abilityId === this.ability) return false;
-    this.scene.toast(`Здесь нужен дар: ${ABILITIES[this.ability].name}`);
+    this.scene.toast(`Здесь нужна сила: ${ABILITIES[this.ability].name}`);
     return true;
   }
 
@@ -438,7 +438,7 @@ export class TravelObject extends InteractiveObject {
     if (this.cfg.brief && this.scene.dialog) {
       this.scene.dialog({
         title: this.cfg.brief.title, color: COLORS.gold, text: this.cfg.brief.text,
-        buttons: [{ label: 'Отправиться', primary: true, onClick: go }, { label: 'Дары', onClick: () => services.bus.emit(MSG.OPEN_GIFTS) }, { label: 'Не сейчас', cancel: true }],
+        buttons: [{ label: 'Отправиться', primary: true, onClick: go }, { label: 'Силы', onClick: () => services.bus.emit(MSG.OPEN_GIFTS) }, { label: 'Не сейчас', cancel: true }],
       });
       return;
     }

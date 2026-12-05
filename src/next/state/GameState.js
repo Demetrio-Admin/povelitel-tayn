@@ -322,10 +322,7 @@ export class GameState {
   giftSlotCount() { return slotCount(this.data.heroLevel); }
   /** Дары, которые сейчас в слотах (действуют в бою). Пока слоты не настраивали — первые открытые по порядку. */
   equippedGifts() {
-    const unlocked = GIFT_IDS.filter((g) => this.isUnlocked(g));
-    const b = this.buildData();
-    if (!b.slots) return defaultSlots(unlocked, this.giftSlotCount());
-    return b.slots.filter((g) => unlocked.includes(g)).slice(0, this.giftSlotCount());
+    return GIFT_IDS.filter((g) => this.isUnlocked(g));   // новая версия (этап 3): слотов нет — все открытые силы
   }
   isEquipped(id) { return this.equippedGifts().includes(id); }
   /** Надетые амулеты (их эффекты считает бой). */

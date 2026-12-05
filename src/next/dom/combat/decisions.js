@@ -3,7 +3,7 @@
  * Дизайн v3.3, разделы 10.4 и 11.2–11.5.
  */
 
-import balanceConfig from '../../../../config/balance.config.json';
+import balanceConfig from '../../game/config.js';
 import contentConfig from '../../../../config/content.config.json';
 import { gameState } from '../../game/GameState.js';
 import { assetUrl, esc } from '../uiKit.js';

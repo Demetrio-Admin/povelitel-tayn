@@ -14,11 +14,10 @@ export class WorldSystem {
     }
   }
 
+  /** Новая версия (этап 3): заклинание даёт силу героини (game/systems/powers.js); слотов нет — в бою все открытые. */
   unlockSpell(spellId) {
-    if (!this.data.unlockedSpells.includes(spellId)) {
-      this.data.unlockedSpells.push(spellId);
-      if (this.data.activeSpells.length < 2) this.data.activeSpells.push(spellId);
-    }
+    const power = { spell_fire: 'fire', spell_telekinesis: 'telekinesis', spell_ice: 'ice', spell_whirlwind: 'whirlwind', spell_astral: 'astral' }[spellId];
+    if (power) this.unlockPower(power);
   }
 
   harvestWorldNode(gladeId, nodeId, reward) {

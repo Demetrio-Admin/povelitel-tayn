@@ -8,7 +8,7 @@
  */
 
 export const SAVE_KEY = 'koldovstvo_next_save_v1';
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** Вложенные объекты, которые дополняются полями нового сохранения (новые ключи получают значения по умолчанию). */
 const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist', 'story'];
@@ -20,6 +20,18 @@ export const MIGRATIONS = {
   // 0 → 1 (этап 1 новой версии): сохранение этапа 0 было сохранением мира основной игры. Оно становится полем world
   // нового сохранения, а отряд, фамильяры и бой начинаются с нового.
   1: (d, base) => (isWorldOnlySave(d) ? { ...base, world: d } : d),
+  // 1 → 2 (этап 3): силы с уровнями. Открытые заклинания становятся силами 1-го уровня, ступень героя — уровнем
+  // лучшей силы не выше уровня героини (ступени ушли, их место заняли уровни сил).
+  2: (d) => {
+    if (d.powers && typeof d.powers === 'object') return d;
+    const bySpell = { spell_fire: 'fire', spell_telekinesis: 'telekinesis', spell_ice: 'ice', spell_whirlwind: 'whirlwind', spell_astral: 'astral' };
+    const powers = {};
+    for (const sid of Array.isArray(d.unlockedSpells) ? d.unlockedSpells : ['spell_fire']) if (bySpell[sid]) powers[bySpell[sid]] = 1;
+    if (!Object.keys(powers).length) powers.fire = 1;
+    const best = powers.fire ? 'fire' : Object.keys(powers)[0];
+    powers[best] = Math.max(1, Math.min(Math.floor(Number(d.heroAtkStage) || 1), Math.floor(Number(d.heroLevel) || 1)));
+    return { ...d, powers };
+  },
 };
 
 /** Переводит разобранное сохранение любой известной версии в текущую. Возвращает null, если сохранение негодное. */

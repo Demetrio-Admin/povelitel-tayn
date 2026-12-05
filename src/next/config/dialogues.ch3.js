@@ -16,7 +16,7 @@ const PETS = [
   { label: 'Отпустить спутника', when: c => c.item('companion_robin') > 0 || c.item('companion_fox') > 0, do: [{ companion: null }] },
 ];
 const GARDEN = { label: 'Сад Ветлы и спутники', when: c => c.has('chapter_3_complete'), do: [{ alchemy: true }] };
-const CAMP = [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Дары', do: [{ gifts: true }] }, BYE];
+const CAMP = [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Силы', do: [{ gifts: true }] }, BYE];
 const RETRY = [{ label: 'Попробовать ещё', next: 'start' }, { label: 'Подумаю.' }];
 const NOT_IT = { lines: ['Нет… Это имя скользит мимо. Оно чужое.'], choices: RETRY };
 
@@ -171,7 +171,7 @@ export const CH3_DIALOGUES = {
     },
     {
       id: 'nerys_ch3_ravine_active', when: c => c.has('ch3_nerys_met') && !(c.has('ch3_ravine_1') && c.has('ch3_ravine_2')),
-      nodes: { start: { lines: ['Два стеклянных зверя бродят по балке. Сначала Лёд, потом удар: хрупкое стекло колется. А Огонь по нему только скользит.'], choices: [{ label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }] } },
+      nodes: { start: { lines: ['Два стеклянных зверя бродят по балке. Сначала Лёд, потом удар: хрупкое стекло колется. А Огонь по нему только скользит.'], choices: [{ label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }] } },
     },
     {
       id: 'nerys_ch3_camp', repeat: true, when: c => c.has('ch3_nerys_met'),

@@ -51,7 +51,7 @@ export class GuideSystem {
     if (this.dreams?.seen?.length || this.dreamCache) tabs.push('dreams');
     tabs.push('herbal');
     if (d.onboardingStep >= 2) tabs.push('bestiary');
-    tabs.push('hero', 'settings');
+    tabs.push('powers', 'settings');   // новая версия (этап 3): «Силы» вместо «Ступеней героя»
     return tabs;
   }
 
@@ -70,10 +70,7 @@ export class GuideSystem {
       const hasPot = !c.requiresPotion || this.itemQty(c.requiresPotion) >= 1;
       if (hasSpell && hasPot && d.worldState.gladesUnlocked.includes(c.glade)) alerts.cases = true;
     }
-    const cost = this.nextHeroAtkCost;
-    if (d.heroAtkStage < this.cfg.heroProgression.maxStage && d.coins >= cost.coins && this.itemQty('rune_dust') >= cost.rune_dust) {
-      alerts.hero = true;
-    }
+    if (this.canUpgradeAnyPower) alerts.powers = true;   // этап 3: силу можно поднять
     return alerts;
   }
 
@@ -108,7 +105,7 @@ export class GuideSystem {
       return { id: `glade:${open}`, text: `Разбуди поляну: ${title}`, act: { type: 'travel', loc: open } };
     }
     if (alerts.cases) return { id: 'cases', text: 'Можно закрыть дело', act: { type: 'book', tab: 'cases' } };
-    if (alerts.hero) return { id: 'hero_stage', text: 'Хватает монет на новую ступень', act: { type: 'book', tab: 'hero' } };
+    if (alerts.powers) return { id: 'powers', text: 'Можно поднять силу', act: { type: 'book', tab: 'powers' } };
     const nextFloor = d.maxTowerFloor + 1;
     return { id: 'tower', text: `Башня снов: этаж ${nextFloor}`, act: { type: 'modal', name: 'map_tower', tab: 'tower' } };
   }

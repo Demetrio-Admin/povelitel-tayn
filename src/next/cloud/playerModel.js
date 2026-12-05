@@ -29,13 +29,17 @@ import { potionLoadout } from '../config/resources.js';
 import { combatBalanceVersion } from '../config/combatVersions.js';
 import { DUEL_VERSION, duelVersionFor } from '../config/duelPacing.js';
 const RULES = serverRules();
+
+/** Новая версия (этап 3): цена маны и нужный уровень силы действия в мире — те же, что проверяет worldAct (для подписей кнопок). */
+export const worldRuleMana = (id) => RULES.world[id]?.mana || 0;
+export const worldRuleMinLevel = (id) => RULES.world[id]?.minLevel || 1;
 /**
  * Ключи объектов мира, состояние которых пишет только сервер: всё, что есть в RULES.world (с v0.15.0 и магия — сервер ставит mark),
  * победы над врагами rep:* (по ним открываются запасы) и build — ветки даров (player_build).
  */
 export const serverOwnedObject = (k) => typeof k === 'string' && (Object.hasOwn(RULES.world, k) || k.startsWith('rep:') || k === 'player_build' || k === 'sapphire_receipts' || k === 'potion_state' || k === 'player_bag' || k === 'daily' || k === 'duel');   // v0.23.0: + доска поручений; v0.26.0: + Дуэль
 
-export const ABILITY_IDS = ['telekinesis', 'fire', 'seal', 'ice', 'storm'];   // v0.18.0: + Лёд
+export const ABILITY_IDS = ['telekinesis', 'fire', 'seal', 'ice', 'whirlwind'];   // новая версия (этап 3): Вихрь вместо Грозы
 export const SCHOOL_IDS = ['telekinesis', 'fire', 'seal', 'ice', 'storm'];
 
 /** Пределы, которые сервер проверяет у каждого patch (защита от явных подделок; см. раздел «Доверие клиенту» в README). */
@@ -661,9 +665,7 @@ function buildSet(s, action) {
 
 /** v0.18.0: дары, которые сейчас в слотах (как SQL _build_slots_now): настроенные — открытые и не больше слотов, иначе первые открытые по порядку. */
 function equippedNow(s) {
-  const un = unlockedGifts(s), n = slotCount(s.level, RULES.build.slots);
-  const cur = strIds(buildObj(s).slots);
-  return cur ? cur.filter((g) => un.includes(g)).slice(0, n) : defaultSlots(un, n, RULES.build.gifts);
+  return unlockedGifts(s);   // новая версия (этап 3): слотов нет — в мире действуют все открытые силы
 }
 
 /** v0.16.0: единственный бесплатный пресет (op 'build_preset', mode 'save' | 'load'): слоты и амулеты; ветки за монеты не трогает. */

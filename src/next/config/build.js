@@ -6,7 +6,8 @@ import { COMBAT_BALANCE_VERSION } from './combatVersions.js';
 // SQL (supabase/schema.sql) повторяет их в тех же порядке проверок (проверяет tools/sql/diff-test.mjs).
 
 /** Дары, которые можно ставить в слоты (порядок — порядок по умолчанию и на экране). */
-export const GIFT_IDS = ['telekinesis', 'fire', 'seal', 'ice', 'storm'];   // v0.18.0: + Лёд
+// Новая версия (этап 3): Гроза ушла, её место занял Вихрь; слотов нет — действуют все открытые силы
+export const GIFT_IDS = ['telekinesis', 'fire', 'seal', 'ice', 'whirlwind'];
 
 /**
  * Слоты даров: три. Четвёртый дар (Лёд) приходит в главе II на 11 уровне, и с ним начинается выбор «3 из 4»

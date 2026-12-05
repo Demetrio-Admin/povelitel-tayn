@@ -1930,3 +1930,86 @@ html, body {
   --panel: repeating-linear-gradient(3deg, #f8d08a08 0 1px, transparent 1px 5px),
     linear-gradient(160deg, #362720, #211a1b 62%, #18151a);
 }
+
+/* --- Новая версия, этап 3: страница «Силы» в Книге (мана, Взгляд, пять сил с уровнями и приёмами) --- */
+.nx-powers { display: flex; flex-direction: column; gap: 8px; }
+.nx-power { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 10px 12px; border-left: 4px solid var(--pc, #d4a44c); }
+.nx-power-head { display: flex; align-items: center; gap: 10px; }
+.nx-power-icon {
+  flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--pc, #d4a44c) 42%, #2a1a10), #1d1410 76%);
+  box-shadow: 0 0 0 2px #8a5a2e, 0 0 12px color-mix(in srgb, var(--pc, #d4a44c) 55%, transparent);
+}
+.nx-power-icon img { width: 40px; height: 40px; object-fit: contain; }
+.nx-power-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nx-power-name b { font-family: var(--font-head); font-size: 19px; line-height: 1.1; color: #3a1d0c; }
+.nx-power-name span { font-size: 12px; line-height: 1.25; color: #6b4a2a; }
+.nx-power-lvl {
+  flex: 0 0 auto; min-width: 42px; height: 42px; padding: 0 6px; border-radius: 13px; display: grid; place-items: center;
+  font: 700 21px/1 var(--font-head); color: #fff7e2; text-shadow: 0 1px 2px #000;
+  background: linear-gradient(180deg, #8a5a2e, #5a3418); border: 2px solid #e3b866;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--pc, #d4a44c) 50%, transparent);
+}
+.nx-power-lock { flex: 0 0 auto; width: 28px; height: 28px; object-fit: contain; opacity: 0.8; }
+.nx-power.is-locked { border-left-color: #a89274; gap: 6px; }
+.nx-power.is-locked .nx-power-icon { box-shadow: 0 0 0 2px #a89274; background: radial-gradient(circle at 50% 38%, #4a3a30, #241a14 76%); }
+.nx-power.is-locked .nx-power-icon img { filter: grayscale(1) brightness(0.8); opacity: 0.75; }
+.nx-power.is-locked .nx-power-name b { color: #6b4a2a; }
+.nx-power-track { display: flex; align-items: center; padding: 0 2px; }
+.nx-power-track span {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 12px/1 var(--font-body); color: #8a6a48; background: rgba(138, 90, 46, 0.12); border: 1.5px solid rgba(138, 90, 46, 0.45);
+}
+.nx-power-track span.on { color: #2a1a10; background: var(--pc, #d4a44c); border-color: #8a5a2e; box-shadow: 0 0 8px color-mix(in srgb, var(--pc, #d4a44c) 70%, transparent); }
+.nx-power-track span.next { border: 2px dashed #8a5a2e; color: #5a2a14; }
+.nx-power-track i { flex: 1; height: 3px; margin: 0 2px; border-radius: 2px; background: rgba(138, 90, 46, 0.28); }
+.nx-techs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.nx-techs li { display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.5); border: 1px solid rgba(138, 90, 46, 0.25); }
+.nx-techs li b { font-size: 14px; color: #3a1d0c; }
+.nx-techs li span { font-size: 12.5px; line-height: 1.3; color: #4a2c16; }
+.nx-techs li.is-next { background: transparent; border: 1.5px dashed rgba(138, 90, 46, 0.5); }
+.nx-techs li.is-next b { color: #7a5230; }
+.nx-techs li.is-next span { color: #7a6450; }
+.nx-power-up { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.nx-cost { display: flex; gap: 12px; }
+.nx-cost span { display: inline-flex; align-items: center; gap: 4px; font: 700 15px/1 var(--font-body); color: #2a1a10; font-variant-numeric: tabular-nums; }
+.nx-cost small { font-size: 11px; font-weight: 400; color: #7a6450; }
+.nx-cost span.short { color: #a3361f; }
+.nx-cost img { width: 24px; height: 24px; object-fit: contain; }
+.nx-power-up .v2-btn { min-height: 44px; padding: 0 16px; margin-left: auto; }
+.nx-power-why { font-size: 12px; line-height: 1.3; font-style: italic; color: #7a4a20; }
+.nx-power.just-up { animation: nx-power-glow 1s ease-out; }
+.nx-power.just-up .nx-power-lvl { animation: nx-power-pop 0.6s ease-out; }
+@keyframes nx-power-glow {
+  0% { box-shadow: 0 0 0 0 transparent; }
+  30% { box-shadow: 0 0 24px 6px color-mix(in srgb, var(--pc, #d4a44c) 80%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes nx-power-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.nx-mana { display: flex; flex-direction: column; gap: 4px; }
+.nx-mana-head { display: flex; align-items: center; gap: 8px; }
+.nx-mana-head img { width: 26px; height: 26px; object-fit: contain; }
+.nx-mana-head b { font-family: var(--font-head); font-size: 18px; color: #3a1d0c; }
+.nx-mana-head span { margin-left: auto; font: 700 15px/1 var(--font-body); color: #1f4f8a; font-variant-numeric: tabular-nums; }
+.nx-mana-bar { height: 12px; border-radius: 6px; overflow: hidden; background: rgba(30, 40, 70, 0.22); border: 1px solid rgba(40, 60, 110, 0.4); }
+.nx-mana-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3f7fe0, #8fd0ff); }
+.v2-card.nx-sight { flex-direction: row; align-items: center; gap: 10px; }
+.nx-sight > img { flex: 0 0 auto; width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 0 6px #c9a2ff); }
+.nx-sight > div { flex: 1; min-width: 0; }
+.nx-powers-foot { padding: 2px 8px 6px; text-align: center; font-size: 12px; }
+
+/* --- Этап 3: в бою все открытые силы и «Чары» в одном ряду; уровень силы — в уголке кнопки --- */
+.v2-cast-lvl {
+  position: absolute; top: 3px; left: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+  font: 700 11px/17px var(--font-body); text-align: center; color: #241821; background: var(--pw, #d4a44c); box-shadow: 0 1px 3px #000a;
+}
+.v2-cast-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-action-deck.is-four { gap: 7px; }
+.v2-action-deck.is-tight { gap: 4px; }
+.v2-action-deck.is-tight .v2-cast-btn { min-height: 62px; padding: 5px 2px 4px; border-radius: 14px 14px 9px 9px; }
+.v2-action-deck.is-tight .v2-cast-btn img { width: 30px; height: 30px; }
+.v2-action-deck.is-tight .v2-cast-name { font-size: 10.5px; letter-spacing: -0.2px; }
+.v2-action-deck.is-tight .v2-cast-btn .cost { top: 3px; right: 4px; font-size: 10px; }
+.v2-action-deck.is-tight .v2-charms-btn { min-width: 0; }
+.v2-action-deck.is-tight .v2-charms-btn b { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .nx-power.just-up, .nx-power.just-up .nx-power-lvl { animation: none; } }

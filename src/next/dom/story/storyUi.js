@@ -4,7 +4,7 @@
  * Дизайн v3.3, разделы 8.0–8.1: история — картинкой и действием, без чтения.
  */
 
-import balanceConfig from '../../../../config/balance.config.json';
+import balanceConfig from '../../game/config.js';
 import { gameState } from '../../game/GameState.js';
 import { STORY, caseById } from '../../game/systems/story.js';
 import { ITEM_NAMES, assetUrl, esc } from '../uiKit.js';

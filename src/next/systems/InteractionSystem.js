@@ -85,14 +85,7 @@ export class InteractionSystem {
   act(abilityId = null) {
     const f = this.focus;
     if (!f || !f.isAvailable()) {
-      if (abilityId) this.scene.toast(`Рядом нет цели для дара «${ABILITIES[abilityId].name}»`);
-      return false;
-    }
-    // v0.18.0: «3 из 4» — пользоваться можно только дарами из слотов (что взяли с собой)
-    const need = abilityId || f.ability;
-    const st = services.state;
-    if (need && st?.isUnlocked?.(need) && st.isEquipped && !st.isEquipped(need)) {
-      this.scene.toast(`Дар «${ABILITIES[need].name}» не в слоте — поставьте его в «Дарах» (Сумка → Дары).`);
+      if (abilityId) this.scene.toast(this.scene.powerHint?.(abilityId) || `Рядом нет цели для силы «${ABILITIES[abilityId].name}»`);
       return false;
     }
     f.interact(abilityId);

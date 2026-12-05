@@ -125,7 +125,7 @@ export class CombatPrepSystem {
     const info = this.prepInfo(meta);
     if (!info.quickWin) return { ok: false, reason: 'too_weak' };
     const spec = this.engineSpecFor(meta, { seed: (Date.now() & 0x7fffffff) || 7, controlMode: 'auto' });
-    const result = simulateCombat(this.cfg, spec);
+    const result = simulateCombat(this.combatCfg(), spec);   // этап 3: силы на своих уровнях
     const rewards = this.applyCombatOutcome(meta, result);
     return { ok: true, result, rewards, spec };
   }

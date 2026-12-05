@@ -3,7 +3,7 @@
  * огород, закладка «Задания» в Книге (задания дня, сундук, просьбы жителей), шансы Колодца.
  */
 
-import balanceConfig from '../../../../config/balance.config.json';
+import balanceConfig from '../../game/config.js';
 import manifest from '../../../../config/assets.manifest.json';
 import { gameState } from '../../game/GameState.js';
 import { DAILY } from '../../game/systems/daily.js';

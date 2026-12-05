@@ -22,7 +22,7 @@ export class SquadStatsSystem {
         level: d.heroLevel || 1,
         cauldronSlots: d.units.hero.cauldronSlots,
       },
-      spells: d.activeSpells.slice(0, 2),
+      spells: this.combatSpellIds,   // новая версия (этап 3): все открытые силы, слотов нет
       familiars: d.squadSlots
         .filter((id) => d.units[id]?.unlocked)
         .slice(0, d.squadFamiliarCap)
@@ -44,16 +44,6 @@ export class SquadStatsSystem {
 
   get heroAtk() {
     return calcHeroAtk(this.cfg, this.data.heroAtkStage);
-  }
-
-  get nextHeroAtkCost() {
-    const n = this.data.heroAtkStage;
-    const coins = Math.round(this.cfg.heroProgression.baseCoinCost * Math.pow(this.cfg.heroProgression.coinCostGrowth, n - 1));
-    const dustEvery = this.cfg.heroProgression.dustEveryStages;
-    const dust = n % dustEvery === 0
-      ? this.cfg.heroProgression.dustBaseAmount + (Math.floor(n / dustEvery) - 1) * this.cfg.heroProgression.dustStepIncrement
-      : 0;
-    return { coins, rune_dust: dust };
   }
 
   unitStats(unitId) {

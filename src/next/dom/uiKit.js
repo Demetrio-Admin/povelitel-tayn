@@ -54,11 +54,24 @@ export const RARITY_LABELS = {
   legendary: 'Легендарный',
 };
 
+// Новая версия (этап 3): у сил одни значки в мире, в Книге и в бою — рисованные значки даров основной игры
 export const SPELL_ICONS = {
-  spell_fire: 'icon_gift_fire',
-  spell_ice: 'icon_gift_ice',
-  spell_astral: 'icon_gift_astral',
-  spell_whirlwind: 'icon_gift_whirlwind',
+  spell_fire: 'icon_fire',
+  spell_telekinesis: 'icon_telekinesis',
+  spell_ice: 'icon_ice',
+  spell_whirlwind: 'icon_whirlwind',
+  spell_astral: 'icon_seal',
+};
+
+/** Картинки основной игры и новой версии, которых нет в манифесте прототипа (путь от корня сайта). */
+const NEXT_ART = {
+  icon_fire: 'assets/sprites/icon_fire.webp',
+  icon_ice: 'assets/sprites/icon_ice.webp',
+  icon_seal: 'assets/sprites/icon_seal.webp',
+  icon_telekinesis: 'assets/sprites/icon_telekinesis.webp',
+  icon_whirlwind: 'assets/next/icon_whirlwind.webp',
+  icon_drop: 'assets/sprites/icon_drop.webp',
+  icon_lock: 'assets/sprites/icon_lock.webp',
 };
 
 export const SLOT_LABELS = {
@@ -80,7 +93,8 @@ export const HERB_LIST = ['lunar_herb', 'glow_mushroom', 'amber_resin', 'silver_
 
 export function assetUrl(key) {
   const a = manifest.assets[key];
-  return a ? `./${a.path}` : '';
+  if (a) return `./${a.path}`;
+  return NEXT_ART[key] ? `./${NEXT_ART[key]}` : '';
 }
 
 export function esc(s) {

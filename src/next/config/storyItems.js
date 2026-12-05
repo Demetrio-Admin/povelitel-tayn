@@ -40,7 +40,7 @@ export const STORY_USES = {
     reward: { heroXP: 30 },
   },
   restoration_bundle: {
-    requires: ['chapter_trial_defeated', 'unlock_seal_1'], blockedBy: ['chapter_1_complete'], mana: 20, events: ['chapter_1_complete'],
+    requires: ['chapter_trial_defeated', 'unlock_seal_1'], blockedBy: ['chapter_1_complete'], mana: 0, events: ['chapter_1_complete'],
     reward: { heroXP: 100, coins: 60, schoolXP: { seal: 40 } },
   },
 };

@@ -3,7 +3,7 @@
  * Методы подмешиваются в GameStateStore (см. GameState.js); `this` — хранилище состояния.
  */
 
-import balanceConfig from '../../../../config/balance.config.json' with { type: 'json' };
+import balanceConfig from '../config.js';
 import { calcSquadPower } from '../../../../engine/combatSim.js';
 
 export function createSeededArenaRoster() {

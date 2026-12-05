@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { VIEW, COLORS, CONTROLS } from '../config/game.config.js';
 import { ABILITIES } from '../config/balance.abilities.js';
 import { ENEMIES } from '../config/balance.enemies.js';
-import { UPGRADES, TIMER_MODE, ITEMS } from '../config/balance.progression.js';
+import { UPGRADES, ITEMS } from '../config/balance.progression.js';
 import { MSG } from '../state/EventBus.js';
 import { CHAPTER_1_FINAL } from '../config/events.js';
 import { services, resetProgress, reloadToMenu } from '../services.js';
@@ -15,6 +15,7 @@ import { CovenService } from '../cloud/CovenService.js';
 import { ChatService } from '../cloud/ChatService.js';
 import { InputController } from '../systems/InputController.js';
 import { ABILITY_ORDER } from '../systems/AbilitySystem.js';
+import { SIGHT } from '../config/powers.js';
 import { itemName, ROMAN } from '../objects/InteractiveObject.js';
 import { buildSettingsPanel } from '../ui/SettingsPanel.js';
 import { UI } from '../config/ui.config.js';
@@ -24,13 +25,11 @@ import { windows08 } from '../ui/windows08.js';
 import { hud082 } from '../ui/hud082.js';
 import { windows09 } from '../ui/windows09.js';
 import { windowsBag } from '../ui/windowsBag.js';
-import { windows11 } from '../ui/windows11.js';
 import { windows17 } from '../ui/windows17.js';
 import { windows19 } from '../ui/windows19.js';
 import { windows23 } from '../ui/windows23.js';
 import { windows27 } from '../ui/windows27.js';
 import { windows28 } from '../ui/windows28.js';
-import { windowsAmulets } from '../ui/windowsAmulets.js';
 import { windowsJournal } from '../ui/windowsJournal.js';
 import * as vitals from '../state/vitals.js';
 import { addNoticeClose } from '../ui/noticeClose.js';
@@ -75,7 +74,6 @@ export class UIScene extends Phaser.Scene {
 
     this.buildVignette();
     this.buildTopHud();
-    this.buildResearchLine();
     this.buildBottomBar();
     this.buildContextButton();
     this.buildJoystick();
@@ -86,13 +84,13 @@ export class UIScene extends Phaser.Scene {
 
     // Keep authored coordinates and masks intact; only their camera anchors move on resize.
     if (this.viewport) {
-      const bottom = [this.bottomShade, this.ctx, ...Object.values(this.buttons).flatMap(b =>
-        [b.glow, b.orb, b.bg, b.icon, b.cd, b.cdText, b.lock, b.text])].filter(Boolean);
+      const bottom = [this.bottomShade, this.ctx, this.sightBtn?.c, ...[...this.dock.map(s => s.btn), this.buttons.bag].flatMap(b =>
+        [b.glow, b.orb, b.bg, b.icon, b.cd, b.cdText, b.lock, b.text, b.badge])].filter(Boolean);
       const top = [this.topShade, this.portraitGlow, this.portrait, this.portraitHit, this.syncDot,
         this.levelText, this.xpCaption, this.coinIcon, this.coinText, this.sapphireIcon, this.sapphireText,
         this.hpText, this.hpIcon, this.manaText, this.manaIcon, this.researchText,
         this.journalBtn.c, this.menuBtn.c, this.hpGlow, this.manaGlow, this.hintPlate,
-        ...[this.xpBar, this.hpBar, this.manaBar].flatMap(b => [b.trough, b.fill, b.frame])].filter(Boolean);
+        ...[this.xpBar, this.hpBar, this.manaBar].filter(Boolean).flatMap(b => [b.trough, b.fill, b.frame])].filter(Boolean);
       bottom.forEach(o => this.viewport.assign(o, 'bottom'));
       top.forEach(o => this.viewport.assign(o, 'top'));
     }
@@ -106,7 +104,8 @@ export class UIScene extends Phaser.Scene {
         else if (dom?.modal) dom.closeModal();
         else this.openMenu();
       },
-      onDebug: () => { if (services.debug) { services.abilities.update(true); this.toast('[debug] изучение завершено'); } },
+      onSight: () => { if (!this.modal && this.mode === 'exploration') this.pressSight(); },
+      dockIds: () => this.dockIds(),
     });
     this.setupPointer();
 
@@ -124,15 +123,14 @@ export class UIScene extends Phaser.Scene {
     bus.on(MSG.OPEN_UPGRADE, this.openUpgrade, this);
     bus.on(MSG.OPEN_BAG, this.openBag, this);
     bus.on(MSG.OPEN_SHOP, () => this.openShop('Лавка Бориса'), this);   // v0.20.0
-    bus.on(MSG.OPEN_AMULETS, this.openAmulets, this);   // создание амулетов (раньше — в котле)
     bus.on(MSG.OPEN_WALLET, () => this.openWallet(), this);
     bus.on(MSG.OPEN_DAILY, () => this.openDaily(), this);   // v0.23.0: доска поручений
     bus.on(MSG.OPEN_COVENS, () => this.openCovens(), this);   // v0.25.0: Ковены
     bus.on(MSG.OPEN_MAP, (o) => this.openMap(o || {}), this);  // v0.27.0: карта мира
-    bus.on(MSG.OPEN_GIFTS, this.openGifts, this);
-    this.input.keyboard?.on('keydown-G', () => { if (!this.modal && this.mode === 'exploration') this.openGifts(); });
+    // Новая версия (этап 3): «Дары» первой версии — теперь страница «Силы» Книги
+    bus.on(MSG.OPEN_GIFTS, () => this.openPowers(), this);
+    this.input.keyboard?.on('keydown-G', () => { if (!this.modal && this.mode === 'exploration') this.openPowers(); });
     bus.on(MSG.REWARD, this.onReward, this);
-    bus.on(MSG.RESEARCH_DONE, this.onResearchDone, this);
     bus.on(MSG.FINAL_SCREEN, this.openFinal, this);
     bus.on(MSG.WORLD_EVENT, this.onWorldEvent, this);
     bus.on(MSG.TUTORIAL, this.onTutorial, this);
@@ -174,11 +172,6 @@ export class UIScene extends Phaser.Scene {
     this.viewport?.cover(vignette);
   }
 
-  /** Строка таймера изучения под HP/маной (раньше жила в панели цели). */
-  buildResearchLine() {
-    this.researchText = this.add.text(this.statRow.x0, this.statRow.y + this.statRow.h / 2 + 8, '', { fontFamily: FONT, fontSize: UI.type.small, color: hex(COLORS.telekinesis), wordWrap: { width: this.statRow.right - this.statRow.x0 }, stroke: '#000', strokeThickness: 4 });
-  }
-
   /** Подсказка «если застряли» — под колонкой Журнал/Меню, на всю ширину. */
   layoutHint() {
     const h = Math.max(72, (this.hintText?.height || 0) + 24);
@@ -186,22 +179,25 @@ export class UIScene extends Phaser.Scene {
     this.questBottom = this.fieldTop() + (this.hintPlate?.visible ? h + 12 : 0);   // где начинаются тосты
   }
 
-  /** Крупные Дары и Сумка прямо поверх мира — одинаковый размер в прогулке и бою. */
+  /**
+   * Крупные кнопки сил и Сумка прямо поверх мира. Новая версия (этап 3): слотов нет — в доке все открытые силы (до пяти)
+   * с уровнем на значке; Сумка всегда справа; «Взгляд» — отдельная кнопка слева над доком.
+   */
   buildBottomBar() {
-    const xs = UI.dock.centers;
     this.buttons = {};
-    // v0.18.0: три кнопки — три слота даров. Даров может быть больше (Лёд — четвёртый), в кнопках — те, что в слотах
-    this.dock = [0, 1, 2].map((i) => {
+    this.dock = [0, 1, 2, 3, 4].map((i) => {
       const slot = { id: null };
-      slot.btn = this.makeButton(xs[i], BTN_Y, `icon_${ABILITY_ORDER[i]}`, ABILITIES[ABILITY_ORDER[i]].name, COLORS[ABILITIES[ABILITY_ORDER[i]].color], () => this.pressDock(i));
+      slot.btn = this.makeButton(UI.dock.centers[0], BTN_Y, 'icon_fire', '', COLORS.fire, () => this.pressDock(i));
+      slot.btn.badge = this.makeLevelBadge();
       return slot;
     });
+    this.buttons.bag = this.makeButton(UI.dock.centers[3], BTN_Y, 'icon_bag', 'Сумка', COLORS.gold, () => this.bus.emit(MSG.OPEN_BAG));
+    this.buildSightButton();
     this.refreshDock();
-    this.buttons.bag = this.makeButton(xs[3], BTN_Y, 'icon_bag', 'Сумка', COLORS.gold, () => this.bus.emit(MSG.OPEN_BAG));
   }
 
   /**
-   * Нажатие на кнопку дара. Слот читаем через this.dock (а не из замыкания на объект { id: null }): боевая сборка (Rollup) считала,
+   * Нажатие на кнопку силы. Слот читаем через this.dock (а не из замыкания на объект { id: null }): боевая сборка (Rollup) считала,
    * что slot.id всегда null, и вырезала нажатие — кнопки молчали. Проверка готовой сборки — tools/check-bundle.mjs.
    */
   pressDock(i) {
@@ -209,33 +205,111 @@ export class UIScene extends Phaser.Scene {
     if (id) this.bus.emit(MSG.ABILITY_USE, id);
   }
 
-  /** Какие дары в кнопках: сначала стоящие в слотах, потом открытые вне слотов (серые), потом ещё закрытые (с замком). */
+  /** Какие силы в доке: все открытые, по порядку сил. */
   dockIds() {
-    const st = services.state;
-    const eq = st.equippedGifts();
-    const benched = ABILITY_ORDER.filter((id) => st.isUnlocked(id) && !eq.includes(id));
-    const locked = ABILITY_ORDER.filter((id) => !st.isUnlocked(id));
-    return [...eq, ...benched, ...locked].slice(0, this.dock.length);
+    return ABILITY_ORDER.filter((id) => services.state.isUnlocked(id)).slice(0, this.dock.length);
   }
 
-  /** Перестроить кнопки даров, если набор в слотах поменялся (иконка, подпись, цвет; this.buttons[id] — для подсказок обучения). */
+  /** Раскладка: до трёх сил — крупные кнопки на местах первой версии, четыре-пять — плотнее; Сумка всегда на своём месте. */
+  dockLayout(n) {
+    const xs = UI.dock.centers;
+    if (n <= 3) return { xs: xs.slice(0, n), size: UI.orb.ability, icon: UI.dock.icon, font: UI.type.small };
+    const size = n === 4 ? 112 : 100;
+    const first = size / 2 + 6, last = xs[3] - UI.orb.ability / 2 - size / 2 - 8;
+    const step = (last - first) / (n - 1);
+    return { xs: Array.from({ length: n }, (_, i) => Math.round(first + step * i)), size, icon: Math.round(size * 0.84), font: n === 4 ? 22 : 20 };
+  }
+
+  /** Значок уровня силы на кнопке. */
+  makeLevelBadge() {
+    const c = this.add.container(0, 0);
+    const bg = this.add.circle(0, 0, 17, 0x24160d).setStrokeStyle(3, 0xe8c56a);
+    const t = this.add.text(0, 1, '1', { fontFamily: FONT, fontSize: 20, fontStyle: 'bold', color: '#fbefd2' }).setOrigin(0.5);
+    c.add([bg, t]);
+    c.levelText = t;
+    return c;
+  }
+
+  placeDockButton(b, x, size, iconSize, font) {
+    b.x = x; b.r = size / 2 - 3;
+    b.glow.setPosition(x, BTN_Y).setScale(1.5 * size / UI.orb.ability);
+    b.orb.setPosition(x, BTN_Y).setDisplaySize(size, size);
+    b.bg.setPosition(x, BTN_Y).setSize(size, size);
+    b.baseIconScale = iconSize / Math.max(b.icon.width, b.icon.height, 1);
+    b.icon.setPosition(x, BTN_Y).setScale(b.baseIconScale);
+    b.cdText.setPosition(x, BTN_Y);
+    b.lock.setPosition(x + size * 0.27, BTN_Y - size * 0.27);
+    b.text.setPosition(x, BTN_Y + size / 2 + 12).setFontSize(font);
+    b.badge?.setPosition(x + size * 0.34, BTN_Y - size * 0.34);
+  }
+
+  setDockVisible(b, on) {
+    for (const o of [b.glow, b.orb, b.icon, b.cd, b.cdText, b.text, b.badge]) o?.setVisible(on);
+    b.lock.setVisible(false);
+    if (on) b.bg.setInteractive({ useHandCursor: true }); else b.bg.disableInteractive();
+  }
+
+  /** Перестроить док, если открылась сила или поменялся уровень (this.buttons[id] — для подсказок обучения). */
   refreshDock() {
     const ids = this.dockIds();
-    const key = ids.join();
+    const key = ids.map((id) => `${id}:${services.abilities.level(id)}`).join();
     if (key === this.dockKey) return;
+    const fresh = this.dockKey != null ? ids.filter((id) => !this.dockKey.split(',').some((k) => k.startsWith(`${id}:`))) : [];
     this.dockKey = key;
     for (const id of ABILITY_ORDER) delete this.buttons[id];
-    ids.forEach((id, i) => {
-      const s = this.dock[i], b = s.btn;
+    const L = this.dockLayout(ids.length);
+    this.dock.forEach((s, i) => {
+      const id = ids[i] || null;
+      const b = s.btn;
       s.id = id;
+      this.setDockVisible(b, !!id);
+      if (!id) return;
       b.icon.setTexture(`icon_${id}`);
-      b.baseIconScale = UI.dock.icon / Math.max(b.icon.width, b.icon.height, 1);
-      b.icon.setScale(b.baseIconScale);
+      this.placeDockButton(b, L.xs[i], L.size, L.icon, L.font);
       b.color = COLORS[ABILITIES[id].color];
       b.glow.setTint(b.color);
       b.text.setText(ABILITIES[id].name);
+      b.badge.levelText.setText(String(services.abilities.level(id)));
       this.buttons[id] = b;
     });
+    for (const id of fresh) this.flashButton(id);   // новая сила вспыхивает в доке
+  }
+
+  /** «Взгляд»: всегда есть и бесплатен — подсвечивает рядом травы, тайники, следы и улики (ExplorationScene.castSight). */
+  buildSightButton() {
+    const x = 92, y = 980, size = 104;
+    const c = this.add.container(x, y);
+    const glow = this.add.image(0, 0, 'fx_glow').setTint(0xc9a2ff).setBlendMode('ADD').setScale(1.3).setAlpha(0.2);
+    const orb = addCraftMedallion(this, 0, 0, size);
+    const icon = this.add.image(0, -2, this.textures.exists(SIGHT.icon) ? SIGHT.icon : 'icon_inspect');
+    icon.setScale(88 / Math.max(icon.width, icon.height, 1));
+    const ring = this.add.graphics();
+    const label = this.add.text(0, size / 2 + 6, SIGHT.name, { fontFamily: FONT, fontSize: UI.type.small, color: '#fbefd2', shadow: SH, stroke: '#120b07', strokeThickness: 4 }).setOrigin(0.5, 0);
+    const hit = this.add.zone(0, 0, size + 12, size + 12).setInteractive({ useHandCursor: true });
+    hit.on('pointerdown', () => { if (!this.modal) this.pressSight(); });
+    c.add([glow, orb, icon, ring, label, hit]);
+    this.sightBtn = { c, glow, orb, icon, ring, label, hit, size };
+  }
+
+  pressSight() {
+    const b = this.sightBtn;
+    if (!b) return;
+    services.audio.play('ui_click');
+    this.tweens.add({ targets: [b.orb, b.icon], scale: '*=0.92', duration: 70, yoyo: true });
+    this.bus.emit(MSG.SIGHT);
+  }
+
+  /** Кнопка «Взгляда»: свечение, пока он действует, и тень отката. */
+  updateSight(time) {
+    const b = this.sightBtn;
+    if (!b) return;
+    const info = this.registry.get('sightProvider')?.() || { active: false, cooldownFrac: 0 };
+    b.ring.clear();
+    if (info.cooldownFrac > 0) {
+      b.ring.fillStyle(0x000000, 0.5).slice(0, 0, b.size / 2 - 4, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + 360 * info.cooldownFrac), false).fillPath();
+    }
+    b.icon.setAlpha(info.cooldownFrac > 0 && !info.active ? 0.6 : 1);
+    b.glow.setAlpha(info.active ? 0.5 + Math.sin(time / 150) * 0.25 : 0.2);
   }
 
   makeButton(x, y, iconKey, label, color, onPress) {
@@ -412,45 +486,35 @@ export class UIScene extends Phaser.Scene {
   }
 
   update(time, delta) {
-    services.abilities.update();
     this.controls.update();
     if (this.modal) { services.input.move.x = 0; services.input.move.y = 0; }
 
-    // v0.9: HP / мана — общие запасы героини (мир и бой пишут в одно состояние), не зависят от последней сцены
-    // v0.14.0: в бою HP и мана — на копии героя (services.combatSim), настоящее состояние обновит сервер по итогу боя
-    const hud = vitals.view(services.combatSim || services.state);
+    // Мана — запас героини в мире (новая версия, этап 3: здоровья в мире нет — бой идёт отрядом)
+    const hud = vitals.view(services.state);
     this.updateV09(delta / 1000);
-    {
-      this.hpBar.setFraction(hud.hp / hud.maxHp);
-      this.manaBar.setFraction(hud.mana / hud.maxMana);
-      this.hudTimer -= delta;
-      if (this.hudTimer <= 0) {
-        this.hudTimer = 100;
-        this.hpText.setText(`${Math.ceil(hud.hp)} / ${hud.maxHp}`);
-        this.manaText.setText(`${Math.floor(hud.mana)} / ${hud.maxMana}`);
-        const r = services.state.data.research;
-        this.researchText.setText(r ? `✦ Изучение «${UPGRADES[r.upgradeId].title}»: ${fmtTime(services.state.researchRemainingMs())}` : '');
-      }
+    this.manaBar.setFraction(hud.mana / hud.maxMana);
+    this.hudTimer -= delta;
+    if (this.hudTimer <= 0) {
+      this.hudTimer = 100;
+      this.manaText.setText(`${Math.floor(hud.mana)} / ${hud.maxMana}`);
     }
 
-    // кнопки даров
+    // кнопки сил
     const prov = this.registry.get('abilityProvider');
     this.refreshDock();
     for (const { id, btn: b } of this.dock) {
-      const st = prov ? prov(id) : { state: 'locked' };
-      const locked = st.state === 'locked';
-      b.lock.setVisible(locked);
-      b.icon.setAlpha(locked || st.state === 'benched' ? 0.3 : st.state === 'nomana' ? 0.45 : st.state === 'casting' ? 0.55 : 1);
-      setCraftMedallion(b.orb, locked);
-      b.text.setText(locked ? ABILITIES[id].name : services.abilities.label(id));
+      if (!id) continue;
+      const st = prov ? prov(id) : { state: 'ready' };
+      b.icon.setAlpha(st.state === 'nomana' ? 0.45 : st.state === 'casting' ? 0.55 : 1);
       b.cd.clear();
       if (st.state === 'cooldown') {
-        b.cd.fillStyle(0x000000, 0.6).slice(b.x, b.y, BTN_R - 3, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + 360 * st.cdFrac), false).fillPath();
+        b.cd.fillStyle(0x000000, 0.6).slice(b.x, BTN_Y, b.r || BTN_R - 3, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + 360 * st.cdFrac), false).fillPath();
         b.cdText.setText(st.cdLeft.toFixed(st.cdLeft < 1 ? 1 : 0));
       } else b.cdText.setText(st.state === 'casting' ? '…' : '');
       if (st.suggested) b.glow.setAlpha(0.45 + Math.sin(time / 140) * 0.25);
       else if (!b.glow.isTweening) b.glow.setAlpha(Math.max(0, b.glow.alpha - 0.05));
     }
+    this.updateSight(time);
     if (this.ctx.visible) this.ctxGlow.setAlpha(0.45 + Math.sin(time / 200) * 0.2);
     this.updateTutorial(time, delta);
     this.updateDialogue(delta);
@@ -510,14 +574,6 @@ export class UIScene extends Phaser.Scene {
     if (levelUps.length) { services.audio.play('level_up'); services.audio.vibrate([40, 30, 80]); this.levelFx(); }
     else if (granted && Object.keys(granted.items || {}).length) services.audio.play('coin');
     this.refreshHud();
-  }
-
-  onResearchDone(id, up) {
-    this.openModal({
-      title: `${up.title} изучен!`, color: COLORS[ABILITIES[up.ability].color] ?? COLORS.telekinesis,
-      text: `${up.description}${up.doneText ? `\n\n${up.doneText}` : ''}`,
-      buttons: [{ label: 'Отлично', primary: true }, { label: 'Дары', onClick: () => this.bus.emit(MSG.OPEN_GIFTS) }],
-    });
   }
 
   // ================================================================== модальные окна
@@ -714,33 +770,28 @@ export class UIScene extends Phaser.Scene {
     if (!this.modal && this.modalQueue.length) this.openModal(this.modalQueue.shift());
   }
 
-  // ================================================================== изучение даров (алтарь)
+  // ================================================================== силы (новая версия, этап 3)
+  /** Книга → «Силы» (окно прототипа поверх мира): уровни сил, приёмы и прокачка. */
+  openPowers() {
+    if (this.modal || services.modalOpen || this.mode !== 'exploration') return;
+    this.registry.get('ui')?.openBook('powers', 'hero');
+  }
+
+  /**
+   * Изучения по таймеру нет. Лунный алтарь прежнего леса (до карты главы 1) сразу укрепляет Телекинез: шаги сюжета
+   * «изучение» и «ожидание» засчитываются, сюжетная глыба поддаётся силе любого уровня. Остальное — уровни сил в Книге.
+   */
   openUpgrade(upgradeId) {
-    const { state, abilities } = services;
     const up = UPGRADES[upgradeId];
-    const st = state.upgradeStatus(upgradeId);
-    const lines = [up.description, ''];
-    let buttons = [{ label: 'Закрыть', primary: true }];
-    if (st.reason === 'done') lines.push('✓ Дар уже изучен.');
-    else if (st.reason === 'in_progress') lines.push(`Изучение идёт… осталось ${fmtTime(state.researchRemainingMs())}`, '', 'Можно исследовать лес — таймер идёт и во время боя.');
-    else if (st.reason === 'busy') lines.push('Алтарь занят другим изучением.');
-    else {
-      lines.push('Требования:');
-      if (up.requires?.event && !state.hasEvent(up.requires.event)) lines.push('✗ Пробудите Лунный алтарь');
-      for (const c of st.checks || []) {
-        if (c.hidden) continue;
-        const label = c.item ? itemName(c.item) : c.label === 'Опыт дара' ? `Опыт дара «${ABILITIES[up.ability].name}»` : c.label;
-        lines.push(`${c.have >= c.need ? '✓' : '✗'} ${label}: ${Math.min(c.have, c.need)}/${c.need}`);
-      }
-      lines.push('', `Время изучения: ${fmtTime(up.timerSec[TIMER_MODE] * 1000)}${TIMER_MODE === 'prototype' ? ` (в live-версии ${fmtTime(up.timerSec.live * 1000)})` : ''}`);
-      if (st.ok) {
-        buttons = [
-          { label: 'Начать изучение', primary: true, onClick: () => this.startGiftResearch(upgradeId) },
-          { label: 'Позже' },
-        ];
-      }
+    const q = services.quests;
+    if (up?.startEvent && up.completeEvent && !q.has(up.completeEvent)) {
+      q.complete(up.startEvent, { upgradeId }, { mirror: false });
+      q.complete(up.completeEvent, { upgradeId }, { mirror: false });
+      services.audio.play('unlock_magic');
+      this.toast('Алтарь отозвался: Телекинез окреп. Тяжёлая глыба за алтарём теперь поддастся.', COLORS.telekinesis);
+      return;
     }
-    this.openModal({ title: `Изучение: ${up.title}`, color: COLORS.telekinesis, text: lines.join('\n'), buttons });
+    this.openPowers();
   }
 
   confirmReset() {
@@ -942,4 +993,4 @@ export class UIScene extends Phaser.Scene {
   }
 }
 
-Object.assign(UIScene.prototype, windows08, hud082, windows09, windows11, windows17, windows19, windows23, windows27, windowsBag, windows28, windowsAmulets, windowsJournal);
+Object.assign(UIScene.prototype, windows08, hud082, windows09, windows17, windows19, windows23, windows27, windowsBag, windows28, windowsJournal);

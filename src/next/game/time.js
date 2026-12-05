@@ -2,7 +2,7 @@
  * src/v2/state/time.js — московские сутки, циклы урожая и неделя для лимитов.
  */
 
-import balanceConfig from '../../../config/balance.config.json' with { type: 'json' };
+import balanceConfig from './config.js';
 
 export function mskDateInfo(nowMs = Date.now()) {
   const mskMs = nowMs + balanceConfig.serverUtcOffsetHours * 3600_000;

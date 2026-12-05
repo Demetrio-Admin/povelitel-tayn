@@ -3,7 +3,7 @@
  * Стихия и путь, звёзды, уровень и опыт, лакомства, 6 вещей ранга с «Идти», «Обряд», особый приём, связки.
  */
 
-import balanceConfig from '../../../../config/balance.config.json';
+import balanceConfig from '../../game/config.js';
 import { getRankDef } from '../../../../engine/combatSim.js';
 import { gameState } from '../../game/GameState.js';
 import { xpToNext } from '../../game/systems/familiars.js';

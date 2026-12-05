@@ -1,7 +1,7 @@
 import { COLORS, DEPTH } from '../config/game.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
-import { WORLD_MANA_COST } from '../config/balance.abilities.js';
+import { worldRuleMana } from '../cloud/playerModel.js';
 import { InteractiveObject, applyDisplaySize } from './InteractiveObject.js';
 
 /**
@@ -26,7 +26,7 @@ export class IceObject extends InteractiveObject {
   get markerColor() { return this.abilities.isUnlocked('ice') ? COLORS.ice : 0x7a6a62; }
   get label() { return 'Заморозить'; }
   isDone() { return this.saved.state === 'frozen'; }
-  manaCost() { return this.abilities.isUnlocked('ice') ? WORLD_MANA_COST.ice : 0; }
+  manaCost() { return this.abilities.isUnlocked('ice') ? worldRuleMana(this.id) : 0; }   // сюжетные преграды бесплатны
 
   async interact(abilityId) {
     if (this.rejectWrongAbility(abilityId)) return;

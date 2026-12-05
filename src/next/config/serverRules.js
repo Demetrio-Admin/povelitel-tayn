@@ -12,7 +12,7 @@ import { ZONES, INTERACTIVES, ENEMY_SPAWNS } from './world.layout.js';
 import { ABILITIES, WORLD_MANA_COST, WEIGHT_CLASSES, SCHOOL_XP_PER_USE } from './balance.abilities.js';
 import { UPGRADES, TIMER_MODE, EVENT_REWARDS, BRANCH_RESPEC, BALANCE_MIGRATION } from './balance.progression.js';
 import { SIDE_QUESTS, SIDE_QUEST_ORDER, questEvent } from './quests.js';
-import { STORY_USES, FIRST_CRAFT, MIGRATION_V10 } from './storyItems.js';
+import { STORY_USES, FIRST_CRAFT, MIGRATION_V10, STORY_ITEMS } from './storyItems.js';
 import { buildSlotRules } from './build.js';
 import { sapphireRules } from './sapphires.js';
 import { bagRules, GIFT_PRICES } from './bag.js';
@@ -164,6 +164,14 @@ export function worldRules() {
     if (o.opensPath) out.path = o.opensPath;
     return out;
   };
+  // Новая версия (этап 3, дизайн — раздел 8): сюжет маной не платят и уровнем силы не запирают — преграда, чей успех ведёт
+  // сюжет (события, путь), бесплатна и поддаётся силе любого уровня. Необязательная — по цене и с уровнем силы.
+  // Сюжетные: успех ставит событие или открывает путь, объект появляется по шагу сюжета (requiresEvent) или даёт то,
+  // из чего варится сюжетный предмет (лунные огоньки → Лунный фитиль).
+  const questItems = new Set(Object.values(RECIPES).filter((r) => STORY_ITEMS[r.result]).flatMap((r) => Object.keys(r.needs || {})));
+  const givesQuestItem = (o) => [o.reward?.items, o.hiddenReward?.spawnPickup && { [o.hiddenReward.spawnPickup.item]: 1 }, o.reveal?.spawnPickup && { [o.reveal.spawnPickup.item]: 1 }]
+    .some((items) => items && Object.keys(items).some((k) => questItems.has(k)));
+  const story = (o) => effects(o).events.length > 0 || !!o.opensPath || !!o.requiresEvent || givesQuestItem(o);
   for (const o of INTERACTIVES) {
     switch (o.kind) {
       case 'gather':
@@ -175,28 +183,29 @@ export function worldRules() {
       case 'stash': world[o.id] = { kind: 'stash', guard: o.guard, items: o.items, ...base(o) }; break;
       case 'telekinesis': {
         const weight = o.weight || 'light';
-        const mana = o.mode === 'pull' ? WORLD_MANA_COST.pull : (WORLD_MANA_COST.push[weight] ?? WORLD_MANA_COST.push.light);
-        if (o.mode === 'pull') world[o.id] = { kind: 'loot', mark: 'collected', reward: o.reward || {}, mana, ability: 'telekinesis', minLevel: tkLevel(weight), school: school('telekinesis'), ...effects(o), ...base(o) };
-        else world[o.id] = { kind: 'cast', mark: 'moved', mana, ability: 'telekinesis', minLevel: tkLevel(weight), blockedBy: [], school: school('telekinesis'), ...effects(o), ...base(o) };
+        const mana = story(o) ? 0 : o.mode === 'pull' ? WORLD_MANA_COST.pull : (WORLD_MANA_COST.push[weight] ?? WORLD_MANA_COST.push.light);
+        const minLevel = story(o) ? 1 : o.minLevel || tkLevel(weight);
+        if (o.mode === 'pull') world[o.id] = { kind: 'loot', mark: 'collected', reward: o.reward || {}, mana, ability: 'telekinesis', minLevel, school: school('telekinesis'), ...effects(o), ...base(o) };
+        else world[o.id] = { kind: 'cast', mark: 'moved', mana, ability: 'telekinesis', minLevel, blockedBy: [], school: school('telekinesis'), ...effects(o), ...base(o) };
         pickupAfter(o, o.hiddenReward?.spawnPickup, 'moved');
         break;
       }
       case 'fire':
-        world[o.id] = { kind: 'cast', mark: o.persistent ? 'burning' : 'destroyed', mana: WORLD_MANA_COST.fire, ability: 'fire', minLevel: 1, blockedBy: [],
+        world[o.id] = { kind: 'cast', mark: o.persistent ? 'burning' : 'destroyed', mana: story(o) ? 0 : WORLD_MANA_COST.fire, ability: 'fire', minLevel: story(o) ? 1 : o.minLevel || 1, blockedBy: [],
           school: school('fire'), ...effects(o), ...base(o) };
         pickupAfter(o, o.reveal?.spawnPickup, 'destroyed');
         break;
       case 'ice':   // v0.21.0: заморозить Льдом (вода → проход, механизм, нестабильный предмет)
-        world[o.id] = { kind: 'cast', mark: 'frozen', mana: WORLD_MANA_COST.ice, ability: 'ice', minLevel: o.minLevel || 1, blockedBy: [],
+        world[o.id] = { kind: 'cast', mark: 'frozen', mana: story(o) ? 0 : WORLD_MANA_COST.ice, ability: 'ice', minLevel: story(o) ? 1 : o.minLevel || 1, blockedBy: [],
           school: school('ice'), ...effects(o), ...base(o) };
         break;
       case 'gate':
         // Астрал открывает ворота только после всей цепочки: Страж побеждён, знаки проявлены, дар получен, камень опробован
-        world[o.id] = { kind: 'cast', mana: WORLD_MANA_COST.seal, ability: 'seal', minLevel: 1, blockedBy: [o.openEvent], school: school('seal'), ...effects(o),
+        world[o.id] = { kind: 'cast', mana: story(o) ? 0 : WORLD_MANA_COST.seal, ability: 'seal', minLevel: 1, blockedBy: [o.openEvent], school: school('seal'), ...effects(o),
           requires: ['guardian_defeated', 'gate_marks_revealed', 'unlock_seal_1', 'seal_training_complete'], requiresEnemy: [] };
         break;
       case 'seal_sigil':
-        world[o.id] = { kind: 'cast', mana: WORLD_MANA_COST.seal, ability: 'seal', minLevel: 1, blockedBy: [o.doneEvent], school: school('seal'), ...effects(o), ...base(o) };
+        world[o.id] = { kind: 'cast', mana: story(o) ? 0 : WORLD_MANA_COST.seal, ability: 'seal', minLevel: 1, blockedBy: [o.doneEvent], school: school('seal'), ...effects(o), ...base(o) };
         break;
       default: break;
     }

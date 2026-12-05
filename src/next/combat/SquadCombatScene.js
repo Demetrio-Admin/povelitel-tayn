@@ -16,7 +16,7 @@
  */
 
 import Phaser from 'phaser';
-import balanceConfig from '../../../config/balance.config.json';
+import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
 import manifest from '../../../config/assets.manifest.json';
 import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
@@ -223,7 +223,9 @@ export class CombatScene extends Phaser.Scene {
         defenderSquad: this.meta.defenderSquad,
       };
 
-    this.engine = new CombatEngine(balanceConfig, this.engineSpec);
+    // Этап 3: числа боя на этот бой — заклинания открытых сил на их уровнях, с приёмами (gameState.combatCfg)
+    this.combatCfg = gameState.combatCfg();
+    this.engine = new CombatEngine(this.combatCfg, this.engineSpec);
 
     this.playerViews = [];
     this.enemyViews = [];
@@ -1338,7 +1340,7 @@ export class CombatScene extends Phaser.Scene {
     if (result.victory) audioAnchors.playVictoryCoins();
 
     // Локальная сверка детерминированного реплея (прототип серверной проверки start_and_verify_combat)
-    const verified = verifyCombatReplay(balanceConfig, this.engineSpec, result.actionsLog);
+    const verified = verifyCombatReplay(this.combatCfg, this.engineSpec, result.actionsLog);
     const replayMatched = verified.digest === result.digest;
 
     const rewards = gameState.applyCombatOutcome(this.meta, result);

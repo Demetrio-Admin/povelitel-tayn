@@ -47,19 +47,6 @@ export class ProgressionSystem {
     return { ok: true, rank: u.rank };
   }
 
-  upgradeHeroAtk() {
-    if (this.data.heroAtkStage >= this.cfg.heroProgression.maxStage) return { ok: false, reason: 'max_stage' };
-    const cost = this.nextHeroAtkCost;
-    if (this.data.coins < cost.coins) return { ok: false, reason: 'coins' };
-    if (cost.rune_dust > 0 && this.itemQty('rune_dust') < cost.rune_dust) return { ok: false, reason: 'rune_dust' };
-    this.data.coins -= cost.coins;
-    if (cost.rune_dust > 0) this.addItem('rune_dust', -cost.rune_dust);
-    this.data.heroAtkStage += 1;
-    this.data.habitChecklist.firstHeroAtk = true;
-    this._emit('hero_atk', { stage: this.data.heroAtkStage });
-    return { ok: true, stage: this.data.heroAtkStage };
-  }
-
   // Звёзды 1★–6★ и автоконвертация лишних осколков в Звёздную пыль
   addFamiliarShards(unitId, amount) {
     const u = this.data.units[unitId];

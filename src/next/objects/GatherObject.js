@@ -2,7 +2,7 @@ import { DEPTH } from '../config/game.config.js';
 import { RESOURCES } from '../config/resources.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
-import { WORLD_MANA_COST } from '../config/balance.abilities.js';
+import { worldRuleMana } from '../cloud/playerModel.js';
 import { InteractiveObject, itemName } from './InteractiveObject.js';
 
 /**
@@ -31,7 +31,7 @@ export class GatherObject extends InteractiveObject {
   get markerColor() { return this.res.color; }
   get label() { return 'Собрать'; }
   // v0.9: магическое извлечение сохраняет силу ингредиента — стоит маны
-  manaCost() { return WORLD_MANA_COST.gather; }
+  manaCost() { return worldRuleMana(this.id); }   // обычный сбор руками бесплатен
   get title() { return this.res.name; }
   get markerDistance() { return 360; }
 

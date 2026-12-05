@@ -55,6 +55,9 @@ import { IceObject } from '../objects/IceObject.js';
 import { BoardObject } from '../objects/BoardObject.js';
 import { GateObject, SealSigilObject, DustStashObject, ForestNodeObject } from '../objects/ChapterObjects.js';
 import { encounterMeta, applyWorldVictory, grantSpawnFamiliar } from '../combat/worldCombat.js';
+import { SIGHT } from '../config/powers.js';
+import { sightKind, sightLine } from '../systems/sight.js';
+import { manaMaxFor } from '../config/balance.hero.js';
 
 const ALL_TARGETS = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map(o => [o.id, o]));   // v0.27.0: id → место (для наведения через выход)
 
@@ -106,7 +109,13 @@ export class ExplorationScene extends Phaser.Scene {
     const domUi = this.registry.get('ui');
     domUi?.setMode('overlay');   // новая версия: окна прототипа поверх мира
     // «Идти» из окон прототипа (за травой для вещи ранга и т. п.): до карты главы 1 (этап 7) — подсказка, где искать
-    if (domUi) domUi.worldCtx = { onTravel: (loc) => this.onDomTravel(loc) };
+    if (domUi) {
+      domUi.worldCtx = {
+        onTravel: (loc) => this.onDomTravel(loc),
+        // этап 3: мана героини (живёт в мире) для страницы «Силы» Книги
+        manaView: () => ({ ...vitals.view(state), perMin: Math.round(VITALS.manaRegenWorld * 60), homePerMin: Math.round(VITALS.manaRegenHouse * 60), nextLevelMax: manaMaxFor((state.data.heroLevel || 1) + 1) }),
+      };
+    }
     this.random = rng(1337);
     // v0.27.0: сцена перезапускается при переходе между локациями — временное состояние прошлого запуска сбрасывается
     this.speech = null; this.traveling = false; this.navCache = null; this.terrainImages = []; this.terrainTiles = new Map(); this.waterZones = []; this.colliderObjects = [];
@@ -178,6 +187,7 @@ export class ExplorationScene extends Phaser.Scene {
 
     bus.on(MSG.CONTEXT_ACTION, this.onContext, this);
     bus.on(MSG.ABILITY_USE, this.onAbility, this);
+    bus.on(MSG.SIGHT, this.castSight, this);   // этап 3: «Взгляд»
     bus.on(MSG.WORLD_TAP, this.onTap, this);
     bus.on(MSG.WORLD_EVENT, this.onWorldEvent, this);
     bus.on(MSG.ZONE_CHANGED, this.onZoneLine, this);
@@ -310,7 +320,7 @@ export class ExplorationScene extends Phaser.Scene {
     if (id !== 'ice' || (level === 3 && !['frost', 'shard'].includes(branch))) return;
     const GIFT = {
       1: { event: 'unlock_ice_1', title: 'Лёд I', text: 'Лёд замораживает воду и нестабильную магию, а в бою замедляет врага: его удары и подготовка сильного удара идут медленнее.\n\n'
-        + 'Теперь даров четыре, а слотов — три. Работают только дары в слотах — и в бою, и в мире. Поставьте Лёд в один из слотов, чтобы его кнопка появилась внизу.' },
+        + 'Лёд уже среди твоих сил: его кнопка внизу, и в бою он с тобой. Уровень силы поднимается в Книге, «Силы».' },
       2: { event: 'unlock_ice_2', title: 'Лёд II — Хрупкость', text: 'После удара Льдом враг становится хрупким: следующий удар Телекинеза, Огня или Астрала сильнее, '
         + 'а тяжёлый камень по хрупкой цели ещё и разбивает броню.\n\nСначала Лёд — потом сильный удар.' },
       3: { event: `ch2_ice3_${branch}`, title: `Лёд III — ${branch === 'shard' ? 'Осколок' : 'Мороз'}`, text: branch === 'shard'
@@ -341,7 +351,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.toast(`Получен дар: ${GIFT.title}`, COLORS.ice);
     this.dialog({
       title: GIFT.title, color: COLORS.ice, text: GIFT.text,
-      buttons: [{ label: 'Выбрать дары', primary: true, onClick: () => services.bus.emit(MSG.OPEN_GIFTS) }, { label: 'Позже' }],
+      buttons: [{ label: 'Силы', primary: true, onClick: () => services.bus.emit(MSG.OPEN_GIFTS) }, { label: 'Позже' }],
     });
   }
 
@@ -421,9 +431,13 @@ export class ExplorationScene extends Phaser.Scene {
     this.registry.set('hudProvider', () => vitals.view(state));
     this.registry.set('abilityProvider', (id) => {
       if (!abilities.isUnlocked(id)) return { id, state: 'locked' };
-      if (!state.isEquipped(id)) return { id, state: 'benched' };   // v0.18.0
       const f = this.interaction.focus;
       return { id, state: 'ready', suggested: !!(f && f.ability === id && f.isAvailable()) };
+    });
+    // этап 3: «Взгляд» действует SIGHT.durationMs, потом короткий откат
+    this.registry.set('sightProvider', () => {
+      const now = this.time.now, until = this.sightUntil || 0, ready = this.sightReadyAt || 0;
+      return { active: now < until, cooldownFrac: now < ready ? (ready - now) / (SIGHT.durationMs + SIGHT.cooldownMs) : 0 };
     });
   }
 
@@ -1114,9 +1128,59 @@ export class ExplorationScene extends Phaser.Scene {
       this.toast('Астрал ещё не открыт. Его след ведёт к Древним воротам.', COLORS.seal);
       return;
     }
-    if (!abilities.isUnlocked(id)) { this.toast('Этот дар ещё не изучен'); return; }
-    if (!services.state.isEquipped(id)) { this.toast(`Дар «${ABILITIES[id].name}» не в слоте — поставьте его в «Дарах» (Сумка → Дары).`); return; }   // v0.18.0
+    if (!abilities.isUnlocked(id)) { this.toast(`Силы «${ABILITIES[id]?.name || id}» пока нет — её даст сюжет.`); return; }
+    if (!f || !f.isAvailable()) { this.toast(this.powerHint(id)); return; }
     this.interaction.act(id);
+  }
+
+  /** Сила нажата, а рядом нечего ей делать: что она умеет в мире на этом уровне (этап 3). */
+  powerHint(id) {
+    const lvl = services.abilities.level(id);
+    const hints = {
+      fire: 'Огонь жжёт терновник, сухие кусты и чёрные корни. Подойди к ним ближе.',
+      telekinesis: lvl >= 5 ? 'Телекинез двигает камни и тяжёлые глыбы. Подойди к ним ближе.' : 'Телекинез двигает плиты, лёгкие и средние камни. Подойди к ним ближе.',
+      ice: 'Лёд замораживает воду и механизмы. Подойди к ним ближе.',
+      whirlwind: 'Вихрь сдувает пыль и листву. Подойди к ним ближе.',
+      seal: 'Астрал открывает печати и проявляет скрытое. Подойди к ним ближе.',
+    };
+    return hints[id] || 'Рядом нечего делать этой силой.';
+  }
+
+  /**
+   * «Взгляд» (этап 3): всегда есть и бесплатен. Волна от героини, вокруг — подсвеченные травы, тайники, следы и преграды
+   * на SIGHT.durationMs; героиня коротко говорит, что видит. Сюжетные следы (этап 8) проявляются тем же вызовом.
+   */
+  castSight() {
+    if (!this.canAct() || !this.player || this.editor) return;
+    const now = this.time.now;
+    if (now < (this.sightReadyAt || 0)) return;
+    this.sightUntil = now + SIGHT.durationMs;
+    this.sightReadyAt = now + SIGHT.durationMs + SIGHT.cooldownMs;
+    services.audio.play('unlock_magic');
+    const p = this.player, color = 0xc9a2ff;
+    const wave = this.add.image(p.x, p.y - 30, this.textures.exists('vfx_sight_wave') ? 'vfx_sight_wave' : 'fx_ring')
+      .setBlendMode('ADD').setDepth(DEPTH.fx).setTint(color).setAlpha(0.9).setDisplaySize(80, 80);
+    this.tweens.add({ targets: wave, displayWidth: SIGHT.radius * 2, displayHeight: SIGHT.radius * 2, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => wave.destroy() });
+    this.cameras.main.flash(260, 120, 90, 200);
+    const kinds = { herb: 0, cache: 0, clue: 0, magic: 0 };
+    for (const o of this.objects) {
+      const kind = sightKind(o);
+      if (!kind || Phaser.Math.Distance.Between(p.x, p.y, o.x, o.baseY ?? o.y) > SIGHT.radius) continue;
+      kinds[kind] += 1;
+      this.sightMark(o, kind);
+    }
+    this.heroSay(sightLine(kinds), 3600);
+  }
+
+  /** Подсветка найденного: кольца у основания и тёплый свет на SIGHT.durationMs. */
+  sightMark(o, kind) {
+    const color = { herb: 0x9fe8a0, cache: 0xffd36e, clue: 0xc9a2ff, magic: COLORS[o.ability ? ABILITIES[o.ability]?.color : 'gold'] || 0xffffff }[kind];
+    const y = o.baseY ?? o.y;
+    const glow = this.add.image(o.x, y - 20, 'fx_glow').setTint(color).setBlendMode('ADD').setDepth(DEPTH.fx).setAlpha(0).setScale(1.2);
+    this.tweens.add({ targets: glow, alpha: { from: 0, to: 0.75 }, duration: 380, yoyo: true, hold: SIGHT.durationMs - 900, onComplete: () => glow.destroy() });
+    const ring = this.add.image(o.x, y - 4, 'fx_ring').setTint(color).setBlendMode('ADD').setDepth(DEPTH.path + 3).setDisplaySize(50, 20);
+    this.tweens.add({ targets: ring, displayWidth: 170, displayHeight: 64, alpha: { from: 0.95, to: 0 }, duration: 1100, repeat: Math.max(0, Math.floor(SIGHT.durationMs / 1100) - 1), onComplete: () => ring.destroy() });
+    o.react?.(color, 1.06);
   }
 
   /** Сетки для поиска пути по живым препятствиям (блокираторы объектов появляются и исчезают). Пересборка — только при изменениях. */

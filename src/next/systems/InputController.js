@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { MSG } from '../state/EventBus.js';
 
 /**
- * InputController — клавиатура (WASD / стрелки / E / Пробел / 1-2-3 / Q / B / Esc).
+ * InputController — клавиатура (WASD / стрелки / E / Пробел / 1–5 / V / Q / B / Esc).
  * Джойстик и тапы обрабатывает UIScene и пишет в тот же shared-объект input.
  * Итоговый вектор движения: input.move = клавиатура, иначе джойстик.
  */
@@ -23,15 +23,15 @@ export class InputController {
     on('E', () => this.primary());
     on('SPACE', () => this.primary());
     on('ENTER', () => this.primary());
-    on('ONE', () => this.ability(services.state.equippedGifts()[0]));
-    on('TWO', () => this.ability(services.state.equippedGifts()[1]));
-    on('THREE', () => this.ability(services.state.equippedGifts()[2]));
+    // Новая версия (этап 3): клавиши 1–5 — силы в порядке дока (Огонь, Телекинез, Лёд, Вихрь, Астрал)
+    const dock = () => this.handlers.dockIds?.() || services.state.equippedGifts();
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((code, i) => on(code, () => this.ability(dock()[i])));
     on('Q', () => bus.emit(MSG.COMBAT_CYCLE));
     on('TAB', (e) => { e.preventDefault?.(); bus.emit(MSG.COMBAT_CYCLE); });
     on('B', () => !this.handlers.isModal?.() && bus.emit(MSG.OPEN_BAG));
     on('I', () => !this.handlers.isModal?.() && bus.emit(MSG.OPEN_BAG));
     on('ESC', () => this.handlers.onEscape?.());
-    on('F', () => this.handlers.onDebug?.());
+    on('V', () => this.handlers.onSight?.());   // новая версия: «Взгляд»
     kb.addCapture([K.SPACE, K.UP, K.DOWN, K.LEFT, K.RIGHT, K.TAB]);
   }
 

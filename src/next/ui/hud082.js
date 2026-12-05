@@ -68,17 +68,17 @@ export const hud082 = {
     this.sapphireIcon = fit(this.add.image(rx, 74, 'icon_sapphire'), T.resIcon);
     this.sapphireText = this.add.text(rx + 24, 74, '0', { fontFamily: FONT, fontSize: T.resNumber, fontStyle: 'bold', color: '#fbefd2', shadow: SH, ...STROKE, strokeThickness: 4 }).setOrigin(0, 0.5);
 
-    // HP и мана в одном ряду
-    const rowY = 124, gap = 14, right = UI.side.x - UI.side.hitW / 2 - 8;   // правая граница — до колонки Журнал/Меню
-    const bw = Math.floor((right - x0 - gap) / 2);
+    // Мана — во весь ряд. Новая версия (этап 3): здоровья в мире нет — бой идёт отрядом, поражение ничего не отнимает
+    const rowY = 124, right = UI.side.x - UI.side.hitW / 2 - 8;   // правая граница — до колонки Журнал/Меню
+    const bw = Math.floor(right - x0);
     const stat = (x, kind, icon) => {
       const bar = new UIBar(this, x, rowY, bw, T.statH, kind);
       const ic = fit(this.add.image(x + 24, rowY, icon), T.statIcon);
       const tx = this.add.text(x + bw / 2 + 16, rowY, '', { fontFamily: FONT, fontSize: T.number, fontStyle: 'bold', color: '#ffffff', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
       return { bar, ic, tx };
     };
-    const hp = stat(x0, 'hp', 'icon_heart'), mana = stat(x0 + bw + gap, 'mana', 'icon_drop');
-    this.hpBar = hp.bar; this.hpText = hp.tx; this.hpIcon = hp.ic;
+    const mana = stat(x0, 'mana', 'icon_drop');
+    this.hpBar = null; this.hpText = null; this.hpIcon = null;
     this.manaBar = mana.bar; this.manaText = mana.tx; this.manaIcon = mana.ic;
     this.statRow = { x0, right, y: rowY, h: T.statH };
   },

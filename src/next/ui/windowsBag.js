@@ -1,18 +1,16 @@
 import { COLORS } from '../config/game.config.js';
 import { UI } from '../config/ui.config.js';
-import { BAG, bagView, takesBagSpace, GIFT_PRICES } from '../config/bag.js';
+import { BAG, bagView, takesBagSpace } from '../config/bag.js';
 import { ITEMS } from '../config/balance.progression.js';
-import { ABILITIES } from '../config/balance.abilities.js';
 import { RESOURCES, POTIONS, CRAFT_ITEMS, RESOURCE_ORDER, POTION_ORDER, potionLoadout } from '../config/resources.js';
 import { STORY_ITEMS } from '../config/storyItems.js';
 import { AMULETS } from '../config/build.js';
 import { services } from '../services.js';
-import { giftCards, buildView, amuletLine } from '../systems/gifts.js';
-import { ROMAN } from '../objects/InteractiveObject.js';
 import { addButton, drawPlate } from './widgets.js';
 import { sapphireFailText } from '../systems/wallet.js';
 
-const TABS = [['resources', 'Ресурсы'], ['consumables', 'Расходники'], ['gifts', 'Дары'], ['amulets', 'Амулеты']];
+// Новая версия (этап 3): вкладок «Дары» и «Амулеты» нет — силы живут в Книге, амулетов и слотов больше нет
+const TABS = [['resources', 'Ресурсы'], ['consumables', 'Расходники']];
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 const fit = (img, size) => img.setScale(size / Math.max(img.width, img.height, 1));
 const text = (s, c, x, y, str, w, style = {}) => {
@@ -35,7 +33,6 @@ const failure = r => r?.reason === 'sapphires' ? sapphireFailText(r)
   : ({ bag_full: 'В сумке не хватает места. Освободите его или расширьте сумку.', combat: 'Сумкой можно управлять после боя.', missing: 'Такого количества предметов уже нет.', unknown: 'Покупки временно недоступны. Попробуйте позже.', network: 'Нет связи с сервером. Попробуйте ещё раз.' }[r?.reason] || 'Действие не выполнено. Попробуйте ещё раз.');
 
 export const windowsBag = {
-  openGifts() { this.openBag('gifts'); },
   openBag(tab = 'resources') {
     if (this.mode !== 'exploration' || this.modal) return;
     services.tutorial.complete('bag');
@@ -62,8 +59,7 @@ export const windowsBag = {
           const n = text(this, c, x, cy, 'Награды сохранены. Освободите место и заберите их — новые бои доступны.', w, { color: COLORS.textDim }); cy += n.height + 10;
           for (const [id, qty] of Object.entries(b.pending)) { button(this, c, x + w / 2, cy, w, `${info(id).name} · ${qty}`, () => this.openBagItem(id, true)); cy += UI.touch.button + 10; }
         }
-      } else if (this.bagTab === 'gifts') cy = this.bagGiftRows(c, x, cy, w);
-      else cy = this.bagAmuletRows(c, x, cy, w);
+      }
       return cy - y;
     } };
     this.openModal({ title: 'Сумка', color: COLORS.gold, text: '', content,
@@ -90,41 +86,6 @@ export const windowsBag = {
       y += h + 12;
     }
     return y + 8;
-  },
-  bagGiftRows(c, x, y, w) {
-    const bv = buildView(services.state);
-    text(this, c, x, y + 22, `Дары в бою: ${bv.slotsUsed} из ${bv.slotCount}`, w / 2 - 6, { fontSize: UI.type.body });
-    button(this, c, x + w * 0.75 + 2, y, w / 2 - 8, 'Боевой набор', () => this.openBattleSets()); y += UI.touch.button + 14;
-    const summaries = { telekinesis: 'Поднимает и бросает предметы.', fire: 'Урон огнём и горение.', seal: 'Пробивает защиту противника.', ice: 'Замедление и Хрупкость.', storm: 'Заряды от других Даров и полный разряд.' };
-    for (const g of giftCards(services.state)) {
-      const h = 168, color = COLORS[ABILITIES[g.id].color];
-      const plate = this.add.graphics().setPosition(x + w / 2, y + h / 2); drawPlate(plate, w, h, { accent: g.open ? color : 0x6a5a48, fill: 0x21161a, alpha: 0.85 }); c.add(plate);
-      c.add(fit(this.add.image(x + 46, y + 72, `icon_${g.id}`), 80).setAlpha(g.open ? 1 : 0.4));
-      text(this, c, x + 104, y + 10, `${g.name}${g.open ? ` ${ROMAN[g.level]}` : ' · закрыт'}`, w - 120, { fontSize: UI.type.heading, fontStyle: 'bold', color: g.open ? hex(color) : COLORS.textDim });
-      text(this, c, x + 104, y + 48, g.open ? summaries[g.id] : g.id === 'storm' ? 'Изучается после Ледяного стража. Открой «Подробнее».' : 'Откроется по сюжету.', w - 120);
-      const bw = (w - 126) / 2;
-      button(this, c, x + 104 + bw / 2, y + 78, bw, g.equipped ? 'Убрать' : 'В бой', () => this.changeSlot(g.id), !g.equipped, g.open);
-      button(this, c, x + 116 + bw * 1.5, y + 78, bw, 'Подробнее', () => { this.closeModal(null); this.openGiftDetails(g.id); });
-      y += h + 12;
-    }
-    const note = text(this, c, x, y + 4, 'Улучшения — в описании дара.', w, { color: COLORS.textDim }); return y + note.height + 16;
-  },
-  bagAmuletRows(c, x, y, w) {
-    const bv = buildView(services.state), worn = bv.amulets.filter(a => a.equipped).length;
-    const heading = text(this, c, x, y, `Надето амулетов: ${worn} из ${bv.amuletSlots}`, w, { fontSize: UI.type.body, color: COLORS.textGold }); y += heading.height + 18;
-    if (!bv.amulets.length) { const t = text(this, c, x, y + 12, 'Амулетов пока нет. Выполняйте задания, побеждайте сильных противников и заказывайте их у Бориса.', w, { color: COLORS.textDim }); return y + t.height + 36; }
-    for (const am of bv.amulets) {
-      const top = y, plate = this.add.graphics(); c.add(plate); c.sendToBack(plate);
-      c.add(fit(this.add.image(x + 44, y + 54, AMULETS[am.id].icon), 76));
-      const nm = text(this, c, x + 96, y + 10, `${am.name}${am.level ? ` +${am.level}` : ''}`, w - 116, { fontSize: UI.type.heading, fontStyle: 'bold', color: hex(am.rarityColor) }); y += nm.height + 18;
-      const eff = text(this, c, x + 96, y, amuletLine(am.effect), w - 116); y += eff.height + 8;
-      const trade = text(this, c, x + 14, y, `Особенность: ${am.tradeoff}`, w - 28, { color: '#e0a07a' }); y += trade.height + 12;
-      const bw = (w - 40) / 2;
-      button(this, c, x + 14 + bw / 2, y, bw, am.equipped ? 'Снять' : 'Надеть', () => this.changeAmulet(am.id), !am.equipped);
-      button(this, c, x + 26 + bw * 1.5, y, bw, am.next ? `Улучшить до +${am.next.level}` : 'Максимум', () => this.confirmAmuletUpgrade(am), false, !!am.next); y += UI.touch.button + 12;
-      drawPlate(plate, w, y - top, { accent: am.rarityColor, fill: 0x21161a, alpha: 0.85 }); plate.setPosition(x + w / 2, (top + y) / 2); y += 14;
-    }
-    return y;
   },
   openStoryBag(ids) {
     this.closeModal(null);
@@ -168,27 +129,5 @@ export const windowsBag = {
     if (!r?.ok) { services.audio.play('locked'); this.toast(failure(r)); }
     else { services.audio.play('coin'); this.toast(op === 'expand' ? `Вместимость сумки: ${r.capacity}` : op === 'claim' ? `Награда получена: ${qty}` : `Выброшено: ${qty}`, COLORS.gold); }
     this.refreshHud(); if (!this.modal) this.openBag(this.bagTab);
-  },
-  confirmAmuletUpgrade(am) {
-    this.closeModal(null);
-    this.openModal({ title: `Улучшить ${am.name}?`, color: COLORS.gold, text: `До +${am.next.level}:\n${am.next.need.map(n => `${n.name}: ${n.have} / ${n.need}`).join('\n')}`, buttons: [{ label: 'Улучшить', primary: true, onClick: async () => { await this.upgradeAmulet(am.id, am.next.level); if (!this.modal) this.openBag('amulets'); } }, { label: 'Отмена', onClick: () => this.openBag('amulets') }] });
-  },
-  openBattleSets() {
-    this.closeModal(null);
-    this.openModal({ title: 'Боевые наборы', color: COLORS.gold, text: 'Набор сохраняет выбранные дары и надетые амулеты. Можно менять вне боя.', content: { build: (c, x, y, w) => {
-      const bv = buildView(services.state); let cy = y;
-      for (const p of bv.presets) {
-        const t = text(this, c, x, cy, `Набор ${p.n}${p.n === 1 ? ' · бесплатный' : ''}`, w, { fontSize: UI.type.body, color: COLORS.textGold }); cy += t.height + 10;
-        const bw = (w - 12) / 2;
-        button(this, c, x + bw / 2, cy, bw, 'Сохранить', () => this.changePreset('save', p.n));
-        button(this, c, x + 12 + bw * 1.5, cy, bw, 'Выбрать', () => this.changePreset('load', p.n), false, p.saved); cy += UI.touch.button + 18;
-      }
-      if (bv.nextPreset) { button(this, c, x + w / 2, cy, w, `Набор ${bv.nextPreset.n} — ${bv.nextPreset.price} сапфиров`, () => this.confirmSetUnlock(bv.nextPreset)); cy += UI.touch.button + 12; }
-      return cy - y;
-    } }, buttons: [{ label: 'К дарам', primary: true, onClick: () => this.openBag('gifts') }] });
-  },
-  confirmSetUnlock(next) {
-    this.closeModal(null);
-    this.openModal({ title: 'Открыть боевой набор?', color: COLORS.gold, text: `Набор ${next.n}: ${next.price} сапфиров.`, buttons: [{ label: 'Открыть', primary: true, onClick: async () => { await this.unlockPreset(); if (!this.modal) this.openBattleSets(); } }, { label: 'Отмена', onClick: () => this.openBattleSets() }] });
   },
 };

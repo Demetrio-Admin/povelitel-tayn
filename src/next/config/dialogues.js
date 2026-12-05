@@ -861,14 +861,14 @@ export const DIALOGUES = {
       id: 'nerys_epilogue', repeat: true, when: c => c.has('ch2_severin_defeated'),
       nodes: { start: {
         lines: [fm('Лёд держит, а не ломает. Сегодня ты доказала это всему городу.', 'Лёд держит, а не ломает. Сегодня ты доказал это всему городу.')],
-        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Дары', do: [{ gifts: true }] }, BYE],
+        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Силы', do: [{ gifts: true }] }, BYE],
       } },
     },
     {
       id: 'nerys_boss_active', when: c => c.has('ch2_ice3') && !c.has('ch2_severin_defeated'),
       nodes: { start: {
         lines: ['Северин внутри. Уже не он ведёт опыт — опыт ведёт его.', 'Барьер пробьют Астрал или Огонь. Кристальную броню — тяжёлый камень. А в конце бьют только Астрал и Лёд.', 'Возьми настои жизни. Иди.'],
-        choices: [{ label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }],
+        choices: [{ label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }],
       } },
     },
     {
@@ -894,14 +894,14 @@ export const DIALOGUES = {
           'Вот и экзамен. Завал у зала — Телекинез. Ледяная преграда у рынка — Огонь. Треснувший резервуар у западной стены зала — Лёд. Барьер на двери — Астрал.',
           'Ключей четыре, рук три. Меняй дары на ходу. Справишься — доведу твой Лёд до третьей ступени.',
         ],
-        choices: [{ label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }],
+        choices: [{ label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }],
       } },
     },
     {
       id: 'nerys_lab_hint', repeat: true, when: c => c.has('ch2_brittle_done') && !c.has('ch2_final_start'),
       nodes: { start: {
         lines: ['Илария хочет тебя видеть. Похоже, ей удалось найти, где собирают конструктов.'],
-        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Дары', do: [{ gifts: true }] }, BYE],
+        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Силы', do: [{ gifts: true }] }, BYE],
       } },
     },
     {
@@ -915,7 +915,7 @@ export const DIALOGUES = {
       id: 'nerys_brittle_active', when: c => c.has('unlock_ice_2') && !c.has('ch2_brittle_done'),
       nodes: { start: {
         lines: ['Во дворе два учебных конструкта. Сначала Лёд, потом сильный удар: хрупкая цель получает больше.', 'И свари Флакон хрупкости: кристалл, смола, пыль. Материалы я дала.'],
-        choices: [{ label: 'Варить', do: [{ alchemy: true }] }, { label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }],
+        choices: [{ label: 'Варить', do: [{ alchemy: true }] }, { label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }],
       } },
     },
     {
@@ -933,7 +933,7 @@ export const DIALOGUES = {
       id: 'nerys_after', repeat: true, when: c => c.has('ch2_quarter_cleared'),
       nodes: { start: {
         lines: ['Квартал дышит. Лёд в твоих руках стал увереннее.', 'Следующий урок — Хрупкость. Скоро. Сначала хочу понять, кто собирает этих конструктов.'],
-        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Дары', do: [{ gifts: true }] }, BYE],
+        choices: [{ label: 'Котёл', do: [{ alchemy: true }] }, { label: 'Силы', do: [{ gifts: true }] }, BYE],
       } },
     },
     {
@@ -951,7 +951,7 @@ export const DIALOGUES = {
       id: 'nerys_choice_active', when: c => c.has('ch2_choice_start') && !c.has('ch2_quarter_cleared'),
       nodes: { start: {
         lines: ['Два сборщика и Ледяной страж. Броню стража раскалывает тяжёлый камень, Астрал бьёт сквозь неё, Огонь жжёт её сильнее обычного.', 'Лёд замедлит его молот. Выбирай дары головой, а не привычкой.'],
-        choices: [{ label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }],
+        choices: [{ label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }],
       } },
     },
     {
@@ -981,7 +981,7 @@ export const DIALOGUES = {
       id: 'nerys_water_active', when: c => c.has('unlock_ice_1') && !c.has('ch2_water_frozen'),
       nodes: { start: {
         lines: ['Пролом в садовой стене на севере залит водой. Заморозь — и пройдёшь.', 'Только сначала поставь Лёд в слот: даров у тебя четыре, а рук — на три. Сумка → Дары.'],
-        choices: [{ label: 'Дары', do: [{ gifts: true }] }, { label: GOT_IT }],
+        choices: [{ label: 'Силы', do: [{ gifts: true }] }, { label: GOT_IT }],
       } },
     },
     {

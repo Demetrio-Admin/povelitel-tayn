@@ -1,7 +1,7 @@
 // Общие сервисы игры (создаются один раз в BootScene).
 import { GameState } from './state/GameState.js';
 import { QuestFlags } from './state/QuestFlags.js';
-import { bus } from './state/EventBus.js';
+import { bus, MSG } from './state/EventBus.js';
 import { AbilitySystem } from './systems/AbilitySystem.js';
 import { Settings } from './state/Settings.js';
 import { AudioManager } from './systems/AudioManager.js';
@@ -25,6 +25,7 @@ import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
 import { gameState } from './game/GameState.js';
 import { bindForestHerbs } from './game/forestBridge.js';
+import { bindPowers } from './game/powersBridge.js';
 
 export const services = {
   bus,
@@ -108,6 +109,8 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   if (services.session) services.telemetry = createTelemetry({ session: services.session, bus, state: services.state, heroId: heroIdNow, storage });
   services.presence?.start();
   bindForestHerbs(bus, gameState);   // лес первой версии: травы идут и в запас отряда (до этапа 7)
+  // этап 3: один уровень героини и одни силы на мир и бой (уровень и силы — у отряда, мана — у мира)
+  if (!services.edit) bindPowers(gameState, services.state, { onChange: () => bus.emit(MSG.HUD_REFRESH) });
   // отправляем прогресс, когда игрок сворачивает вкладку или закрывает игру
   const flushNow = () => { if (!services.session) return; services.savePosition?.(); services.session.flush({ keepalive: true }).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });

@@ -1,11 +1,12 @@
 import { CITY_POSITIONS, legacyCityPoint } from '../config/city.plan.js';
 import { COLORS, DEPTH } from '../config/game.config.js';
-import { EXPLORATION_MAGIC, WORLD_MANA_COST } from '../config/balance.abilities.js';
+import { EXPLORATION_MAGIC } from '../config/balance.abilities.js';
+import { worldRuleMana, worldRuleMinLevel } from '../cloud/playerModel.js';
 import { EV } from '../config/events.js';
 import { LUNAR_QUEST } from '../config/balance.progression.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
-import { InteractiveObject, ROMAN } from './InteractiveObject.js';
+import { InteractiveObject } from './InteractiveObject.js';
 
 const WEIGHT_RU = { light: 'лёгкий', medium: 'средний', heavy: 'тяжёлый' };
 
@@ -38,13 +39,16 @@ export class TelekinesisObject extends InteractiveObject {
   }
 
   get markerIcon() { return 'icon_telekinesis'; }
-  get markerColor() { return this.abilities.canMoveWeight(this.weight_class) ? COLORS.telekinesis : 0x6a7a78; }
+  get markerColor() { return this.canMove() ? COLORS.telekinesis : 0x6a7a78; }
+  /** Новая версия (этап 3): какой уровень Телекинеза нужен — из правил мира (сюжетные глыбы поддаются любому уровню). */
+  requiredLevel() { return worldRuleMinLevel(this.id); }
+  canMove() { return this.abilities.isUnlocked('telekinesis') && this.abilities.level('telekinesis') >= this.requiredLevel(); }
   get label() { return this.cfg.mode === 'pull' ? 'Притянуть' : 'Сдвинуть'; }
   isDone() { return this.saved.state === 'moved' || this.saved.state === 'collected'; }
 
   manaCost() {
-    if (!this.abilities.isUnlocked('telekinesis') || !this.abilities.canMoveWeight(this.weight_class)) return 0;
-    return this.cfg.mode === 'pull' ? WORLD_MANA_COST.pull : (WORLD_MANA_COST.push[this.weight_class] ?? WORLD_MANA_COST.push.light);
+    if (!this.canMove()) return 0;
+    return worldRuleMana(this.id);
   }
 
   placeAt(x, y) {
@@ -62,21 +66,20 @@ export class TelekinesisObject extends InteractiveObject {
 
   onFocus() {
     // первый взгляд на слишком тяжёлый предмет — фиксируем событие и подсказываем
-    if (this.cfg.lockedEvent && !this.abilities.canMoveWeight(this.weight_class) && !this.quests.has(this.cfg.lockedEvent)) {
+    if (this.cfg.lockedEvent && !this.canMove() && !this.quests.has(this.cfg.lockedEvent)) {
       this.quests.complete(this.cfg.lockedEvent);
       this.scene.toast(this.lockedText(), COLORS.telekinesis);
     }
   }
 
   lockedText() {
-    const need = this.abilities.requiredTelekinesisLevel(this.weight_class);
-    return `Слишком тяжело (${WEIGHT_RU[this.weight_class]}). Нужен Телекинез ${ROMAN[need] || need}.`;
+    return `Слишком тяжело (${WEIGHT_RU[this.weight_class]}). Нужен Телекинез ${this.requiredLevel()}.`;
   }
 
   async interact(abilityId) {
     if (this.rejectWrongAbility(abilityId)) return;
     if (!this.abilities.isUnlocked('telekinesis')) { this.scene.toast('Нужен дар Телекинеза'); return; }
-    if (!this.abilities.canMoveWeight(this.weight_class)) {
+    if (!this.canMove()) {
       if (this.cfg.lockedEvent) this.quests.complete(this.cfg.lockedEvent);
       this.scene.toast(this.lockedText(), COLORS.telekinesis);
       services.audio.play('locked');

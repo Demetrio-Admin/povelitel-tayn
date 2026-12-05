@@ -5,7 +5,7 @@ import { POTIONS } from '../config/resources.js';
 import { AMULETS, RARITY } from '../config/build.js';
 import { SHOP } from '../config/shop.js';
 
-/** Вкладки котла по порядку показа. Амулетов здесь нет: их создают в отдельном окне (openAmulets). */
+/** Вкладки котла по порядку показа. Амулетов здесь нет: в новой версии их заменили уровни сил. */
 export const ALCHEMY_TABS = [
   { id: 'restore', label: 'Здоровье и мана', hint: 'От самых сильных к слабым.' },
   { id: 'other', label: 'Другие зелья', hint: 'Для боя. Сильные — сверху.' },

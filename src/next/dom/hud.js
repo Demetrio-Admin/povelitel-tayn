@@ -23,7 +23,7 @@ const ORB_BG = `<img class="v2-orb-bg" src="${assetUrl('ui_medallion_bronze')}" 
  * пункты меню — по одному разделу. Закладка показывается, только если она открыта (gameState.bookTabs).
  */
 export const BOOK_GROUPS = {
-  hero: { title: 'Профиль героя', tabs: ['hero', 'familiars'] },
+  hero: { title: 'Героиня', tabs: ['powers', 'familiars'] },   // новая версия (этап 3): силы вместо ступеней героя
   journal: { title: 'Журнал', tabs: ['story', 'cases', 'tasks', 'dreams'] },
   familiars: { title: 'Фамильяры', tabs: ['familiars'] },
   herbal: { title: 'Травник', tabs: ['herbal'] },
@@ -33,7 +33,7 @@ export const BOOK_GROUPS = {
 
 /** Окно, в котором открывается закладка, если его не назвали: сюжет — в Журнале, герой и отряд — в профиле. */
 export function groupOfTab(tab) {
-  for (const id of ['journal', 'hero', 'herbal', 'bestiary', 'settings']) {
+  for (const id of ['journal', 'hero', 'herbal', 'bestiary', 'settings']) {   // 'powers' — в окне героини
     if (BOOK_GROUPS[id].tabs.includes(tab)) return id;
   }
   return 'journal';

@@ -2,7 +2,7 @@
  * src/next/game/initialState.js — новое сохранение новой версии (схема прототипа v2; мир основной игры — поле world).
  */
 
-import balanceConfig from '../../../config/balance.config.json' with { type: 'json' };
+import balanceConfig from './config.js';
 import { mskDateInfo } from './time.js';
 import { SAVE_VERSION } from './save.js';
 import { createSeededArenaRoster } from './systems/arena.js';
@@ -26,6 +26,9 @@ export function createInitialState(guestUser = null) {
     moonEnergy: balanceConfig.worldAndEnergy.maxMoonEnergy,
     energyUpdatedAt: Date.now(),
     heroAtkStage: 1,
+    // Новая версия, этап 3: силы героини с уровнями (game/systems/powers.js). Огонь — с начала (пролог — этап 8);
+    // activeSpells/unlockedSpells повторяют открытые силы для боя и сюжета прототипа
+    powers: { fire: 1 },
     activeSpells: ['spell_fire'],
     unlockedSpells: ['spell_fire'],
     // Новая версия, этап 1: Барсук рядом с героиней с первого боя (пролог с его спасением — этап 8)

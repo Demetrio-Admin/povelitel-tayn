@@ -2013,3 +2013,47 @@ html, body {
 .v2-action-deck.is-tight .v2-charms-btn { min-width: 0; }
 .v2-action-deck.is-tight .v2-charms-btn b { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .nx-power.just-up, .nx-power.just-up .nx-power-lvl { animation: none; } }
+
+/* --- Новая версия, этап 4: Журнал в Книге — строка кота, цели одной строкой, «Подробнее» и «Показать путь» --- */
+.nx-journal { display: flex; flex-direction: column; gap: 8px; }
+.v2-card.nx-cat-line { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px; background: rgba(255, 244, 214, 0.78); }
+.nx-cat-line img { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; border: 2px solid #8a5a2e; background: #3a2618; }
+.nx-cat-line p { margin: 0; font-size: 13.5px; line-height: 1.35; font-style: italic; color: #3a1d0c; }
+.nx-cat-line p b { font-style: normal; color: #8a3a14; }
+.nx-goal { gap: 6px; border-left: 4px solid #b08a5a; }
+.nx-goal.is-main { border-left-color: #d4a44c; background: rgba(255, 246, 222, 0.86); }
+.nx-goal.is-ready { border-left-color: #3f9a5c; }
+.nx-goal-kicker { font: 700 11.5px/1.2 var(--font-body); letter-spacing: 0.4px; text-transform: uppercase; color: #8a5a2e; }
+.nx-goal.is-ready .nx-goal-kicker { color: #2e7d4f; }
+.nx-goal-title { margin: 0; font-family: var(--font-head); font-size: 18px; line-height: 1.2; color: #2a1408; }
+.nx-goal-count { font: 700 14px/1 var(--font-body); color: #8a5a2e; white-space: nowrap; }
+.nx-goal-bar { height: 8px; border-radius: 4px; overflow: hidden; background: rgba(90, 52, 24, 0.18); }
+.nx-goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d4a44c, #f3d38a); }
+.nx-goal-line { margin: 0; font-size: 13.5px; line-height: 1.35; color: #4a2c16; }
+.nx-goal-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.nx-goal-acts .v2-mini-btn { min-height: 40px; padding: 0 14px; font-size: 13.5px; }
+.nx-goal-more { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.5); border: 1px dashed rgba(138, 90, 46, 0.45); }
+.nx-goal-sec { display: flex; flex-direction: column; gap: 4px; }
+.nx-goal-sec > b { font-size: 13px; color: #5a2a14; }
+.nx-goal-full { margin: 0; font-size: 13px; line-height: 1.4; color: #3a2412; }
+.nx-needs, .nx-tips, .nx-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.nx-needs li { display: flex; align-items: center; gap: 8px; }
+.nx-needs li img { flex: 0 0 auto; width: 34px; height: 34px; object-fit: contain; }
+.nx-needs li span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: #2a1a10; }
+.nx-needs li small { font-size: 11.5px; color: #7a5a3a; }
+.nx-needs li em { font: 700 14px/1 var(--font-body); font-style: normal; color: #a3361f; font-variant-numeric: tabular-nums; }
+.nx-needs li.is-ok em, .nx-needs li.is-ok b { color: #2e7d4f; }
+.nx-tips li { position: relative; padding-left: 16px; font-size: 13px; line-height: 1.35; color: #3a2412; }
+.nx-tips li::before { content: '✦'; position: absolute; left: 0; top: 0; color: #b07a2a; font-size: 11px; }
+.nx-checks li { display: flex; gap: 6px; font-size: 13px; color: #3a2412; }
+.nx-checks li i { font-style: normal; color: #8a5a2e; }
+.nx-checks li.is-ok { color: #2e7d4f; }
+.nx-checks li.is-ok i { color: #2e7d4f; }
+.nx-goal-meta { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: #5a3a1e; }
+.nx-journal-head { margin: 6px 2px 0; font-family: var(--font-head); font-size: 15px; color: #5a2a14; }
+.nx-avail { gap: 6px; }
+.nx-avail > div { display: flex; flex-direction: column; }
+.nx-avail b { font-size: 13.5px; color: #2a1408; }
+.nx-journal-done { text-align: center; font-size: 12px; padding: 2px 0 6px; }
+.nx-settings .v2-btn { min-height: 46px; }
+.nx-settings .v2-btn.nx-danger { background: linear-gradient(180deg, #7a2f24, #4e1a14); border-color: #c86a50; color: #ffe8df; }

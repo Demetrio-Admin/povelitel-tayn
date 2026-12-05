@@ -3,6 +3,7 @@
  */
 
 import manifest from '../../../config/assets.manifest.json';
+import { ASSET_FILES as WORLD_ART } from '../config/assets.manifest.js';
 
 /** Картинка ещё не нарисована: в манифесте стоит заглушка из ТЗ или временный дублёр. */
 export function isStandIn(key) {
@@ -94,7 +95,8 @@ export const HERB_LIST = ['lunar_herb', 'glow_mushroom', 'amber_resin', 'silver_
 export function assetUrl(key) {
   const a = manifest.assets[key];
   if (a) return `./${a.path}`;
-  return NEXT_ART[key] ? `./${NEXT_ART[key]}` : '';
+  if (NEXT_ART[key]) return `./${NEXT_ART[key]}`;
+  return WORLD_ART[key] ? `./${WORLD_ART[key]}` : '';   // картинки мира основной игры (значки трав и предметов в Журнале)
 }
 
 export function esc(s) {

@@ -30,6 +30,7 @@ export class InputController {
     on('TAB', (e) => { e.preventDefault?.(); bus.emit(MSG.COMBAT_CYCLE); });
     on('B', () => !this.handlers.isModal?.() && bus.emit(MSG.OPEN_BAG));
     on('I', () => !this.handlers.isModal?.() && bus.emit(MSG.OPEN_BAG));
+    on('J', () => !this.handlers.isModal?.() && bus.emit(MSG.OPEN_JOURNAL));   // этап 4: Книга → «Журнал»
     on('ESC', () => this.handlers.onEscape?.());
     on('V', () => this.handlers.onSight?.());   // новая версия: «Взгляд»
     kb.addCapture([K.SPACE, K.UP, K.DOWN, K.LEFT, K.RIGHT, K.TAB]);

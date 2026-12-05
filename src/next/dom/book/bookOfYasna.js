@@ -1,6 +1,6 @@
 /**
- * src/v2/ui/book/bookOfYasna.js — Книга Ясны: страницы профиля героя, Журнала и разделов меню (дизайн v3.3, раздел 18;
- * окна — как меню основной игры, см. ui/hud.js BOOK_GROUPS).
+ * src/next/dom/book/bookOfYasna.js — Книга Ясны новой версии: одно окно с закладками (этап 4; порядок — book/tabs.js).
+ * Из прототипа (src/v2) — история, фамильяры, дела, задания, сны, травник, бестиарий; новые — «Силы» (этап 3) и «Журнал» (этап 4).
  *
  * Закладка появляется, когда в ней что-то есть (gameState.bookTabs). Содержимое старых окон переезжает
  * в закладки по одному: Отряд → «Фамильяры», Гримуар → «История» и «Дела», «Сила магии» Котла →
@@ -14,13 +14,15 @@ import { getRankDef } from '../../../../engine/combatSim.js';
 import { gameState } from '../../game/GameState.js';
 import { ITEM_NAMES, SPELL_ICONS, assetUrl, esc, isStandIn } from '../uiKit.js';
 import { bindFamiliarCard, elementBadge, familiarCardHtml, heroLevelHtml } from './familiarCard.js';
-import { BOOK_GROUPS, groupOfTab, groupTabs } from '../hud.js';
+import { groupTabs } from '../hud.js';
+import { BOOK_TITLE } from './tabs.js';
+import { bindJournal, journalAlert, journalHtml } from './journalPage.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { POWERS, POWER_ORDER, SIGHT, techniquesAt, nextTechnique } from '../../config/powers.js';
 
 const BOOK = contentConfig.bookOfYasna;
-/** Закладки новой версии: «Силы» (этап 3) вместо «Ступеней героя». */
-const TABS = { ...BOOK.tabs, powers: { label: 'Силы', icon: 'ui_tab_hero' } };
+/** Закладки новой версии: «Силы» (этап 3) вместо «Ступеней героя», «Журнал» целей (этап 4). */
+const TABS = { ...BOOK.tabs, powers: { label: 'Силы', icon: 'ui_tab_hero' }, journal: { label: 'Журнал', icon: 'ui_icon_grimoire' } };
 
 const FAMILIAR_ORDER = balanceConfig.familiars.order;
 
@@ -44,7 +46,7 @@ export function herbUses(itemId) {
       uses.push(`ранг: ${uid === 'hero' ? 'герой' : balanceConfig.units[uid].name.split(' ').pop()}`);
     }
   }
-  if (itemId === 'rune_dust') uses.push('ступени героя');
+  if (itemId === 'rune_dust') uses.push('уровни сил');
   return [...new Set(uses)];
 }
 
@@ -99,13 +101,7 @@ function familiarsHtml(ui) {
     <div class="v2-card">
       <div class="v2-row"><b>Отряд ${s.squadSlots.length}/${s.squadFamiliarCap}</b><span class="v2-tag-chip">Сила ${gameState.squadPower}</span></div>
       ${gameState.activeBondsList.length ? `<div class="v2-bonds-line">Связки: ${gameState.activeBondsList.map((b) => `<span class="v2-tag-chip emerald">${esc(b.name)}</span>`).join(' ')}</div>` : ''}
-      <div class="v2-muted">Заклинания в бой (до 2):</div>
-      <div class="v2-subtabs">
-        ${Object.entries(balanceConfig.spells).filter(([sid]) => s.unlockedSpells.includes(sid)).map(([sid, sp]) => {
-          const active = s.activeSpells.includes(sid);
-          return `<button class="v2-mini-btn ${active ? 'emerald' : ''}" data-toggle-spell="${sid}">${active ? '✓ ' : ''}${esc(sp.name)}</button>`;
-        }).join('')}
-      </div>
+      <div class="v2-muted">В бою с отрядом — все открытые силы героини (Книга → «Силы»).</div>
       <div class="v2-muted">Зелья в дорогу (до 2):</div>
       <div class="v2-subtabs">
         ${combatPotIds.filter((pid) => gameState.itemQty(pid) > 0 || s.combatPotions.includes(pid)).map((pid) => {
@@ -236,26 +232,20 @@ function powersHtml(ui) {
     </div>`;
 }
 
-function settingsHtml(ui) {
-  const s = gameState.data;
+/** Настройки новой версии (этап 4): окна мира — звук и подсказки, профиль героини, начать заново. */
+function settingsHtml() {
   return `
-    <div class="v2-card">
-      <b>Герой</b>
-      <div class="v2-row">
-        <button class="v2-mini-btn ${s.heroGender === 'witch' ? 'accent' : ''}" data-gender="witch">Ведьма</button>
-        <button class="v2-mini-btn ${s.heroGender === 'warlock' ? 'accent' : ''}" data-gender="warlock">Колдун</button>
-      </div>
-      <div class="v2-row">
-        <input class="v2-input" style="flex:1" id="v2-nick-input" value="${esc(s.nickname)}" maxlength="20" placeholder="Имя" />
-        <button class="v2-mini-btn emerald" data-act="link-account">${s.isGuest ? 'Сохранить' : 'Имя ✓'}</button>
-      </div>
+    <div class="v2-card nx-settings">
+      <b>Настройки</b>
+      <button class="v2-btn" data-world-open="openSettings">Звук, музыка и подсказки</button>
+      <button class="v2-btn" data-world-open="openProfile">Профиль героини</button>
+      <button class="v2-btn nx-danger" data-world-open="confirmReset">Начать игру заново</button>
     </div>
-    <div class="v2-card">
-      <div class="v2-row"><b>Звук</b><button class="v2-mini-btn" data-act="toggle-mute">${ui.isMuted() ? 'Включить' : 'Выключить'}</button></div>
-    </div>`;
+    <div class="v2-muted nx-powers-foot">Клавиши: J — Книга, M — карта, B — сумка, 1–5 — силы, V — Взгляд, Esc — закрыть.</div>`;
 }
 
 const RENDER = {
+  journal: journalHtml,
   story: storyHtml,
   familiars: familiarsHtml,
   cases: (ui) => ui._grimoireBodyHtmlFor('cases'),
@@ -268,26 +258,23 @@ const RENDER = {
 };
 
 /**
- * Окно Книги: портрет, закладки окна и текущая страница. Книга делится на окна, как меню основной игры:
- * портрет открывает «Профиль героя» (ступени героя и фамильяры), «Журнал» — сюжет, дела, задания и сны,
- * пункты «Меню» — Фамильяров, Травник, Бестиарий и Настройки. Закладки видны, только если в окне их несколько.
+ * Окно Книги Ясны (этап 4): одно окно со всеми открытыми закладками — журнал, история, силы, фамильяры, дела, задания,
+ * сны, травник, бестиарий, настройки (порядок — book/tabs.js). В меню только Книга и Карта.
  */
 export function bookHtml(ui) {
-  if (!BOOK_GROUPS[ui.bookGroup]) ui.bookGroup = groupOfTab(ui.bookTab);
-  let tabs = groupTabs(ui.bookGroup);
-  if (!tabs.length) { ui.bookGroup = 'journal'; tabs = groupTabs('journal'); }
+  ui.bookGroup = 'book';
+  const tabs = groupTabs();
   if (!tabs.includes(ui.bookTab)) ui.bookTab = tabs[0];
-  const group = BOOK_GROUPS[ui.bookGroup];
-  const alerts = gameState.bookAlerts;
+  const alerts = { ...gameState.bookAlerts, journal: journalAlert(ui) };
   const s = gameState.data;
   const pageBg = isStandIn('ui_book_page') ? '' : `style="background-image:url(${assetUrl('ui_book_page')})"`;
   const many = tabs.length > 1;
   return `
-    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(group.title)}">
-      <div class="v2-book${many ? '' : ' is-single'}" data-book-group="${ui.bookGroup}" ${pageBg}>
+    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(BOOK_TITLE)}">
+      <div class="v2-book${many ? '' : ' is-single'}" data-book-group="book" ${pageBg}>
         <div class="v2-book-head">
           <img class="v2-book-portrait" src="${assetUrl(s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait')}" alt="" />
-          <div class="v2-book-title"><b>${esc(group.title)}</b>${many ? `<span>${esc(TABS[ui.bookTab]?.label || '')}</span>` : ''}</div>
+          <div class="v2-book-title"><b>${esc(BOOK_TITLE)}</b><span>${esc(TABS[ui.bookTab]?.label || '')}</span></div>
           <button class="v2-close-btn" data-act="close-modal" aria-label="Закрыть">✕</button>
         </div>
         ${many ? `<nav class="v2-book-tabs" aria-label="Закладки">
@@ -303,6 +290,16 @@ export function bookHtml(ui) {
 }
 
 export function bindBook(ui) {
+  bindJournal(ui);   // этап 4: «Подробнее» и «Показать путь»
+  // этап 4: настройки — окна мира (сначала закрываем Книгу)
+  ui.root.querySelectorAll('[data-world-open]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const fn = ui.worldCtx?.[el.dataset.worldOpen];
+      ui.playClick();
+      ui.closeModal();
+      fn?.();   // сразу, в том же касании: иначе в паузу между окнами успевает вклиниться сюжетный разговор
+    });
+  });
   // этап 3: подъём силы
   ui.root.querySelectorAll('[data-power-up]').forEach((el) => {
     el.addEventListener('click', () => {

@@ -1,18 +1,16 @@
-// v0.8.2 — компактный мобильный HUD: портрет (профиль героя), уровень и опыт, ресурсы, HP и мана в одном ряду,
-// правая колонка «Журнал / Меню», раскрывающееся меню 3×2, заглушки разделов и временное уведомление о цели.
+// v0.8.2 — компактный мобильный HUD: портрет (профиль героя), уровень и опыт, ресурсы, мана во весь ряд,
+// правая колонка и временное уведомление о цели. Новая версия (этап 4): в колонке только «Книга» и «Карта» (дизайн, раздел 6),
+// уведомление «Новая цель» говорит голосом кота.
 // Методы подмешиваются в UIScene (как windows08), поэтому `this` — UIScene. Размеры — UI.hud / UI.side / UI.menu.
 import { showHeroProfile } from './heroProfileUI.js';
-import { currentHero } from '../state/hero.js';
 import { VIEW, COLORS } from '../config/game.config.js';
-import { ABILITIES } from '../config/balance.abilities.js';
 import { UI } from '../config/ui.config.js';
-import { MENU_ITEMS, STUB_TEXT } from '../config/menu.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
 import { xpToNext } from '../game/systems/familiars.js';
 import { addNoticeClose } from './noticeClose.js';
-import { ensureTexture, addDivider, drawPlate, UIBar } from './widgets.js';
-import { addCraftMedallion, addCraftMenuPanel, addCraftPortrait } from './witchcraftUI.js';
+import { ensureTexture, drawPlate, UIBar } from './widgets.js';
+import { addCraftMedallion, addCraftPortrait } from './witchcraftUI.js';
 
 const FONT = UI.font;
 const SH = UI.shadow;
@@ -105,7 +103,7 @@ export const hud082 = {
     this.xpInfo = xp;
   },
 
-  // ================================================================== правая колонка: Журнал над Меню
+  // ================================================================== правая колонка: Книга над Картой
   buildSideColumn() {
     const S = UI.side;
     const make = (y, icon, label, onPress) => {
@@ -116,6 +114,7 @@ export const hud082 = {
       const hitH = S.orb / 2 + 4 + 30 + S.orb / 2 + 4;     // кружок + подпись
       const hit = this.add.zone(0, hitH / 2 - S.orb / 2 - 4, S.hitW, hitH).setInteractive({ useHandCursor: true });
       hit.on('pointerdown', () => {
+        if (!this.canOpenSide()) return;
         services.audio.play('ui_click');
         this.tweens.add({ targets: [orb, ic], scale: '*=0.92', duration: 70, yoyo: true });
         onPress();
@@ -123,33 +122,37 @@ export const hud082 = {
       c.add([orb, ic, text, hit]);
       return { c, orb, ic, text, hit, hitH, homeY: y };
     };
-    this.journalBtn = make(S.journalY, 'icon_journal', 'Журнал', () => { if (!this.modal && this.mode === 'exploration') this.openJournal(); });
-    this.journalBadge = this.add.container(34, -34);
-    this.journalBadge.add([
-      this.add.circle(0, 0, S.badgeR, 0xc8443a).setStrokeStyle(3, 0xf6e3a1),
-      this.journalBadgeText = this.add.text(0, 0, '0', { fontFamily: FONT, fontSize: S.badge, fontStyle: 'bold', color: '#fff', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5),
-    ]);
-    this.journalBtn.c.add(this.journalBadge);
-    this.menuBtn = make(S.menuY, 'icon_menu', 'Меню', () => this.toggleMenu());
+    // Книга Ясны: журнал, история, силы, фамильяры, травник, бестиарий, настройки. Красная точка — в Книге есть дело.
+    this.bookBtn = make(S.journalY, 'icon_journal', 'Книга', () => this.openBook());
+    this.bookDot = this.add.circle(34, -34, S.badgeR * 0.62, 0xc8443a).setStrokeStyle(3, 0xf6e3a1).setVisible(false);
+    this.bookBtn.c.add(this.bookDot);
+    // Карта мира: посмотреть край и вернуться домой одним касанием
+    this.mapBtn = make(S.menuY, 'icon_map', 'Карта', () => this.openMap());
     this.layoutSideColumn();
   },
 
-  /** В бою Журнала нет (как и раньше), Меню поднимается на его место. */
+  /** Касание по окну Книги (DOM поверх холста) доходит и до холста: под открытым окном кнопки колонки молчат. */
+  canOpenSide() {
+    return !this.modal && !services.modalOpen && !this.registry.get('ui')?.modal && this.mode === 'exploration';
+  },
+
+  /** В бою колонки нет: Книга и Карта — только в мире. */
   layoutSideColumn() {
-    if (!this.journalBtn) return;
+    if (!this.bookBtn) return;
     const combat = this.mode === 'combat';
-    this.journalBtn.c.setVisible(!combat);
-    if (combat) this.journalBtn.hit.disableInteractive(); else this.journalBtn.hit.setInteractive({ useHandCursor: true });
-    this.menuBtn.c.setY(combat ? UI.side.journalY : UI.side.menuY);
+    for (const b of [this.bookBtn, this.mapBtn]) {
+      b.c.setVisible(!combat);
+      if (combat) b.hit.disableInteractive(); else b.hit.setInteractive({ useHandCursor: true });
+    }
     this.refreshSideBadge();
   },
 
-  /** Число на значке Журнала — активные и готовые к сдаче задания (реальное значение). */
+  /** Красная точка на Книге: силу можно поднять, у фамильяра хватает осколков, поручение готово к сдаче. */
   refreshSideBadge() {
-    if (!this.journalBadge) return;
-    const n = services.log ? services.log.activeCount() : 0;
-    this.journalBadge.setVisible(n > 0);
-    this.journalBadgeText.setText(String(n));
+    if (!this.bookDot) return;
+    const log = services.log;
+    const ready = !!log && log.active().some((id) => log.status(id) === 'ready');
+    this.bookDot.setVisible(ready || !!services.game?.hasBookAlert);
   },
 
   /** Где начинается свободное поле под колонкой справа (подсказки, тосты, стрелка). */
@@ -159,19 +162,31 @@ export const hud082 = {
   },
 
   // ================================================================== временное уведомление о цели
+  /**
+   * Уведомление «Новая цель» на UI.banner.ms (3–5 с; дизайн, раздел 11) — голосом кота Варфоломея: его портрет и строка.
+   * Цель на экране не висит: полный текст — в Книге → «Журнал».
+   */
   showGoalBanner(text, title = 'Новая цель') {
     if (!text || this.mode === 'combat') return;
     services.guidance?.hush();
     this.goalBanner?.destroy();
-    const w = UI.side.x - UI.side.hitW / 2 - 8 - 20;      // слева от колонки Журнал/Меню
+    const w = UI.side.x - UI.side.hitW / 2 - 8 - 20;      // слева от колонки Книга/Карта
     const cx = 20 + w / 2;
-    const head = this.add.text(-30, 0, '✦ ' + title, { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold }).setOrigin(0.5, 0);
-    const body = this.add.text(-30, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, align: 'center', wordWrap: { width: w - 104 }, lineSpacing: 2 }).setOrigin(0.5, 0);
-    const h = head.height + body.height + 30;
-    head.setY(-h / 2 + 12); body.setY(head.y + head.height + 4);
-    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x120d0b, alpha: 0.86, radius: 14 });
-    const top = UI.hud.top + 14 + (this.researchText?.text ? 26 : 0);
-    const c = this.add.container(cx, top + h / 2, [bg, head, body]).setDepth(8200).setAlpha(0);
+    const catKey = this.textures.exists('portrait_cat_keeper_proud') ? 'portrait_cat_keeper_proud' : null;
+    const textX = catKey ? 36 : -30, wrap = w - (catKey ? 196 : 104);
+    const head = this.add.text(textX, 0, '✦ ' + title, { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold }).setOrigin(0.5, 0);
+    const body = this.add.text(textX, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, align: 'center', wordWrap: { width: wrap }, lineSpacing: 2 }).setOrigin(0.5, 0);
+    const h = Math.max(catKey ? 128 : 0, head.height + body.height + 30);
+    head.setY(-(head.height + body.height + 4) / 2); body.setY(head.y + head.height + 4);
+    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x120d0b, alpha: 0.88, radius: 14 });
+    const parts = [bg, head, body];
+    if (catKey) {
+      const cat = fit(this.add.image(-w / 2 + 66, 0, catKey), 104);
+      const ring = this.add.circle(-w / 2 + 66, 0, 54).setStrokeStyle(3, 0xe8c56a, 0.9);
+      parts.push(cat, ring);
+    }
+    const top = UI.hud.top + 14;
+    const c = this.add.container(cx, top + h / 2, parts).setDepth(8200).setAlpha(0);
     c.bannerText = text;
     this.goalBanner = c;
     addNoticeClose(this, c, () => {
@@ -184,104 +199,6 @@ export const hud082 = {
     this.time.delayedCall(UI.banner.ms, () => {
       if (this.goalBanner !== c) return;
       this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => { if (this.goalBanner === c) this.goalBanner = null; c.destroy(); } });
-    });
-  },
-
-  // ================================================================== меню
-  toggleMenu() {
-    if (this.modal?.menu) this.closeMenu();
-    else if (!this.modal) this.openMenu();
-  },
-
-  openMenu() {
-    if (this.modal) return;
-    const M = UI.menu;
-    services.modalOpen = true;
-    this.resetJoystick();
-    this.pointer?.setVisible(false);
-    if (this.goalBanner) { this.goalBanner.destroy(); this.goalBanner = null; }   // уведомление не просвечивает сквозь меню
-    services.audio.play('modal_open');
-    const overlay = this.add.rectangle(0, 0, W, H, 0x000000, M.dim).setOrigin(0).setDepth(9400).setInteractive();
-    overlay.on('pointerdown', () => { services.audio.play('ui_back'); this.closeMenu(); });   // касание снаружи только закрывает
-    const menuItems = [...MENU_ITEMS];
-    if (services.chat?.data?.me?.roles?.some(r => ['support', 'developer', 'admin', 'owner'].includes(r))) menuItems.push({ id: 'admin', label: 'Управление', icon: 'icon_settings' });
-    const pw = M.cellW * M.cols + 32, rows = Math.ceil(menuItems.length / M.cols);
-    const ph = M.header + rows * M.rowH + M.footer;
-    const left = M.left, top = M.top;
-    const c = this.add.container(0, 0).setDepth(9500);
-    const bg = addCraftMenuPanel(this, left, top, pw, ph);
-    const blocker = this.add.zone(left + pw / 2, top + ph / 2, pw, ph).setInteractive();   // касание по фону панели не закрывает меню
-    const title = this.add.text(left + pw / 2, top + 18, 'Меню', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: COLORS.text, shadow: SH }).setOrigin(0.5, 0);
-    c.add([bg, blocker, title]);
-    for (let col = 1; col < M.cols; col++) {
-      c.add(addDivider(this, left + 16 + M.cellW * col, top + M.header + (ph - M.header) / 2,
-        ph - M.header - 48).setAngle(90).setAlpha(0.25));
-    }
-    const closeX = left + pw - 34, closeY = top + 24;
-    const closeOrb = addCraftMedallion(this, closeX, closeY, 52);
-    const closeIcon = fit(this.add.image(closeX, closeY, 'icon_close'), 28);
-    const closeHit = this.add.zone(closeX, closeY, UI.touch.button, UI.touch.button).setInteractive({ useHandCursor: true });
-    closeHit.on('pointerdown', () => { services.audio.play('ui_back'); this.closeMenu(); });
-    c.add([closeOrb, closeIcon, closeHit]);
-    const items = menuItems.map((item, i) => {
-      const col = i % M.cols, row = Math.floor(i / M.cols);
-      const cx = left + 16 + M.cellW * (col + 0.5), cy = top + M.header + row * M.rowH + M.orb / 2 + 4;
-      const orb = addCraftMedallion(this, cx, cy, M.orb);
-      const icon = fit(this.add.image(cx, cy, item.icon), M.icon);
-      const text = this.add.text(cx, cy + M.orb / 2 + 6, item.label, { fontFamily: FONT, fontSize: M.label, color: COLORS.text, shadow: SH }).setOrigin(0.5, 0);
-      const hit = this.add.zone(cx, cy + 18, M.cellW - 8, M.hit + 30).setInteractive({ useHandCursor: true });
-      hit.on('pointerdown', () => {
-        services.audio.play('ui_click');
-        this.onMenuItem(item);
-      });
-      c.add([orb, icon, text, hit]);
-      return { item, orb, icon, text, hit };
-    });
-    c.setAlpha(0).setX(36);
-    this.tweens.add({ targets: c, alpha: 1, x: 0, duration: M.animMs, ease: 'Cubic.easeOut' });
-    this.menuBtn.c.setDepth(9600);
-    this.modal = { menu: true, container: c, overlay, closeHit, buttons: [], views: [], items, final: false, top, height: ph, left, width: pw };
-    this.bus.emit(MSG.MODAL_OPEN);
-  },
-
-  /**
-   * Закрыть меню и освободить его состояние. next — следующее окно: открывается только после того,
-   * как меню полностью закрыто (иначе openSettings/openModal увидят занятый this.modal).
-   */
-  closeMenu(next = null) {
-    const m = this.modal;
-    if (!m?.menu) return false;
-    this.tweens.killTweensOf(m.container);
-    m.container.destroy();
-    m.overlay.destroy();
-    this.modal = null;
-    services.modalOpen = false;
-    this.menuBtn.c.setDepth(60);
-    this.menuBtn.ic.setTexture('icon_menu'); fit(this.menuBtn.ic, UI.side.icon);
-    this.bus.emit(MSG.MODAL_CLOSED);
-    if (next) next();
-    else if (!this.modal && this.modalQueue.length) this.openModal(this.modalQueue.shift());
-    return true;
-  },
-
-  onMenuItem(item) {
-    if (!this.modal?.menu) return;
-    // v0.20.0: Банк — окно кошелька; v0.27.0: Карта — карта мира
-    if (item.id === 'admin') { this.closeMenu(async () => { if (await services.session?.flush({ force: true })) location.href = new URL('admin.html', location.href).toString(); }); return; }
-    if (item.id === 'bank') { this.closeMenu(() => this.openWallet()); return; }
-    if (item.dom) { this.closeMenu(() => this.registry.get('ui')?.openBook(item.id, item.id)); return; }   // окно прототипа (DOM)
-    if (item.id === 'map') { this.closeMenu(() => this.openMap()); return; }   // v0.27.0: карта мира (из меню — только посмотреть)
-    if (item.id === 'rating') { this.closeMenu(() => this.openRating()); return; }   // v0.29.0: рейтинги и «Онлайн» (Дуэль — вкладка «Арена»)
-    this.closeMenu(() => item.id === 'chat' ? this.openChat() : (item.stub ? this.openStub(item) : this.openSettings()));
-  },
-
-  /** Раздел в разработке: понятный ответ на нажатие, без каких-либо изменений в игре. */
-  openStub(item) {
-    this.openModal({
-      title: item.label, color: COLORS.gold,
-      text: STUB_TEXT + (item.note ? '\n\n' + item.note : ''),
-      buttons: [{ label: 'Закрыть', primary: true, cancel: true }],
-      stub: item.id,
     });
   },
 

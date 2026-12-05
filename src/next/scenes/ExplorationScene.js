@@ -58,6 +58,10 @@ import { encounterMeta, applyWorldVictory, grantSpawnFamiliar } from '../combat/
 import { SIGHT } from '../config/powers.js';
 import { sightKind, sightLine } from '../systems/sight.js';
 import { manaMaxFor } from '../config/balance.hero.js';
+import { journalView, sideTargets } from '../game/journal.js';
+
+/** Сколько держится «Показать путь», если героиня так и не дошла (мс). */
+const PATH_MS = 120_000;
 
 const ALL_TARGETS = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map(o => [o.id, o]));   // v0.27.0: id → место (для наведения через выход)
 
@@ -111,9 +115,13 @@ export class ExplorationScene extends Phaser.Scene {
     // «Идти» из окон прототипа (за травой для вещи ранга и т. п.): до карты главы 1 (этап 7) — подсказка, где искать
     if (domUi) {
       domUi.worldCtx = {
+        ...domUi.worldCtx,   // UIScene добавляет свои пункты (настройки, профиль, сброс) — сцена мира их не стирает
         onTravel: (loc) => this.onDomTravel(loc),
         // этап 3: мана героини (живёт в мире) для страницы «Силы» Книги
         manaView: () => ({ ...vitals.view(state), perMin: Math.round(VITALS.manaRegenWorld * 60), homePerMin: Math.round(VITALS.manaRegenHouse * 60), nextLevelMax: manaMaxFor((state.data.heroLevel || 1) + 1) }),
+        // этап 4: Журнал в Книге — цели мира и «Показать путь»
+        journal: () => journalView(services),
+        showPath: (goalId) => this.showPath(goalId),
       };
     }
     this.random = rng(1337);
@@ -211,6 +219,7 @@ export class ExplorationScene extends Phaser.Scene {
     bus.on(MSG.COMPANION_CHANGED, this.setupCompanion, this);
     bus.on(MSG.TRAVEL, (t) => this.travelTo(t, t?.text), this);   // v0.20.0
     bus.on(MSG.MAP_TRAVEL, this.travelToLocation, this);           // v0.27.0: отправиться с карты мира
+    bus.on(MSG.GO_HOME, this.goHome, this);                         // этап 4: «Домой» с карты — одним касанием
     bus.on(MSG.SIDE_QUEST, (id, what) => { this.refreshAll(); if (what === 'ready') services.audio.play('quest_update'); }, this);
     this.events.on('wake', this.onWake, this);
     // v0.27.0: сцена перезапускается при переходе между локациями — подписки снимаются, чтобы не удваиваться
@@ -1002,11 +1011,17 @@ export class ExplorationScene extends Phaser.Scene {
     if (this.hintStep !== stepNow) { this.hintStep = stepNow; this.bus.emit(MSG.GUIDE_HINT, null); }
     if (h && services.settings?.get('hints') !== false) { this.heroSay(h.hint, 6200); this.bus.emit(MSG.GUIDE_HINT, h.hint); }   // настройка «Подсказки» выключает и их
 
-    // подсветка цели и стрелка
-    const id = this.guideTarget();
+    // Подсветка цели и стрелка — только по «Показать путь» из Журнала (этап 4) или коротким намёком после события:
+    // если игрок стоит без дела, игра его не подталкивает (дизайн, раздел 11).
+    let path = this.path && this.time.now < this.path.until ? this.path : null;
+    if (path?.goalId.startsWith('main:') && path.goalId !== `main:${g.step().id}`) path = null;   // цель сменилась
+    const id = path ? this.pathTarget(path.goalId) : this.guideTarget();
     const pos = id ? this.targetPos(id) : null;
     const focused = this.interaction.focus && this.interaction.focus.id === id;
-    if (pos && !focused) {
+    if (path && (focused || !id)) path = null;   // дошли: стрелка гаснет
+    if (!path && this.path) { this.path = null; this.bus.emit(MSG.GUIDE_POINTER, null); }
+    const guiding = !!path || g.pointerActive();
+    if (pos && !focused && guiding) {
       const d = Math.hypot(pos.x - this.player.x, pos.y - this.player.y);
       const show = d < HIGHLIGHT.showWithin && d > 60;
       this.guideRing.setVisible(show).setPosition(pos.x, pos.y - 2)
@@ -1021,8 +1036,78 @@ export class ExplorationScene extends Phaser.Scene {
     this.pointerT -= dt;
     if (this.pointerT <= 0) {
       this.pointerT = 0.12;
-      this.bus.emit(MSG.GUIDE_POINTER, pos && g.pointerActive() && !focused ? this.screenPointer(pos) : null);
+      this.bus.emit(MSG.GUIDE_POINTER, pos && guiding && !focused ? this.screenPointer(pos) : null);
     }
+  }
+
+  /**
+   * «Показать путь» из Журнала (этап 4): стрелка у края экрана и кольцо у цели, пока героиня не дойдёт (или PATH_MS).
+   * goalId — 'main:<шаг>' (сюжет) или 'side:<поручение>'. Возвращает { ok } или { ok: false, text } — почему не показать.
+   */
+  showPath(goalId) {
+    const id = this.pathTarget(goalId);
+    if (!id || !this.targetPos(id)) return { ok: false, text: 'Отсюда путь не показать: эта цель — в разговоре, в Котле или в Книге.' };
+    this.path = { goalId, until: this.time.now + PATH_MS };
+    this.pointerT = 0;
+    services.audio.play('quest_update', { minGap: 300 });
+    return { ok: true };
+  }
+
+  /** К какому объекту ведёт путь цели (в этой локации — к самой цели, в другой — к выходу). */
+  pathTarget(goalId) {
+    if (!goalId || goalId.startsWith('main:')) return this.guideTarget();
+    if (goalId.startsWith('side:')) {
+      const npcObjects = this.objects.filter((o) => o.cfg?.kind === 'npc').map((o) => ({ id: o.id, npc: o.cfg.npc }));
+      const npcElsewhere = INTERACTIVES.filter((o) => o.kind === 'npc').map((o) => ({ id: o.id, npc: o.npc }));
+      const ids = sideTargets(services.log, goalId.slice(5), { npcObjects: [...npcObjects, ...npcElsewhere], itemSources: (item) => this.itemSources(item) });
+      return this.leadTo(ids);
+    }
+    return null;
+  }
+
+  /** Первая цель списка, которая есть здесь и не выполнена; если она в другой локации — выход к ней. */
+  leadTo(ids) {
+    const present = (x) => this.objects.some((o) => o.id === x) || this.enemies.some((e) => e.id === x);
+    const here = ids.find((x) => present(x) && !this.targetDone(x));
+    if (here) return here;
+    if (!this.loc) return null;
+    const elsewhere = ids.find((x) => !present(x) && ALL_TARGETS.has(x) && !inLocation(ALL_TARGETS.get(x), this.loc) && !this.targetDoneElsewhere(x));
+    if (!elsewhere) return null;
+    const destination = locationAt(ALL_TARGETS.get(elsewhere).x, ALL_TARGETS.get(elsewhere).y);
+    if (this.loc.interior) return this.loc.exit;
+    if (destination.parent === this.loc.id) return destination.entrances[0];
+    return this.loc.exit;
+  }
+
+  /** Где взять предмет поблизости: травы и находки, которые сейчас можно собрать, — ближние первыми. */
+  itemSources(item) {
+    const p = this.player;
+    return this.objects
+      .filter((o) => !o.removed && o.isAvailable?.() !== false && ((o.cfg?.kind === 'gather' && o.cfg.res === item) || (o.cfg?.kind === 'pickup' && o.cfg.item === item)))
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
+      .map((o) => o.id);
+  }
+
+  /**
+   * «Домой» с карты (этап 4; дизайн, раздел 6: карта переносит героиню домой одним касанием). Дом — старт в доме
+   * прежнего леса (WORLD.playerStart; Хижина — этап 6). Из другой локации — переход туда, внутри леса — перенос к дому.
+   */
+  goHome() {
+    const st = services.state, home = WORLD.playerStart;
+    if (!this.player || this.inTransition) return;
+    if (this.loc && this.loc.id !== 'forest') { this.travelToLocation('forest', home); return; }
+    this.inTransition = true;
+    services.mode = 'transition';
+    this.player.stop();
+    const cam = this.cameras.main;
+    cam.fadeOut(380, 0, 0, 0);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      st.data.player = { x: home.x, y: home.y };
+      st.data.safePoint = { x: home.x, y: home.y };
+      st.save();
+      services.mode = 'exploration';
+      this.scene.restart();
+    });
   }
 
   /** Стрелка у края экрана, указывающая на цель (или null, если цель на экране). */

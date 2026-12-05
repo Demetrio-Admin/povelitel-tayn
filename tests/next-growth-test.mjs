@@ -9,7 +9,7 @@ import { GameStateStore } from '../src/next/game/GameState.js';
 import { EventBus, MSG } from '../src/next/state/EventBus.js';
 import { bindForestHerbs, FOREST_HERBS } from '../src/next/game/forestBridge.js';
 import { grantSpawnFamiliar, SPAWN_FAMILIARS } from '../src/next/combat/worldCombat.js';
-import { MENU_ITEMS } from '../src/next/config/menu.config.js';
+import { BOOK_TABS } from '../src/next/dom/book/tabs.js';
 import { getRankDef } from '../engine/combatSim.js';
 
 let passed = 0;
@@ -93,9 +93,8 @@ test('Травы леса идут в запас отряда', () => {
   assert.equal(gs.itemQty('lunar_herb'), 2);
 });
 
-test('Меню: «Фамильяры» открывает Книгу прототипа, Банка нет', () => {
-  assert.ok(MENU_ITEMS.some((i) => i.id === 'familiars' && i.dom));
-  assert.ok(!MENU_ITEMS.some((i) => i.id === 'bank'));
+test('Фамильяры — закладка Книги (меню с Банком убрано на этапе 4)', () => {
+  assert.ok(BOOK_TABS.includes('familiars'));
 });
 
 console.log(`\n✓ Этап 2: ${passed} проверок`);

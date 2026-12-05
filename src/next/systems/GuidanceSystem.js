@@ -89,13 +89,14 @@ export class GuidanceSystem {
   resetStep() {
     this.idle = 0; this.sinceHint = 0; this.pointerOn = false;
     this.hintsShown = this.shownFor(this.step().id);
-    if (this.hintsShown >= IDLE.pointerAfterHints) this.pointerOn = true;
     this.bus?.emit(MSG.GUIDE_POINTER, null);
   }
 
   /**
-   * dt — секунды игры без окон и боя. Возвращает { hint } когда пора показать подсказку, иначе null.
-   * Стрелка включается после IDLE.pointerAfterHints подсказок (см. pointer()).
+   * dt — секунды игры без окон и боя. Новая версия (этап 4, дизайн — раздел 11): если игрок стоит без дела, игра его
+   * не подталкивает — подсказок «если застряли» и стрелки после них больше нет (советы шага — в Журнале, «Подробнее»;
+   * стрелка — по кнопке «Показать путь»). Остаются только отсчёты: смена шага и короткий намёк-стрелка после события.
+   * Возвращает null (подпись прежняя: сцена ждёт { hint } или null).
    */
   tick(dt) {
     this.forceT = Math.max(0, this.forceT - dt);
@@ -103,24 +104,11 @@ export class GuidanceSystem {
     const s = this.step();
     if (s.id !== this.stepId) { this.stepId = s.id; this.resetStep(); }
     this.idle += dt;
-    const hints = this.hints();
-    // каждая подсказка шага звучит один раз: дальше по списку, последняя не повторяется
-    if (!hints.length || this.hintsShown >= IDLE.maxMsgsPerStep || this.hintsShown >= hints.length) return null;
-    this.sinceHint += dt;
-    const due = this.hintsShown === 0 ? IDLE.firstHintSec : IDLE.hintEverySec;
-    if (this.idle >= IDLE.firstHintSec && this.sinceHint >= due && this.quiet <= 0) {
-      const text = hints[this.hintsShown];
-      this.hintsShown++;
-      this.markShown(s.id, this.hintsShown);
-      this.sinceHint = 0;
-      if (this.hintsShown >= IDLE.pointerAfterHints) this.pointerOn = true;
-      return { hint: text, level: this.hintsShown };
-    }
     return null;
   }
 
-  /** Нужно ли сейчас рисовать стрелку на краю экрана. */
-  pointerActive() { return this.pointerOn || this.forceT > 0; }
+  /** Нужно ли сейчас рисовать стрелку на краю экрана сама по себе: только короткий намёк после события (NUDGES). */
+  pointerActive() { return this.forceT > 0; }
 
   /** Событие мира: сбрасывает «застряли» и включает намёк-стрелку, если для события он задан (NUDGES). */
   onEvent(key) {

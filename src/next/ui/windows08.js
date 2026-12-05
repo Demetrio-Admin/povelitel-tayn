@@ -117,7 +117,7 @@ export const windows08 = {
     this.pointerText.setText(`${Math.max(1, Math.round(p.dist / 10) * 10)}`);
   },
 
-  // Журнал (вкладки «Цель» / «Задания» / «Памятка») — в windowsJournal.js
+  // Журнал — закладка Книги (новая версия, этап 4): dom/book/journalPage.js
 
   // ================================================================== алхимия
   /**

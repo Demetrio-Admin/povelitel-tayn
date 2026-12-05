@@ -12,6 +12,7 @@
 import { gameState } from '../game/GameState.js';
 import { xpToNext } from '../game/systems/familiars.js';
 import { assetUrl, esc, isStandIn } from './uiKit.js';
+import { BOOK_TABS, BOOK_TITLE } from './book/tabs.js';
 
 export const CAT_IDLE_MS = 20_000;
 
@@ -19,30 +20,23 @@ export const CAT_IDLE_MS = 20_000;
 const ORB_BG = `<img class="v2-orb-bg" src="${assetUrl('ui_medallion_bronze')}" alt="" />`;
 
 /**
- * Окна, на которые делится Книга Ясны: портрет открывает профиль героя, «Журнал» — сюжет и дела,
- * пункты меню — по одному разделу. Закладка показывается, только если она открыта (gameState.bookTabs).
+ * Новая версия (этап 4): в меню только Книга и Карта, поэтому Книга Ясны — одно окно со всеми закладками
+ * (порядок — book/tabs.js). Закладка показывается, только если она открыта (gameState.bookTabs).
+ * Имя группы осталось для старых вызовов openBook(tab, group): группа одна.
  */
 export const BOOK_GROUPS = {
-  hero: { title: 'Героиня', tabs: ['powers', 'familiars'] },   // новая версия (этап 3): силы вместо ступеней героя
-  journal: { title: 'Журнал', tabs: ['story', 'cases', 'tasks', 'dreams'] },
-  familiars: { title: 'Фамильяры', tabs: ['familiars'] },
-  herbal: { title: 'Травник', tabs: ['herbal'] },
-  bestiary: { title: 'Бестиарий', tabs: ['bestiary'] },
-  settings: { title: 'Настройки', tabs: ['settings'] },
+  book: { title: BOOK_TITLE, tabs: BOOK_TABS },
 };
 
-/** Окно, в котором открывается закладка, если его не назвали: сюжет — в Журнале, герой и отряд — в профиле. */
-export function groupOfTab(tab) {
-  for (const id of ['journal', 'hero', 'herbal', 'bestiary', 'settings']) {   // 'powers' — в окне героини
-    if (BOOK_GROUPS[id].tabs.includes(tab)) return id;
-  }
-  return 'journal';
+/** Окно закладки — всегда Книга. */
+export function groupOfTab() {
+  return 'book';
 }
 
-/** Закладки окна, которые сейчас открыты. */
-export function groupTabs(group) {
+/** Закладки Книги, которые сейчас открыты. */
+export function groupTabs() {
   const open = gameState.bookTabs;
-  return (BOOK_GROUPS[group]?.tabs || open).filter((t) => open.includes(t));
+  return BOOK_TABS.filter((t) => open.includes(t));
 }
 
 /** Есть ли в окне что забрать или улучшить (красная точка). */

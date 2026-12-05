@@ -128,6 +128,8 @@ export class UIController {
   }
 
   showToast(text) {
+    // поверх мира без открытого окна — общей лентой уведомлений мира (не перекрывает «Новую цель» и задания)
+    if (this.mode === 'overlay' && !this.modal && this.worldCtx?.toast) { this.worldCtx.toast(text); return; }
     this.toast = text;
     this.render();
     clearTimeout(this._toastTimer);
@@ -211,14 +213,16 @@ export class UIController {
   }
 
   /**
-   * Открывает окно Книги Ясны: group — 'hero' (портрет), 'journal' («Журнал») или раздел меню;
-   * без group — окно, где лежит закладка tab (сюжет и дела — Журнал, герой и фамильяры — профиль).
+   * Открывает Книгу Ясны на закладке tab (этап 4: одно окно со всеми закладками; group оставлен для старых вызовов).
+   * Без tab — Журнал.
    */
   openBook(tab = null, group = null) {
-    this.bookGroup = group || (tab ? groupOfTab(tab) : 'journal');
-    if (tab) this.bookTab = tab;
+    void group;
+    this.bookGroup = groupOfTab(tab);
+    this.bookTab = tab || 'journal';
     this.famCard = null;
     this.catPeek = null;
+    this.journalSeed = (this.journalSeed || 0) + 1;   // кот в Журнале говорит разное
     this.openModal('book');
   }
 

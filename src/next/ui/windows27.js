@@ -1,5 +1,5 @@
 // v0.27.0 — карта мира: нарисованная карта с точками локаций (главы и вылазки). Открыта у выхода (указатель «Карта мира») —
-// можно отправиться в открытую локацию; из меню — только посмотреть (отправиться можно лишь у выхода).
+// можно отправиться в открытую локацию; с кнопки «Карта» — посмотреть и одним касанием вернуться «Домой» (новая версия, этап 4).
 import Phaser from 'phaser';
 import { WORLD_MAP } from '../config/worldMap.js';
 import { COLORS } from '../config/game.config.js';
@@ -8,6 +8,7 @@ import { services } from '../services.js';
 import { MSG } from '../state/EventBus.js';
 import { addButton } from './widgets.js';
 import { LOCATIONS, locationAt, locationById, locationOpen } from '../config/locations.js';
+import { inHouse } from '../cloud/playerModel.js';
 
 const FONT = UI.font;
 const SH = UI.shadow;
@@ -19,7 +20,9 @@ export const windows27 = {
     if (this.mode === 'combat') { this.toast('Карта мира — после боя.'); return; }
     if (this.modal) this.closeModal(null);
     const st = services.state;
-    const p = st.data.player || { x: 0, y: 0 };
+    // где героиня сейчас (сохранённая позиция пишется раз в несколько секунд)
+    const live = this.scene.get('ExplorationScene')?.player;
+    const p = live?.active ? { x: live.x, y: live.y } : (st.data.player || { x: 0, y: 0 });
     const at = locationAt(p.x,p.y);
     const here = at.parent ? locationById(at.parent) : at;
     const canGo = !!opts.exit;
@@ -85,11 +88,13 @@ export const windows27 = {
       },
     };
     const go = canGo && sel.id !== here.id && locationOpen(sel, has);
+    // Новая версия (этап 4): карта переносит героиню домой одним касанием (дизайн, раздел 6)
+    const home = inHouse(p) ? [] : [{ label: 'Домой', onClick: () => { this.mapSel = null; this.bus.emit(MSG.GO_HOME); } }];
     this.openModal({
       title: 'Карта мира', color: COLORS.gold, text: '', content, worldMap: true,
       buttons: go
-        ? [{ label: `Отправиться: ${sel.name}`, primary: true, onClick: () => { this.mapSel = null; this.bus.emit(MSG.MAP_TRAVEL, sel.id); } }, { label: 'Остаться', onClick: () => { this.mapSel = null; } }]
-        : [{ label: 'Закрыть', primary: true, onClick: () => { this.mapSel = null; } }],
+        ? [{ label: `Отправиться: ${sel.name}`, primary: true, onClick: () => { this.mapSel = null; this.bus.emit(MSG.MAP_TRAVEL, sel.id); } }, { label: 'Остаться', onClick: () => { this.mapSel = null; } }, ...home]
+        : [{ label: 'Закрыть', primary: true, onClick: () => { this.mapSel = null; } }, ...home],
     });
   },
 };

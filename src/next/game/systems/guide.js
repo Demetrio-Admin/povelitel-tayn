@@ -45,7 +45,7 @@ export class GuideSystem {
   /** Закладки Книги, в которых сейчас что-то есть (закладка появляется вместе с содержимым). */
   get bookTabs() {
     const d = this.data;
-    const tabs = ['story', 'familiars'];
+    const tabs = ['journal', 'story', 'familiars'];   // новая версия (этап 4): журнал целей — первая закладка Книги
     if (this.prologueDone && contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
     if (this.dailyOpen) tabs.push('tasks');
     if (this.dreams?.seen?.length || this.dreamCache) tabs.push('dreams');

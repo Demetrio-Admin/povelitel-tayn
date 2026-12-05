@@ -30,7 +30,6 @@ import { windows19 } from '../ui/windows19.js';
 import { windows23 } from '../ui/windows23.js';
 import { windows27 } from '../ui/windows27.js';
 import { windows28 } from '../ui/windows28.js';
-import { windowsJournal } from '../ui/windowsJournal.js';
 import * as vitals from '../state/vitals.js';
 import { addNoticeClose } from '../ui/noticeClose.js';
 import { addCraftMedallion, setCraftMedallion } from '../ui/witchcraftUI.js';
@@ -89,7 +88,7 @@ export class UIScene extends Phaser.Scene {
       const top = [this.topShade, this.portraitGlow, this.portrait, this.portraitHit, this.syncDot,
         this.levelText, this.xpCaption, this.coinIcon, this.coinText, this.sapphireIcon, this.sapphireText,
         this.hpText, this.hpIcon, this.manaText, this.manaIcon, this.researchText,
-        this.journalBtn.c, this.menuBtn.c, this.hpGlow, this.manaGlow, this.hintPlate,
+        this.bookBtn.c, this.mapBtn.c, this.hpGlow, this.manaGlow, this.hintPlate,
         ...[this.xpBar, this.hpBar, this.manaBar].filter(Boolean).flatMap(b => [b.trough, b.fill, b.frame])].filter(Boolean);
       bottom.forEach(o => this.viewport.assign(o, 'bottom'));
       top.forEach(o => this.viewport.assign(o, 'top'));
@@ -102,7 +101,7 @@ export class UIScene extends Phaser.Scene {
         const dom = this.registry.get('ui');   // новая версия: окно прототипа поверх мира закрывается первым
         if (this.modal) this.pressModalButton(false);
         else if (dom?.modal) dom.closeModal();
-        else this.openMenu();
+        else this.openBook();   // новая версия (этап 4): меню нет — Esc открывает Книгу
       },
       onSight: () => { if (!this.modal && this.mode === 'exploration') this.pressSight(); },
       dockIds: () => this.dockIds(),
@@ -134,23 +133,28 @@ export class UIScene extends Phaser.Scene {
     bus.on(MSG.FINAL_SCREEN, this.openFinal, this);
     bus.on(MSG.WORLD_EVENT, this.onWorldEvent, this);
     bus.on(MSG.TUTORIAL, this.onTutorial, this);
-    bus.on(MSG.OPEN_PAUSE, this.openMenu, this);
+    bus.on(MSG.OPEN_PAUSE, () => this.openBook(), this);
     bus.on(MSG.CONTEXT_ACTION, () => { const t = services.tutorial; t.complete('interact'); if (this.focusInfo?.ability === 'telekinesis') t.complete('telekinesis'); }, this);
     bus.on(MSG.ABILITY_USE, (id) => { if (this.mode === 'exploration' && (id === 'telekinesis' || id === 'fire')) services.tutorial.complete(id); }, this);
     const offAcc = services.session?.onChange((r) => { if (r === 'saving' || r === 'profile' || r === 'registered') this.refreshHud(); });
-    const offChat = services.chat?.onChange(() => { if (this.menuBtn?.text) this.menuBtn.text.setText(services.chat.unread ? `Меню · ${services.chat.unread}` : 'Меню'); });
-    this.events.once('shutdown', () => { this.shuttingDown = true; if (this.modal?.victory) this.modal.destroy?.(); this.chatWindow?.close(); bus.offContext(this); offAcc?.(); offChat?.(); });
+    this.events.once('shutdown', () => { this.shuttingDown = true; if (this.modal?.victory) this.modal.destroy?.(); this.chatWindow?.close(); bus.offContext(this); offAcc?.(); });
 
     this.refreshQuest();
     this.refreshHud();
-    // постоянной панели цели нет — текущую цель коротко показываем при входе в игру
-    // (ждём, пока закончится вступление и закроются окна; не дольше ~10 с)
-    let tries = 0;
-    const intro = () => {
-      if (this.mode === 'exploration' && !this.modal && services.mode === 'exploration') this.showGoalBanner(services.quests.objectiveText(), 'Цель');
-      else if (++tries < 20) this.time.delayedCall(500, intro);
-    };
-    this.time.delayedCall(1500, intro);
+    // Цель на экране не висит и при входе не показывается (дизайн, раздел 11): уведомление — только при смене цели,
+    // полный текст — в Книге → «Журнал».
+    this.input.keyboard?.on('keydown-M', () => { if (!this.modal && !services.modalOpen && this.mode === 'exploration') this.openMap(); });
+    // Книга (DOM) зовёт окна мира: настройки звука и подсказок, профиль героини, сброс прогресса
+    const domUi = this.registry.get('ui');
+    if (domUi) {
+      domUi.worldCtx = {
+        ...domUi.worldCtx,
+        openSettings: () => this.openSettings(),
+        openProfile: () => this.openHeroProfile(),
+        confirmReset: () => this.confirmReset(),
+        toast: (text) => this.toast(text),
+      };
+    }
     services.audio.setMusic(services.mode === 'combat' ? 'combat' : 'explore');
     this.moveT = 0;
     if (services.tutorial.canShow('move')) this.time.delayedCall(1200, () => { if (this.mode === 'exploration') services.tutorial.show('move'); });
@@ -745,7 +749,6 @@ export class UIScene extends Phaser.Scene {
     if (!this.modal) return;
     if (this.modal.dom || this.modal.heroProfile) { this.modal.close?.(); return; }
     if (this.modal.chat) { if (!primary) this.chatWindow?.back(); return; }
-    if (this.modal.menu) { this.closeMenu(); return; }
     if (this.modal.dialogue) { if (primary) this.modal.onPrimary(); else this.modal.onCancel(); return; }
     const bs = this.modal.buttons;
     const b = primary ? (bs.find(x => x.primary) || bs[0]) : (bs.find(x => x.cancel) || bs.find(x => !x.primary) || bs[0]);
@@ -756,7 +759,6 @@ export class UIScene extends Phaser.Scene {
     if (!this.modal) return;
     if (this.modal.dom || this.modal.heroProfile) { this.modal.close?.(); return; }
     if (this.modal.chat) { this.chatWindow?.close(); return; }
-    if (this.modal.menu) { this.closeMenu(); return; }
     if (this.modal.dialogue) { this.closeDialogue(true); return; }
     const { container, tempKeys, scroll } = this.modal;
     this.discardModalParts(this.modal.swapFrom);
@@ -770,12 +772,24 @@ export class UIScene extends Phaser.Scene {
     if (!this.modal && this.modalQueue.length) this.openModal(this.modalQueue.shift());
   }
 
-  // ================================================================== силы (новая версия, этап 3)
-  /** Книга → «Силы» (окно прототипа поверх мира): уровни сил, приёмы и прокачка. */
-  openPowers() {
+  // ================================================================== Книга (новая версия, этап 4)
+  /**
+   * Книга Ясны (DOM, этап 4): журнал, история, силы, фамильяры, травник, бестиарий, настройки — одно окно с закладками.
+   * Кнопка «Книга», клавиша J, Esc без открытых окон.
+   */
+  openBook(tab = 'journal') {
     if (this.modal || services.modalOpen || this.mode !== 'exploration') return;
-    this.registry.get('ui')?.openBook('powers', 'hero');
+    services.audio.play('journal');
+    this.pointer?.setVisible(false);
+    if (this.goalBanner) { this.goalBanner.destroy(); this.goalBanner = null; }   // уведомление не просвечивает сквозь Книгу
+    this.registry.get('ui')?.openBook(typeof tab === 'string' ? tab : 'journal');
   }
+
+  /** Прежний Журнал основной игры (кнопки диалогов, J) — теперь закладка «Журнал» Книги. */
+  openJournal() { this.openBook('journal'); }
+
+  /** Книга → «Силы» (этап 3): уровни сил, приёмы и прокачка. */
+  openPowers() { this.openBook('powers'); }
 
   /**
    * Изучения по таймеру нет. Лунный алтарь прежнего леса (до карты главы 1) сразу укрепляет Телекинез: шаги сюжета
@@ -872,7 +886,7 @@ export class UIScene extends Phaser.Scene {
 
   // ================================================================== меню и настройки
   /** Прежняя «Пауза» теперь — раскрывающееся меню (кнопка «Меню», Esc, MSG.OPEN_PAUSE). */
-  openPause() { this.openMenu(); }
+  openPause() { this.openBook(); }
 
   /**
    * Рабочие настройки (ui/SettingsPanel.js). В исследовании доступен «Сбросить прогресс» (в бою его нет).
@@ -902,7 +916,10 @@ export class UIScene extends Phaser.Scene {
     this.tutArrow = this.add.graphics();
     this.tutArrow.fillStyle(COLORS.telekinesis).fillTriangle(-22, -26, 22, -26, 0, 8).lineStyle(3, 0x000000, 0.6).strokeTriangle(-22, -26, 22, -26, 0, 8);
     this.tutHand = this.add.image(0, 0, 'icon_hand').setScale(1.4).setAlpha(0.9);
-    this.tut.add([this.tutBg, this.tutText, this.tutArrow, this.tutHand]);
+    // Новая версия (этап 4): подсказки говорит кот Варфоломей — его портрет на уголке таблички
+    this.tutCat = this.add.image(0, 0, this.textures.exists('portrait_cat_keeper') ? 'portrait_cat_keeper' : 'icon_hand');
+    this.tutCat.setScale(84 / Math.max(this.tutCat.width, this.tutCat.height, 1)).setVisible(this.textures.exists('portrait_cat_keeper'));
+    this.tut.add([this.tutBg, this.tutText, this.tutArrow, this.tutHand, this.tutCat]);
     this.tutClose = addNoticeClose(this, this.tut, () => {
       if (this.tutHint) services.tutorial.complete(this.tutHint.id);
     });
@@ -937,6 +954,7 @@ export class UIScene extends Phaser.Scene {
     }
     this.tutBg.setPosition(300, bubbleY); this.tutText.setPosition(268, bubbleY);
     this.tutClose.setPosition(300 + width / 2 - 36, bubbleY);
+    this.tutCat.setPosition(300 - width / 2 + 18, bubbleY - Math.max(72, this.tutText.height + 30) / 2 - 10);
     this.tutArrow.setVisible(ax !== null);
     if (ax !== null) { this.tutArrow.setPosition(ax, ay); this.tutArrowBase = ay; }
     this.tut.setVisible(true).setAlpha(0);
@@ -993,4 +1011,4 @@ export class UIScene extends Phaser.Scene {
   }
 }
 
-Object.assign(UIScene.prototype, windows08, hud082, windows09, windows17, windows19, windows23, windows27, windowsBag, windows28, windowsJournal);
+Object.assign(UIScene.prototype, windows08, hud082, windows09, windows17, windows19, windows23, windows27, windowsBag, windows28);

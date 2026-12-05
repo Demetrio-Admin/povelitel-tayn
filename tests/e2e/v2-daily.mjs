@@ -25,7 +25,7 @@ await withV2Browser(async ({ page, open, shot }) => {
       return { x: p.x - cam.scrollX, y: p.y + d - cam.scrollY };
     }, pt));
     const fb = await page.locator('#v2-frame').boundingBox();
-    await page.touchscreen.tap(fb.x + fb.width * pt.x / 540, fb.y + fb.height * pt.y / 960);
+    await page.touchscreen.tap(fb.x + fb.width * pt.x / 540, fb.y + fb.width * pt.y / 540);
   };
   const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
   const closeModal = async () => { const b = page.locator('[data-act="close-modal"]'); if (await b.count()) await b.first().click(); };

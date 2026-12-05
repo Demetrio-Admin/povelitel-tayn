@@ -38,14 +38,14 @@ function startStaticServer(rootDir) {
 }
 
 /** Запускает сервер и браузер; fn(ctx) получает { page, open, errors, shot }. */
-export async function withV2Browser(fn, { shotDir = process.env.V2_SHOT_DIR || null } = {}) {
+export async function withV2Browser(fn, { shotDir = process.env.V2_SHOT_DIR || null, viewport = { width: 390, height: 844 } } = {}) {
   assert.ok(fs.existsSync(path.join(DIST, 'v2.html')), 'Сначала выполните npm run build');
   if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
   const { server, port } = await startStaticServer(DIST);
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-gpu', '--use-gl=angle', '--use-angle=swiftshader'] });
   const errors = [];
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });

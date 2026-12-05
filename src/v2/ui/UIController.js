@@ -757,11 +757,13 @@ export class UIController {
       `;
     }
 
+    // Вкладка одна (например, у Алтаря до Звёздного) — полоса вкладок не нужна
+    if (tabsHtml && (tabsHtml.match(/data-tab=/g) || []).length < 2) tabsHtml = '';
     const hideClose = name === 'combat_result' || name === 'mill_choice';
     const isVictoryModal = name === 'combat_result' && opts?.result?.victory;
     return `
       <div class="v2-modal-backdrop v2-interactive">
-        <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''}">
+        <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''} ${tabsHtml ? 'has-tabs' : ''}">
           <div class="v2-modal-header">
             <span class="v2-modal-title">${esc(title)}</span>
             ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal">✕</button>' : ''}

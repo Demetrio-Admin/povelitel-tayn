@@ -48,7 +48,8 @@ async function bootstrap() {
     parent: 'v2-game',
     backgroundColor: '#1F140E',
     scale: {
-      mode: Phaser.Scale.FIT,
+      // EXPAND: на вытянутых телефонах экран во всю высоту, ширина мира остаётся 540
+      mode: Phaser.Scale.EXPAND,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: balanceConfig.viewport.width,
       height: balanceConfig.viewport.height,

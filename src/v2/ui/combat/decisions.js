@@ -47,10 +47,10 @@ export function prepHtml(ui) {
             <button class="v2-mini-btn ${!info.travelPotion ? 'accent' : ''}" data-prep-potion="">Без зелья</button>
             ${pots.map((pid) => `<button class="v2-mini-btn ${info.travelPotion === pid ? 'accent' : ''}" data-prep-potion="${pid}">${esc(balanceConfig.potions[pid].name)} ×${gameState.itemQty(pid)}</button>`).join('')}
           </div>
-          <div class="v2-row">
-            ${info.quickWin ? '<button class="v2-btn" style="flex:1" data-act="prep-quick">Быстрая победа</button>' : ''}
-            <button class="v2-btn emerald" style="flex:1" data-act="prep-go">В бой!</button>
-          </div>
+        </div>
+        <div class="v2-modal-foot v2-row">
+          ${info.quickWin ? '<button class="v2-btn" style="flex:1" data-act="prep-quick">Быстрая победа</button>' : ''}
+          <button class="v2-btn emerald" style="flex:1" data-act="prep-go">В бой!</button>
         </div>
       </div>
     </div>`;

@@ -12,8 +12,9 @@ import Phaser from 'phaser';
 import manifest from '../../../config/assets.manifest.json';
 import { LAYER } from '../world/WorldRenderer.js';
 
-const W = 540;
-const H = 960;
+// Размер экрана: берётся из сцены при запуске сна (высокий телефон — выше 960)
+let W = 540;
+let H = 960;
 const DEPTH = LAYER.FX + 2000;
 
 /** Картина сна: ленивый ключ догружаем, при ошибке берём ночной двор. */
@@ -37,6 +38,8 @@ function withTexture(scene, key, cb) {
  */
 export function playDream(scene, dream, ui, done) {
   const stage = scene.stage;
+  W = scene.scale.width;
+  H = scene.scale.height;
   if (stage) stage.inputLocked = true;
   const objs = [];
   const add = (o) => { o.setScrollFactor?.(0); o.setDepth?.(DEPTH + objs.length * 0.01); objs.push(o); return o; };

@@ -17,6 +17,7 @@ import manifest from '../../../config/assets.manifest.json';
 import { worldSize, footprintRect, isSoftBody } from './scale.js';
 import { buildMapNav, route } from './mapNav.js';
 import { mapStaticSolids } from './mapSolids.js';
+import { onViewResize } from '../scenes/fitView.js';
 import { paintTerrainChunk, chunkTouches, CHUNK } from '../../world/terrainPaint.js';
 
 export const WORLD_W = 540;
@@ -127,8 +128,9 @@ export class WorldStage {
       cam.centerOn(hx, hy);
     } else {
       cam.stopFollow();
-      cam.setScroll(0, 0);
     }
+    // Высокий экран: маленькая сцена (крыльцо 540×960) приближается «под обрез», без пустых полос
+    onViewResize(scene, () => this.fitCamera());
     if (map) this._streamChunks(true);
 
     // Светлячки и тихая жизнь мира (листья, рябь на воде). Птиц и зверьков нет: отвлекали (05.12)
@@ -138,7 +140,7 @@ export class WorldStage {
     // Тап-ходьба с учётом прокрутки камеры (screen Y отсекает верхний/нижний HTML HUD)
     scene.input.on('pointerdown', (pointer) => {
       if (this.inputLocked || this.destroyed) return;
-      if (pointer.y < 86 || pointer.y > 875) return;
+      if (pointer.y < 86 || pointer.y > scene.scale.height - 85) return; // экран бывает выше 960 (EXPAND)
       const wx = pointer.worldX;
       const wy = pointer.worldY;
       const hitProp = this._pickPropAt(wx, wy);
@@ -454,6 +456,19 @@ export class WorldStage {
   }
 
   /** Поставить героя в точку (быстрый путь у фонаря, возврат из боя). */
+  /** Наименьший зум, при котором мир закрывает весь экран (1 — для большой карты). */
+  get baseZoom() {
+    const cam = this.scene.cameras.main;
+    return Math.max(1, cam.width / this.worldW, cam.height / this.worldH);
+  }
+
+  /** Ставит зум «под обрез»; маленькую сцену — по центру. */
+  fitCamera() {
+    const cam = this.scene.cameras.main;
+    cam.setZoom(this.baseZoom);
+    if (this.worldW <= WORLD_W && this.worldH <= WORLD_H) cam.centerOn(this.worldW / 2, this.worldH / 2);
+  }
+
   placeHero(x, y) {
     this.path = [];
     this.pendingAction = null;

@@ -24,8 +24,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    const w = 540;
-    const h = 960;
+    const w = this.scale.width;
+    const h = this.scale.height;
 
     let coverImg = null;
     const shade = this.add.rectangle(w / 2, h - 130, 440, 120, 0x1f140e, 0.72)
@@ -47,9 +47,9 @@ export class BootScene extends Phaser.Scene {
 
     this.load.once('filecomplete-image-ui_welcome_cover', () => {
       if (!this.textures.exists('ui_welcome_cover')) return;
-      coverImg = this.add.image(w / 2, h / 2, 'ui_welcome_cover')
-        .setDisplaySize(w, h)
-        .setDepth(0);
+      coverImg = this.add.image(w / 2, h / 2, 'ui_welcome_cover').setDepth(0);
+      // Под обрез: картинка закрывает весь экран, пропорции не искажаются
+      coverImg.setScale(Math.max(w / coverImg.width, h / coverImg.height));
     });
 
     this.load.on('progress', (p) => {

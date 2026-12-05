@@ -286,9 +286,10 @@ export class HubScene extends Phaser.Scene {
       });
     }
 
-    cam.setZoom(1.45);
+    const z0 = this.stage.baseZoom;
+    cam.setZoom(1.45 * z0);
     cam.centerOn(this.porchDoor.x, this.porchDoor.windowY);
-    cam.zoomTo(1, 2600, 'Sine.easeInOut');
+    cam.zoomTo(z0, 2600, 'Sine.easeInOut');
     cam.pan(270, 480, 2600, 'Sine.easeInOut');
 
     this.time.delayedCall(1250, () => {
@@ -311,8 +312,7 @@ export class HubScene extends Phaser.Scene {
       }
       cam.zoomEffect.reset();
       cam.panEffect.reset();
-      cam.setZoom(1);
-      cam.setScroll(0, 0);
+      this.stage.fitCamera();
       this.stage.inputLocked = false;
       done();
     };

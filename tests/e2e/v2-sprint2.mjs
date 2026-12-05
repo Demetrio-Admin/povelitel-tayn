@@ -102,7 +102,10 @@ async function run() {
 
     // 2. Тап по терновнику (x=315/540, y=620/960 внутри #v2-frame) -> спасение Барсука -> учебный бой
     const frameBox = await page.locator('#v2-frame').boundingBox();
-    assert.ok(Math.abs(frameBox.width / frameBox.height - 9 / 16) < 0.003, 'Рамка должна сохранять 9:16');
+    // Как в основной ветке: на телефоне игра во всю высоту экрана (портрет от 9:16 до 9:19.5)
+    const vp = page.viewportSize();
+    assert.ok(Math.abs(frameBox.height - vp.height) < 2, 'Рамка во всю высоту телефона');
+    assert.ok(frameBox.width / frameBox.height <= 9 / 16 + 0.003 && frameBox.width / frameBox.height >= 9 / 19.6, 'Рамка — портрет от 9:16 до 9:19.5');
     assert.equal(await page.locator('[data-act="sight"]').count(), 0, 'До улики не отвлекаем Взглядом');
     const fireAction = page.getByRole('button', { name: 'Огонь', exact: true });
     assert.ok((await fireAction.boundingBox()).height >= 48, 'Мобильная цель применения Огня — не менее 48 px');
@@ -137,7 +140,7 @@ async function run() {
 
     // 4. П5–П6: «Взгляд сквозь морок» -> «Чужая печать» -> выбор героя (этап 5: двор вместо интерьера)
     const W = () => window.__koldovstvoV2;
-    const tapAt = async (pt) => page.touchscreen.tap(frameBox.x + frameBox.width * pt.x / 540, frameBox.y + frameBox.height * pt.y / 960);
+    const tapAt = async (pt) => page.touchscreen.tap(frameBox.x + frameBox.width * pt.x / 540, frameBox.y + frameBox.width * pt.y / 540);
     const propPt = async (id, dy = -30) => {
       // Двор — часть большой карты: подводим героя, чтобы предмет был в кадре
       const near = await page.evaluate((pid) => {
@@ -228,7 +231,7 @@ async function run() {
     const c = await propPt('yard_cauldron', 0);
     const ch = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScenes(true)[0].stage.props.find((p) => p.id === 'yard_cauldron').dh);
     const cx = frameBox.x + frameBox.width * c.x / 540;
-    const cy = frameBox.y + frameBox.height * (c.y - ch * 0.55) / 960;
+    const cy = frameBox.y + frameBox.width * (c.y - ch * 0.55) / 540;
     const r = frameBox.width * 40 / 540;
     await page.mouse.move(cx + r, cy);
     await page.mouse.down();

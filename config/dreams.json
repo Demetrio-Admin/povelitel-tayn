@@ -1,0 +1,71 @@
+{
+  "rules": "Этап 9 «Утренние сны» (дизайн v3.3, 7.2). Один сон в МСК-сутки, лента не зависит от сюжета. Открываются пробуждением Поляны 1. Первые 7 снов главы 1 (решение плана 5), после ленты — «вещие сны». Каждый сон ставит тайник дня на пробуждённой поляне до полуночи МСК. Каждый 7-й сон — большой подарок. Тексты — черновик Claude, ждут правки Дмитрия. Числа наград временные до этапа 10.",
+  "unlockAwake": "glade_1",
+  "durationMs": 11000,
+  "drop": { "sapphires": 5, "moonEnergy": 10 },
+  "dreams": [
+    {
+      "id": "dream_01", "no": 1, "art": "dream_01_first_frost",
+      "title": "Девочка в инее",
+      "caption": "Маленькая Ясна впервые дышит на стекло — и иней рисует мотылька.",
+      "focus": [0.62, 0.42], "fx": ["fog", "snow", "candle"], "tint": "0x9fc8ff"
+    },
+    {
+      "id": "dream_02", "no": 2, "art": "dream_02_cat_in_basket",
+      "title": "Котёнок в корзине",
+      "caption": "Корзина у порога, а в ней котёнок. Он уже тогда смотрел так, будто всё знает.",
+      "focus": [0.4, 0.6], "fx": ["fog", "moths", "candle"], "tint": "0xffcf6e"
+    },
+    {
+      "id": "dream_03", "no": 3, "art": "dream_03_moth_of_weaver",
+      "title": "Мотылёк из нити",
+      "caption": "В лесу Ясна находит мотылька, сплетённого из серебряной нити. Нить тянется в темноту.",
+      "focus": [0.5, 0.35], "fx": ["fog", "moths", "moon"], "tint": "0xb59cff"
+    },
+    {
+      "id": "dream_04", "no": 4, "art": "dream_04_coven_letter",
+      "title": "Письмо Ковена",
+      "caption": "Сургуч с тремя лунами. Ясна читает письмо и прячет его в Книгу, не дочитав.",
+      "focus": [0.55, 0.55], "fx": ["fog", "candle"], "tint": "0xd4a44c"
+    },
+    {
+      "id": "dream_05", "no": 5, "art": "dream_05_mill_young",
+      "title": "Мельница молодая",
+      "caption": "Колесо мельницы весело крутится, и Ясна смеётся вместе с молодым Гордеем.",
+      "focus": [0.35, 0.45], "fx": ["fog", "moths", "moon"], "tint": "0x8ff0a4"
+    },
+    {
+      "id": "dream_06", "no": 6, "art": "dream_06_sleepless_tea",
+      "title": "Отвар бессонника",
+      "caption": "Ясна варит горький отвар и шепчет: «Ты один не уснёшь. Прости, что так».",
+      "focus": [0.5, 0.5], "fx": ["fog", "candle", "snow"], "tint": "0xff9b6b"
+    },
+    {
+      "id": "dream_07", "no": 7, "art": "dream_07_witch_city",
+      "title": "Огни Ведьминого Града",
+      "caption": "За лесом — город на холме, где в каждом окне горит ведьмин огонь. Ясна идёт туда одна.",
+      "focus": [0.5, 0.3], "fx": ["fog", "moths", "moon", "snow"], "tint": "0xffd36e",
+      "big": true
+    }
+  ],
+  "prophetic": {
+    "title": "Вещий сон",
+    "caption": "Туман расходится над поляной «{glade}»: там до полуночи ждёт сонный тайник.",
+    "fx": ["fog", "moths"], "tint": "0xb59cff"
+  },
+  "bigGift": { "lunar_token": 2, "fam_frost_elk_shards": 10, "sapphires": 30 },
+  "cache": {
+    "title": "Сонный тайник",
+    "pool": [
+      { "id": "shards_forest", "label": "Осколки лесных фамильяров", "reward": { "fam_badger_shards": 4, "fam_hedgehog_shards": 4 } },
+      { "id": "shards_rare", "label": "Осколки редкого фамильяра", "reward": { "fam_herb_toad_shards": 4, "coins": 150 } },
+      { "id": "rank_items", "label": "Части предметов ранга", "reward": { "rune_dust": 6, "amber_resin": 3, "silver_dew": 3 } },
+      { "id": "seed_rare", "label": "Редкое семя", "reward": { "lunar_shard": 2, "coins": 120 }, "seed": "lunar_shard" },
+      { "id": "treats", "label": "Лакомства", "reward": { "treat_honey_cake": 2, "coins": 100 } }
+    ],
+    "bigPool": [
+      { "id": "well_song", "label": "Песня колодца", "reward": { "lunar_token": 2, "sapphires": 20 } },
+      { "id": "legend_shards", "label": "Осколки легендарного фамильяра", "reward": { "fam_root_boar_shards": 8, "sapphires": 20 } }
+    ]
+  }
+}

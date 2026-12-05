@@ -141,9 +141,14 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
   const evo = isHero ? calcHeroEvolution(cfg, unitSpec.atkStage || 1) : null;
   const tankHpMult = def.role === 'tank' ? 1 + (amuletBonuses?.tankHpPct || 0) : 1;
 
-  const hp = Math.round((def.hp * rankMult * starMult + slotHp) * auraStatMult * tankHpMult);
-  const atk = Math.round((baseAtk * rankMult * starMult + slotAtk) * auraStatMult * auraAtkMult);
-  const armor = Math.round((def.def * rankMult * starMult + slotDef) * auraStatMult);
+  // Уровень (этап 2): герой +3%/ур., фамильяр +4%/ур. Уровень 1 (и старые сохранения без уровня) = ×1.
+  const lvl = Math.max(1, Math.floor(unitSpec.level || 1));
+  const lvlPct = isHero ? cfg.levels?.heroStatPerLevelPct || 0 : cfg.levels?.familiarStatPerLevelPct || 0;
+  const levelMult = 1 + lvlPct * (lvl - 1);
+
+  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult);
+  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult);
+  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult);
   const spd = +(def.spd * (1 + slotSpdPct) * (evo ? evo.spdMult : 1)).toFixed(3);
   const crit = Math.min(0.85, +(def.crit + slotCrit + (isHero ? amuletBonuses?.heroCritPct || 0 : 0)).toFixed(4));
 
@@ -155,6 +160,7 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
     row: def.row || (cfg.combat.frontlineRoles.includes(def.role) ? 'front' : 'back'),
     rank: rankDef.id,
     stars,
+    level: lvl,
     atkStage: isHero ? unitSpec.atkStage || 1 : null,
     evo,
     hp,
@@ -187,7 +193,13 @@ export function calcSquadPower(cfg, squadSpec) {
 }
 
 export function calcTowerTargetPower(cfg, floor) {
-  return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, Math.max(1, floor) - 1));
+  // Этап 7: после softAfter кривая положе (дизайн 10.4), иначе этажи 26–100 и глубина V недостижимы
+  const lc = cfg.monsters?.levelCurve;
+  const f = Math.max(1, floor);
+  if (lc?.powerGrowthAfter && f > lc.softAfter) {
+    return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, lc.softAfter - 1) * Math.pow(lc.powerGrowthAfter, f - lc.softAfter));
+  }
+  return Math.round(cfg.tower.basePower * Math.pow(cfg.tower.floorGrowth, f - 1));
 }
 
 export function calcTowerEnemyStats(cfg, enemyId, floor = null) {
@@ -227,17 +239,101 @@ export function calcTowerEnemyStats(cfg, enemyId, floor = null) {
   };
 }
 
-export function buildTowerWaves(cfg, floor) {
-  const tpl = cfg.tower.floorTemplates.find((t) => floor >= t.from && floor <= t.to)
-    || cfg.tower.floorTemplates[cfg.tower.floorTemplates.length - 1];
-  return tpl.waves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, floor)));
+/**
+ * Кошмар по уровню (этап 3, дизайн 10.1 и 10.4): уровень = этаж Башни, одна кривая во всех режимах,
+ * после softAfter рост положе. Ступень (обычный / матёрый / вожак) множит силу и даёт свойства.
+ */
+export function calcEnemyStats(cfg, enemyId, { level = null, tier = 'common', traits = null } = {}) {
+  const lc = cfg.monsters?.levelCurve;
+  let st;
+  // Уровень L считается по кривой Башни со сдвигом: этаж Башни — испытание, он на towerFloorOffset уровней злее
+  const curveAt = level == null ? null : level - (lc?.towerFloorOffset || 0);
+  if (curveAt != null && lc && curveAt > lc.softAfter) {
+    st = calcTowerEnemyStats(cfg, enemyId, lc.softAfter);
+    const k = curveAt - lc.softAfter;
+    st.hp = Math.round(st.hp * Math.pow(lc.hpGrowthAfter, k));
+    st.maxHp = st.hp;
+    st.atk = Math.round(st.atk * Math.pow(lc.atkGrowthAfter, k));
+  } else {
+    st = calcTowerEnemyStats(cfg, enemyId, curveAt);
+  }
+  const t = cfg.monsters?.tiers?.[tier] || { hpMult: 1, atkMult: 1, traits: 0 };
+  // Бои по уровню идут дольше Башни (дизайн 11.5: обычный 45–75 с): запас здоровья кошмаров
+  const durability = level != null ? cfg.monsters?.levelCurve?.hpMult || 1 : 1;
+  st.hp = Math.round(st.hp * t.hpMult * durability);
+  st.maxHp = st.hp;
+  st.atk = Math.round(st.atk * t.atkMult);
+  st.level = level;
+  st.tier = tier;
+  if (traits == null) {
+    const pool = [...new Set([...(cfg.monsters?.familyTraits?.[enemyId] || []), 'furious', 'shielded', 'fast'])];
+    traits = pool.slice(0, t.traits || 0);
+  }
+  st.traits = traits;
+  if (traits.includes('fast')) st.spd = +(st.spd * (cfg.monsters.traits.fast.spdMult || 1.4)).toFixed(3);
+  return st;
 }
 
-export function buildGladeWaves(cfg, gladeId, { tutorial = false } = {}) {
+/**
+ * Этап 7: этажи Башни после mvpMaxFloor (26–100). Шаблон по кругу из tower.deepTemplates, кошмары по
+ * кривой уровней (calcEnemyStats) со свойствами этажа; каждый bossEvery-й этаж — босс уровня этажа.
+ */
+function buildDeepTowerWaves(cfg, floor) {
+  const T = cfg.tower;
+  const deep = T.deep;
+  const tpl = deep.templates[(floor - T.mvpMaxFloor - 1) % deep.templates.length];
+  // Уровень кошмара — как этаж Башни: сдвиг towerFloorOffset + бонус этажа
+  const level = floor + (T.floorLevelBonus || 0) + (cfg.monsters?.levelCurve?.towerFloorOffset || 0);
+  const traits = deep.traitCycle[floor % deep.traitCycle.length];
+  const waves = tpl.map((wave) => wave.map((eid, i) => calcEnemyStats(cfg, eid, { level, tier: i === 0 && floor % 2 === 0 ? 'veteran' : 'common', traits: i === 0 ? traits : [] })));
+  if (floor % (T.bossEvery || 5) === 0) {
+    const bossId = deep.bosses[Math.floor(floor / (T.bossEvery || 5)) % deep.bosses.length];
+    const boss = calcEnemyStats(cfg, bossId, { level, tier: cfg.enemies[bossId]?.isBoss ? 'common' : 'leader', traits: [...new Set([...(cfg.monsters?.familyTraits?.[bossId] || []), ...traits])] });
+    waves.push([boss]);
+  }
+  return waves;
+}
+
+/** Этап 7: Разлом сна уровня L — две волны и босс уровня L + bossBonus; свойства недели на всех. */
+export function buildRiftWaves(cfg, riftLevel = 1, weekTraits = []) {
+  const R = cfg.rift;
+  const L = Math.max(1, riftLevel);
+  const level = R.baseLevel + R.levelStep * (L - 1);
+  const pack = R.packs[(L - 1) % R.packs.length];
+  const waves = pack.map((wave) => wave.map((eid, i) => calcEnemyStats(cfg, eid, { level, tier: i === 0 ? 'veteran' : 'common', traits: i === 0 ? weekTraits : weekTraits.slice(0, 1) })));
+  const bossId = R.bosses[(L - 1) % R.bosses.length];
+  const boss = calcEnemyStats(cfg, bossId, { level: level + R.bossBonus, tier: cfg.enemies[bossId]?.isBoss ? 'common' : 'leader', traits: weekTraits });
+  waves.push([boss]);
+  return waves;
+}
+
+export function buildTowerWaves(cfg, floor) {
+  if (cfg.tower.deep && floor > cfg.tower.mvpMaxFloor) return buildDeepTowerWaves(cfg, floor);
+  const tpl = cfg.tower.floorTemplates.find((t) => floor >= t.from && floor <= t.to)
+    || cfg.tower.floorTemplates[cfg.tower.floorTemplates.length - 1];
+  const f = floor + (cfg.tower.floorLevelBonus || 0);
+  return tpl.waves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, f)));
+}
+
+export function buildGladeWaves(cfg, gladeId, { tutorial = false, level = null, guardLevel = null } = {}) {
   const glade = cfg.worldAndEnergy.glades.find((g) => g.id === gladeId);
   if (!glade) throw new Error(`Unknown glade: ${gladeId}`);
   const srcWaves = tutorial && glade.tutorialWaves ? glade.tutorialWaves : glade.waves;
-  return srcWaves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, null)));
+  if (level == null || tutorial) return srcWaves.map((wave) => wave.map((eid) => calcTowerEnemyStats(cfg, eid, null)));
+  // Этап 3: бой по уровню (дизайн 10.3–10.4).
+  // Обычный бой — первая волна поляны. Бой со стражем — две волны: группа поляны с матёрым впереди,
+  // затем страж (вожак уровня стража; босс остаётся боссом) и один обычный кошмар рядом.
+  if (!guardLevel) return [srcWaves[0].map((eid) => calcEnemyStats(cfg, eid, { level }))];
+  const lastWave = srcWaves[srcWaves.length - 1];
+  // Этап 5: у поляны может быть свой страж (Матушка-Терновница); без него — вожак последней волны
+  const guardId = glade.guardEnemy || lastWave[0];
+  const guard = cfg.enemies[guardId]?.isBoss
+    ? calcEnemyStats(cfg, guardId, { level: guardLevel, traits: cfg.monsters?.familyTraits?.[guardId] || [] })
+    : calcEnemyStats(cfg, guardId, { level: guardLevel, tier: 'leader' });
+  return [
+    srcWaves[0].map((eid, i) => calcEnemyStats(cfg, eid, { level, tier: i === 0 ? 'veteran' : 'common' })),
+    [guard, calcEnemyStats(cfg, srcWaves[0][srcWaves[0].length - 1], { level })],
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -293,6 +389,22 @@ function makeFighter(stats, side, slotIdx, cfg) {
   };
 }
 
+export function squadFamiliarCap(cfg) {
+  return cfg.combat?.squadFormat?.familiars || 3;
+}
+
+/** Активные связки (12.7): все участники связки стоят в отряде. */
+export function activeBonds(cfg, familiarIds = []) {
+  const set = new Set(familiarIds);
+  return (cfg.bonds || []).filter((b) => b.members.every((m) => set.has(m)));
+}
+
+function mergeBondEffects(bonds) {
+  const fx = {};
+  for (const b of bonds) Object.assign(fx, b.effects || {});
+  return fx;
+}
+
 export class CombatEngine {
   constructor(cfg, spec) {
     this.cfg = cfg;
@@ -326,7 +438,7 @@ export class CombatEngine {
         0,
         cfg,
       ),
-      ...(pSquad.familiars || []).slice(0, 3).map((f, idx) =>
+      ...(pSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f, idx) =>
         makeFighter(
           calcUnitStats(cfg, f, { amuletBonuses: this.playerAmulets, squadAuras: this.playerAuras }),
           'player',
@@ -335,6 +447,18 @@ export class CombatEngine {
         ),
       ),
     ];
+
+    // Связки отряда игрока (этап 2)
+    this.playerBonds = activeBonds(cfg, (pSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f) => f.id));
+    this.bondFx = mergeBondEffects(this.playerBonds);
+    this.bondAutoTimer = this.bondFx.autoReaction ? this.bondFx.everySec || 8 : null;
+    for (const u of this.players) {
+      if (u.defConfig?.stealthSec) u.stealthSec = u.defConfig.stealthSec;
+      if (u.id === 'fam_ash_wolf' && this.bondFx.wolfRevives) u.revivesLeft = this.bondFx.wolfRevives;
+      if (u.id === 'fam_leshy' && this.bondFx.leshyPassIntervalMult && u.passTimer != null) {
+        u.passTimer *= this.bondFx.leshyPassIntervalMult;
+      }
+    }
 
     this.playerSparks = cfg.combat.initialSparks;
     this.playerSparkAccum = 0;
@@ -356,7 +480,7 @@ export class CombatEngine {
       this.enemySpells = (dSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, 2);
       this.waves = [[
         calcUnitStats(cfg, { id: 'hero', ...(dSquad.hero || {}) }, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
-        ...(dSquad.familiars || []).slice(0, 3).map((f) =>
+        ...(dSquad.familiars || []).slice(0, squadFamiliarCap(cfg)).map((f) =>
           calcUnitStats(cfg, f, { amuletBonuses: this.enemyAmulets, squadAuras: this.enemyAuras }),
         ),
       ]];
@@ -364,8 +488,10 @@ export class CombatEngine {
       this.waves = spec.waves;
     } else if (this.mode === 'tower') {
       this.waves = buildTowerWaves(cfg, spec.floor || 1);
+    } else if (this.mode === 'rift') {
+      this.waves = buildRiftWaves(cfg, spec.riftLevel || 1, spec.riftTraits || []);
     } else {
-      this.waves = buildGladeWaves(cfg, spec.gladeId || 'glade_1', { tutorial: !!spec.tutorial });
+      this.waves = buildGladeWaves(cfg, spec.gladeId || 'glade_1', { tutorial: !!spec.tutorial, level: spec.enemyLevel ?? null, guardLevel: spec.guardLevel ?? null });
     }
 
     this.stats = {
@@ -383,6 +509,21 @@ export class CombatEngine {
     // Цепочка реакций по сторонам: номер реакции в цепочке и время последней
     this.rxChain = { player: { n: 0, lastT: -1e9 }, enemy: { n: 0, lastT: -1e9 } };
 
+    // Этап 3: решения игрока — «Чары», карты паузы, зелье в дорогу. Без spec.decisions бой прежний.
+    this.decisions = !!spec.decisions && this.mode !== 'arena';
+    this.charms = 0;
+    this.stats.charmsUsed = 0;
+    this.stats.cards = [];
+    this.stats.autoPotions = {};
+    const pc = cfg.pauseCards || {};
+    this.cardsLeft = this.decisions ? (spec.guardLevel || this.mode === 'tower' && (spec.floor || 1) % 5 === 0 ? pc.perGuardFight || 3 : pc.perFight || 2) : 0;
+    this.cardN = 0;
+    this.pendingCard = null;
+    this._cardTriggers = [];
+    this.playerFocus = null;
+    this.travelPotion = this.decisions ? pSquad.travelPotion || null : null;
+    if (this.travelPotion) this.playerPotions = { [this.travelPotion]: Math.max(1, pSquad.potions?.[this.travelPotion] || 1) };
+
     this.finished = false;
     this.victory = false;
     this.finishReason = null;
@@ -393,12 +534,24 @@ export class CombatEngine {
   _spawnWave(idx) {
     this.waveIndex = idx;
     this.enemies = this.waves[idx].map((st, sIdx) => makeFighter(st, 'enemy', sIdx, this.cfg));
+    for (const e of this.enemies) this._applySpawnTraits(e);
+    if (this.decisions) {
+      if (idx > 0) this._cardTriggers.push({ kind: 'wave' });
+      this._autoPotion('wave_start');
+    }
 
     // На старте волны: щит от амулета Корень дуба (и для игрока, и для защитника Арены)
     if (this.playerAmulets.waveStartShieldPct > 0) {
       for (const u of this.players) {
         if (u.alive) u.shield = Math.max(u.shield, Math.round(u.maxHp * this.playerAmulets.waveStartShieldPct));
       }
+    }
+    // «Панцирь для всех» (Черепах): щит отряду в начале каждой волны
+    for (const src of this.players) {
+      const pct = src.alive ? src.defConfig?.pass?.waveStartShieldPct : 0;
+      if (!pct) continue;
+      const mult = this.bondFx?.shieldMult || 1;
+      for (const u of this.players) if (u.alive) u.shield += Math.round(src.maxHp * pct * mult);
     }
     if (this.mode === 'arena' && this.enemyAmulets?.waveStartShieldPct > 0) {
       for (const u of this.enemies) {
@@ -438,19 +591,72 @@ export class CombatEngine {
     }
   }
 
+  _applySpawnTraits(e) {
+    const T = this.cfg.monsters?.traits;
+    if (!T || !e.traits?.length) return;
+    e.traitTimers = {};
+    for (const tr of e.traits) {
+      if (tr === 'shielded') e.shield += Math.round(e.maxHp * T.shielded.shieldHpPct);
+      if (tr === 'invisible') e.stealthSec = T.invisible.stealthSec;
+      if (tr === 'ice_armor') e.iceArmor = true;
+      if (T[tr]?.everySec) e.traitTimers[tr] = T[tr].everySec;
+    }
+  }
+
+  _tickTraits(unit, dt, foes) {
+    const T = this.cfg.monsters.traits;
+    for (const tr of Object.keys(unit.traitTimers)) {
+      unit.traitTimers[tr] -= dt;
+      if (unit.traitTimers[tr] > 0) continue;
+      unit.traitTimers[tr] = T[tr].everySec;
+      const allies = this._alive(unit.side);
+      if (tr === 'healing') {
+        const low = allies.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (low) this._applyHeal(unit, low, low.maxHp * T.healing.healPct);
+        this._viewEvent({ type: 'trait', trait: tr, side: unit.side, slot: unit.slotIdx });
+      } else if (tr === 'summoner' && allies.length < T.summoner.maxAlive) {
+        const st = calcEnemyStats(this.cfg, unit.id, { level: unit.level, traits: [] });
+        const add = makeFighter(st, 'enemy', this.enemies.length, this.cfg);
+        add.hp = Math.round(add.maxHp * T.summoner.hpPct);
+        add.summoned = true;
+        this.enemies.push(add);
+        this._viewEvent({ type: 'summon', side: unit.side, slot: add.slotIdx, unit: add.id });
+      } else if (tr === 'sleepy') {
+        const fams = foes.filter((f) => !f.isHero && f.alive && !(f.stunSec > 0));
+        if (fams.length) {
+          const victim = fams[Math.floor(this.rng() * fams.length)];
+          victim.stunSec = Math.max(victim.stunSec, T.sleepy.sleepSec);
+          victim.asleep = true;
+          this._viewEvent({ type: 'trait', trait: tr, side: victim.side, slot: victim.slotIdx, by: unit.slotIdx });
+          if (this.decisions && victim.side === 'player') this._cardTriggers.push({ kind: 'sleep', unitSlot: victim.slotIdx, enemySlot: unit.slotIdx });
+        }
+      }
+    }
+  }
+
   _alive(side) {
     return (side === 'player' ? this.players : this.enemies).filter((u) => u.alive);
   }
 
-  _pickDefaultTarget(targets) {
+  _visible(targets) {
     const alive = targets.filter((u) => u.alive);
+    const seen = alive.filter((u) => !(u.stealthSec > 0));
+    return seen.length ? seen : alive;
+  }
+
+  _pickDefaultTarget(targets) {
+    const alive = this._visible(targets);
     if (!alive.length) return null;
+    if (this.playerFocus === 'back' && alive[0].side === 'enemy') {
+      const back = alive.filter((u) => u.row === 'back');
+      if (back.length) return back[0];
+    }
     const front = alive.filter((u) => u.row === 'front' && !u.knockedBack);
     return front[0] || alive[0];
   }
 
   _pickHighestThreat(targets) {
-    const alive = targets.filter((u) => u.alive);
+    const alive = this._visible(targets);
     if (!alive.length) return null;
     return alive.slice().sort((a, b) => {
       if (a.isBoss !== b.isBoss) return a.isBoss ? -1 : 1;
@@ -464,6 +670,7 @@ export class CombatEngine {
     if (target.defConfig?.bonusDefPctUntilArmorShatter && !target.armorShatteredOnce) {
       d *= 1 + target.defConfig.bonusDefPctUntilArmorShatter;
     }
+    if (target.iceArmor && !target.armorShatteredOnce) d *= this.cfg.monsters.traits.ice_armor.defMult || 2;
     if (target.debuffs.defReduceSec > 0) {
       d *= Math.max(0, 1 - target.debuffs.defReducePct);
     }
@@ -489,6 +696,12 @@ export class CombatEngine {
       return 0;
     }
 
+    // Свойство «Невидимый»: не получает урон, пока не проявлен (лунная метка или время)
+    if (target.stealthSec > 0 && target.traits?.includes('invisible') && !opts.rx) {
+      this._viewEvent({ type: 'avoid', side: target.side, slot: target.slotIdx, why: 'invisible' });
+      return 0;
+    }
+
     // Ослепление паром («Клубы пара»): 100% промах следующей атаки/умения
     if (attacker && attacker.blindNextAttack && opts.canMiss !== false) {
       attacker.blindNextAttack = false;
@@ -511,10 +724,19 @@ export class CombatEngine {
       }
     }
 
+    // Связки игрока (этап 2)
+    const fx = this.bondFx || {};
+    if (attacker?.side === 'player') {
+      if (fx.boarVsKnockdownPct && attacker.id === 'fam_root_boar' && target.tags.knockdown) dmg *= 1 + fx.boarVsKnockdownPct;
+      if (fx.markVulnerablePct && target.tags.lunar_mark) dmg *= 1 + fx.markVulnerablePct;
+    }
+    if (target.side === 'player' && fx.frontDamageTakenPct && target.row === 'front') dmg *= 1 - fx.frontDamageTakenPct;
+
     // Крит
     let isCrit = false;
     if (attacker && opts.canCrit !== false) {
-      if (this.rng() < attacker.crit) {
+      const critBonus = attacker.side === 'player' && fx.critVsBackPct && target.row === 'back' ? fx.critVsBackPct : 0;
+      if (this.rng() < attacker.crit + critBonus) {
         dmg *= this.cfg.combat.critMultiplier;
         isCrit = true;
       }
@@ -559,6 +781,11 @@ export class CombatEngine {
       this._applyRawHpLoss(attacker, thorns);
     }
 
+    // Свойство «Шипастый»: часть урона возвращается
+    if (target.traits?.includes('thorny') && attacker && attacker.alive && !opts.isDot && (dmg + absorbed) > 0 && attacker.hp !== undefined) {
+      this._applyRawHpLoss(attacker, Math.max(1, Math.round((dmg + absorbed) * this.cfg.monsters.traits.thorny.reflectPct)));
+    }
+
     const total = dmg + absorbed;
     if (attacker?.side === 'player') this.stats.totalPlayerDamage += total;
     else if (attacker?.side === 'enemy') this.stats.totalEnemyDamage += total;
@@ -581,7 +808,8 @@ export class CombatEngine {
     }
     if (unit.hp <= 0) {
       // Возрождение Пепельного Волка (1 раз за бой)
-      if (unit.id === 'fam_ash_wolf' && !unit.revivedUsed && unit.defConfig?.reviveOnce) {
+      if (unit.id === 'fam_ash_wolf' && unit.defConfig?.reviveOnce && (!unit.revivedUsed || unit.revivesLeft > 1)) {
+        if (unit.revivedUsed) unit.revivesLeft -= 1;
         unit.revivedUsed = true;
         unit.hp = Math.max(1, Math.round(unit.maxHp * unit.defConfig.reviveOnce.hpPct));
         const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
@@ -595,6 +823,21 @@ export class CombatEngine {
       unit.hp = 0;
       unit.alive = false;
       unit.telegraphRemaining = 0;
+      if (unit.traits?.includes('explosive')) {
+        const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
+        for (const f of foes) this._applyDamage(unit, f, unit.atk * this.cfg.monsters.traits.explosive.atkMult, { canCrit: false, isSpecial: true });
+        this._viewEvent({ type: 'trait', trait: 'explosive', side: unit.side, slot: unit.slotIdx });
+      }
+      return;
+    }
+    if (unit.traits?.includes('furious') && !unit.enraged && unit.hp < unit.maxHp * this.cfg.monsters.traits.furious.belowPct) {
+      unit.enraged = true;
+      unit.atk = Math.round(unit.atk * this.cfg.monsters.traits.furious.atkMult);
+      this._viewEvent({ type: 'trait', trait: 'furious', side: unit.side, slot: unit.slotIdx });
+    }
+    if (this.decisions && unit.side === 'player' && !unit.isHero && !unit.lowCarded && unit.hp < unit.maxHp * (this.cfg.pauseCards.lowHpPct || 0.35)) {
+      unit.lowCarded = true;
+      this._cardTriggers.push({ kind: 'low', unitSlot: unit.slotIdx });
     }
   }
 
@@ -624,6 +867,7 @@ export class CombatEngine {
       reactionAmpPct = sourceUnit.defConfig.passives.star4.reactionDmgAmpPct;
     }
     if (this._passTargets) this._passTargets.push({ slot: target.slotIdx, tag });
+    if (tag === 'lunar_mark' && target.traits?.includes('invisible')) target.stealthSec = 0;
     target.tags[tag] = {
       remaining: Math.max(target.tags[tag]?.remaining || 0, durationSec),
       reactionAmpPct: Math.max(target.tags[tag]?.reactionAmpPct || 0, reactionAmpPct),
@@ -689,6 +933,7 @@ export class CombatEngine {
         delete primary.tags[rxMatch.matchedTag];
       }
       if (isPlayer) {
+        if (this.decisions) this.charms = Math.min(this.cfg.charms.max, this.charms + this.cfg.charms.perReaction);
         this.stats.reactionsTriggered += 1;
         this.stats.reactionCounts[rx.id] = (this.stats.reactionCounts[rx.id] || 0) + 1;
       }
@@ -814,7 +1059,144 @@ export class CombatEngine {
     this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'cancel', side: target.side, slot: target.slotIdx, unit: target.id, move });
   }
 
-  usePotion(potionId, targetIdx = null) {
+  /** «Чары» (этап 3): большое заклинание героя, копится от приёмов и реакций. */
+  castCharms() {
+    if (!this.decisions || this.charms < this.cfg.charms.max) return false;
+    const hero = this.players.find((u) => u.isHero && u.alive);
+    const foes = this._alive('enemy');
+    if (!hero || !foes.length) return false;
+    this.charms = 0;
+    this.stats.charmsUsed += 1;
+    for (const f of foes) {
+      this._applyDamage(hero, f, hero.atk * this.cfg.charms.atkMult, { isSpecial: true, canCrit: false });
+      if (f.alive) f.stunSec = Math.max(f.stunSec, this.cfg.charms.stunSec);
+    }
+    if (this.controlMode !== 'replay') {
+      this.recordedActions.push({ t: +this.time.toFixed(1), type: 'charms' });
+    }
+    this._viewEvent({ type: 'charms', side: 'player' });
+    return true;
+  }
+
+  _autoPotion(trigger) {
+    const id = this.travelPotion;
+    if (!id || this.cfg.potions[id]?.autoTrigger !== trigger) return;
+    if (this.usePotion(id, null, { auto: true })) this.stats.autoPotions[id] = (this.stats.autoPotions[id] || 0) + 1;
+  }
+
+  _hasFamiliar(ids) {
+    return this.players.find((u) => u.alive && ids.includes(u.id)) || null;
+  }
+
+  _buildCard(tr) {
+    const EARTH = ['fam_badger', 'fam_stone_turtle', 'fam_root_boar'];
+    const HEAL = ['fam_owl', 'fam_herb_toad', 'fam_leshy'];
+    const ICE = ['fam_raven', 'fam_snow_ermine', 'fam_frost_elk'];
+    const FIRE = ['fam_fox', 'fam_ember_salamander', 'fam_ash_wolf'];
+    const opts = [];
+    const add = (id, actor) => opts.push({ id, actor: actor ? actor.id : 'hero', ...this.cfg.pauseCards.options[id] });
+    if (tr.kind === 'wave') {
+      add('focus_front');
+      add('focus_back');
+      add('charge');
+    } else if (tr.kind === 'telegraph') {
+      add('interrupt');
+      const e = this._hasFamiliar(EARTH); if (e) add('shield_all', e);
+      const i = this._hasFamiliar(ICE); if (i) add('slow', i);
+      if (opts.length < 2) add('charge');
+    } else if (tr.kind === 'low') {
+      const h = this._hasFamiliar(HEAL); if (h) add('heal', h);
+      add('retreat');
+      const e = this._hasFamiliar(EARTH); if (e && opts.length < 3) add('shield_all', e);
+    } else if (tr.kind === 'sleep') {
+      const h = this._hasFamiliar(HEAL);
+      add('wake', h);
+      const f = this._hasFamiliar(FIRE); add('burn', f);
+    }
+    return { n: this.cardN, kind: tr.kind, unitSlot: tr.unitSlot ?? null, enemySlot: tr.enemySlot ?? null, options: opts };
+  }
+
+  _processCardTriggers() {
+    while (this._cardTriggers.length && !this.pendingCard && !this.finished) {
+      const tr = this._cardTriggers.shift();
+      if (this.cardsLeft <= 0) { this._cardTriggers.length = 0; return; }
+      if (!this._alive('enemy').length || !this._alive('player').length) return;
+      const card = this._buildCard(tr);
+      if (card.options.length < 2) continue;
+      this.cardsLeft -= 1;
+      this.cardN += 1;
+      if (this.controlMode === 'interactive') {
+        this.pendingCard = card;
+        this._viewEvent({ type: 'card', kind: card.kind, n: card.n });
+        return;
+      }
+      let choice = card.options.find((o) => o.risk === 'safe') || card.options[0];
+      if (this.controlMode === 'replay') {
+        const logged = this.replayActions.find((a) => a.type === 'card' && a.n === card.n);
+        if (logged) choice = card.options.find((o) => o.id === logged.option) || choice;
+      }
+      this._applyCard(card, choice);
+    }
+  }
+
+  /** Выбор игрока на карте паузы (интерактивный бой). */
+  chooseCard(optionId) {
+    const card = this.pendingCard;
+    if (!card) return false;
+    const choice = card.options.find((o) => o.id === optionId) || card.options[0];
+    this.pendingCard = null;
+    this.recordedActions.push({ t: +this.time.toFixed(1), type: 'card', n: card.n, option: choice.id });
+    this._applyCard(card, choice);
+    this._processCardTriggers();
+    return true;
+  }
+
+  _applyCard(card, o) {
+    const O = this.cfg.pauseCards.options;
+    const players = this._alive('player');
+    const foes = this._alive('enemy');
+    const unit = card.unitSlot != null ? this.players.find((u) => u.slotIdx === card.unitSlot) : null;
+    const enemy = card.enemySlot != null ? this.enemies.find((u) => u.slotIdx === card.enemySlot && u.alive) : null;
+    const hero = this.players.find((u) => u.isHero && u.alive);
+    switch (o.id) {
+      case 'focus_back': this.playerFocus = 'back'; break;
+      case 'focus_front': this.playerFocus = null; break;
+      case 'charge': this.charms = Math.min(this.cfg.charms.max, this.charms + O.charge.charms); break;
+      case 'shield_all': for (const u of players) u.shield += Math.round(u.maxHp * O.shield_all.shieldHpPct); break;
+      case 'heal': {
+        const t = unit?.alive ? unit : players.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (t) this._applyHeal(null, t, t.maxHp * O.heal.healPct);
+        break;
+      }
+      case 'retreat': if (unit?.alive) { unit.immortalSec = Math.max(unit.immortalSec, O.retreat.immortalSec); unit.row = 'back'; } break;
+      case 'interrupt': {
+        const t = enemy || foes.find((f) => f.telegraphRemaining > 0);
+        if (t) {
+          if (t.telegraphRemaining > 0) this.stats.telegraphsInterrupted += 1;
+          t.telegraphRemaining = 0;
+          t.stunSec = Math.max(t.stunSec, O.interrupt.stunSec);
+        }
+        break;
+      }
+      case 'slow': {
+        const t = enemy || this._pickHighestThreat(foes);
+        if (t) { t.debuffs.slowPct = Math.max(t.debuffs.slowPct, O.slow.slowPct); t.debuffs.slowSec = Math.max(t.debuffs.slowSec, O.slow.sec); }
+        break;
+      }
+      case 'wake': for (const u of players) if (u.asleep) { u.stunSec = 0; u.asleep = false; } break;
+      case 'burn': {
+        const t = enemy || this._pickHighestThreat(foes);
+        const src = this.players.find((u) => u.id === o.actor && u.alive) || hero;
+        if (t && src) { this._applyDamage(src, t, src.atk * O.burn.atkMult, { isFireOrBurn: true, isSpecial: true }); this._applyTag(t, 'heat', 4, src); }
+        break;
+      }
+      default: break;
+    }
+    this.stats.cards.push({ kind: card.kind, option: o.id, actor: o.actor });
+    this._viewEvent({ type: 'card_done', kind: card.kind, option: o.id });
+  }
+
+  usePotion(potionId, targetIdx = null, { auto = false } = {}) {
     const pot = this.cfg.potions[potionId];
     if (!pot || pot.type !== 'combat') return false;
     const avail = this.playerPotions[potionId] || 0;
@@ -866,7 +1248,7 @@ export class CombatEngine {
       hero.spellDmgBonusPct = Math.max(hero.spellDmgBonusPct, eff.spellDmgBonusPct || 0.5);
     }
 
-    if (this.controlMode !== 'replay') {
+    if (this.controlMode !== 'replay' && !auto) {
       this.recordedActions.push({ t: +this.time.toFixed(1), type: 'potion', id: potionId, targetIdx });
     }
     this.events.push({ t: +this.time.toFixed(1), type: 'potion', id: potionId });
@@ -886,6 +1268,7 @@ export class CombatEngine {
     const dur = def.passDurationSec + (unit.stars >= 4 && def.passives?.star4?.extraDurationSec ? def.passives.star4.extraDurationSec : 0);
     // Кого спутник пометил — для луча паса и подписи на цели
     this._passTargets = [];
+    if (this.decisions && unit.side === 'player') this.charms = Math.min(this.cfg.charms.max, this.charms + this.cfg.charms.perPass);
     this._runFamiliarPass(unit, def, foes, allies, dur);
     const marks = this._passTargets;
     this._passTargets = null;
@@ -893,9 +1276,10 @@ export class CombatEngine {
   }
 
   _runFamiliarPass(unit, def, foes, allies, dur) {
+    if (def.pass) return this._runGenericPass(unit, def, foes, allies, dur);
 
     if (unit.id === 'fam_badger') {
-      const sh = Math.round(unit.maxHp * def.teamShieldHpPct);
+      const sh = Math.round(unit.maxHp * def.teamShieldHpPct * (unit.side === 'player' ? this.bondFx?.shieldMult || 1 : 1));
       for (const a of allies) a.shield += sh;
       const tgt = this._pickDefaultTarget(foes);
       if (tgt) {
@@ -964,6 +1348,72 @@ export class CombatEngine {
     }
   }
 
+  /** Особый приём новых фамильяров (этап 2) — описан данными в units.<id>.pass. */
+  _runGenericPass(unit, def, foes, allies, dur) {
+    const p = def.pass;
+    const fx = unit.side === 'player' ? this.bondFx || {} : {};
+    const visible = this._visible(foes);
+    let targets;
+    switch (p.target) {
+      case 'all': targets = visible; break;
+      case 'front_row': targets = visible.filter((f) => f.row === 'front'); if (!targets.length) targets = visible.slice(0, 1); break;
+      case 'backline': {
+        const back = visible.filter((f) => f.row === 'back' || f.defConfig?.role === 'support');
+        targets = [(back.length ? back : visible).slice().sort((a, b) => a.hp - b.hp)[0]];
+        break;
+      }
+      case 'lowest_hp': targets = [visible.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]]; break;
+      case 'highest': targets = [this._pickHighestThreat(visible)]; break;
+      default: targets = [this._pickDefaultTarget(visible)];
+    }
+    targets = targets.filter(Boolean);
+    const tagDur = dur * (p.heatDurationMult || 1);
+    for (const t of targets) {
+      let mult = p.dmgMult || 0;
+      if (p.executeBelowPct && t.hp / t.maxHp < p.executeBelowPct) mult *= p.executeMult || 2;
+      if (mult > 0) this._applyDamage(unit, t, unit.atk * mult, { isPass: true, isFireOrBurn: p.tag === 'heat' });
+      if (!t.alive) continue;
+      if (p.tag) this._applyTag(t, p.tag, tagDur, unit);
+      if (p.stunSec) {
+        t.stunSec = Math.max(t.stunSec, p.stunSec);
+        if (fx.stunThornsAtkMult) this._applyDamage(unit, t, unit.atk * fx.stunThornsAtkMult, { isPass: true, canCrit: false });
+      }
+      if (p.slowPct) {
+        t.debuffs.slowPct = Math.max(t.debuffs.slowPct, p.slowPct);
+        t.debuffs.slowSec = Math.max(t.debuffs.slowSec, dur);
+      }
+    }
+    if (fx.heatSpreads && p.tag === 'heat' && targets[0]) {
+      const next = visible.find((f) => f.alive && !targets.includes(f));
+      if (next) this._applyTag(next, 'heat', tagDur, unit);
+    }
+    if (p.teamShieldHpPct) {
+      const sh = Math.round(unit.maxHp * p.teamShieldHpPct * (fx.shieldMult || 1));
+      for (const a of allies) a.shield += sh;
+    }
+    if (p.healLowestPct) {
+      const hurt = allies.slice().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (hurt) {
+        this._applyHeal(unit, hurt, hurt.maxHp * p.healLowestPct);
+        if (p.cleanse) {
+          hurt.blindNextAttack = false;
+          hurt.stunSec = 0;
+          hurt.debuffs.burnSec = 0; hurt.debuffs.burnDps = 0;
+        }
+      }
+    }
+    if (p.teamHealPct || (fx.sporesHealPct && p.tag === 'spores')) {
+      const pct = (p.teamHealPct || 0) + (p.tag === 'spores' ? fx.sporesHealPct || 0 : 0);
+      for (const a of allies) this._applyHeal(unit, a, a.maxHp * pct);
+    }
+    if (p.teamSpdPct) {
+      for (const a of allies) {
+        a.spdBonusPct = Math.max(a.spdBonusPct, p.teamSpdPct);
+        a.spdBonusSec = Math.max(a.spdBonusSec, p.teamSpdSec || dur);
+      }
+    }
+  }
+
   _tickUnit(unit, dt) {
     if (!unit.alive) return;
 
@@ -976,7 +1426,11 @@ export class CombatEngine {
       if (unit.spdBonusSec <= 0) unit.spdBonusPct = 0;
     }
 
+    if (unit.stealthSec > 0) unit.stealthSec = Math.max(0, unit.stealthSec - dt);
+    const frostHeld = unit.side === 'enemy' && this.bondFx?.frostPersists
+      && this.players.some((p) => p.alive && ['fam_raven', 'fam_snow_ermine', 'fam_frost_elk'].includes(p.id));
     for (const [tag, meta] of Object.entries(unit.tags)) {
+      if (tag === 'frost' && frostHeld) continue;
       meta.remaining -= dt;
       if (meta.remaining <= 0) delete unit.tags[tag];
     }
@@ -1008,6 +1462,7 @@ export class CombatEngine {
 
     const foes = this._alive(unit.side === 'player' ? 'enemy' : 'player');
     if (!foes.length) return;
+    if (unit.traitTimers) this._tickTraits(unit, dt, foes);
 
     // Активный телеграф босса / элиты
     if (unit.telegraphRemaining > 0) {
@@ -1031,6 +1486,10 @@ export class CombatEngine {
       if (unit.telegraphTimer <= 0) {
         unit.telegraphTimer = unit.defConfig.telegraph.intervalSec;
         unit.telegraphRemaining = unit.defConfig.telegraph.durationSec;
+        if (this.decisions && unit.side === 'enemy') {
+          this._cardTriggers.push({ kind: 'telegraph', enemySlot: unit.slotIdx });
+          this._autoPotion('telegraph');
+        }
         this.events.push({ t: +this.time.toFixed(1), w: this.waveIndex, type: 'telegraph_start', unit: unit.id, side: unit.side, slot: unit.slotIdx });
         return;
       }
@@ -1043,6 +1502,7 @@ export class CombatEngine {
         const sp = unit.defConfig.special;
         unit.specialTimer = sp.intervalSec;
         this._viewEvent({ type: 'special', side: unit.side, slot: unit.slotIdx, unit: unit.id, kind: sp.atkMult ? 'strike' : 'shield' });
+        if (this.decisions && unit.id === 'enemy_briar' && unit.side === 'enemy' && this.charms > 0) this.charms -= 1;
         if (sp.atkMult) {
           const atkEff = unit.atk * (1 - d.atkReducePct);
           const front = foes.filter((f) => f.row === 'front' && !f.knockedBack);
@@ -1064,7 +1524,8 @@ export class CombatEngine {
     if (unit.passTimer != null) {
       unit.passTimer -= dt;
       if (unit.passTimer <= 0) {
-        unit.passTimer = unit.defConfig.passIntervalSec;
+        unit.passTimer = unit.defConfig.passIntervalSec
+          * (unit.id === 'fam_leshy' && unit.side === 'player' && this.bondFx?.leshyPassIntervalMult ? this.bondFx.leshyPassIntervalMult : 1);
         this._triggerFamiliarPass(unit);
       }
     }
@@ -1222,6 +1683,7 @@ export class CombatEngine {
 
   step() {
     if (this.finished) return;
+    if (this.pendingCard) return; // карта паузы ждёт выбора: время стоит
     const dt = this.tickSec;
     this.time = +(this.time + dt).toFixed(4);
 
@@ -1253,17 +1715,21 @@ export class CombatEngine {
         const act = this.replayActions[this.replayCursor++];
         if (act.type === 'spell') this.castHeroSpell('player', act.id, act.targetIdx ?? null);
         else if (act.type === 'potion') this.usePotion(act.id, act.targetIdx ?? null);
+        else if (act.type === 'charms') this.castCharms();
       }
     } else if (this.controlMode === 'interactive') {
       while (this.interactiveQueue.length) {
         const act = this.interactiveQueue.shift();
         if (act.type === 'spell') this.castHeroSpell('player', act.id, act.targetIdx ?? null);
         else if (act.type === 'potion') this.usePotion(act.id, act.targetIdx ?? null);
+        else if (act.type === 'charms') this.castCharms();
       }
     } else if (this.controlMode === 'auto') {
       this._runAutoAI('player');
+      if (this.decisions && this.charms >= this.cfg.charms.max) this.castCharms();
     } else if (this.controlMode === 'manual_ai') {
       this._runManualSmartAI();
+      if (this.decisions && this.charms >= this.cfg.charms.max) this.castCharms();
     }
 
     // ИИ Защитника на Арене (без зелий)
@@ -1271,9 +1737,30 @@ export class CombatEngine {
       this._runAutoAI('enemy');
     }
 
+    // Связка «Пар»: «Клубы пара» сами каждые N секунд
+    if (this.bondAutoTimer != null) {
+      this.bondAutoTimer -= dt;
+      if (this.bondAutoTimer <= 0) {
+        this.bondAutoTimer = this.bondFx.everySec || 8;
+        const tgt = this._pickHighestThreat(this._alive('enemy'));
+        if (tgt) {
+          tgt.blindNextAttack = true;
+          this._viewEvent({ type: 'bond', bond: 'steam', side: 'enemy', slot: tgt.slotIdx });
+        }
+      }
+    }
+
     // Тик всех бойцов
     for (const u of this.players) this._tickUnit(u, dt);
     for (const u of this.enemies) this._tickUnit(u, dt);
+
+    if (this.decisions) {
+      if (this.travelPotion) {
+        if (this.players.some((u) => u.alive && u.hp < u.maxHp * 0.4)) this._autoPotion('ally_low');
+        if (this.enemies.some((u) => u.alive && u.shield > 0)) this._autoPotion('enemy_shield');
+      }
+      this._processCardTriggers();
+    }
 
     // Проверка исхода волны / боя
     const pAlive = this._alive('player');
@@ -1338,6 +1825,10 @@ export class CombatEngine {
       stats: this.stats,
       actionsLog: this.controlMode === 'replay' ? this.replayActions : this.recordedActions,
     };
+    if (this.decisions) {
+      const best = Object.entries(this.stats.reactionCounts).sort((a, b) => b[1] - a[1])[0] || null;
+      summary.whatWorked = { bestReaction: best, cards: this.stats.cards, charmsUsed: this.stats.charmsUsed, autoPotions: this.stats.autoPotions };
+    }
 
     const digestSrc = JSON.stringify({
       s: summary.seed,

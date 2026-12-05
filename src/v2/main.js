@@ -21,7 +21,10 @@ import { UIController } from './ui/UIController.js';
 import { BootScene } from './scenes/BootScene.js';
 import { HubScene } from './scenes/HubScene.js';
 import { GladeScene } from './scenes/GladeScene.js';
+import { ZoneScene } from './scenes/ZoneScene.js';
+import { VillageScene } from './scenes/VillageScene.js';
 import { CombatScene } from './scenes/CombatScene.js';
+import { applyPreset, parseDevLink, resolveGo } from './dev/devLinks.js';
 
 async function bootstrap() {
   const params = new URLSearchParams(window.location.search);
@@ -30,6 +33,12 @@ async function bootstrap() {
   await platformSDK.init();
   const guest = await platformSDK.authGuestOrPlatform();
   gameState.init(guest, { reset });
+  const devLink = parseDevLink(window.location.search);
+  if (devLink?.preset) {
+    applyPreset(gameState, devLink.preset, guest);
+    // Этап 9: пресеты не включают утренний сон сами (проверки двора стабильны); go=dream — включает
+    if (devLink.go !== 'dream') gameState.dreams.lastDate = gameState.mskInfo.dateStr;
+  }
 
   const uiRoot = document.getElementById('v2-ui');
   const ui = new UIController(uiRoot);
@@ -52,11 +61,12 @@ async function bootstrap() {
     input: {
       activePointers: 2,
     },
-    scene: [BootScene, HubScene, GladeScene, CombatScene],
+    scene: [BootScene, HubScene, GladeScene, ZoneScene, VillageScene, CombatScene],
   });
 
   game.registry.set('ui', ui);
   game.registry.set('state', gameState);
+  game.registry.set('devGo', resolveGo(devLink?.go));
 
   window.__koldovstvoV2 = { game, ui, state: gameState, sdk: platformSDK };
 }

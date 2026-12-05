@@ -1,0 +1,3220 @@
+{
+  "rules": "Ключи арта из ТЗ для ChatGPT (docs/v2-specs/koldovstvo-chatgpt-stages-1-5.md и следующих). Пока картинки нет, игра показывает дублёра standIn. Применить: python3 tools/art/brief-placeholders.py; подключить нарисованное: python3 tools/art/import-v2-pack.py <пакет>.",
+  "packs": {
+    "s1": [
+      {
+        "key": "ui_book_page",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Книга Ясны: страница",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "fit": "width"
+        }
+      },
+      {
+        "key": "ui_book_spread",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Книга Ясны: разворот",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_book_tab",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_book_tab_active",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги: выбрана",
+        "standIn": "ui_btn_gold_9s",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_tab_story",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: История",
+        "standIn": "ui_icon_grimoire",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_familiars",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Фамильяры",
+        "standIn": "ui_icon_squad",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_tasks",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Задания",
+        "standIn": "ui_icon_crown",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_cases",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Дела",
+        "standIn": "icon_det_truth",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_herbal",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Травник",
+        "standIn": "icon_res_lunar_herb",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_bestiary",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Бестиарий",
+        "standIn": "enemy_briar_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_hero",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Ступени героя",
+        "standIn": "ui_icon_archmage",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "ui_tab_settings",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "icon",
+        "label": "Закладка: Настройки",
+        "standIn": "ui_icon_map",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "portrait_cat_keeper_proud",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: гордый",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_grumpy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: ворчит",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_sleepy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: зевает",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_laugh",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: насмехается",
+        "standIn": "portrait_cat_keeper",
+        "spec": {}
+      },
+      {
+        "key": "portrait_cat_keeper_scared",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Кот: в засаде",
+        "standIn": "portrait_cat_keeper_alarm",
+        "spec": {}
+      },
+      {
+        "key": "npc_cat_peek",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Кот выглядывает из угла",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "ui_next_bar_9s",
+        "kind": "sprite",
+        "folder": "ui",
+        "category": "ui_9slice",
+        "label": "Полоса «Что дальше»",
+        "standIn": "ui_bar_frame_9s",
+        "spec": {
+          "sourceH": 240,
+          "displayW": 480
+        }
+      }
+    ],
+    "s2": [
+      {
+        "key": "fam_stone_turtle_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Каменный Черепах Валун (стойка)",
+        "standIn": "fam_badger_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_stone_turtle_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Каменный Черепах Валун (приём)",
+        "standIn": "fam_badger_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_stone_turtle_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Каменный Черепах Валун",
+        "standIn": "fam_badger_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_root_boar_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Кабан-Корнелом (стойка)",
+        "standIn": "fam_badger_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_root_boar_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Кабан-Корнелом (приём)",
+        "standIn": "fam_badger_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_root_boar_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Кабан-Корнелом",
+        "standIn": "fam_badger_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_herb_toad_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Жаба-Травница (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_herb_toad_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Жаба-Травница (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_herb_toad_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Жаба-Травница",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Плющевая Белка (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Плющевая Белка (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ivy_squirrel_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Плющевая Белка",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ember_salamander_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Саламандра Уголёк (стойка)",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ember_salamander_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Саламандра Уголёк (приём)",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ember_salamander_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Саламандра Уголёк",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_snow_ermine_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Снежная Горностайка (стойка)",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_snow_ermine_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Снежная Горностайка (приём)",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_snow_ermine_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Снежная Горностайка",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_frost_elk_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Морозный Лось (стойка)",
+        "standIn": "fam_raven_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_frost_elk_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Морозный Лось (приём)",
+        "standIn": "fam_raven_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_frost_elk_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Морозный Лось",
+        "standIn": "fam_raven_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_shadow_bat_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Летучая мышь Тень (стойка)",
+        "standIn": "fam_owl_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_shadow_bat_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Летучая мышь Тень (приём)",
+        "standIn": "fam_owl_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_shadow_bat_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Летучая мышь Тень",
+        "standIn": "fam_owl_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_leshy_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Леший Мохнач (стойка)",
+        "standIn": "fam_hedgehog_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_leshy_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Леший Мохнач (приём)",
+        "standIn": "fam_hedgehog_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "fam_leshy_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Леший Мохнач",
+        "standIn": "fam_hedgehog_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_path_guardian",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Страж",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_shieldbearer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Щитоносец",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_ram",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Таран",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_archer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Стрелок",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_hunter",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Охотник",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_healer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Целитель",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_enchanter",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Чародей",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_path_empowerer",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Путь: Знахарь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_earth",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Земля",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_fire",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Огонь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_ice",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Лёд",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_nature",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Природа",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_elem_moon",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Стихия: Луна",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_moss_collar",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Моховой ошейник",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_warm_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Тёплый уголёк",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_moss_pillow",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Моховая подушка",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_rune_pebble",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Рунный камушек",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "icon_item_paw_charm",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Вещь ранга: Оберег на лапу",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 48
+        }
+      },
+      {
+        "key": "fam_fox_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Искра-Лиса (стойка), перерисовка",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_fox_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Искра-Лиса (приём), перерисовка",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_fox_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Искра-Лиса",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ash_wolf_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Пепельный Волк (стойка), перерисовка",
+        "standIn": "fam_ash_wolf_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ash_wolf_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Пепельный Волк (приём), перерисовка",
+        "standIn": "fam_ash_wolf_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ash_wolf_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Пепельный Волк",
+        "standIn": "fam_ash_wolf_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Зеркальная Рысь (стойка), перерисовка",
+        "standIn": "fam_mirror_lynx_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Зеркальная Рысь (приём), перерисовка",
+        "standIn": "fam_mirror_lynx_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Зеркальная Рысь",
+        "standIn": "fam_mirror_lynx_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_owl_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Лунная Сова (приём)",
+        "standIn": "fam_owl_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_raven_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Ворон (приём)",
+        "standIn": "fam_raven_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      }
+    ],
+    "s3": [
+      {
+        "key": "icon_trait_shielded",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Щитоносный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_swift",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Быстрый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_thorny",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Шипастый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_healing",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Лечащий",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_explosive",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Взрывной",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_summoner",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Зовущий",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_ice_armor",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Ледяной панцирь",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_enraged",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Яростный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_invisible",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Невидимый",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "icon_trait_sleepy",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Свойство: Сонный",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 32
+        }
+      },
+      {
+        "key": "ui_tier_crown_frost",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Корона вожака",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 40
+        }
+      },
+      {
+        "key": "ui_pause_card_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Карточка варианта",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_pause_card_selected_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Карточка под пальцем",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_pause_banner_9s",
+        "kind": "bg",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Лента заголовка карты паузы",
+        "standIn": "ui_panel_parchment_9s",
+        "spec": {
+          "cropX": 0
+        }
+      },
+      {
+        "key": "ui_badge_safe",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Значок «надёжно»",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 24
+        }
+      },
+      {
+        "key": "ui_badge_risky",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Значок «рискованно»",
+        "standIn": "icon_sight_sense",
+        "spec": {
+          "size": 192,
+          "displayH": 24
+        }
+      },
+      {
+        "key": "ui_btn_chary_empty",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Чары», не готовы",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 256,
+          "displayH": 72
+        }
+      },
+      {
+        "key": "ui_btn_chary_full",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Чары», готовы",
+        "standIn": "ui_btn_bronze_9s",
+        "spec": {
+          "size": 256,
+          "displayH": 72
+        }
+      },
+      {
+        "key": "ui_icon_cat_decides",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "«Кот решает»",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "size": 192,
+          "displayH": 40
+        }
+      }
+    ],
+    "s4": [
+      {
+        "key": "bg_glade_1a",
+        "kind": "world",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1А «Ручей у опушки», наяву",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1a_sleep",
+        "kind": "world",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1А во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1b_sleep",
+        "kind": "world",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1Б во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1c",
+        "kind": "world",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1В «Терновая чаща», наяву",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_1c_sleep",
+        "kind": "world",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 1В во сне",
+        "standIn": "bg_glade_1",
+        "spec": {
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "prop_cocoon_burrow",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Кокон на норе Спорика",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_cocoon_burrow_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Кокон растоплен",
+        "standIn": "decor_bush_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "npc_mandrake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мандрагора-бегунья",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "npc_mandrake_frozen",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мандрагора замерла",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "node_lunar_herb_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунная трава под инеем",
+        "standIn": "node_lunar_herb",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_bramble_burnt",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Терновник после Огня",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_boulder_moss",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Валун для Барсука",
+        "standIn": "decor_rock_medium",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_owl_stone",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Камень со скрытым знаком",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_owl_stone_revealed",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Знак проявлен Совой",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_tree_autumn_1_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Осенний дуб во сне",
+        "standIn": "prop_tree_autumn_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_tree_autumn_2_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Осенний клён во сне",
+        "standIn": "prop_tree_autumn_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_thorn_soot_tracks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Улика: следы шипов и сажи",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "icon_res_mandrake",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Корень мандрагоры",
+        "standIn": "icon_res_glow_mushroom",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_dream_moth_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Сонная моль (ранен)",
+        "standIn": "enemy_wisp_hit",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "enemy_dream_moth_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Сонная моль",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_trophy_moth_dust",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Трофей: мотыльковая пыльца",
+        "standIn": "icon_res_mill_pollen",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
+    ],
+    "s5": [
+      {
+        "key": "bg_hut_yard_night",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Двор Хижины в ночь первого инея",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "bg_hut_yard_day",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Двор Хижины днём, после пробуждения",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "bg_village",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Деревня Светлый Брод",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "bakedScene": true
+        }
+      },
+      {
+        "key": "prop_cauldron_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Котёл под сугробом инея",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_moon_well",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунный колодец ожил",
+        "standIn": "prop_altar_summon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_moon_well_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лунный колодец под инеем",
+        "standIn": "prop_altar_summon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_book_lectern",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Ясны на крыльце, открыта и светится",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_book_lectern_frost",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Ясны под инеем",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_heart_oak_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сердце поляны спит",
+        "standIn": "prop_tree_autumn_1_frost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_oak_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сердце поляны проснулось",
+        "standIn": "prop_tree_autumn_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_wall_map",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Карта края на стене Хижины",
+        "standIn": "prop_notice_board",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 70
+        }
+      },
+      {
+        "key": "icon_item_baker_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Уголёк пекаря",
+        "standIn": "icon_item_warm_ember",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_baker_ember",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Уголёк пекаря (иконка предмета)",
+        "standIn": "icon_item_warm_ember",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_trophy_thorn",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Трофей: шип Терновницы",
+        "standIn": "icon_trait_thorny",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_det_warmth",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Отвар тепла",
+        "standIn": "icon_det_cleanse",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "clue_frost_in_oven",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 1: иней в горячей печи",
+        "standIn": "prop_baker_hearth",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_stone",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2: печать на камне",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_thorns_soot",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3: шипы и сажа",
+        "standIn": "prop_thorn_soot_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "suspect_draft",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Подозреваемый: сквозняк",
+        "standIn": "portrait_cat_keeper",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "suspect_shadow",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Подозреваемый: тень в лесу",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "npc_tikhon",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Пекарь Тихон",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "portrait_tikhon",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Тихона: просит о помощи",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "portrait_tikhon_happy",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Тихона: печь горит",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "npc_mitya",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Мальчишка Митя",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "portrait_mitya",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Мити: «не я!»",
+        "standIn": "portrait_trader",
+        "spec": {}
+      },
+      {
+        "key": "guardian_thornmother_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (покой)",
+        "standIn": "enemy_briar_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (удар)",
+        "standIn": "enemy_briar_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Матушка-Терновница (ранена)",
+        "standIn": "enemy_briar_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 150
+        }
+      },
+      {
+        "key": "guardian_thornmother_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Матушка-Терновница",
+        "standIn": "enemy_briar_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "prop_cauldron",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Котёл на дворе (ожил, огонь под ним)",
+        "standIn": "prop_cauldron",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      }
+    ],
+    "s6": [
+      {
+        "key": "prop_garden_bed",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Огород: грядки у Хижины (пустые и с ростками)",
+        "standIn": "decor_bush_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 60
+        }
+      },
+      {
+        "key": "prop_garden_bed_ripe",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Огород: созревшие грядки",
+        "standIn": "decor_flower_white",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 60
+        }
+      },
+      {
+        "key": "prop_hunt_trail",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Тропа Охоты: столб с когтями и фонарём",
+        "standIn": "decor_signpost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 74
+        }
+      },
+      {
+        "key": "prop_karavai",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Каравай Тихона на рушнике",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 46
+        }
+      },
+      {
+        "key": "ui_frol_shelf",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Полка Лавки Фрола (фон 6 ячеек)",
+        "standIn": "prop_investigation_wall",
+        "spec": {
+          "sourceH": 600,
+          "displayH": 300
+        }
+      },
+      {
+        "key": "npc_frol",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Фрол на лодке у причала",
+        "standIn": "npc_trader",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "portrait_frol",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Фрола",
+        "standIn": "portrait_trader",
+        "spec": {
+          "size": 256,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "icon_item_treat_honey_cake",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: медовый пряник",
+        "standIn": "icon_res_amber_resin",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_treat_berry_pie",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: ягодный пирог",
+        "standIn": "icon_res_glow_mushroom",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_treat_moon_cream",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лакомство: лунная сметанка",
+        "standIn": "icon_res_silver_dew",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_item_lunar_token",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Жетон Колодца",
+        "standIn": "icon_res_lunar_shard",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
+    ],
+    "s7": [
+      {
+        "key": "bg_combat_rift",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон боя в Разломе сна: трещины в инее, сон глубже всего",
+        "standIn": "bg_combat_tower",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "bg_combat_tower_deep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон верхних этажей Башни снов (26–100)",
+        "standIn": "bg_combat_tower",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "ui_weaver_diary_page",
+        "kind": "sprite",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Страница дневника Ткача (виньетка с нитью)",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "icon_item_tower_sign",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Знак Башни снов",
+        "standIn": "icon_res_lunar_shard",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_depth_leader",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Корона вожака глубины сна",
+        "standIn": "icon_trait_enraged",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
+    ],
+    "s8": [
+      {
+        "key": "bg_glade_2a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2А «Грибной спуск», наяву",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2А «Грибной спуск» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2Б «Янтарная лощина» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2В «Медвежья берлога», наяву",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_2c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 2В «Медвежья берлога» во сне",
+        "standIn": "bg_glade_2",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3А «Камышовый берег», наяву",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3А «Камышовый берег» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3Б «Зеркальная гладь» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3В «Ивовый остров», наяву",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_3c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 3В «Ивовый остров» во сне",
+        "standIn": "bg_glade_3",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4a",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4А «Мельничный тракт», наяву",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4a_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4А «Мельничный тракт» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4b_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4Б «Двор мельницы» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4c",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4В «Плотина и колесо», наяву",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_glade_4c_sleep",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Зона 4В «Плотина и колесо» во сне",
+        "standIn": "bg_glade_4_dusk",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 1536,
+        "displayH": 2304,
+        "extra": {
+          "paintedGlade": true,
+          "lazy": true
+        }
+      },
+      {
+        "key": "enemy_sporeling_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (покой)",
+        "standIn": "enemy_dream_moth_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (удар)",
+        "standIn": "enemy_dream_moth_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Споровик (ранен)",
+        "standIn": "enemy_dream_moth_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_sporeling_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Споровик",
+        "standIn": "enemy_dream_moth_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_mirrorling_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Зеркальник (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "enemy_mirrorling_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Зеркальник",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Мучной призрак (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "enemy_flour_ghost_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Мучной призрак",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "guardian_resin_bear_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (покой)",
+        "standIn": "enemy_stump_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (удар)",
+        "standIn": "enemy_stump_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Смоляной Медведь (ранен)",
+        "standIn": "enemy_stump_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_resin_bear_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Смоляной Медведь",
+        "standIn": "enemy_stump_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_idle",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (покой)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_attack",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (удар)",
+        "standIn": "enemy_wisp_attack",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_hit",
+        "kind": "sprite",
+        "folder": "enemies",
+        "category": "enemy",
+        "label": "Хозяйка пруда (ранен)",
+        "standIn": "enemy_wisp_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 170
+        }
+      },
+      {
+        "key": "guardian_pond_mistress_icon",
+        "kind": "portrait",
+        "folder": "enemies",
+        "category": "icon",
+        "label": "Иконка: Хозяйка пруда",
+        "standIn": "enemy_wisp_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "prop_amber_fox",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лиса в янтарной капле",
+        "standIn": "prop_cocoon_burrow",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "prop_amber_fox_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Расколотая янтарная капля",
+        "standIn": "prop_cocoon_burrow_open",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_owl_reflection",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сова в отражении на льду (видна во Взгляде)",
+        "standIn": "prop_owl_stone_revealed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 120
+        }
+      },
+      {
+        "key": "prop_owl_reflection_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Пустое отражение на льду",
+        "standIn": "prop_owl_stone",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 100
+        }
+      },
+      {
+        "key": "prop_ice_cage",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Ворон в ледяной клетке",
+        "standIn": "prop_frozen_spring",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_ice_cage_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Разбитая ледяная клетка",
+        "standIn": "prop_frozen_spring",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_spore_cloud",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Облако спор над уступом",
+        "standIn": "prop_bramble_cursed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_spore_cloud_gone",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Уступ без спор",
+        "standIn": "prop_bramble_burnt",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_star_door",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Звёздная дверь в иве",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_star_door_open",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Открытая звёздная дверь",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 140
+        }
+      },
+      {
+        "key": "prop_coven_cellar",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Погреб под замком Ковена",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
+        }
+      },
+      {
+        "key": "prop_heart_mushroom_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Гриб-великан спит",
+        "standIn": "prop_tree_dark_1",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_mushroom_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Гриб-великан проснулся",
+        "standIn": "prop_tree_dark_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_willow_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Старая ива спит",
+        "standIn": "prop_tree_autumn_2_frost",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_willow_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Старая ива проснулась",
+        "standIn": "prop_tree_autumn_2",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_wheel_sleep",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Мельничное колесо замерло",
+        "standIn": "prop_old_mill",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_heart_wheel_awake",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Колесо крутится назад, золотые мотыльки",
+        "standIn": "prop_old_mill",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 260
+        }
+      },
+      {
+        "key": "prop_basket_tracks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Брошенная корзина, следы обрываются",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_spore_trail",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Дорожка из спор",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_boat_knot",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Лодка на мельничном узле",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_night_boat",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Ночная лодка в отражении",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_golden_flour",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Золотая мука у ивы",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_torn_sacks",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Дырявые мешки",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "prop_miller_ledger",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Книга Мельника «кому сколько муки»",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 80
+        }
+      },
+      {
+        "key": "prop_village_well",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Деревенский колодец",
+        "standIn": "prop_moon_well",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 130
+        }
+      },
+      {
+        "key": "clue_basket_tracks",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.1: следы обрываются у корзины",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_spore_trail",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.2: дорожка из спор",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_mushroom",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 2.3: печать на грибе",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_boat_knot",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.1: мельничный узел",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_night_boat",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.2: ночная лодка",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_golden_flour",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 3.3: золотая мука",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_torn_sacks",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.1: дырявые мешки",
+        "standIn": "prop_spirit_tracks",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_miller_ledger",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.2: книга Мельника",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "clue_seal_wheel",
+        "kind": "portrait",
+        "folder": "clues",
+        "category": "icon",
+        "label": "Улика 4.3: печать на колесе",
+        "standIn": "prop_alien_seal",
+        "spec": {
+          "size": 192,
+          "displayH": 160
+        }
+      },
+      {
+        "key": "npc_agafya",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Агафья с корзиной",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "npc_savva",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Паромщик Савва",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "npc_gordey",
+        "kind": "sprite",
+        "folder": "npcs",
+        "category": "npc",
+        "label": "Мельник Гордей (очнулся)",
+        "standIn": "npc_tikhon",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 118
+        }
+      },
+      {
+        "key": "portrait_agafya",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Агафьи",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_savva",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Саввы",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_gordey",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Гордея",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      },
+      {
+        "key": "portrait_matryona",
+        "kind": "portrait",
+        "folder": "portraits",
+        "category": "portrait",
+        "label": "Портрет Матрёны Ярой",
+        "standIn": "portrait_tikhon",
+        "spec": {}
+      }
+    ],
+    "s9": [
+      {
+        "key": "dream_01_first_frost",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 1 «Девочка в инее»: маленькая Ясна дышит на окно, иней рисует мотылька",
+        "standIn": "bg_hut_yard_night",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_02_cat_in_basket",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 2 «Котёнок в корзине»: корзина у порога Хижины, в ней котёнок",
+        "standIn": "bg_porch_twilight",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_03_moth_of_weaver",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 3 «Мотылёк из нити»: серебряный мотылёк в ночном лесу, нить уходит в темноту",
+        "standIn": "bg_glade_1c_sleep",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_04_coven_letter",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 4 «Письмо Ковена»: письмо с сургучом трёх лун при свече",
+        "standIn": "bg_hub_cottage",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_05_mill_young",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 5 «Мельница молодая»: колесо крутится, молодые Ясна и Гордей",
+        "standIn": "bg_glade_4_bright",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_06_sleepless_tea",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 6 «Отвар бессонника»: Ясна варит горький отвар у котла ночью",
+        "standIn": "bg_hut_yard_night",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "dream_07_witch_city",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Сон 7 «Огни Ведьминого Града»: город на холме, ведьмины огни в окнах",
+        "standIn": "bg_world_map",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960,
+        "extra": {
+          "lazy": true
+        }
+      },
+      {
+        "key": "bg_circle",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Круг ведьм: каменный круг на поляне, ведьмины костры, шапка окна Круга",
+        "standIn": "bg_combat_arena",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "bg_combat_circle",
+        "kind": "bg",
+        "folder": "backgrounds",
+        "category": "background",
+        "label": "Фон боя Круга ведьм: каменный круг ночью",
+        "standIn": "bg_combat_arena",
+        "spec": {
+          "fit": "width"
+        },
+        "displayW": 540,
+        "displayH": 960
+      },
+      {
+        "key": "icon_item_circle_sign",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Знак Круга ведьм",
+        "standIn": "icon_item_tower_sign",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "icon_moon_drop",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Лунная капля — подарок сна",
+        "standIn": "icon_cur_moon_energy",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "prop_dream_cache",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Сонный тайник дня: сундучок в сиреневом тумане",
+        "standIn": "prop_chest_closed",
+        "spec": {
+          "sourceH": 210,
+          "displayH": 70
+        }
+      },
+      {
+        "key": "ui_matryona_letter",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Письмо Матрёны: свёрнутая берестяная грамота",
+        "standIn": "prop_paper_bird",
+        "spec": {
+          "sourceH": 270,
+          "displayH": 90
+        }
+      },
+      {
+        "key": "frame_circle_guest",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Гостья Круга»",
+        "standIn": "ui_rank_frame_white",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_silver",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Ведьма Круга»",
+        "standIn": "ui_rank_frame_blue",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_gold",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Старшая Круга»",
+        "standIn": "ui_rank_frame_gold",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "frame_circle_moon",
+        "kind": "portrait",
+        "folder": "icons",
+        "category": "icon",
+        "label": "Рамка звания «Хозяйка Круга»",
+        "standIn": "ui_rank_frame_purple",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "ui_tab_dreams",
+        "kind": "portrait",
+        "folder": "ui",
+        "category": "ui",
+        "label": "Закладка Книги «Сны»: полумесяц с мотыльком",
+        "standIn": "ui_tab_story",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      }
+    ]
+  }
+}

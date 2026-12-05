@@ -73,7 +73,7 @@ async function startFight(page, { gladeId, familiars, spells, heroStage = 3 }) {
     for (const s of spells) if (!gs.data.unlockedSpells.includes(s)) gs.data.unlockedSpells.push(s);
     gs.data.activeSpells = spells.slice(0, 2);
     const active = v.game.scene.getScenes(true)[0];
-    active.scene.start('CombatScene', { mode: 'glade', gladeId, title: 'Проверка боя' });
+    active.scene.start('CombatScene', { mode: 'glade', gladeId, title: 'Проверка боя', prepDone: true });
   }, { gladeId, familiars, spells, heroStage });
   await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('CombatScene'), null, { timeout: 8000 });
 }
@@ -140,7 +140,7 @@ async function run() {
     console.log(`  ✓ Пас спутника -> кольцо реакции -> «${rxName}» по выбранной цели`);
 
     // 2. Доигрываем автобоем, проверяем разбор
-    await page.click('[data-act="toggle-auto"]');
+    await autoOn(page); // в сюжетных боях «Кот решает» нет (дизайн 11.5) — включаем автобой напрямую
     await page.click('[data-act="toggle-speed"]');
     await page.waitForSelector('[data-act="combat-continue"]', { timeout: 60000 });
     assert.equal(await page.getAttribute('[data-replay]', 'data-replay'), 'verified', 'Сверка повтора совпала');
@@ -157,7 +157,7 @@ async function run() {
       res(window.__koldovstvoV2.game.scene.getScene('CombatScene').coachFlashText);
     }, 3500)));
     assert.equal(tipShownAgain, null, 'Подсказка о намерениях показывается один раз за игру');
-    await page.click('[data-act="toggle-auto"]');
+    await autoOn(page); // в сюжетных боях «Кот решает» нет (дизайн 11.5) — включаем автобой напрямую
     await page.click('[data-act="toggle-speed"]');
     await page.waitForSelector('[data-act="combat-retry"]', { timeout: 90000 });
     const modal = await page.textContent('.v2-modal');
@@ -174,6 +174,14 @@ async function run() {
     await browser.close();
     server.close();
   }
+}
+
+async function autoOn(page) {
+  await page.evaluate(() => {
+    const sc = window.__koldovstvoV2.game.scene.getScene('CombatScene');
+    sc.autoEnabled = true;
+    sc.engine.controlMode = 'auto';
+  });
 }
 
 run().catch((err) => {

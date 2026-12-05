@@ -1,0 +1,2826 @@
+{
+  "rules": "Зоны главы 1: Поляна 1 (этап 4), Поляны 2–4 (этап 8). Мир 1536×2304, наполнение по норме дизайна 9.2. Сгенерировано tools/world/gen-zones-chapter1.py. ID постоянные: на них ссылаются сохранения (worldState.zones).",
+  "world": { "w": 1536, "h": 2304, "walkBounds": {"minX": 130, "maxX": 1406, "minY": 300, "maxY": 2170} },
+  "respawn": {
+    "herbHours": [8, 12],
+    "hiddenHours": 12,
+    "groupMinutes": 30,
+    "veteranMinutes": 60,
+    "goldenEvery": 20
+  },
+  "events": { "pool": ["mandrake", "golden_herb", "lost_familiar"], "maxPerVisit": 2, "chancePct": 45 },
+  "glades": {
+    "glade_1": ["glade_1_a", "glade_1_b", "glade_1_c"],
+    "glade_2": ["glade_2_a", "glade_2_b", "glade_2_c"],
+    "glade_3": ["glade_3_a", "glade_3_b", "glade_3_c"],
+    "glade_4": ["glade_4_a", "glade_4_b", "glade_4_c"]
+  },
+  "zones": {
+    "glade_1_a": {
+      "id": "glade_1_a",
+      "glade": "glade_1",
+      "title": "Ручей у опушки",
+      "levels": [1, 2],
+      "bg": { "sleep": "bg_glade_1a_sleep", "awake": "bg_glade_1a" },
+      "heroStart": { "x": 957, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [957, 2016],
+          [866, 1728],
+          [812, 1440],
+          [693, 1152],
+          [596, 864],
+          [474, 576],
+          [675, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "hub", "x": 768, "y": 2230, "label": "← В Хижину" },
+        { "to": "glade_1_b", "x": 768, "y": 330, "label": "↑ Светлячковая поляна" }
+      ],
+      "nodes": [
+        {
+          "id": "g1a_herb_1",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 644,
+          "y": 2066,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1a_herb_2",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1117,
+          "y": 1850,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_3",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1076,
+          "y": 1698,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_4",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1016,
+          "y": 1357,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_5",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 876,
+          "y": 1085,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_6",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 426,
+          "y": 918,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_7",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 205,
+          "y": 634,
+          "qty": 1,
+          "coins": 10,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_herb_8",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 809,
+          "y": 373,
+          "qty": 1,
+          "coins": 10,
+          "live": "dew",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1a_herb_9",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 354,
+          "y": 320,
+          "qty": 1,
+          "coins": 10,
+          "live": "dew",
+          "respawnHours": 10
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g1a_hidden_1",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 480,
+          "y": 1697,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g1a_hidden_2",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 1022,
+          "y": 688,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g1a_group_1", "enemies": ["enemy_briar"], "level": 1, "x": 814, "y": 1916, "wander": 90 },
+        {
+          "id": "g1a_group_2",
+          "enemies": ["enemy_briar", "enemy_briar"],
+          "level": 1,
+          "x": 490,
+          "y": 1325,
+          "wander": 90
+        },
+        { "id": "g1a_group_3", "enemies": ["enemy_briar"], "level": 2, "x": 747, "y": 858, "wander": 90 }
+      ],
+      "veteran": {
+        "id": "g1a_veteran",
+        "enemies": ["enemy_briar", "enemy_briar"],
+        "tier": "veteran",
+        "level": 3,
+        "x": 1018,
+        "y": 320,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g1a_chest_1", "x": 320, "y": 1039, "reward": {"coins": 60, "rune_dust": 3} },
+        {
+          "id": "g1a_chest_2",
+          "x": 1199,
+          "y": 699,
+          "reward": { "coins": 120, "sapphires": 10 },
+          "lockedBy": "g1a_stone"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g1a_stone",
+          "kind": "push_stone",
+          "label": "Мшистый валун",
+          "requires": { "familiar": "fam_badger" },
+          "hint": "Барсук сдвинет",
+          "opens": "g1a_chest_2",
+          "x": 217,
+          "y": 945
+        }
+      ],
+      "finds": [
+        {
+          "id": "g1a_find_1",
+          "kind": "rare",
+          "label": "Обронённый оберег",
+          "reward": { "sapphires": 10 },
+          "x": 1376,
+          "y": 1730
+        },
+        {
+          "id": "g1a_find_2",
+          "kind": "page",
+          "label": "Обрывок страницы",
+          "reward": { "rune_dust": 3 },
+          "x": 150,
+          "y": 485
+        }
+      ],
+      "story": {
+        "kind": "cocoon",
+        "id": "g1a_cocoon",
+        "familiar": "fam_hedgehog",
+        "label": "Нора в коконе из нитей",
+        "x": 843,
+        "y": 1152
+      },
+      "seal": { "id": "seal_glade_1", "x": 1116, "y": 1475 }
+    },
+    "glade_1_b": {
+      "id": "glade_1_b",
+      "glade": "glade_1",
+      "title": "Светлячковая поляна",
+      "levels": [3, 4],
+      "bg": { "sleep": "bg_glade_1b_sleep", "awake": "bg_glade_1" },
+      "heroStart": { "x": 965, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [965, 2016],
+          [841, 1728],
+          [670, 1440],
+          [603, 1152],
+          [723, 864],
+          [876, 576],
+          [787, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "glade_1_a", "x": 768, "y": 2230, "label": "↓ Назад" },
+        { "to": "glade_1_c", "x": 768, "y": 330, "label": "↑ Терновая чаща" }
+      ],
+      "nodes": [
+        {
+          "id": "g1b_herb_1",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 558,
+          "y": 2115,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1b_herb_2",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 571,
+          "y": 1882,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 10
+        },
+        {
+          "id": "g1b_herb_3",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1116,
+          "y": 1583,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1b_herb_4",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1023,
+          "y": 1386,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1b_herb_5",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 432,
+          "y": 1171,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1b_herb_6",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 1071,
+          "y": 904,
+          "qty": 1,
+          "coins": 10,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1b_herb_7",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 537,
+          "y": 685,
+          "qty": 1,
+          "coins": 10,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1b_herb_8",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 497,
+          "y": 419,
+          "qty": 1,
+          "coins": 10,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1b_herb_9",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 1123,
+          "y": 320,
+          "qty": 1,
+          "coins": 10,
+          "live": "ripen",
+          "respawnHours": 8
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g1b_hidden_1",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 420,
+          "y": 1555,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g1b_hidden_2",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1191,
+          "y": 728,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g1b_group_1", "enemies": ["enemy_briar"], "level": 3, "x": 1043, "y": 1997, "wander": 90 },
+        {
+          "id": "g1b_group_2",
+          "enemies": ["enemy_briar", "enemy_dream_moth"],
+          "level": 3,
+          "x": 585,
+          "y": 1396,
+          "wander": 90
+        },
+        { "id": "g1b_group_3", "enemies": ["enemy_briar"], "level": 4, "x": 874, "y": 874, "wander": 90 },
+        {
+          "id": "g1b_group_4",
+          "enemies": ["enemy_briar", "enemy_dream_moth"],
+          "level": 4,
+          "x": 876,
+          "y": 359,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g1b_veteran",
+        "enemies": ["enemy_briar", "enemy_briar"],
+        "tier": "veteran",
+        "level": 5,
+        "x": 622,
+        "y": 523,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g1b_chest_1", "x": 372, "y": 1010, "reward": {"coins": 100, "rune_dust": 4} },
+        {
+          "id": "g1b_chest_2",
+          "x": 235,
+          "y": 642,
+          "reward": { "coins": 180, "sapphires": 10, "lunar_token": 1 },
+          "lockedBy": "g1b_bramble"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g1b_bramble",
+          "kind": "burn_bramble",
+          "label": "Сухой терновник",
+          "requires": { "spell": "spell_fire" },
+          "hint": "Сжечь Огнём",
+          "opens": "g1b_chest_2",
+          "x": 1281,
+          "y": 922
+        }
+      ],
+      "finds": [
+        {
+          "id": "g1b_find_1",
+          "kind": "rare",
+          "label": "Светлячковый фонарик",
+          "reward": { "coins": 80 },
+          "x": 414,
+          "y": 1724
+        },
+        {
+          "id": "g1b_find_2",
+          "kind": "page",
+          "label": "Страница в дупле",
+          "reward": { "rune_dust": 4 },
+          "x": 1304,
+          "y": 568
+        }
+      ],
+      "story": {
+        "kind": "heart",
+        "id": "g1b_heart",
+        "label": "Старый дуб — Сердце поляны",
+        "x": 753,
+        "y": 1152
+      },
+      "barrier": { "id": "hot_spring_1", "x": 369, "y": 598, "chest": {"x": 459, "y": 528} }
+    },
+    "glade_1_c": {
+      "id": "glade_1_c",
+      "glade": "glade_1",
+      "title": "Терновая чаща",
+      "levels": [5, 6],
+      "bg": { "sleep": "bg_glade_1c_sleep", "awake": "bg_glade_1c" },
+      "heroStart": { "x": 622, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [622, 2016],
+          [626, 1728],
+          [584, 1440],
+          [669, 1152],
+          [532, 864],
+          [435, 576],
+          [420, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [{"to": "glade_1_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "nodes": [
+        {
+          "id": "g1c_herb_1",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 899,
+          "y": 2074,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1c_herb_2",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 293,
+          "y": 1922,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1c_herb_3",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 920,
+          "y": 1638,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1c_herb_4",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 309,
+          "y": 1374,
+          "qty": 2,
+          "coins": 10,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1c_herb_5",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 302,
+          "y": 1158,
+          "qty": 1,
+          "coins": 10,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1c_herb_6",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 756,
+          "y": 991,
+          "qty": 1,
+          "coins": 10,
+          "live": "ripen",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1c_herb_7",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 774,
+          "y": 584,
+          "qty": 1,
+          "coins": 10,
+          "live": "ripen",
+          "respawnHours": 12
+        },
+        {
+          "id": "g1c_herb_8",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 150,
+          "y": 416,
+          "qty": 1,
+          "coins": 10,
+          "live": "ice",
+          "respawnHours": 8
+        },
+        {
+          "id": "g1c_herb_9",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 819,
+          "y": 320,
+          "qty": 1,
+          "coins": 10,
+          "live": "ice",
+          "respawnHours": 12
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g1c_hidden_1",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 150,
+          "y": 1615,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g1c_hidden_2",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 150,
+          "y": 626,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        {
+          "id": "g1c_group_1",
+          "enemies": ["enemy_briar", "enemy_briar"],
+          "level": 5,
+          "x": 511,
+          "y": 1805,
+          "wander": 90
+        },
+        {
+          "id": "g1c_group_2",
+          "enemies": ["enemy_briar", "enemy_briar", "enemy_dream_moth"],
+          "level": 5,
+          "x": 538,
+          "y": 1365,
+          "wander": 90
+        },
+        {
+          "id": "g1c_group_3",
+          "enemies": ["enemy_briar", "enemy_briar"],
+          "level": 6,
+          "x": 292,
+          "y": 857,
+          "wander": 90
+        },
+        {
+          "id": "g1c_group_4",
+          "enemies": ["enemy_briar", "enemy_briar", "enemy_dream_moth"],
+          "level": 6,
+          "x": 648,
+          "y": 395,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g1c_veteran",
+        "enemies": ["enemy_briar", "enemy_briar"],
+        "tier": "veteran",
+        "level": 7,
+        "x": 285,
+        "y": 320,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g1c_chest_1", "x": 336, "y": 1005, "reward": {"coins": 140, "rune_dust": 5} },
+        {
+          "id": "g1c_chest_2",
+          "x": 150,
+          "y": 778,
+          "reward": { "coins": 240, "sapphires": 10 },
+          "lockedBy": "g1c_sign"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g1c_sign",
+          "kind": "reveal_sign",
+          "label": "Стёртый знак",
+          "requires": { "familiar": "fam_owl" },
+          "hint": "Сова проявит",
+          "opens": "g1c_chest_2",
+          "x": 1130,
+          "y": 886
+        },
+        {
+          "id": "g1c_stream",
+          "kind": "freeze_stream",
+          "label": "Бурный ручей",
+          "requires": { "spell": "spell_ice" },
+          "hint": "Заморозить Льдом",
+          "opens": "g1c_find_2",
+          "x": 951,
+          "y": 501
+        }
+      ],
+      "finds": [
+        {
+          "id": "g1c_find_1",
+          "kind": "rare",
+          "label": "Шип Терновницы",
+          "reward": { "rune_dust": 6 },
+          "x": 150,
+          "y": 1743
+        },
+        {
+          "id": "g1c_find_2",
+          "kind": "rare",
+          "label": "Ледяная капля",
+          "reward": { "sapphires": 15 },
+          "x": 900,
+          "y": 650,
+          "lockedBy": "g1c_stream"
+        }
+      ],
+      "story": { "kind": "guard", "id": "guard_1", "label": "Матушка-Терновница", "x": 639, "y": 230 }
+    },
+    "glade_2_a": {
+      "id": "glade_2_a",
+      "glade": "glade_2",
+      "title": "Грибной спуск",
+      "levels": [6, 8],
+      "bg": { "sleep": "bg_glade_2a_sleep", "awake": "bg_glade_2a" },
+      "heroStart": { "x": 687, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [687, 2016],
+          [668, 1728],
+          [725, 1440],
+          [867, 1152],
+          [862, 864],
+          [830, 576],
+          [796, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "hub", "x": 768, "y": 2230, "label": "← В Хижину" },
+        { "to": "glade_2_b", "x": 768, "y": 330, "label": "↑ Янтарная лощина" }
+      ],
+      "nodes": [
+        {
+          "id": "g2a_herb_1",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 942,
+          "y": 2150,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2a_herb_2",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 951,
+          "y": 1828,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_herb_3",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 979,
+          "y": 1655,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_herb_4",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 978,
+          "y": 1464,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_herb_5",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 532,
+          "y": 1090,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_herb_6",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 611,
+          "y": 873,
+          "qty": 2,
+          "coins": 20,
+          "live": "frost",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_herb_7",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 634,
+          "y": 649,
+          "qty": 2,
+          "coins": 20,
+          "live": "frost",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2a_herb_8",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 471,
+          "y": 545,
+          "qty": 2,
+          "coins": 20,
+          "live": "frost",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2a_herb_9",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 994,
+          "y": 320,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 10
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g2a_hidden_1",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 317,
+          "y": 1666,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g2a_hidden_2",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 333,
+          "y": 750,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g2a_group_1", "enemies": ["enemy_stump"], "level": 6, "x": 472, "y": 1975, "wander": 90 },
+        {
+          "id": "g2a_group_2",
+          "enemies": ["enemy_stump", "enemy_briar"],
+          "level": 6,
+          "x": 867,
+          "y": 1308,
+          "wander": 90
+        },
+        { "id": "g2a_group_3", "enemies": ["enemy_stump"], "level": 8, "x": 960, "y": 892, "wander": 90 }
+      ],
+      "veteran": {
+        "id": "g2a_veteran",
+        "enemies": ["enemy_stump", "enemy_stump"],
+        "tier": "veteran",
+        "level": 9,
+        "x": 598,
+        "y": 443,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g2a_chest_1", "x": 1296, "y": 1074, "reward": {"coins": 120, "rune_dust": 5} },
+        {
+          "id": "g2a_chest_2",
+          "x": 235,
+          "y": 577,
+          "reward": { "coins": 240, "sapphires": 20 },
+          "lockedBy": "g2a_stone"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g2a_stone",
+          "kind": "push_stone",
+          "label": "Валун на тропе",
+          "requires": { "familiar": "fam_badger" },
+          "hint": "Барсук сдвинет",
+          "opens": "g2a_chest_2",
+          "x": 1242,
+          "y": 790
+        }
+      ],
+      "finds": [
+        {
+          "id": "g2a_find_1",
+          "kind": "rare",
+          "label": "Грибной амулет-подвеска",
+          "reward": { "coins": 160 },
+          "x": 199,
+          "y": 1738
+        },
+        {
+          "id": "g2a_find_2",
+          "kind": "page",
+          "label": "Страница в корзине",
+          "reward": { "rune_dust": 5 },
+          "x": 1376,
+          "y": 605
+        }
+      ],
+      "story": { "kind": "none", "id": "g2a_path", "label": "Грибной спуск", "x": 1017, "y": 1152 },
+      "clues": [
+        {
+          "id": "clue_basket_tracks",
+          "tex": "prop_basket_tracks",
+          "label": "Брошенная корзина",
+          "x": 372,
+          "y": 1250
+        }
+      ]
+    },
+    "glade_2_b": {
+      "id": "glade_2_b",
+      "glade": "glade_2",
+      "title": "Янтарная лощина",
+      "levels": [8, 10],
+      "bg": { "sleep": "bg_glade_2b_sleep", "awake": "bg_glade_2" },
+      "heroStart": { "x": 807, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [807, 2016],
+          [1016, 1728],
+          [1028, 1440],
+          [981, 1152],
+          [1046, 864],
+          [1098, 576],
+          [1074, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "glade_2_a", "x": 768, "y": 2230, "label": "↓ Назад" },
+        { "to": "glade_2_c", "x": 768, "y": 330, "label": "↑ Медвежья берлога" }
+      ],
+      "nodes": [
+        {
+          "id": "g2b_herb_1",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 424,
+          "y": 2150,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g2b_herb_2",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 542,
+          "y": 1937,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2b_herb_3",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 635,
+          "y": 1606,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2b_herb_4",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 673,
+          "y": 1393,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g2b_herb_5",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 778,
+          "y": 1073,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2b_herb_6",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 1207,
+          "y": 889,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2b_herb_7",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 826,
+          "y": 730,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 8
+        },
+        {
+          "id": "g2b_herb_8",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 702,
+          "y": 513,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2b_herb_9",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1164,
+          "y": 320,
+          "qty": 2,
+          "coins": 20,
+          "live": "frost",
+          "respawnHours": 8
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g2b_hidden_1",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 1386,
+          "y": 1632,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g2b_hidden_2",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 1386,
+          "y": 631,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g2b_group_1", "enemies": ["enemy_stump"], "level": 8, "x": 715, "y": 1855, "wander": 90 },
+        {
+          "id": "g2b_group_2",
+          "enemies": ["enemy_stump", "enemy_sporeling"],
+          "level": 8,
+          "x": 835,
+          "y": 1308,
+          "wander": 90
+        },
+        { "id": "g2b_group_3", "enemies": ["enemy_stump"], "level": 10, "x": 939, "y": 906, "wander": 90 },
+        {
+          "id": "g2b_group_4",
+          "enemies": ["enemy_stump", "enemy_sporeling"],
+          "level": 10,
+          "x": 929,
+          "y": 472,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g2b_veteran",
+        "enemies": ["enemy_stump", "enemy_stump"],
+        "tier": "veteran",
+        "level": 11,
+        "x": 1386,
+        "y": 395,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g2b_chest_1", "x": 1286, "y": 988, "reward": {"coins": 200, "rune_dust": 6} },
+        {
+          "id": "g2b_chest_2",
+          "x": 603,
+          "y": 656,
+          "reward": { "coins": 360, "sapphires": 20, "lunar_token": 1 },
+          "lockedBy": "g2b_bramble"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g2b_bramble",
+          "kind": "burn_bramble",
+          "label": "Смоляной терновник",
+          "requires": { "spell": "spell_fire" },
+          "hint": "Сжечь Огнём",
+          "opens": "g2b_chest_2",
+          "x": 586,
+          "y": 947
+        }
+      ],
+      "finds": [
+        {
+          "id": "g2b_find_1",
+          "kind": "rare",
+          "label": "Капля янтаря с мушкой",
+          "reward": { "sapphires": 15 },
+          "x": 405,
+          "y": 1752
+        },
+        {
+          "id": "g2b_find_2",
+          "kind": "page",
+          "label": "Страница в смоле",
+          "reward": { "rune_dust": 6 },
+          "x": 553,
+          "y": 537
+        }
+      ],
+      "story": {
+        "kind": "free",
+        "id": "g2b_amber",
+        "familiar": "fam_fox",
+        "requires": { "spell": "spell_fire" },
+        "cap": 3,
+        "label": "Лиса в янтарной капле",
+        "tex": "prop_amber_fox",
+        "texOpen": "prop_amber_fox_open",
+        "x": 1131,
+        "y": 1152
+      },
+      "barrier": {
+        "id": "spore_ledge_2",
+        "requires": { "spell": "spell_whirlwind" },
+        "label": "Уступ под облаком спор",
+        "hint": "Нужен Вихрь",
+        "tex": "prop_spore_cloud",
+        "texOpen": "prop_spore_cloud_gone",
+        "x": 1386,
+        "y": 520,
+        "chest": { "x": 1476, "y": 450 }
+      },
+      "clues": [
+        {
+          "id": "clue_spore_trail",
+          "tex": "prop_spore_trail",
+          "label": "Дорожка из спор",
+          "x": 1245,
+          "y": 1337
+        }
+      ]
+    },
+    "glade_2_c": {
+      "id": "glade_2_c",
+      "glade": "glade_2",
+      "title": "Медвежья берлога",
+      "levels": [10, 12],
+      "bg": { "sleep": "bg_glade_2c_sleep", "awake": "bg_glade_2c" },
+      "heroStart": { "x": 622, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [622, 2016],
+          [795, 1728],
+          [825, 1440],
+          [863, 1152],
+          [792, 864],
+          [994, 576],
+          [1116, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [{"to": "glade_2_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "nodes": [
+        {
+          "id": "g2c_herb_1",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 982,
+          "y": 2114,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_herb_2",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 977,
+          "y": 1868,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_herb_3",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 483,
+          "y": 1734,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 10
+        },
+        {
+          "id": "g2c_herb_4",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 451,
+          "y": 1356,
+          "qty": 1,
+          "coins": 20,
+          "live": "sight",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_herb_5",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 611,
+          "y": 1166,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g2c_herb_6",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 571,
+          "y": 901,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 8
+        },
+        {
+          "id": "g2c_herb_7",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 618,
+          "y": 662,
+          "qty": 1,
+          "coins": 20,
+          "live": "ripen",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_herb_8",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1386,
+          "y": 426,
+          "qty": 1,
+          "coins": 20,
+          "live": "ice",
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_herb_9",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 687,
+          "y": 320,
+          "qty": 1,
+          "coins": 20,
+          "live": "ice",
+          "respawnHours": 12
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g2c_hidden_1",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 1236,
+          "y": 1606,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g2c_hidden_2",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 1315,
+          "y": 699,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        {
+          "id": "g2c_group_1",
+          "enemies": ["enemy_stump", "enemy_sporeling"],
+          "level": 10,
+          "x": 820,
+          "y": 1917,
+          "wander": 90
+        },
+        {
+          "id": "g2c_group_2",
+          "enemies": ["enemy_stump", "enemy_sporeling", "enemy_sporeling"],
+          "level": 10,
+          "x": 621,
+          "y": 1399,
+          "wander": 90
+        },
+        {
+          "id": "g2c_group_3",
+          "enemies": ["enemy_stump", "enemy_sporeling"],
+          "level": 12,
+          "x": 741,
+          "y": 910,
+          "wander": 90
+        },
+        {
+          "id": "g2c_group_4",
+          "enemies": ["enemy_stump", "enemy_sporeling", "enemy_sporeling"],
+          "level": 12,
+          "x": 938,
+          "y": 474,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g2c_veteran",
+        "enemies": ["enemy_stump", "enemy_stump"],
+        "tier": "veteran",
+        "level": 13,
+        "x": 748,
+        "y": 475,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g2c_chest_1", "x": 401, "y": 1076, "reward": {"coins": 280, "rune_dust": 7} },
+        {
+          "id": "g2c_chest_2",
+          "x": 449,
+          "y": 710,
+          "reward": { "coins": 480, "sapphires": 20 },
+          "lockedBy": "bramble_2"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "bramble_2",
+          "kind": "burn_bramble",
+          "label": "Терновая преграда",
+          "requires": { "spell": "spell_fire" },
+          "hint": "Сжечь Огнём",
+          "opens": "g2c_chest_2",
+          "x": 266,
+          "y": 869
+        }
+      ],
+      "finds": [
+        {
+          "id": "g2c_find_1",
+          "kind": "rare",
+          "label": "Смоляное сердце",
+          "reward": { "rune_dust": 8 },
+          "x": 275,
+          "y": 1765
+        },
+        {
+          "id": "g2c_find_2",
+          "kind": "page",
+          "label": "Страница 3: «Он не злой. Он просто голоден»",
+          "reward": { "sapphires": 15 },
+          "x": 518,
+          "y": 596
+        }
+      ],
+      "story": { "kind": "guard", "id": "guard_2", "label": "Смоляной Медведь", "x": 1196, "y": 230 },
+      "clues": [
+        {
+          "id": "clue_seal_mushroom",
+          "tex": "prop_alien_seal",
+          "label": "Печать на грибе",
+          "x": 1199,
+          "y": 1360
+        }
+      ],
+      "heart": {
+        "id": "g2c_heart",
+        "label": "Гриб-великан — Сердце тропы",
+        "tex": "prop_heart_mushroom",
+        "x": 710,
+        "y": 737
+      }
+    },
+    "glade_3_a": {
+      "id": "glade_3_a",
+      "glade": "glade_3",
+      "title": "Камышовый берег",
+      "levels": [12, 14],
+      "bg": { "sleep": "bg_glade_3a_sleep", "awake": "bg_glade_3a" },
+      "heroStart": { "x": 802, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [802, 2016],
+          [1014, 1728],
+          [1116, 1440],
+          [1116, 1152],
+          [941, 864],
+          [786, 576],
+          [759, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "hub", "x": 768, "y": 2230, "label": "← В Хижину" },
+        { "to": "glade_3_b", "x": 768, "y": 330, "label": "↑ Зеркальная гладь" }
+      ],
+      "nodes": [
+        {
+          "id": "g3a_herb_1",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 504,
+          "y": 2081,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3a_herb_2",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1285,
+          "y": 1758,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3a_herb_3",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1386,
+          "y": 1539,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3a_herb_4",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 863,
+          "y": 1393,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3a_herb_5",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1386,
+          "y": 1252,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3a_herb_6",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1380,
+          "y": 953,
+          "qty": 2,
+          "coins": 30,
+          "live": "frost",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3a_herb_7",
+          "herb": "lunar_herb",
+          "label": "Лунная трава",
+          "x": 1037,
+          "y": 766,
+          "qty": 2,
+          "coins": 30,
+          "live": "frost",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3a_herb_8",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 1026,
+          "y": 434,
+          "qty": 1,
+          "coins": 30,
+          "live": "sight",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3a_herb_9",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 1095,
+          "y": 320,
+          "qty": 1,
+          "coins": 30,
+          "live": "sight",
+          "respawnHours": 12
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g3a_hidden_1",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1386,
+          "y": 1666,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g3a_hidden_2",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 1185,
+          "y": 723,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g3a_group_1", "enemies": ["enemy_wisp"], "level": 12, "x": 668, "y": 1986, "wander": 90 },
+        {
+          "id": "g3a_group_2",
+          "enemies": ["enemy_wisp", "enemy_stump"],
+          "level": 12,
+          "x": 1227,
+          "y": 1275,
+          "wander": 90
+        },
+        { "id": "g3a_group_3", "enemies": ["enemy_wisp"], "level": 14, "x": 741, "y": 973, "wander": 90 }
+      ],
+      "veteran": {
+        "id": "g3a_veteran",
+        "enemies": ["enemy_wisp", "enemy_wisp"],
+        "tier": "veteran",
+        "level": 15,
+        "x": 545,
+        "y": 372,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g3a_chest_1", "x": 1386, "y": 1079, "reward": {"coins": 180, "rune_dust": 7} },
+        {
+          "id": "g3a_chest_2",
+          "x": 322,
+          "y": 737,
+          "reward": { "coins": 360, "sapphires": 30 },
+          "lockedBy": "g3a_sign"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g3a_sign",
+          "kind": "reveal_sign",
+          "label": "Знак на пароме",
+          "requires": { "familiar": "fam_owl" },
+          "hint": "Сова проявит",
+          "opens": "g3a_chest_2",
+          "x": 596,
+          "y": 941
+        }
+      ],
+      "finds": [
+        {
+          "id": "g3a_find_1",
+          "kind": "rare",
+          "label": "Паромный колокольчик",
+          "reward": { "coins": 220 },
+          "x": 522,
+          "y": 1800
+        },
+        {
+          "id": "g3a_find_2",
+          "kind": "page",
+          "label": "Страница в камышах",
+          "reward": { "rune_dust": 7 },
+          "x": 1328,
+          "y": 563
+        }
+      ],
+      "story": { "kind": "none", "id": "g3a_shore", "label": "Камышовый берег", "x": 1266, "y": 1152 },
+      "clues": [
+        {
+          "id": "clue_boat_knot",
+          "tex": "prop_boat_knot",
+          "label": "Лодка на мельничном узле",
+          "x": 717,
+          "y": 1307
+        }
+      ]
+    },
+    "glade_3_b": {
+      "id": "glade_3_b",
+      "glade": "glade_3",
+      "title": "Зеркальная гладь",
+      "levels": [14, 16],
+      "bg": { "sleep": "bg_glade_3b_sleep", "awake": "bg_glade_3" },
+      "heroStart": { "x": 922, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [922, 2016],
+          [847, 1728],
+          [1023, 1440],
+          [822, 1152],
+          [852, 864],
+          [634, 576],
+          [681, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "glade_3_a", "x": 768, "y": 2230, "label": "↓ Назад" },
+        { "to": "glade_3_c", "x": 768, "y": 330, "label": "↑ Ивовый остров" }
+      ],
+      "nodes": [
+        {
+          "id": "g3b_herb_1",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 643,
+          "y": 2104,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3b_herb_2",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 571,
+          "y": 1781,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3b_herb_3",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 706,
+          "y": 1660,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3b_herb_4",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 815,
+          "y": 1454,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3b_herb_5",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1210,
+          "y": 1235,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3b_herb_6",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 512,
+          "y": 881,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3b_herb_7",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 464,
+          "y": 599,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3b_herb_8",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 861,
+          "y": 411,
+          "qty": 1,
+          "coins": 30,
+          "live": "sight",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3b_herb_9",
+          "herb": "glow_mushroom",
+          "label": "Светогриб",
+          "x": 941,
+          "y": 320,
+          "qty": 1,
+          "coins": 30,
+          "live": "sight",
+          "respawnHours": 8
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g3b_hidden_1",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1273,
+          "y": 1594,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g3b_hidden_2",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1207,
+          "y": 774,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g3b_group_1", "enemies": ["enemy_wisp"], "level": 14, "x": 822, "y": 1917, "wander": 90 },
+        {
+          "id": "g3b_group_2",
+          "enemies": ["enemy_wisp", "enemy_mirrorling"],
+          "level": 14,
+          "x": 737,
+          "y": 1298,
+          "wander": 90
+        },
+        { "id": "g3b_group_3", "enemies": ["enemy_wisp"], "level": 16, "x": 895, "y": 792, "wander": 90 },
+        {
+          "id": "g3b_group_4",
+          "enemies": ["enemy_wisp", "enemy_mirrorling"],
+          "level": 16,
+          "x": 478,
+          "y": 428,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g3b_veteran",
+        "enemies": ["enemy_wisp", "enemy_wisp"],
+        "tier": "veteran",
+        "level": 17,
+        "x": 249,
+        "y": 337,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g3b_chest_1", "x": 1148, "y": 985, "reward": {"coins": 300, "rune_dust": 8} },
+        {
+          "id": "g3b_chest_2",
+          "x": 1334,
+          "y": 647,
+          "reward": { "coins": 540, "sapphires": 30, "lunar_token": 1 },
+          "lockedBy": "g3b_stream"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g3b_stream",
+          "kind": "freeze_stream",
+          "label": "Полынья",
+          "requires": { "spell": "spell_ice" },
+          "hint": "Заморозить Льдом",
+          "opens": "g3b_chest_2",
+          "x": 264,
+          "y": 920
+        }
+      ],
+      "finds": [
+        {
+          "id": "g3b_find_1",
+          "kind": "rare",
+          "label": "Зеркальная чешуйка",
+          "reward": { "sapphires": 20 },
+          "x": 1386,
+          "y": 1785
+        },
+        {
+          "id": "g3b_find_2",
+          "kind": "page",
+          "label": "Страница подо льдом",
+          "reward": { "rune_dust": 8 },
+          "x": 1169,
+          "y": 586
+        }
+      ],
+      "story": {
+        "kind": "free",
+        "id": "g3b_reflection",
+        "familiar": "fam_owl",
+        "requires": {},
+        "sight": true,
+        "cap": 4,
+        "label": "Сова в отражении",
+        "tex": "prop_owl_reflection",
+        "texOpen": "prop_owl_reflection_open",
+        "x": 972,
+        "y": 1152
+      },
+      "clues": [
+        {
+          "id": "clue_night_boat",
+          "tex": "prop_night_boat",
+          "label": "Ночная лодка в отражении",
+          "x": 599,
+          "y": 1279
+        }
+      ]
+    },
+    "glade_3_c": {
+      "id": "glade_3_c",
+      "glade": "glade_3",
+      "title": "Ивовый остров",
+      "levels": [16, 18],
+      "bg": { "sleep": "bg_glade_3c_sleep", "awake": "bg_glade_3c" },
+      "heroStart": { "x": 650, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [650, 2016],
+          [789, 1728],
+          [883, 1440],
+          [1082, 1152],
+          [916, 864],
+          [860, 576],
+          [738, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [{"to": "glade_3_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "nodes": [
+        {
+          "id": "g3c_herb_1",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 948,
+          "y": 2066,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3c_herb_2",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 552,
+          "y": 1864,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3c_herb_3",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 512,
+          "y": 1574,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3c_herb_4",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1111,
+          "y": 1429,
+          "qty": 1,
+          "coins": 30,
+          "live": "dew",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3c_herb_5",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 823,
+          "y": 1158,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 12
+        },
+        {
+          "id": "g3c_herb_6",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 708,
+          "y": 948,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 8
+        },
+        {
+          "id": "g3c_herb_7",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 498,
+          "y": 585,
+          "qty": 1,
+          "coins": 30,
+          "live": "ice",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3c_herb_8",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 429,
+          "y": 413,
+          "qty": 1,
+          "coins": 30,
+          "live": "ripen",
+          "respawnHours": 10
+        },
+        {
+          "id": "g3c_herb_9",
+          "herb": "amber_resin",
+          "label": "Янтарная смола",
+          "x": 1009,
+          "y": 320,
+          "qty": 1,
+          "coins": 30,
+          "live": "ripen",
+          "respawnHours": 8
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g3c_hidden_1",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 1340,
+          "y": 1633,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g3c_hidden_2",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1375,
+          "y": 764,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        {
+          "id": "g3c_group_1",
+          "enemies": ["enemy_wisp", "enemy_mirrorling"],
+          "level": 16,
+          "x": 904,
+          "y": 1869,
+          "wander": 90
+        },
+        {
+          "id": "g3c_group_2",
+          "enemies": ["enemy_wisp", "enemy_mirrorling", "enemy_mirrorling"],
+          "level": 16,
+          "x": 722,
+          "y": 1360,
+          "wander": 90
+        },
+        {
+          "id": "g3c_group_3",
+          "enemies": ["enemy_wisp", "enemy_mirrorling"],
+          "level": 18,
+          "x": 1122,
+          "y": 899,
+          "wander": 90
+        },
+        {
+          "id": "g3c_group_4",
+          "enemies": ["enemy_wisp", "enemy_mirrorling", "enemy_mirrorling"],
+          "level": 18,
+          "x": 605,
+          "y": 386,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g3c_veteran",
+        "enemies": ["enemy_wisp", "enemy_wisp"],
+        "tier": "veteran",
+        "level": 19,
+        "x": 1176,
+        "y": 499,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g3c_chest_1", "x": 542, "y": 1061, "reward": {"coins": 420, "rune_dust": 9} },
+        {
+          "id": "g3c_chest_2",
+          "x": 1386,
+          "y": 613,
+          "reward": { "coins": 720, "sapphires": 30 },
+          "lockedBy": "g3c_bramble"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g3c_bramble",
+          "kind": "burn_bramble",
+          "label": "Ивовые плети",
+          "requires": { "spell": "spell_fire" },
+          "hint": "Сжечь Огнём",
+          "opens": "g3c_chest_2",
+          "x": 334,
+          "y": 865
+        }
+      ],
+      "finds": [
+        {
+          "id": "g3c_find_1",
+          "kind": "rare",
+          "label": "Ледяная чешуя Хозяйки",
+          "reward": { "rune_dust": 10 },
+          "x": 1200,
+          "y": 1739
+        },
+        {
+          "id": "g3c_find_2",
+          "kind": "page",
+          "label": "Страница 4 в дупле ивы",
+          "reward": { "sapphires": 20 },
+          "x": 367,
+          "y": 680
+        }
+      ],
+      "story": { "kind": "guard", "id": "guard_3", "label": "Хозяйка пруда", "x": 894, "y": 230 },
+      "barrier": {
+        "id": "star_door_3",
+        "requires": { "spell": "spell_astral" },
+        "sight": true,
+        "label": "Звёздная дверь в иве",
+        "hint": "Нужен Астрал",
+        "tex": "prop_star_door",
+        "texOpen": "prop_star_door_open",
+        "x": 297,
+        "y": 486,
+        "chest": { "x": 387, "y": 416 }
+      },
+      "clues": [
+        {
+          "id": "clue_golden_flour",
+          "tex": "prop_golden_flour",
+          "label": "Золотая мука",
+          "x": 1249,
+          "y": 1330
+        }
+      ],
+      "heart": {
+        "id": "g3c_heart",
+        "label": "Старая ива — Сердце пруда",
+        "tex": "prop_heart_willow",
+        "x": 721,
+        "y": 737
+      }
+    },
+    "glade_4_a": {
+      "id": "glade_4_a",
+      "glade": "glade_4",
+      "title": "Мельничный тракт",
+      "levels": [18, 20],
+      "bg": { "sleep": "bg_glade_4a_sleep", "awake": "bg_glade_4a" },
+      "heroStart": { "x": 953, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [953, 2016],
+          [1116, 1728],
+          [911, 1440],
+          [975, 1152],
+          [1116, 864],
+          [1058, 576],
+          [1116, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "hub", "x": 768, "y": 2230, "label": "← В Хижину" },
+        { "to": "glade_4_b", "x": 768, "y": 330, "label": "↑ Двор мельницы" }
+      ],
+      "nodes": [
+        {
+          "id": "g4a_herb_1",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 1047,
+          "y": 2150,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4a_herb_2",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 731,
+          "y": 1918,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4a_herb_3",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 900,
+          "y": 1641,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4a_herb_4",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 1134,
+          "y": 1387,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4a_herb_5",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 1250,
+          "y": 1148,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4a_herb_6",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1386,
+          "y": 799,
+          "qty": 1,
+          "coins": 40,
+          "live": "dew",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4a_herb_7",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1386,
+          "y": 608,
+          "qty": 1,
+          "coins": 40,
+          "live": "dew",
+          "respawnHours": 10
+        },
+        {
+          "id": "g4a_herb_8",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 788,
+          "y": 491,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 10
+        },
+        {
+          "id": "g4a_herb_9",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 748,
+          "y": 320,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 10
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g4a_hidden_1",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 1386,
+          "y": 1609,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g4a_hidden_2",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 733,
+          "y": 755,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g4a_group_1", "enemies": ["enemy_golem"], "level": 18, "x": 1298, "y": 1922, "wander": 90 },
+        {
+          "id": "g4a_group_2",
+          "enemies": ["enemy_golem", "enemy_wisp"],
+          "level": 18,
+          "x": 872,
+          "y": 1370,
+          "wander": 90
+        },
+        { "id": "g4a_group_3", "enemies": ["enemy_golem"], "level": 20, "x": 932, "y": 818, "wander": 90 }
+      ],
+      "veteran": {
+        "id": "g4a_veteran",
+        "enemies": ["enemy_golem", "enemy_golem"],
+        "tier": "veteran",
+        "level": 21,
+        "x": 1322,
+        "y": 390,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g4a_chest_1", "x": 1342, "y": 991, "reward": {"coins": 240, "rune_dust": 9} },
+        {
+          "id": "g4a_chest_2",
+          "x": 517,
+          "y": 682,
+          "reward": { "coins": 480, "sapphires": 40 },
+          "lockedBy": "g4a_stone"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g4a_stone",
+          "kind": "push_stone",
+          "label": "Упавший жёрнов",
+          "requires": { "familiar": "fam_badger" },
+          "hint": "Барсук сдвинет",
+          "opens": "g4a_chest_2",
+          "x": 579,
+          "y": 875
+        }
+      ],
+      "finds": [
+        {
+          "id": "g4a_find_1",
+          "kind": "rare",
+          "label": "Золотой колосок",
+          "reward": { "coins": 300 },
+          "x": 565,
+          "y": 1730
+        },
+        {
+          "id": "g4a_find_2",
+          "kind": "page",
+          "label": "Страница в мешке",
+          "reward": { "rune_dust": 9 },
+          "x": 436,
+          "y": 562
+        }
+      ],
+      "story": { "kind": "none", "id": "g4a_road", "label": "Мельничный тракт", "x": 1125, "y": 1152 },
+      "clues": [
+        { "id": "clue_torn_sacks", "tex": "prop_torn_sacks", "label": "Дырявые мешки", "x": 1386, "y": 1228 }
+      ]
+    },
+    "glade_4_b": {
+      "id": "glade_4_b",
+      "glade": "glade_4",
+      "title": "Двор мельницы",
+      "levels": [20, 23],
+      "bg": { "sleep": "bg_glade_4b_sleep", "awake": "bg_glade_4_dusk" },
+      "heroStart": { "x": 622, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [622, 2016],
+          [779, 1728],
+          [655, 1440],
+          [864, 1152],
+          [1060, 864],
+          [1116, 576],
+          [948, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [
+        { "to": "glade_4_a", "x": 768, "y": 2230, "label": "↓ Назад" },
+        { "to": "glade_4_c", "x": 768, "y": 330, "label": "↑ Плотина и колесо" }
+      ],
+      "nodes": [
+        {
+          "id": "g4b_herb_1",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 356,
+          "y": 2046,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 10
+        },
+        {
+          "id": "g4b_herb_2",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 486,
+          "y": 1881,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_3",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 333,
+          "y": 1616,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_4",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 940,
+          "y": 1387,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_5",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1152,
+          "y": 1238,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_6",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 843,
+          "y": 935,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_7",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 1386,
+          "y": 690,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4b_herb_8",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 686,
+          "y": 521,
+          "qty": 1,
+          "coins": 40,
+          "live": "dew",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_herb_9",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 1121,
+          "y": 320,
+          "qty": 1,
+          "coins": 40,
+          "live": "dew",
+          "respawnHours": 8
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g4b_hidden_1",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 364,
+          "y": 1726,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g4b_hidden_2",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 707,
+          "y": 760,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        { "id": "g4b_group_1", "enemies": ["enemy_golem"], "level": 20, "x": 795, "y": 1964, "wander": 90 },
+        {
+          "id": "g4b_group_2",
+          "enemies": ["enemy_golem", "enemy_flour_ghost"],
+          "level": 20,
+          "x": 552,
+          "y": 1335,
+          "wander": 90
+        },
+        { "id": "g4b_group_3", "enemies": ["enemy_golem"], "level": 23, "x": 1119, "y": 865, "wander": 90 },
+        {
+          "id": "g4b_group_4",
+          "enemies": ["enemy_golem", "enemy_flour_ghost"],
+          "level": 23,
+          "x": 887,
+          "y": 475,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g4b_veteran",
+        "enemies": ["enemy_golem", "enemy_golem"],
+        "tier": "veteran",
+        "level": 24,
+        "x": 783,
+        "y": 320,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g4b_chest_1", "x": 1336, "y": 1028, "reward": {"coins": 400, "rune_dust": 10} },
+        {
+          "id": "g4b_chest_2",
+          "x": 567,
+          "y": 667,
+          "reward": { "coins": 720, "sapphires": 40, "lunar_token": 1 },
+          "lockedBy": "g4b_sign"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g4b_sign",
+          "kind": "reveal_sign",
+          "label": "Знак на амбаре",
+          "requires": { "familiar": "fam_owl" },
+          "hint": "Сова проявит",
+          "opens": "g4b_chest_2",
+          "x": 504,
+          "y": 836
+        }
+      ],
+      "finds": [
+        {
+          "id": "g4b_find_1",
+          "kind": "rare",
+          "label": "Мерка Мельника",
+          "reward": { "sapphires": 25 },
+          "x": 288,
+          "y": 1807
+        },
+        {
+          "id": "g4b_find_2",
+          "kind": "page",
+          "label": "Страница в жерновах",
+          "reward": { "rune_dust": 10 },
+          "x": 1386,
+          "y": 524
+        }
+      ],
+      "story": {
+        "kind": "free",
+        "id": "g4b_cage",
+        "familiar": "fam_raven",
+        "requires": { "spell": "spell_ice" },
+        "cap": 4,
+        "label": "Ворон в ледяной клетке",
+        "tex": "prop_ice_cage",
+        "texOpen": "prop_ice_cage_open",
+        "x": 1014,
+        "y": 1152
+      },
+      "clues": [
+        {
+          "id": "clue_miller_ledger",
+          "tex": "prop_miller_ledger",
+          "label": "Книга Мельника",
+          "x": 429,
+          "y": 1304
+        }
+      ]
+    },
+    "glade_4_c": {
+      "id": "glade_4_c",
+      "glade": "glade_4",
+      "title": "Плотина и колесо",
+      "levels": [23, 25],
+      "bg": { "sleep": "bg_glade_4c_sleep", "awake": "bg_glade_4c" },
+      "heroStart": { "x": 751, "y": 2120 },
+      "path": {
+        "width": 120,
+        "points": [
+          [768, 2304],
+          [751, 2016],
+          [628, 1728],
+          [578, 1440],
+          [452, 1152],
+          [552, 864],
+          [420, 576],
+          [469, 288],
+          [768, 0]
+        ]
+      },
+      "exits": [{"to": "glade_4_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "nodes": [
+        {
+          "id": "g4c_herb_1",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 482,
+          "y": 2100,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4c_herb_2",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 994,
+          "y": 1858,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4c_herb_3",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 1000,
+          "y": 1729,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4c_herb_4",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 306,
+          "y": 1377,
+          "qty": 1,
+          "coins": 40,
+          "live": "cloud",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4c_herb_5",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 748,
+          "y": 1103,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 10
+        },
+        {
+          "id": "g4c_herb_6",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 244,
+          "y": 803,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 12
+        },
+        {
+          "id": "g4c_herb_7",
+          "herb": "lunar_shard",
+          "label": "Лунный осколок",
+          "x": 150,
+          "y": 734,
+          "qty": 1,
+          "coins": 40,
+          "live": "ice",
+          "respawnHours": 8
+        },
+        {
+          "id": "g4c_herb_8",
+          "herb": "night_bloom",
+          "label": "Ночной цвет",
+          "x": 668,
+          "y": 430,
+          "qty": 1,
+          "coins": 40,
+          "live": null,
+          "respawnHours": 10
+        },
+        {
+          "id": "g4c_herb_9",
+          "herb": "silver_dew",
+          "label": "Серебряная роса",
+          "x": 345,
+          "y": 320,
+          "qty": 1,
+          "coins": 40,
+          "live": "dew",
+          "respawnHours": 12
+        }
+      ],
+      "hidden": [
+        {
+          "id": "g4c_hidden_1",
+          "herb": "rune_dust",
+          "label": "Рунная пыль",
+          "x": 161,
+          "y": 1676,
+          "qty": 3,
+          "respawnHours": 12
+        },
+        {
+          "id": "g4c_hidden_2",
+          "herb": "mill_pollen",
+          "label": "Мельничная пыльца",
+          "x": 879,
+          "y": 589,
+          "qty": 3,
+          "respawnHours": 12
+        }
+      ],
+      "groups": [
+        {
+          "id": "g4c_group_1",
+          "enemies": ["enemy_golem", "enemy_flour_ghost"],
+          "level": 23,
+          "x": 809,
+          "y": 1889,
+          "wander": 90
+        },
+        {
+          "id": "g4c_group_2",
+          "enemies": ["enemy_golem", "enemy_flour_ghost", "enemy_flour_ghost"],
+          "level": 23,
+          "x": 503,
+          "y": 1395,
+          "wander": 90
+        },
+        {
+          "id": "g4c_group_3",
+          "enemies": ["enemy_golem", "enemy_flour_ghost"],
+          "level": 25,
+          "x": 741,
+          "y": 870,
+          "wander": 90
+        },
+        {
+          "id": "g4c_group_4",
+          "enemies": ["enemy_golem", "enemy_flour_ghost", "enemy_flour_ghost"],
+          "level": 25,
+          "x": 198,
+          "y": 401,
+          "wander": 90
+        }
+      ],
+      "veteran": {
+        "id": "g4c_veteran",
+        "enemies": ["enemy_golem", "enemy_golem"],
+        "tier": "veteran",
+        "level": 26,
+        "x": 857,
+        "y": 418,
+        "wander": 60
+      },
+      "chests": [
+        { "id": "g4c_chest_1", "x": 150, "y": 1087, "reward": {"coins": 560, "rune_dust": 11} },
+        {
+          "id": "g4c_chest_2",
+          "x": 1052,
+          "y": 630,
+          "reward": { "coins": 960, "sapphires": 40 },
+          "lockedBy": "g4c_stream"
+        }
+      ],
+      "puzzles": [
+        {
+          "id": "g4c_stream",
+          "kind": "freeze_stream",
+          "label": "Вода стеклом",
+          "requires": { "spell": "spell_ice" },
+          "hint": "Заморозить Льдом",
+          "opens": "g4c_chest_2",
+          "x": 939,
+          "y": 774
+        }
+      ],
+      "finds": [
+        {
+          "id": "g4c_find_1",
+          "kind": "rare",
+          "label": "Золотой жёрнов",
+          "reward": { "rune_dust": 12 },
+          "x": 1203,
+          "y": 1696
+        },
+        {
+          "id": "g4c_find_2",
+          "kind": "page",
+          "label": "Письмо Ясны (страница 5)",
+          "reward": { "sapphires": 30 },
+          "x": 150,
+          "y": 505
+        }
+      ],
+      "story": { "kind": "guard", "id": "guard_4", "label": "Жадный Мельник", "x": 678, "y": 230 },
+      "barrier": {
+        "id": "coven_cellar_4",
+        "requires": { "item": "coven_key" },
+        "label": "Погреб под замком Ковена",
+        "hint": "Ключ Ковена — глава 2",
+        "tex": "prop_coven_cellar",
+        "texOpen": "prop_coven_cellar",
+        "x": 150,
+        "y": 617,
+        "chest": { "x": 240, "y": 547 }
+      },
+      "clues": [
+        {
+          "id": "clue_seal_wheel",
+          "tex": "prop_alien_seal",
+          "label": "Печать на колесе",
+          "x": 963,
+          "y": 1294
+        }
+      ],
+      "heart": {
+        "id": "g4c_heart",
+        "label": "Мельничное колесо",
+        "tex": "prop_heart_wheel",
+        "x": 323,
+        "y": 737
+      }
+    }
+  }
+}

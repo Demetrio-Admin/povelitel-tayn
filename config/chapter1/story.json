@@ -1,0 +1,654 @@
+{
+  "rules": "Этап 5. Сюжет главы 1 по сценам (дизайн v3.3, разделы 8.0–8.1, 14.1, 17.2, 18.1). Шаг закрывается, когда выполнено его условие done. Реплика — строка или { witch, warlock } для двух форм героя; в строке можно писать {ведьма|колдун}. Флаги ставит только движок по действиям игрока; список разрешённых флагов — flags.",
+  "flags": [
+    "hero_picked",
+    "well_revealed",
+    "well_chosen",
+    "book_opened",
+    "brew_herb_1",
+    "brew_herb_2",
+    "brew_cauldron",
+    "brew_herbs_in",
+    "brew_stirred",
+    "brew_done",
+    "tikhon_knocked",
+    "village_visited",
+    "glade_entered",
+    "session_end_line",
+    "ritual_done",
+    "verdict_done",
+    "ritual_glade_2",
+    "ritual_glade_3",
+    "ritual_glade_4",
+    "verdict_case_invisible_thief",
+    "verdict_case_lying_miller_hand",
+    "verdict_case_poisoned_well",
+    "chapter_done"
+  ],
+  "resetLine": "Я тут прибрался. Всё, что было, — приснилось. Начнём заново, и в этот раз без глупостей.",
+  "sessionEndLine": "Хватит на сегодня. Ложись. Сегодня ночью тебе приснится что-то важное.",
+  "steps": [
+    {
+      "id": "p3_badger",
+      "scene": "porch",
+      "goal": "Освободи Барсука из терновника",
+      "done": { "onboarding": 1 }
+    },
+    { "id": "p4_fight", "scene": "porch", "goal": "Прогони Куст-воришку", "done": {"onboarding": 2} },
+    { "id": "p5_seal", "scene": "porch", "goal": "Посмотри на печать Взглядом", "done": {"onboarding": 3} },
+    { "id": "p6_hero", "scene": "porch", "goal": "Кем ты будешь?", "done": {"flag": "hero_picked"} },
+    {
+      "id": "p7_well",
+      "scene": "yard",
+      "focus": "well",
+      "goal": "Загляни в Лунный колодец",
+      "done": { "flag": "well_chosen" },
+      "lines": [{"who": "cat", "text": "Ещё один рот. А сметаны не прибавилось."}]
+    },
+    {
+      "id": "p8_book",
+      "scene": "yard",
+      "focus": "book",
+      "goal": "Открой Книгу Ясны на крыльце",
+      "done": { "flag": "book_opened" },
+      "lines": [{"who": "cat", "text": "Книга Ясны светится. Сама открылась — значит, пора."}]
+    },
+    {
+      "id": "p8_herbs",
+      "scene": "yard",
+      "focus": "herbs",
+      "goal": "Собери 2 лунные травы у забора",
+      "done": { "flag": "brew_herb_2" }
+    },
+    {
+      "id": "p8_brew",
+      "scene": "yard",
+      "focus": "cauldron",
+      "goal": "Свари Отвар тепла",
+      "done": { "flag": "brew_done" },
+      "lines": [{"who": "cat", "text": "Котёл не трогай грязными руками. Шучу. Трогай."}]
+    },
+    {
+      "id": "p9_tikhon",
+      "scene": "yard",
+      "focus": "gate",
+      "goal": "Кто-то стучит в калитку",
+      "done": { "flag": "tikhon_knocked" },
+      "lines": [
+        {
+          "who": "tikhon",
+          "text": {
+            "witch": "Третью ночь гаснет печь. Помоги, ведунья!",
+            "warlock": "Третью ночь гаснет печь. Помоги, ведун!"
+          }
+        }
+      ]
+    },
+    {
+      "id": "v1_village",
+      "scene": "village",
+      "focus": "oven",
+      "goal": "Деревня: загляни в печь Тихона",
+      "done": { "clue": "clue_frost_in_oven" }
+    },
+    {
+      "id": "g1_cocoon",
+      "scene": "glade_1_a",
+      "focus": "cocoon",
+      "goal": "Ручей у опушки: кто сопит в коконе?",
+      "done": { "unit": "fam_hedgehog" },
+      "lines": [{"who": "cat", "text": "Красиво. Только не трогай иней языком. Я пробовал."}]
+    },
+    {
+      "id": "g1_seal",
+      "scene": "glade_1_a",
+      "focus": "seal",
+      "goal": "Найди Взглядом печать на камне",
+      "done": { "clue": "clue_seal_stone" }
+    },
+    {
+      "id": "g1_tracks",
+      "scene": "glade_1_c",
+      "focus": "tracks",
+      "goal": "Терновая чаща: найди, куда ведут следы",
+      "done": { "clue": "clue_thorns_soot" }
+    },
+    {
+      "id": "g1_guard",
+      "scene": "glade_1_c",
+      "focus": "guard",
+      "goal": "Победи Матушку-Терновницу",
+      "done": { "guard": "guard_1" }
+    },
+    {
+      "id": "g1_ritual",
+      "scene": "glade_1_b",
+      "focus": "heart",
+      "goal": "Пробуди Сердце поляны у старого дуба",
+      "done": { "flag": "ritual_done" }
+    },
+    {
+      "id": "g1_verdict",
+      "scene": "book",
+      "focus": "cases",
+      "goal": "Дело пекаря: кто украл огонь?",
+      "done": { "flag": "verdict_done" }
+    },
+    {
+      "id": "g1_oven",
+      "scene": "village",
+      "focus": "oven",
+      "goal": "Верни уголёк в печь Тихона",
+      "done": { "case": "case_hearth_ember" }
+    },
+    {
+      "id": "g2_enter",
+      "scene": "glade_2_a",
+      "focus": "clue",
+      "goal": "Грибная тропа: что у брошенной корзины?",
+      "done": { "clue": "clue_basket_tracks" }
+    },
+    {
+      "id": "g2_free",
+      "scene": "glade_2_b",
+      "focus": "free",
+      "goal": "Янтарная лощина: растопи янтарь Огнём",
+      "done": { "unit": "fam_fox" }
+    },
+    {
+      "id": "g2_spores",
+      "scene": "glade_2_b",
+      "focus": "clue",
+      "goal": "Найди Взглядом, куда ведут споры",
+      "done": { "clue": "clue_spore_trail" }
+    },
+    {
+      "id": "g2_seal",
+      "scene": "glade_2_c",
+      "focus": "clue",
+      "goal": "Берлога: печать на грибе-великане",
+      "done": { "clue": "clue_seal_mushroom" }
+    },
+    {
+      "id": "g2_guard",
+      "scene": "glade_2_c",
+      "focus": "guard",
+      "goal": "Победи Смоляного Медведя",
+      "done": { "guard": "guard_2" }
+    },
+    {
+      "id": "g2_ritual",
+      "scene": "glade_2_c",
+      "focus": "heart",
+      "goal": "Пробуди гриб-великан — Сердце тропы",
+      "done": { "flag": "ritual_glade_2" }
+    },
+    {
+      "id": "g2_verdict",
+      "scene": "book",
+      "focus": "cases",
+      "goal": "Дело №2: кто ворует из корзин?",
+      "done": { "flag": "verdict_case_invisible_thief" }
+    },
+    {
+      "id": "g2_close",
+      "scene": "village",
+      "focus": "agafya",
+      "goal": "Отнеси Агафье Настой прозрения",
+      "done": { "case": "case_invisible_thief" }
+    },
+    {
+      "id": "g3_enter",
+      "scene": "glade_3_a",
+      "focus": "clue",
+      "goal": "Зеркальный пруд: что не так с лодкой Саввы?",
+      "done": { "clue": "clue_boat_knot" }
+    },
+    {
+      "id": "g3_free",
+      "scene": "glade_3_b",
+      "focus": "free",
+      "goal": "Зеркальная гладь: найди Сову в отражении",
+      "done": { "unit": "fam_owl" }
+    },
+    {
+      "id": "g3_boat",
+      "scene": "glade_3_b",
+      "focus": "clue",
+      "goal": "Глянь в отражение: куда плыла ночная лодка?",
+      "done": { "clue": "clue_night_boat" }
+    },
+    {
+      "id": "g3_flour",
+      "scene": "glade_3_c",
+      "focus": "clue",
+      "goal": "Ивовый остров: что блестит у ивы?",
+      "done": { "clue": "clue_golden_flour" }
+    },
+    {
+      "id": "g3_guard",
+      "scene": "glade_3_c",
+      "focus": "guard",
+      "goal": "Победи Хозяйку пруда",
+      "done": { "guard": "guard_3" }
+    },
+    {
+      "id": "g3_ritual",
+      "scene": "glade_3_c",
+      "focus": "heart",
+      "goal": "Пробуди иву — Сердце пруда",
+      "done": { "flag": "ritual_glade_3" }
+    },
+    {
+      "id": "g3_ice",
+      "scene": "glade_1_b",
+      "focus": "barrier",
+      "goal": "Заморозь Льдом горячий ключ на опушке",
+      "done": { "secret": "glade_1" }
+    },
+    {
+      "id": "g3_verdict",
+      "scene": "book",
+      "focus": "cases",
+      "goal": "Дело №3: найди ложь Саввы",
+      "done": { "flag": "verdict_case_lying_miller_hand" }
+    },
+    {
+      "id": "g3_close",
+      "scene": "village",
+      "focus": "savva",
+      "goal": "Капли правды — Савве",
+      "done": { "case": "case_lying_miller_hand" }
+    },
+    {
+      "id": "g4_enter",
+      "scene": "glade_4_a",
+      "focus": "clue",
+      "goal": "Старая мельница: откуда мучной след?",
+      "done": { "clue": "clue_torn_sacks" }
+    },
+    {
+      "id": "g4_free",
+      "scene": "glade_4_b",
+      "focus": "free",
+      "goal": "Двор мельницы: разбей Льдом клетку Ворона",
+      "done": { "unit": "fam_raven" }
+    },
+    {
+      "id": "g4_ledger",
+      "scene": "glade_4_b",
+      "focus": "clue",
+      "goal": "Найди Взглядом книгу Мельника",
+      "done": { "clue": "clue_miller_ledger" }
+    },
+    {
+      "id": "g4_seal",
+      "scene": "glade_4_c",
+      "focus": "clue",
+      "goal": "Плотина: печать на колесе",
+      "done": { "clue": "clue_seal_wheel" }
+    },
+    {
+      "id": "g4_guard",
+      "scene": "glade_4_c",
+      "focus": "guard",
+      "goal": "Победи Жадного Мельника",
+      "done": { "guard": "guard_4" }
+    },
+    {
+      "id": "g4_choice",
+      "scene": "glade_4_c",
+      "focus": "guard",
+      "goal": "Реши судьбу духа мельницы",
+      "done": { "millChoice": true }
+    },
+    {
+      "id": "g4_ritual",
+      "scene": "glade_4_c",
+      "focus": "heart",
+      "goal": "Поверни колесо назад — верни сны людям",
+      "done": { "flag": "ritual_glade_4" }
+    },
+    {
+      "id": "g4_verdict",
+      "scene": "book",
+      "focus": "cases",
+      "goal": "Дело №4: кто испортил колодец?",
+      "done": { "flag": "verdict_case_poisoned_well" }
+    },
+    {
+      "id": "g4_close",
+      "scene": "village",
+      "focus": "village_well",
+      "goal": "Очищающий отвар — в деревенский колодец",
+      "done": { "case": "case_poisoned_well" }
+    }
+  ],
+  "speakers": {
+    "cat": { "name": "Кот-хранитель", "portrait": "portrait_cat_keeper" },
+    "tikhon": { "name": "Пекарь Тихон", "portrait": "portrait_tikhon" },
+    "mitya": { "name": "Митя", "portrait": "portrait_mitya" },
+    "sporik": { "name": "Спорик", "portrait": "fam_hedgehog_icon" },
+    "agafya": { "name": "Агафья", "portrait": "portrait_agafya" },
+    "savva": { "name": "Паромщик Савва", "portrait": "portrait_savva" },
+    "gordey": { "name": "Мельник Гордей", "portrait": "portrait_gordey" },
+    "fox": { "name": "Искра-Лиса", "portrait": "fam_fox_icon" },
+    "owl": { "name": "Лунная Сова", "portrait": "fam_owl_icon" },
+    "raven": { "name": "Инеевый Ворон", "portrait": "fam_raven_icon" },
+    "weaver": { "name": "Тень Ткача", "portrait": "suspect_shadow" },
+    "matryona": { "name": "Матрёна Ярая", "portrait": "portrait_matryona" }
+  },
+  "well": {
+    "title": "Лунный колодец",
+    "text": "Из-под снега проступил колодец. В воде — три огонька. Выбери одного.",
+    "choices": ["fam_stone_turtle", "fam_ember_salamander", "fam_snow_ermine"]
+  },
+  "brew": {
+    "potion": "det_warmth",
+    "recipe": { "lunar_herb": 2 },
+    "card": "Отвар тепла: растапливает лёд и коконы",
+    "stirSeconds": 2.2
+  },
+  "clues": {
+    "clue_frost_in_oven": {
+      "label": "Иней в горячей печи",
+      "where": "Деревня, печь Тихона",
+      "art": "clue_frost_in_oven"
+    },
+    "clue_seal_stone": {
+      "label": "Печать на камне",
+      "where": "Ручей у опушки, Взгляд",
+      "art": "clue_seal_stone",
+      "seal": "seal_glade_1"
+    },
+    "clue_thorns_soot": {
+      "label": "Шипы и сажа",
+      "where": "Терновая чаща, Взгляд",
+      "art": "clue_thorns_soot"
+    },
+    "clue_basket_tracks": {
+      "label": "Следы обрываются у корзины",
+      "where": "Грибной спуск, Взгляд",
+      "art": "clue_basket_tracks"
+    },
+    "clue_spore_trail": {
+      "label": "Дорожка из спор",
+      "where": "Янтарная лощина, Взгляд",
+      "art": "clue_spore_trail"
+    },
+    "clue_seal_mushroom": {
+      "label": "Печать на грибе-великане",
+      "where": "Медвежья берлога, Взгляд",
+      "art": "clue_seal_mushroom",
+      "seal": "seal_glade_2"
+    },
+    "clue_boat_knot": {
+      "label": "Лодка на мельничном узле",
+      "where": "Камышовый берег, Взгляд",
+      "art": "clue_boat_knot"
+    },
+    "clue_night_boat": {
+      "label": "Ночная лодка в отражении",
+      "where": "Зеркальная гладь, Взгляд",
+      "art": "clue_night_boat"
+    },
+    "clue_golden_flour": {
+      "label": "Золотая мука и печать на иве",
+      "where": "Ивовый остров, Взгляд",
+      "art": "clue_golden_flour",
+      "seal": "seal_glade_3"
+    },
+    "clue_torn_sacks": {
+      "label": "Дырявые мешки, след к деревне",
+      "where": "Мельничный тракт, Взгляд",
+      "art": "clue_torn_sacks"
+    },
+    "clue_miller_ledger": {
+      "label": "Книга «кому сколько муки»",
+      "where": "Двор мельницы, Взгляд",
+      "art": "clue_miller_ledger"
+    },
+    "clue_seal_wheel": {
+      "label": "Печать на мельничном колесе",
+      "where": "Плотина и колесо, Взгляд",
+      "art": "clue_seal_wheel",
+      "seal": "seal_glade_4"
+    }
+  },
+  "case": {
+    "id": "case_hearth_ember",
+    "clues": ["clue_frost_in_oven", "clue_seal_stone", "clue_thorns_soot"],
+    "suspects": [
+      {
+        "id": "draft",
+        "label": "Сквозняк",
+        "art": "suspect_draft",
+        "line": "Сквозняк печь не морозит изнутри. Думай ещё."
+      },
+      {
+        "id": "mitya",
+        "label": "Митя",
+        "art": "portrait_mitya",
+        "line": "Мальчишки печей не морозят. Они их только пачкают."
+      },
+      {
+        "id": "shadow",
+        "label": "Тень в лесу",
+        "art": "suspect_shadow",
+        "correct": true,
+        "line": "Тень. Та, что шьёт иней. Запомним."
+      }
+    ],
+    "ember": "baker_ember",
+    "trophy": "trophy_thorn"
+  },
+  "glade1Lines": {
+    "sporik": "Тепло! Ой… а ты кто? Ладно, неважно — я с тобой!",
+    "guardDown": "Колючая была дама. Огонёк забирай. Шипы тоже: Ежу на ранг.",
+    "page2": "Мельник по ночам не спит — мелет, мелет…",
+    "weaver": "Одна нить оборвалась. Ничего. У меня их тысячи.",
+    "ritual": "Сон ушёл не до конца. Глубже — злее и богаче.",
+    "ovenLit": "Печь горит! Каждое утро — каравай на твоё крыльцо!"
+  },
+  "yard": {
+    "night": "bg_hut_yard_night",
+    "day": "bg_hut_yard_day",
+    "objects": {
+      "book": {
+        "x": 214,
+        "y": 486,
+        "texture": "prop_book_lectern",
+        "frost": "prop_book_lectern_frost",
+        "label": "Книга Ясны",
+        "flag": "book_opened"
+      },
+      "well": {
+        "x": 420,
+        "y": 470,
+        "texture": "prop_moon_well",
+        "frost": "prop_moon_well_frost",
+        "label": "Лунный колодец",
+        "flag": "well_revealed"
+      },
+      "cauldron": {
+        "x": 120,
+        "y": 560,
+        "texture": "prop_cauldron",
+        "frost": "prop_cauldron_frost",
+        "label": "Котёл",
+        "flag": "brew_cauldron"
+      },
+      "herb_1": { "x": 440, "y": 600 },
+      "herb_2": { "x": 78, "y": 700 },
+      "gate": { "x": 270, "y": 810, "label": "Калитка" },
+      "map": {
+        "x": 360,
+        "y": 430,
+        "texture": "prop_wall_map",
+        "label": "Карта края",
+        "flag": "tikhon_knocked"
+      },
+      "board": {
+        "x": 86,
+        "y": 640,
+        "texture": "prop_notice_board",
+        "label": "Доска просьб",
+        "glade": "glade_1"
+      },
+      "pier": { "x": 456, "y": 640, "texture": "npc_frol", "label": "Лавка Фрола", "glade": "glade_1" },
+      "tower": {
+        "x": 470,
+        "y": 430,
+        "texture": "prop_tower_portal",
+        "label": "Башня снов",
+        "glade": "glade_1"
+      },
+      "coven": { "x": 300, "y": 420, "texture": "prop_arena_gate", "label": "Круг ведьм" },
+      "garden": { "x": 360, "y": 770, "texture": "prop_garden_bed", "label": "Огород" },
+      "hunt": { "x": 150, "y": 790, "texture": "prop_hunt_trail", "label": "Тропа Охоты" }
+    }
+  },
+  "village": {
+    "bg": "bg_village",
+    "oven": { "x": 300, "y": 560 },
+    "tikhon": { "x": 196, "y": 600 },
+    "mitya": { "x": 430, "y": 680 },
+    "exitYard": { "x": 120, "y": 800, "label": "← Хижина" },
+    "exitGlade": { "x": 420, "y": 800, "label": "Светлячковая опушка →" },
+    "agafya": { "x": 90, "y": 640 },
+    "savva": { "x": 380, "y": 470 },
+    "gordey": { "x": 470, "y": 560 },
+    "village_well": { "x": 250, "y": 730 }
+  },
+  "moreCases": [
+    {
+      "id": "case_invisible_thief",
+      "no": 2,
+      "title": "Невидимый вор в грибнике",
+      "glade": "glade_2",
+      "ask": "Кто ворует из корзин?",
+      "clues": ["clue_basket_tracks", "clue_spore_trail", "clue_seal_mushroom"],
+      "potion": "det_insight",
+      "closeAt": "agafya",
+      "suspects": [
+        {
+          "id": "squirrels",
+          "label": "Белки",
+          "art": "fam_ivy_squirrel_icon",
+          "line": "Белки так не воруют. Агафья сорок лет в лес ходит — она бы знала."
+        },
+        {
+          "id": "agafya",
+          "label": "Агафья сама",
+          "art": "portrait_agafya",
+          "line": "Сама у себя? Нет. Она бы хоть корзину не бросила."
+        },
+        {
+          "id": "sporelings",
+          "label": "Споровики-невидимки",
+          "art": "enemy_sporeling_icon",
+          "correct": true,
+          "line": "Невидимки! Настой прозрения их покажет. Неси Агафье."
+        }
+      ],
+      "closeLine": "Вижу! Вон они, ворюги, в спорах сидят! Спасибо, {ведунья|ведун}. Грибы — твои."
+    },
+    {
+      "id": "case_lying_miller_hand",
+      "no": 3,
+      "title": "Сбивчивый свидетель у пруда",
+      "glade": "glade_3",
+      "ask": "Какая фраза Саввы — ложь?",
+      "clues": ["clue_boat_knot", "clue_night_boat", "clue_golden_flour"],
+      "potion": "det_truth",
+      "closeAt": "savva",
+      "suspects": [
+        {
+          "id": "slept",
+          "label": "«Я всю ночь спал»",
+          "art": "portrait_savva",
+          "correct": true,
+          "line": "Лодка ночью плыла. Значит, не спал. Капли правды — и он заговорит."
+        },
+        {
+          "id": "shore",
+          "label": "«Лодка всегда у берега»",
+          "art": "clue_boat_knot",
+          "line": "Лодка и правда у берега. Только узел мельничный. Ищи ложь в другом."
+        },
+        {
+          "id": "summer",
+          "label": "«Мельницу с лета не видел»",
+          "art": "clue_golden_flour",
+          "line": "Мука на сапогах — улика, но про лето он мог и не врать. Ищи ещё."
+        }
+      ],
+      "closeLine": "Я отвёз Ясну на мельницу. Она сама просила!"
+    },
+    {
+      "id": "case_poisoned_well",
+      "no": 4,
+      "title": "Порча в деревенском колодце",
+      "glade": "glade_4",
+      "ask": "Кто испортил воду?",
+      "clues": ["clue_torn_sacks", "clue_miller_ledger", "clue_seal_wheel"],
+      "potion": "det_cleanse",
+      "closeAt": "village_well",
+      "suspects": [
+        {
+          "id": "gordey",
+          "label": "Мельник Гордей",
+          "art": "portrait_gordey",
+          "line": "Гордей мелет, но не травит. Его самого кто-то мелет."
+        },
+        {
+          "id": "greed",
+          "label": "Кошмар жадности",
+          "art": "boss_miller_icon",
+          "correct": true,
+          "line": "Кошмар сидел в Гордее и сыпал муку в воду. Очищающий отвар — в колодец."
+        },
+        {
+          "id": "raven",
+          "label": "Ворон",
+          "art": "fam_raven_icon",
+          "line": "Ворон сидел в клетке. Трудно травить колодец из клетки."
+        }
+      ],
+      "closeLine": "Вода сладкая, как в детстве! Колодец ожил, {ведунья|ведун}!"
+    }
+  ],
+  "gladeLines": {
+    "glade_2": {
+      "enter": { "who": "agafya", "text": "Сорок лет в лес хожу. Белки так не воруют!" },
+      "free": { "who": "fox", "text": "Наконец-то! Я горела внутри целую вечность." },
+      "guardDown": {
+        "who": "cat",
+        "text": "Медведь из смолы. Хорошо, что не из сметаны: я бы не смог драться."
+      },
+      "ritual": { "who": "weaver", "text": "Ты собираешь мои нити, маленькая ведьма. Зачем?" },
+      "freeHint": "Лиса застыла в янтаре. Янтарь — смола. Смола боится Огня."
+    },
+    "glade_3": {
+      "enter": { "who": "savva", "text": "Я всю ночь спал. Честное паромное!" },
+      "free": { "who": "owl", "text": "Башня в отражении — тюрьма кошмаров Ткача. Я знаю короткую дорогу." },
+      "guardDown": { "who": "cat", "text": "Ледяное сердце! Держи крепче — теперь у тебя есть Лёд." },
+      "ritual": { "who": "weaver", "text": "Она тебя любит, знаешь? Поэтому и ушла." },
+      "iceReturn": { "who": "cat", "text": "Помнишь горячий ключ на опушке? Теперь его можно заморозить." },
+      "freeHint": "Сова только в отражении. Глянь Взглядом на воду."
+    },
+    "glade_4": {
+      "enter": { "who": "cat", "text": "Мука падает как снег. Не ешь. Я пробовал — горько." },
+      "free": { "who": "raven", "text": "Кар! Лёд разбил лёд. Красиво. Ветер теперь мой — и твой." },
+      "guardDown": { "who": "gordey", "text": "Я молол сны людей… Простите." },
+      "ritual": { "who": "cat", "text": "Видишь? Береги кота. Это прямой приказ." },
+      "letter": "Не ищи меня. Ткач идёт за тем, кто не спит. Береги кота.",
+      "matryona": { "who": "matryona", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
+      "freeHint": "Ворон в ледяной клетке. Лёд ломается льдом — странно, но так."
+    }
+  },
+  "chapterEnd": {
+    "line": { "who": "matryona", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
+    "fair": true
+  }
+}

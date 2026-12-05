@@ -65,8 +65,15 @@ const MIXED_BACK_Y = {
 // Безопасный отступ от края: при наезде камеры на реакции (×1,06) края кадра срезаются
 const EDGE = 26;
 const PLAYER_HERO = [96, 600];
-const PLAYER_FRONT = { 1: [[206, 630]], 2: [[204, 665], [214, 500]], 3: [[196, 680], [206, 560], [216, 440]] };
-const PLAYER_BACK = { 1: [[138, 440]], 2: [[140, 430], [150, 690]], 3: [[132, 420], [146, 690], [60, 450]] };
+// Этап 2: 4 места в отряде — четвёртый ряд не наезжает на героя
+const PLAYER_FRONT = {
+  1: [[206, 630]], 2: [[204, 665], [214, 500]], 3: [[196, 680], [206, 560], [216, 440]],
+  4: [[192, 705], [204, 595], [214, 485], [222, 378]],
+};
+const PLAYER_BACK = {
+  1: [[138, 440]], 2: [[140, 430], [150, 690]], 3: [[132, 420], [146, 690], [60, 450]],
+  4: [[132, 410], [146, 700], [56, 455], [48, 760]],
+};
 
 function hexToInt(hex) {
   return parseInt(String(hex || '#ffffff').replace('#', ''), 16);
@@ -85,8 +92,20 @@ export class CombatScene extends Phaser.Scene {
       floor: data.floor || 1,
       title: data.title || 'Бой',
       returnScene: data.returnScene || 'HubScene',
+      returnData: data.returnData || null,
+      zoneId: data.zoneId || null,
+      groupId: data.groupId || null,
+      enemies: data.enemies || null,
+      tier: data.tier || null,
       defender: data.defender || null,
       defenderSquad: data.defenderSquad || data.defender?.defenseSquad || null,
+      enemyLevel: data.enemyLevel ?? null,
+      guardLevel: data.guardLevel ?? null,
+      huntTarget: data.huntTarget || null,
+      depth: data.depth || null,
+      riftLevel: data.riftLevel || null,
+      riftTraits: data.riftTraits || null,
+      prepDone: !!data.prepDone,
     };
   }
 
@@ -110,9 +129,11 @@ export class CombatScene extends Phaser.Scene {
     this._makeGlyphTextures();
 
     const bgKey = this.meta.mode === 'tower'
-      ? 'bg_combat_tower'
+      ? (this.meta.floor > 25 ? 'bg_combat_tower_deep' : 'bg_combat_tower')
+      : this.meta.mode === 'rift'
+        ? 'bg_combat_rift'
       : this.meta.mode === 'arena'
-        ? 'bg_combat_arena'
+        ? 'bg_combat_circle'
         : this.meta.gladeId === 'glade_4'
           ? 'bg_combat_mill'
           : 'bg_combat_forest';
@@ -148,16 +169,20 @@ export class CombatScene extends Phaser.Scene {
       if (!squadSpec.spells.includes('spell_fire')) squadSpec.spells.unshift('spell_fire');
     }
 
-    this.engineSpec = {
-      mode: isTutorial || isMythicTrial ? 'glade' : this.meta.mode,
-      gladeId: isMythicTrial ? 'glade_1' : this.meta.gladeId,
-      tutorial: isTutorial,
-      floor: this.meta.floor,
-      seed,
-      controlMode: 'interactive',
-      playerSquad: squadSpec,
-      defenderSquad: this.meta.defenderSquad,
-    };
+    // Этап 3: бой с решениями (уровни кошмаров, карты паузы, «Чары», зелье в дорогу)
+    this.decisions = !isTutorial && !isMythicTrial && gameState.usesDecisions(this.meta);
+    this.engineSpec = this.decisions
+      ? gameState.engineSpecFor(this.meta, { seed, controlMode: 'interactive' })
+      : {
+        mode: isTutorial || isMythicTrial ? 'glade' : this.meta.mode,
+        gladeId: isMythicTrial ? 'glade_1' : this.meta.gladeId,
+        tutorial: isTutorial,
+        floor: this.meta.floor,
+        seed,
+        controlMode: 'interactive',
+        playerSquad: squadSpec,
+        defenderSquad: this.meta.defenderSquad,
+      };
 
     this.engine = new CombatEngine(balanceConfig, this.engineSpec);
 
@@ -190,6 +215,9 @@ export class CombatScene extends Phaser.Scene {
       potions: isTutorial ? {} : this.engine.playerPotions,
       onCastSpell: (spellId) => this._handlePlayerSpell(spellId),
       onUsePotion: (potionId) => this._handlePlayerPotion(potionId),
+      decisions: this.decisions,
+      catDecides: this.meta.mode !== 'glade',
+      onCharms: () => { if (this.engine.charms >= balanceConfig.charms.max) this.engine.interactiveQueue.push({ type: 'charms' }); },
       onToggleAuto: () => {
         if (isTutorial) return false;
         this.autoEnabled = !this.autoEnabled;
@@ -202,10 +230,43 @@ export class CombatScene extends Phaser.Scene {
       },
       onRetreat: () => {
         if (isTutorial) return;
-        this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId });
+        this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) });
       },
     });
     this._syncCombatHud();
+
+    // «Сборы» перед боем: враги, свойства, сила и цвет, совет кота, зелье в дорогу, быстрая победа
+    this.paused = false;
+    if (this.decisions && !this.meta.prepDone && ui?.openPrep) {
+      this.paused = true;
+      ui.openPrep(this.meta, {
+        onGo: () => this.scene.restart({ ...this.meta, prepDone: true }),
+        onQuickWin: () => this._quickWin(),
+        onBack: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) }),
+      });
+    }
+    // Этап 8: новая сила сразу в деле — первый бой после стража Пруда и Мельника (дизайн 8.3)
+    if (!this.paused) {
+      const spells = gameState.data.unlockedSpells;
+      const tip = spells.includes('spell_ice') && !gameState.data.combatTips?.power_ice ? ['power_ice', 'Лёд: заморозь огонёк, пока не взорвался. Жар + Лёд = Клубы пара!']
+        : spells.includes('spell_whirlwind') && !gameState.data.combatTips?.power_whirlwind ? ['power_whirlwind', 'Вихрь сдувает мучную пыль и сбивает с ног. Попробуй!'] : null;
+      if (tip) this.time.delayedCall(1200, () => this._tipOnce(tip[0], tip[1]));
+    }
+  }
+
+  _quickWin() {
+    const r = gameState.act('quick_win', { meta: this.meta });
+    if (!r.ok) return;
+    this.handledEnd = true;
+    this.ui?.showCombatResult({
+      meta: this.meta,
+      result: r.result,
+      rewards: r.rewards,
+      replayMatched: true,
+      quick: true,
+      onContinue: () => this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}) }),
+      onRetry: () => this.scene.restart({ ...this.meta, prepDone: false }),
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -317,8 +378,10 @@ export class CombatScene extends Phaser.Scene {
     if (u.isHero) return this._heroCombatSize(this._textureForUnit(u));
     const idleKey = `${u.id}_idle`;
     const meta = manifest.assets[idleKey];
-    if (meta) return [meta.displayW, meta.displayH];
-    return [92, 96];
+    // Ступень кошмара (этап 3): матёрый и вожак крупнее — арт тот же
+    const k = balanceConfig.monsters?.tiers?.[u.tier]?.scale || 1;
+    if (meta) return [Math.round(meta.displayW * k), Math.round(meta.displayH * k)];
+    return [Math.round(92 * k), Math.round(96 * k)];
   }
 
   /**
@@ -401,7 +464,7 @@ export class CombatScene extends Phaser.Scene {
         if (u.isHero) pos[i] = PLAYER_HERO;
         else (u.row === 'front' ? front : back).push(i);
       });
-      const place = (list, table) => list.forEach((i, k) => { pos[i] = (table[list.length] || table[3])[k] || table[3][k % 3]; });
+      const place = (list, table) => list.forEach((i, k) => { pos[i] = (table[list.length] || table[4])[k] || table[4][k % 4]; });
       place(front, PLAYER_FRONT);
       place(back, PLAYER_BACK);
       return pos;
@@ -473,6 +536,17 @@ export class CombatScene extends Phaser.Scene {
       const shieldFill = keep(this.add.rectangle(px - barW / 2, barY - 4, 0, 3, 0x4fc3f7)
         .setOrigin(0, 0.5)
         .setDepth(502));
+
+      // Уровень, ступень и свойства кошмара под полосой (этап 3)
+      if (!isPlayer && (u.level != null || u.traits?.length)) {
+        const T = balanceConfig.monsters?.traits || {};
+        const crown = u.tier === 'leader' ? '♛ ' : u.tier === 'veteran' ? '◆ ' : '';
+        const tr = (u.traits || []).map((t) => T[t]?.name).filter(Boolean).join(' · ');
+        keep(this.add.text(px, barY + 30, `${crown}${u.level != null ? `ур. ${u.level}` : ''}${tr ? `  ${tr}` : ''}`, {
+          fontFamily: '"PT Sans", sans-serif', fontSize: '12px', color: u.tier === 'leader' ? '#bfe6ff' : u.tier === 'veteran' ? '#ffd9a0' : '#f5ebd6', stroke: '#1f140e', strokeThickness: 3,
+        }).setOrigin(0.5).setDepth(503));
+        if (u.tier && u.tier !== 'common') sprite.setTint(u.tier === 'leader' ? 0xd8f0ff : 0xffe6c0);
+      }
 
       // Над головой: метки (слева) и намерение (справа)
       const headY = py - dh - 8;
@@ -683,6 +757,7 @@ export class CombatScene extends Phaser.Scene {
       const staleEnemy = ev.side === 'enemy' && ev.w != null && ev.w !== this.lastWaveIdx;
       if (staleEnemy && ev.type !== 'pass') continue;
 
+      if (ev.type === 'summon') { this._renderSide('enemy'); continue; }
       if (ev.type === 'dmg') {
         const v = this._viewFor(ev.side, ev.slot);
         if (!v) continue;
@@ -1161,6 +1236,10 @@ export class CombatScene extends Phaser.Scene {
       potionsUsed: e.potionsUsedCount,
       isTutorial: this.meta.mode === 'tutorial',
       coach: this._coachHudState(),
+      decisions: this.decisions,
+      charms: e.charms,
+      maxCharms: balanceConfig.charms.max,
+      travelPotion: e.travelPotion,
       familiars: e.players.slice(1).map((f) => ({
         id: f.id,
         name: f.name,
@@ -1189,6 +1268,30 @@ export class CombatScene extends Phaser.Scene {
     return by('default')?.text;
   }
 
+  /** Карта паузы для показа: заголовок по случаю, портреты тех, кто действует. */
+  _cardView(card) {
+    const titles = contentConfig.pauseCardTitles || {};
+    const e = this.engine;
+    const unit = card.unitSlot != null ? e.players.find((u) => u.slotIdx === card.unitSlot) : null;
+    const enemy = card.enemySlot != null ? e.enemies.find((u) => u.slotIdx === card.enemySlot) : null;
+    const short = (n) => String(n || '').split(' ').pop();
+    const names = [...new Set(e.enemies.filter((x) => x.alive).map((x) => short(x.name)))].join(', ');
+    const title = (titles[card.kind] || '')
+      .replace('{enemies}', names)
+      .replace('{enemy}', enemy ? short(enemy.name) : 'Враг')
+      .replace('{unit}', unit ? short(unit.name) : 'фамильяр');
+    return {
+      kind: card.kind,
+      title,
+      options: card.options.map((o) => ({
+        id: o.id,
+        label: o.actor !== 'hero' ? `${short(balanceConfig.units[o.actor]?.name)}: ${o.label.toLowerCase()}` : o.label,
+        risk: o.risk,
+        icon: o.actor !== 'hero' ? `${o.actor}_icon` : (gameState.data.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait'),
+      })),
+    };
+  }
+
   _finishBattle() {
     this.handledEnd = true;
     const result = this.engine.getResult();
@@ -1213,6 +1316,7 @@ export class CombatScene extends Phaser.Scene {
       onContinue: () => {
         this.scene.start(this.meta.returnScene, {
           gladeId: this.meta.gladeId,
+          ...(this.meta.returnData || {}),
           openMillChoice: shouldOpenMill,
         });
       },
@@ -1223,7 +1327,25 @@ export class CombatScene extends Phaser.Scene {
   }
 
   update(_time, delta) {
-    if (this.handledEnd) return;
+    if (this.handledEnd || this.paused) return;
+    if (this.engine.pendingCard && this.engine.controlMode === 'auto') {
+      // «Кот решает»: надёжный вариант без паузы
+      const card = this.engine.pendingCard;
+      this.engine.chooseCard((card.options.find((o) => o.risk === 'safe') || card.options[0]).id);
+      if (this.cardShown && this.ui?.modal?.name === 'pause_card') { this.ui.modal = null; this.ui.render(); }
+      this.cardShown = false;
+    }
+    if (this.engine.pendingCard) {
+      if (!this.cardShown) {
+        this.cardShown = true;
+        this.ui?.showPauseCard(this._cardView(this.engine.pendingCard), (optionId) => {
+          this.engine.chooseCard(optionId);
+          this.cardShown = false;
+        });
+      }
+      this._refreshViews();
+      return;
+    }
     const realDt = Math.min(0.05, delta / 1000);
     if (this.hitStopSec > 0) {
       this.hitStopSec = Math.max(0, this.hitStopSec - realDt);

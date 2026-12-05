@@ -191,14 +191,15 @@ await test('7. Поляны 1–4, 12-ч урожай + VIP 1 Сбор всех,
     gs.applyCombatOutcome({ mode: 'glade', gladeId: `glade_${i}`, guardId: `guard_${i}` }, { victory: true });
   }
   assert.deepEqual(gs.data.worldState.gladesUnlocked, ['glade_1', 'glade_2', 'glade_3', 'glade_4']);
-  assert.equal(gs.data.squadFamiliarCap, 3);
+  assert.equal(gs.data.squadFamiliarCap, 4);
   assert.ok(gs.data.unlockedSpells.includes('spell_ice'));
   assert.ok(gs.data.unlockedSpells.includes('spell_whirlwind'));
 
   // Тайники Полян 1 и 2
   assert.equal(gs.openGladeSecret('glade_1').ok, true);
   assert.equal(gs.openGladeSecret('glade_2').ok, true);
-  assert.ok(gs.data.amulets.some((a) => a.id === 'amu_ember'));
+  // Этап 8: тайник Поляны 2 под облаком спор — за Вихрь, без амулета
+  assert.ok(gs.itemQty('amber_resin') >= 6);
 
   // Моральная развилка Старой мельницы: Уговор -> Ночной цвет ×3 в 12-ч урожае
   assert.equal(gs.chooseMillOutcome('pact').ok, true);

@@ -65,7 +65,6 @@ export const windows28 = {
     const buttons = [
       { label: 'Обновить', onClick: () => { if (this.ratingCache) delete this.ratingCache[src]; this.openRating(tab); } },
     ];
-    if (tab === 'arena' && st.hasEvent(DUEL.requires)) buttons.push({ label: 'Дуэль', onClick: () => this.openDuel() });
     buttons.push({ label: 'Закрыть', primary: true, cancel: true });
     this.openModal({ title: 'Рейтинг', color: COLORS.gold, text: '', content, buttons, rating: tab });
   },

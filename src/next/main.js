@@ -18,7 +18,10 @@ import { GAME_TITLE } from './config/branding.js';
 import { BootScene } from './scenes/BootScene.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { ExplorationScene } from './scenes/ExplorationScene.js';
-import { CombatScene } from './scenes/CombatScene.js';
+import { CombatScene } from './combat/SquadCombatScene.js';
+import { UIController } from './dom/UIController.js';
+import { bindDomFrame } from './dom/frame.js';
+import './dom/v2.css';
 import { UIScene } from './scenes/UIScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { loadUIFont } from './ui/fonts.js';
@@ -57,7 +60,14 @@ showLoadingScreen();
 loadUIFont().then(() => {
   const game = new Phaser.Game(config);
   window.__game = game;
-  game.events.once(Phaser.Core.Events.READY, () => bindBrowserViewport(game, document.getElementById('game'), { editor }));
+  // Новая версия: окна и HUD боя прототипа — слой DOM поверх холста (src/next/dom), один на всю игру
+  const ui = new UIController(document.getElementById('v2-ui'));
+  game.registry.set('ui', ui);
+  window.__nextUi = ui;
+  game.events.once(Phaser.Core.Events.READY, () => {
+    bindBrowserViewport(game, document.getElementById('game'), { editor });
+    bindDomFrame(game, document.getElementById('v2-frame'));
+  });
 });
 
 }

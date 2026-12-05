@@ -14,10 +14,8 @@
 // После успеха к результату добавляется outcome — что реально изменилось (опыт, новые уровни, предметы, новые события),
 // а для новых событий шлётся обычный WORLD_EVENT: мир, журнал и наведение обновляются так же, как после QuestFlags.complete.
 import { applyAction, combatApply, toSnapshot, fromSnapshot } from '../cloud/playerModel.js';
-import { verifyCombat } from '../cloud/combatVerify.js';
 import { HERO_LEVELS } from '../config/balance.hero.js';
 import { COMBAT_BALANCE_VERSION } from '../config/combatVersions.js';
-import { DUEL_VERSION } from '../config/duelPacing.js';
 import { MSG } from '../state/EventBus.js';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -124,27 +122,8 @@ export class PlayerActions {
     return res;
   }
 
-  /** v0.14.0: бой начался — сервер запоминает состояние героя; в ответе его HP и мана на старт боя (они же в state.data). */
-  combatStart(spawn, enemy) { return this.run({ op: 'combat_start', spawn, enemy, balanceVersion: COMBAT_BALANCE_VERSION }); }
-
-  /**
-   * v0.14.0: запись боя на проверку. Успех: { ok, outcome: 'victory'|'defeat'|'retreat', verdict, outcome (изменения: опыт, уровни, предметы, события) }.
-   * Отказ сервера: { ok: false, reason: 'bad_log' | 'too_fast' | 'no_combat' | … }. Сеть/занято/сессия — как у run().
-   */
-  async combatSubmit(log, spawnId = null, combatId, userId) {
-    const r = await this.exec('combat', async (ses) => {
-      if (ses) return ses.submitCombat(log, combatId, userId);
-      const now = this.state.now();
-      const snap = toSnapshot(this.state.data);
-      const v = verifyCombat(snap, log, now);
-      if (!v.ok) return { ok: false, reason: v.reason };
-      const { snapshot, result } = combatApply(snap, v.verdict, now);
-      if (result.sapphires > 0) v.verdict.reward = { ...v.verdict.reward, sapphires: result.sapphires };
-      if (result.ok) { this.state.setData(fromSnapshot(snapshot, this.state.data)); this.state.save(); return { ...result, verdict: v.verdict }; }
-      return result;
-    }, 'combat', { spawnId });
-    return r;
-  }
+  // Новая версия (этап 1): бой — прототипа (src/next/combat), его итог записывает gameState.applyCombatOutcome и
+  // combat/worldCombat.js. Старые combatStart / combatSubmit и Дуэль удалены вместе с одиночным боем первой версии.
 
   craft(recipe) { return this.run({ op: 'craft', recipe }); }
   bagExpand() { return this.confirm({ op: 'bag_expand' }); }
@@ -188,6 +167,4 @@ export class PlayerActions {
   covenGive(item, qty) { return this.run({ op: 'coven_give', item, qty }); }   // v0.25.0: материалы в цель недели ковена
   covenClaim() { return this.run({ op: 'coven_claim' }); }
   covenPayout() { return this.run({ op: 'coven_payout' }); }   // v0.33.0: сапфиры пятёрке лучших за прошлые циклы
-  duelSeason() { return this.run({ op: 'duel_season' }); }   // v0.34.0: награда сапфирами за прошлый сезон арены (забирается при открытии окна)
-  duelStart() { return this.run({ op: 'duel_start', balanceVersion: COMBAT_BALANCE_VERSION, duelVersion: DUEL_VERSION }); }   // соперника и версию фиксирует сервер
 }

@@ -20,10 +20,15 @@
       height: calc(var(--viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     }
     canvas { display: block; touch-action: none; }
+    /* Слой окон прототипа (src/next/dom) — точно поверх холста, см. dom/frame.js */
+    #v2-frame.next-frame { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; aspect-ratio: auto; z-index: 20;
+      pointer-events: none; background: transparent; box-shadow: none; container-type: inline-size; overflow: hidden; }
+    #v2-frame.next-frame::after { display: none; }
   </style>
 </head>
 <body>
   <div id="game"></div>
+  <div id="v2-frame" class="next-frame"><div id="v2-ui"></div></div>
   <script type="module" src="/src/next/main.js"></script>
 </body>
 </html>

@@ -8,17 +8,30 @@
 | --- | --- |
 | Вход | `next.html` → `src/next/main.js` |
 | Код | `src/next/**` (копия `src/` основной игры на `e365369`, дальше меняется по этапам) |
-| Сохранение | `localStorage` → `koldovstvo_next_save_v1` (настройки — `koldovstvo_next_settings_v1`, черновик карты — `koldovstvo_next_map_draft_v1`) |
+| Сохранение | `localStorage` → `koldovstvo_next_save_v1`: хранилище отряда (`src/next/game`, схема прототипа, `saveVersion` и миграции `game/save.js`), мир основной игры — его поле `world` (`services.worldStorage`). Настройки — `koldovstvo_next_settings_v1`, черновик карты — `koldovstvo_next_map_draft_v1` |
+| Состояние | `services.game` — хранилище прототипа (`src/next/game/GameState.js` + модули `game/systems/*`, действия `gameState.act(name)`); `services.state` — мир основной игры (`src/next/state/GameState.js`) |
+| Бой | `src/next/combat/SquadCombatScene.js` (сцена боя прототипа, ключ `CombatScene`) + `engine/combatSim.js`; враги мира — `src/next/combat/worldCombat.js` |
+| Окна прототипа | `src/next/dom/**` (`UIController`, Книга, «Сборы», бой; стили `dom/v2.css`), слой `#v2-frame > #v2-ui` поверх холста (`dom/frame.js`) |
 | Сервер | Нет до этапа 13. `src/next/config/cloud.config.js` читает только `VITE_NEXT_SUPABASE_*` — базу первой версии новая версия не трогает |
-| Прототип для справки | Метка `prototype-v3.4` (состояние `main` перед началом работ) |
+| Прототип для справки | Коммит `e365369` (`main` перед началом работ; метку `prototype-v3.4` ставит владелец — из этой среды метки не публикуются) |
 
 ## Этапы
 
 | Этап | Что сделано |
 | --- | --- |
 | 0 | Копия основной игры по адресу `/next.html`, свои ключи хранения, без сервера |
+| 1 | Бой прототипа: враг в мире ведёт в «Сборы» и бой отрядом (героиня сзади, Барсук впереди), карты паузы, «Чары», реакции. Одиночный бой первой версии, его серверная проверка и Дуэль удалены |
 
 ## Проверки
 
 - `npm run test:next` — Node-тесты новой версии (`tests/next-*.mjs`).
 - `npm run build && npm run test:next:browser` — браузер (Chromium, 390×844).
+
+## Бой (этап 1)
+
+- **Враг мира → бой.** `ExplorationScene.startCombat` строит описание боя `encounterMeta(вид, spawnId)`: режим `world`, группа кошмаров прототипа по виду врага первой версии (`ENEMY_GROUPS`), уровень — уровень врага первой версии, вожаки (`boss`) — страж с одним кошмаром рядом. Бой с решениями: «Сборы», карты паузы, «Чары»; «Кот решает» в бою мира нет.
+- **Сцена.** Интерфейс мира (`UIScene`) спит, HUD боя и окна — DOM прототипа. Арт боя (`hero_`, `fam_`, `enemy_`, `guardian_`, `boss_`, `tag_`, `vfx_`, `bg_combat*`) грузится в `preload` сцены при первом бое.
+- **Итог.** Победа: монеты, рунная пыль и опыт отряду (`gameState.applyCombatOutcome`, `resolveWorldEncounter`); вожак — вдвое, 5 сапфиров и «Лучшая победа». В мире враг побеждён, его событие и путь записываются один раз (`applyWorldVictory`), повторяемым — отметка возвращения. Поражение ничего не отнимает: враг ждёт «Сразиться снова». Отступление из «Сборов» — враг остаётся.
+- **Отряд на старте.** Барсук открыт и стоит в отряде с новой игры (пролог с его спасением — этап 8).
+- **HUD.** Уровень героини без предела, опыт, монеты и сапфиры — из хранилища отряда.
+- Проверки: `tests/next-combat-test.mjs`, `tests/e2e/next-combat.mjs`.

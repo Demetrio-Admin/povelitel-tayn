@@ -54,7 +54,7 @@ import { enemyDownNow } from '../state/enemyRep.js';
 import { IceObject } from '../objects/IceObject.js';
 import { BoardObject } from '../objects/BoardObject.js';
 import { GateObject, SealSigilObject, DustStashObject, ForestNodeObject } from '../objects/ChapterObjects.js';
-import { sapphires as sapphireText } from '../systems/wallet.js';
+import { encounterMeta, applyWorldVictory } from '../combat/worldCombat.js';
 
 const ALL_TARGETS = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map(o => [o.id, o]));   // v0.27.0: id → место (для наведения через выход)
 
@@ -195,7 +195,6 @@ export class ExplorationScene extends Phaser.Scene {
     bus.on(MSG.UNLOCK_GIFT, this.unlockGift, this);
     bus.on(MSG.CHAPTER_FINALE, this.chapterFinale, this);
     bus.on(MSG.COMPANION_CHANGED, this.setupCompanion, this);
-    bus.on(MSG.DUEL_START, this.startDuel, this);   // v0.26.0
     bus.on(MSG.TRAVEL, (t) => this.travelTo(t, t?.text), this);   // v0.20.0
     bus.on(MSG.MAP_TRAVEL, this.travelToLocation, this);           // v0.27.0: отправиться с карты мира
     bus.on(MSG.SIDE_QUEST, (id, what) => { this.refreshAll(); if (what === 'ready') services.audio.play('quest_update'); }, this);
@@ -1175,52 +1174,20 @@ export class ExplorationScene extends Phaser.Scene {
     // v0.9: точка «перед боем» — сюда героиня вернётся после поражения (не safePoint). Сохраняется до старта боя,
     // поэтому перезагрузка посреди боя тоже вернёт её сюда (см. resumeEncounters).
     const at = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
-    const prevEnc = services.state.getObject(encKey(trigger.id));
     services.state.setObject(encKey(trigger.id), { state: 'fighting', x: at.x, y: at.y });
     this.savePosition();
-    if (trigger.cfg.startEvent) services.quests.complete(trigger.cfg.startEvent, { spawnId: trigger.id }, { mirror: false });   // v0.15.0: на сервере событие ставит combat_start
+    if (trigger.cfg.startEvent) services.quests.complete(trigger.cfg.startEvent, { spawnId: trigger.id }, { mirror: false });
     const cam = this.cameras.main;
     this.toast(`${trigger.def.name} преграждает путь!`, COLORS.danger);
     cam.shake(250, 0.006);
     services.audio.play('combat_start');
     services.audio.vibrate(60);
-    // v0.12.0: сервер должен узнать о бое до его начала (восстановление HP и маны встаёт); идёт параллельно затемнению
-    const started = services.actions ? services.actions.combatStart(trigger.id, trigger.cfg.enemy) : Promise.resolve({ ok: true });
-    cam.fadeOut(450, 0, 0, 0);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, async () => {
-      const r = await started;
-      if (!r.ok) { this.cancelCombat(trigger, prevEnc, r); return; }
-      this.scene.sleep();
-      this.scene.run('CombatScene', { spawnId: trigger.id, enemyType: trigger.cfg.enemy });
-      this.scene.bringToTop('UIScene');
-    });
-  }
-
-  /** v0.26.0: Магическая Дуэль. Сервер подбирает соперника и запоминает его слепок; бой — обычный CombatScene с этим соперником. */
-  async startDuel() {
-    if (this.inTransition || services.mode !== 'exploration') return;
-    this.inTransition = true;
-    services.mode = 'transition';
-    this.player.stop();
-    this.interaction.clearFocus();
-    this.savePosition();
-    const r = await services.actions.duelStart();
-    if (!r?.ok) {
-      this.inTransition = false;
-      services.mode = 'exploration';
-      this.toast({ attempts: 'На сегодня попытки Дуэли закончились.', locked: 'Дуэль откроется после главы II.', combat: 'Сначала закончите бой.', network: 'Нет связи с сервером.', update_required: 'Обновите страницу: Дуэль идёт по новым правилам.' }[r?.reason] || 'Не удалось начать Дуэль.', COLORS.danger);
-      return;
-    }
-    if (r.seasonReward?.paid > 0) this.toast(`Награда сезона ${r.seasonReward.season}: +${sapphireText(r.seasonReward.paid)}${r.seasonReward.top > 0 ? ` (${r.seasonReward.rank}-е место!)` : ''}`, 0x6fa8ff);   // v0.34.0
-    const opp = r.opponent || {};
-    this.toast(`Соперник: ${opp.name}${opp.ghost ? '' : `, ${opp.level} уровень`}`, COLORS.gold);
-    services.audio.play('combat_start');
-    const cam = this.cameras.main;
+    // Новая версия, этап 1: бой прототипа — отряд, «Сборы», карты паузы, «Чары», реакции (src/next/combat)
+    const meta = encounterMeta(trigger.cfg.enemy, trigger.id);
     cam.fadeOut(450, 0, 0, 0);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.sleep();
-      this.scene.run('CombatScene', { spawnId: 'duel', enemyType: 'duel_mage', duel: true });
-      this.scene.bringToTop('UIScene');
+      this.scene.run('CombatScene', meta);
     });
   }
 
@@ -1244,9 +1211,16 @@ export class ExplorationScene extends Phaser.Scene {
     const trig = this.enemies.find(e => e.id === data.spawnId);
     const enc = state.getObject(encKey(data.spawnId));
     if (data.result === 'victory' && trig) {
+      // Новая версия: итог боя записывается здесь (раньше — сервер по записи боя), см. combat/worldCombat.js
+      for (const ev of applyWorldVictory(state, trig.cfg)) this.bus.emit(MSG.WORLD_EVENT, ev);
       trig.clear(true);
       delete state.data.worldObjects[encKey(data.spawnId)];
       state.save();
+    } else if (trig && data.result === 'retreat') {
+      // отступление из «Сборов» или из боя: враг остаётся, героиня — на точке перед боем
+      delete state.data.worldObjects[encKey(trig.id)];
+      state.save();
+      this.combatBlockedUntil = this.time.now + 2500;
     } else if (trig) {
       // v0.9: поражение — героиня остаётся рядом с этим врагом, на точке перед боем; повтор — только «Сразиться снова»
       const at = enc && Number.isFinite(enc.x) ? { x: enc.x, y: enc.y } : { x: this.player.x, y: this.player.y };
@@ -1264,7 +1238,6 @@ export class ExplorationScene extends Phaser.Scene {
     this.bus.emit(MSG.HUD_REFRESH);
     this.bus.emit(MSG.QUEST_CHANGED);
     if (data.result === 'victory' && trig?.cfg.opensPath) this.time.delayedCall(450, () => this.panTo(trig.cfg.x, trig.cfg.y - 500));
-    if (data.duel) this.time.delayedCall(500, () => this.bus.emit(MSG.OPEN_DUEL));   // v0.26.0: после Дуэли — снова окно Дуэли
   }
 
   /** Враг, ждущий «Сразиться снова», становится объектом взаимодействия (кнопка действия, тап, клавиатура). */

@@ -9,7 +9,7 @@ import { UI } from '../config/ui.config.js';
 import { MENU_ITEMS, STUB_TEXT } from '../config/menu.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
-import { xpProgress } from '../state/heroProgress.js';
+import { xpToNext } from '../game/systems/familiars.js';
 import { addNoticeClose } from './noticeClose.js';
 import { ensureTexture, addDivider, drawPlate, UIBar } from './widgets.js';
 import { addCraftMedallion, addCraftMenuPanel, addCraftPortrait } from './witchcraftUI.js';
@@ -85,16 +85,20 @@ export const hud082 = {
 
   /** Уровень, опыт и ресурсы из состояния игры (после опыта, нового уровня, загрузки и восстановления с сервера). */
   refreshTopHud() {
-    const s = services.state;
-    const xp = xpProgress(s);
+    // Новая версия (этап 1): уровень героини без предела, опыт, монеты и сапфиры — у хранилища отряда (src/next/game)
+    const g = services.game;
+    const level = g.data.heroLevel || 1;
+    const need = xpToNext(g.cfg, level);
+    const cur = Math.max(0, g.data.heroXp || 0);
+    const xp = { level, progress: need > 0 ? Math.min(1, cur / need) : 1, caption: `До ${level + 1} ур.: ${Math.max(0, need - cur)} опыта` };
     this.levelText.setText(`Ур. ${xp.level}`);
     this.xpBar.setFraction(xp.progress);
     this.xpCaption.setText(xp.caption);
     // подпись под полосой; если длинная (например, «Максимальный уровень») — начинается под «Ур. N», чтобы не задеть ресурсы
     const roomUnderBar = this.resX - UI.hud.resIcon / 2 - 10 - this.xpBarX;
     this.xpCaption.setX(this.xpCaption.width <= roomUnderBar ? this.xpBarX - 2 : this.levelText.x);
-    this.coinText.setText(String(s.item('coins')));
-    this.sapphireText.setText(String(s.sapphires()));
+    this.coinText.setText(String(g.data.coins || 0));
+    this.sapphireText.setText(String(g.data.sapphires || 0));
     const ses = services.session;
     const st = ses?.ready ? ses.saving : null;
     this.syncDot.setVisible(!!st).setFillStyle(st === 'saved' ? 0x5fd68a : st === 'offline' ? 0xff6a5a : 0xe8c56a);

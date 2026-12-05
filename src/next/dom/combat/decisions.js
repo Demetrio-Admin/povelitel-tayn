@@ -1,0 +1,123 @@
+/**
+ * src/v2/ui/combat/decisions.js — этап 3 «Бой с решениями»: окно «Сборы», карта паузы, «Что сработало».
+ * Дизайн v3.3, разделы 10.4 и 11.2–11.5.
+ */
+
+import balanceConfig from '../../../../config/balance.config.json';
+import contentConfig from '../../../../config/content.config.json';
+import { gameState } from '../../game/GameState.js';
+import { assetUrl, esc } from '../uiKit.js';
+
+const COLOR_LABEL = { green: 'легко', yellow: 'на равных', red: 'рано' };
+
+/** «Сборы»: враги со значками правил, сила и цвет, совет кота, отряд и одно зелье в дорогу. */
+export function prepHtml(ui) {
+  const meta = ui.modal.opts.meta;
+  const info = gameState.prepInfo(meta);
+  const s = gameState.data;
+  const owned = balanceConfig.familiars.order.filter((id) => s.units[id]?.unlocked);
+  const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.itemQty(pid) > 0);
+  const enemies = info.enemies.map((e) => `
+    <div class="v2-prep-enemy tier-${e.tier}">
+      <img src="${assetUrl(`${e.id}_idle`)}" alt="" />
+      <div>
+        <b>${e.tier === 'leader' ? '♛ ' : e.tier === 'veteran' ? '◆ ' : ''}${esc(e.name)}</b>
+        <span class="v2-muted">${e.level != null ? `ур. ${e.level}` : ''}${e.tier !== 'common' ? `, ${esc(e.tierName)}` : ''}</span>
+        ${e.rule ? `<span class="v2-prep-rule">${esc(e.rule)}</span>` : ''}
+        ${e.traits.map((t) => `<span class="v2-tag-chip" title="${esc(t.text)}. ${esc(t.counter)}">${esc(t.name)}</span>`).join(' ')}
+      </div>
+    </div>`).join('');
+  return `
+    <div class="v2-modal-backdrop v2-interactive v2-prep-backdrop" role="dialog" aria-label="Сборы">
+      <div class="v2-modal v2-prep">
+        <div class="v2-modal-header"><span class="v2-modal-title">Сборы: ${esc(meta.title || 'Бой')}</span>
+          <button class="v2-close-btn" data-act="prep-back" aria-label="Назад">✕</button></div>
+        <div class="v2-modal-body">
+          <div class="v2-prep-power color-${info.color}" data-prep-color="${info.color}">
+            <span>Сила отряда <b>${info.power}</b></span><span>нужно ~${info.recommended}</span><b>${COLOR_LABEL[info.color]}</b>
+          </div>
+          <div class="v2-prep-enemies">${enemies}</div>
+          <div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(info.advice)}</span></div>
+          <div class="v2-muted">Отряд (${s.squadSlots.length}/${s.squadFamiliarCap}):</div>
+          <div class="v2-prep-fams">${owned.map((id) => `
+            <button class="v2-prep-fam ${s.squadSlots.includes(id) ? 'on' : ''}" data-prep-fam="${id}" title="${esc(balanceConfig.units[id].name)}">
+              <img src="${assetUrl(`${id}_icon`)}" alt="" /></button>`).join('')}</div>
+          <div class="v2-muted">Зелье в дорогу (сработает само):</div>
+          <div class="v2-subtabs">
+            <button class="v2-mini-btn ${!info.travelPotion ? 'accent' : ''}" data-prep-potion="">Без зелья</button>
+            ${pots.map((pid) => `<button class="v2-mini-btn ${info.travelPotion === pid ? 'accent' : ''}" data-prep-potion="${pid}">${esc(balanceConfig.potions[pid].name)} ×${gameState.itemQty(pid)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="v2-modal-foot v2-row">
+          ${info.quickWin ? '<button class="v2-btn" style="flex:1" data-act="prep-quick">Быстрая победа</button>' : ''}
+          <button class="v2-btn emerald" style="flex:1" data-act="prep-go">В бой!</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+export function bindPrep(ui) {
+  const h = ui.modal.opts.handlers;
+  const root = ui.root;
+  root.querySelectorAll('[data-prep-fam]').forEach((el) => el.addEventListener('click', () => {
+    gameState.toggleSquadFamiliar(el.dataset.prepFam);
+    ui.render();
+  }));
+  root.querySelectorAll('[data-prep-potion]').forEach((el) => el.addEventListener('click', () => {
+    gameState.act('set_travel_potion', { potionId: el.dataset.prepPotion || null });
+    ui.render();
+  }));
+  root.querySelector('[data-act="prep-go"]')?.addEventListener('click', () => { ui.playClick(); ui.modal = null; ui.render(); h.onGo(); });
+  root.querySelector('[data-act="prep-quick"]')?.addEventListener('click', () => { ui.modal = null; h.onQuickWin(); });
+  root.querySelector('[data-act="prep-back"]')?.addEventListener('click', () => { ui.modal = null; ui.render(); h.onBack(); });
+}
+
+/** Карта паузы: портрет того, кто действует, одна строка и «надёжно»/«рискованно». Чисел нет. */
+export function pauseCardHtml(ui) {
+  const card = ui.modal.opts.card;
+  // Обучение (18.1): первая карта паузы — кольцо на надёжном варианте и одна строка кота
+  if (ui.modal.opts.coach == null) ui.modal.opts.coach = gameState.markCombatTip('first_pause_card');
+  const coach = ui.modal.opts.coach;
+  const safeId = card.options.find((o) => o.risk === 'safe')?.id;
+  return `
+    <div class="v2-modal-backdrop v2-interactive v2-card-backdrop" role="dialog" aria-label="Карта паузы">
+      <div class="v2-pause-card" data-card-kind="${esc(card.kind)}">
+        <div class="v2-pause-title">${esc(card.title)}</div>
+        ${coach ? `<div class="v2-prep-cat v2-pause-coach"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>Бой встал. Выбери — и он пойдёт дальше. Надёжное — с зелёной меткой.</span></div>` : ''}
+        <div class="v2-pause-options">
+          ${card.options.map((o) => `
+            <button class="v2-pause-opt risk-${o.risk}${coach && o.id === safeId ? ' coach' : ''}" data-card-opt="${esc(o.id)}">
+              <img src="${assetUrl(o.icon)}" alt="" />
+              <span>${esc(o.label)}</span>
+              <i>${o.risk === 'safe' ? 'надёжно' : 'рискованно'}</i>
+            </button>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+export function bindPauseCard(ui) {
+  ui.root.querySelectorAll('[data-card-opt]').forEach((el) => el.addEventListener('click', () => {
+    const fn = ui.modal?.opts?.onChoose;
+    ui.modal = null;
+    ui.render();
+    fn?.(el.dataset.cardOpt);
+  }));
+}
+
+/** «Что сработало» в итоге боя. */
+export function whatWorkedHtml(result) {
+  const w = result?.whatWorked;
+  if (!w) return '';
+  const W = contentConfig.whatWorked;
+  const lines = [];
+  if (w.bestReaction) {
+    const rx = balanceConfig.reactions.find((r) => r.id === w.bestReaction[0]);
+    lines.push(W.best.replace('{name}', rx?.name || w.bestReaction[0]).replace('{n}', w.bestReaction[1]));
+  }
+  for (const c of w.cards || []) lines.push(W.card.replace('{label}', balanceConfig.pauseCards.options[c.option]?.label || c.option));
+  if (w.charmsUsed) lines.push(W.charms.replace('{n}', w.charmsUsed));
+  for (const pid of Object.keys(w.autoPotions || {})) lines.push(W.potion.replace('{name}', balanceConfig.potions[pid]?.name || pid));
+  if (!lines.length) return '';
+  return `<div class="v2-what-worked"><b>${esc(W.title)}</b>${lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
+}

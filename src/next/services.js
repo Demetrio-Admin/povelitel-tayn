@@ -23,9 +23,13 @@ import { ITEMS } from './config/balance.progression.js';
 import { ABILITIES } from './config/balance.abilities.js';
 import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
+import { gameState } from './game/GameState.js';
 
 export const services = {
   bus,
+  // Новая версия (этап 1): хранилище прототипа — отряд, фамильяры, бой и рост (src/next/game). Оно же хранит сохранение
+  // целиком; данные мира основной игры лежат в нём полем world (см. worldStorage).
+  game: gameState,
   state: null,
   quests: null,
   abilities: null,
@@ -70,7 +74,9 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   const api = new SupabaseApi({ url: CLOUD.url, anonKey: CLOUD.anonKey, loginDomain: CLOUD.loginDomain, timeoutMs: CLOUD.timeoutMs });
   const online = !localOnly && api.enabled && !services.edit;
   // Онлайн-прогресс приходит с сервера. В локальном режиме он хранится в браузере.
-  services.state = new GameState(online || services.edit ? null : storage);
+  // Новая версия: одно сохранение (koldovstvo_next_save_v1) у хранилища отряда; мир основной игры — его поле world.
+  if (!services.edit) gameState.init(null, { reset: params.has('reset') && !services.edit });
+  services.state = new GameState(online || services.edit ? null : worldStorage(gameState));
   if (online) {
     services.session = new PlayerSession({ api, state: services.state, storage, saveDelayMs: CLOUD.saveDelayMs, minorDelayMs: CLOUD.minorDelayMs });
     services.chat = new ChatService(services.session);
@@ -108,6 +114,18 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   window.__witch = services;
   window.__witchHero = { T, currentHero, heroIdNow };   // v0.9.2: проверка обращений в автотестах
   return services;
+}
+
+/**
+ * Хранилище мира основной игры внутри сохранения новой версии: GameState мира читает и пишет «ключ» как раньше,
+ * а данные ложатся в gameState.data.world и сохраняются одним блоком вместе с отрядом.
+ */
+export function worldStorage(store) {
+  return {
+    getItem: () => (store.data.world ? JSON.stringify(store.data.world) : null),
+    setItem: (_key, json) => { store.data.world = JSON.parse(json); store.save(); },
+    removeItem: () => { delete store.data.world; store.save(); },
+  };
 }
 
 /** Окно «Нет соединения» и потеря входа — общие для всех сцен. */
@@ -190,7 +208,9 @@ export async function bootSession() {
 export async function resetProgress(hero) {
   const { state, session } = services;
   if (session?.ready) await session.resetProgress(hero || session.hero);
-  else { state.reset(hero || state.data.heroId); state.save(); }
+  else { const h = hero || state.data.heroId; services.game.reset(null); state.reset(h); state.save(); }
+  services.game.data.heroGender = (hero || state.data.heroId) === 'warlock' ? 'warlock' : 'witch';
+  services.game.save();
   services.hadSave = false;
 }
 

@@ -96,7 +96,9 @@ def do_world(src, spec):
     im = im.resize((tw, th), Image.LANCZOS)
     if tw > w:
         im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=2))
-    return [(spec['key'], im, {'displayW': world['w'], 'displayH': world['h'], 'sourceW': tw, 'sourceH': th, 'pivot': [0.5, 0.5]})]
+    # Зона поляны v2 (этап 4) живёт в мире 1536×2304: размер в мире задаёт правило пакета
+    dw, dh = spec.get('displayW', world['w']), spec.get('displayH', world['h'])
+    return [(spec['key'], im, {'displayW': dw, 'displayH': dh, 'sourceW': tw, 'sourceH': th, 'pivot': [0.5, 0.5]})]
 
 
 def do_sprite(src, spec):
@@ -210,7 +212,8 @@ def main():
         out = ROOT / 'public' / rel
         entry = manifest['assets'].get(key, {})
         new_entry = {
-            **{k: v for k, v in entry.items() if k not in ('replacePath',)},
+            # Заглушка из ТЗ стала настоящей картинкой: её пометки больше не нужны
+            **{k: v for k, v in entry.items() if k not in ('replacePath', 'brief') and not (k == 'note' and str(v).startswith('Заглушка'))},
             'status': 'ready',
             'category': spec.get('category', entry.get('category')),
             'path': rel,

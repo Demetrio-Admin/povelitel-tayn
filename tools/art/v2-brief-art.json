@@ -754,6 +754,138 @@
           "size": 192,
           "displayH": 48
         }
+      },
+      {
+        "key": "fam_fox_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Искра-Лиса (стойка), перерисовка",
+        "standIn": "fam_fox_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_fox_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Искра-Лиса (приём), перерисовка",
+        "standIn": "fam_fox_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_fox_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Искра-Лиса",
+        "standIn": "fam_fox_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_ash_wolf_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Пепельный Волк (стойка), перерисовка",
+        "standIn": "fam_ash_wolf_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ash_wolf_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Пепельный Волк (приём), перерисовка",
+        "standIn": "fam_ash_wolf_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_ash_wolf_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Пепельный Волк",
+        "standIn": "fam_ash_wolf_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_idle",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Зеркальная Рысь (стойка), перерисовка",
+        "standIn": "fam_mirror_lynx_idle",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Зеркальная Рысь (приём), перерисовка",
+        "standIn": "fam_mirror_lynx_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_mirror_lynx_icon",
+        "kind": "portrait",
+        "folder": "familiars",
+        "category": "icon",
+        "label": "Иконка: Зеркальная Рысь",
+        "standIn": "fam_mirror_lynx_icon",
+        "spec": {
+          "size": 192,
+          "displayH": 64
+        }
+      },
+      {
+        "key": "fam_owl_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Лунная Сова (приём)",
+        "standIn": "fam_owl_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
+      },
+      {
+        "key": "fam_raven_pass",
+        "kind": "sprite",
+        "folder": "familiars",
+        "category": "familiar",
+        "label": "Ворон (приём)",
+        "standIn": "fam_raven_pass",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 96
+        }
       }
     ],
     "s3": [
@@ -986,13 +1118,15 @@
     "s4": [
       {
         "key": "bg_glade_1a",
-        "kind": "bg",
+        "kind": "world",
         "folder": "backgrounds",
         "category": "background",
         "label": "Зона 1А «Ручей у опушки», наяву",
         "standIn": "bg_glade_1",
         "spec": {
-          "fit": "width"
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
         },
         "displayW": 1536,
         "displayH": 2304,
@@ -1003,13 +1137,15 @@
       },
       {
         "key": "bg_glade_1a_sleep",
-        "kind": "bg",
+        "kind": "world",
         "folder": "backgrounds",
         "category": "background",
         "label": "Зона 1А во сне",
         "standIn": "bg_glade_1",
         "spec": {
-          "fit": "width"
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
         },
         "displayW": 1536,
         "displayH": 2304,
@@ -1020,13 +1156,15 @@
       },
       {
         "key": "bg_glade_1b_sleep",
-        "kind": "bg",
+        "kind": "world",
         "folder": "backgrounds",
         "category": "background",
         "label": "Зона 1Б во сне",
         "standIn": "bg_glade_1",
         "spec": {
-          "fit": "width"
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
         },
         "displayW": 1536,
         "displayH": 2304,
@@ -1037,13 +1175,15 @@
       },
       {
         "key": "bg_glade_1c",
-        "kind": "bg",
+        "kind": "world",
         "folder": "backgrounds",
         "category": "background",
         "label": "Зона 1В «Терновая чаща», наяву",
         "standIn": "bg_glade_1",
         "spec": {
-          "fit": "width"
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
         },
         "displayW": 1536,
         "displayH": 2304,
@@ -1054,13 +1194,15 @@
       },
       {
         "key": "bg_glade_1c_sleep",
-        "kind": "bg",
+        "kind": "world",
         "folder": "backgrounds",
         "category": "background",
         "label": "Зона 1В во сне",
         "standIn": "bg_glade_1",
         "spec": {
-          "fit": "width"
+          "texW": 1280,
+          "displayW": 1536,
+          "displayH": 2304
         },
         "displayW": 1536,
         "displayH": 2304,
@@ -1636,6 +1778,18 @@
         "spec": {
           "size": 192,
           "displayH": 64
+        }
+      },
+      {
+        "key": "prop_cauldron",
+        "kind": "sprite",
+        "folder": "props",
+        "category": "prop",
+        "label": "Котёл на дворе (ожил, огонь под ним)",
+        "standIn": "prop_cauldron",
+        "spec": {
+          "sourceH": 300,
+          "displayH": 110
         }
       }
     ],

@@ -144,7 +144,18 @@
     {"kind": "portrait", "key": "icon_item_warm_ember", "folder": "icons", "category": "icon", "label": "Вещь ранга: Тёплый уголёк", "size": 192, "displayH": 48},
     {"kind": "portrait", "key": "icon_item_moss_pillow", "folder": "icons", "category": "icon", "label": "Вещь ранга: Моховая подушка", "size": 192, "displayH": 48},
     {"kind": "portrait", "key": "icon_item_rune_pebble", "folder": "icons", "category": "icon", "label": "Вещь ранга: Рунный камушек", "size": 192, "displayH": 48},
-    {"kind": "portrait", "key": "icon_item_paw_charm", "folder": "icons", "category": "icon", "label": "Вещь ранга: Оберег на лапу", "size": 192, "displayH": 48}
+    {"kind": "portrait", "key": "icon_item_paw_charm", "folder": "icons", "category": "icon", "label": "Вещь ранга: Оберег на лапу", "size": 192, "displayH": 48},
+    {"kind": "sprite", "key": "fam_fox_idle", "folder": "familiars", "category": "familiar", "label": "Искра-Лиса (стойка), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "fam_fox_pass", "folder": "familiars", "category": "familiar", "label": "Искра-Лиса (приём), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "portrait", "key": "fam_fox_icon", "folder": "familiars", "category": "icon", "label": "Иконка: Искра-Лиса", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "fam_ash_wolf_idle", "folder": "familiars", "category": "familiar", "label": "Пепельный Волк (стойка), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "fam_ash_wolf_pass", "folder": "familiars", "category": "familiar", "label": "Пепельный Волк (приём), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "portrait", "key": "fam_ash_wolf_icon", "folder": "familiars", "category": "icon", "label": "Иконка: Пепельный Волк", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "fam_mirror_lynx_idle", "folder": "familiars", "category": "familiar", "label": "Зеркальная Рысь (стойка), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "fam_mirror_lynx_pass", "folder": "familiars", "category": "familiar", "label": "Зеркальная Рысь (приём), перерисовка", "sourceH": 300, "displayH": 96},
+    {"kind": "portrait", "key": "fam_mirror_lynx_icon", "folder": "familiars", "category": "icon", "label": "Иконка: Зеркальная Рысь", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "fam_owl_pass", "folder": "familiars", "category": "familiar", "label": "Лунная Сова (приём)", "sourceH": 300, "displayH": 96},
+    {"kind": "sprite", "key": "fam_raven_pass", "folder": "familiars", "category": "familiar", "label": "Ворон (приём)", "sourceH": 300, "displayH": 96}
   ],
   "s3": [
     {"kind": "portrait", "key": "icon_trait_shielded", "folder": "icons", "category": "icon", "label": "Свойство: Щитоносный", "size": 192, "displayH": 32},
@@ -168,11 +179,11 @@
     {"kind": "portrait", "key": "ui_icon_cat_decides", "folder": "ui", "category": "ui", "label": "«Кот решает»", "size": 192, "displayH": 40}
   ],
   "s4": [
-    {"kind": "bg", "key": "bg_glade_1a", "folder": "backgrounds", "category": "background", "label": "Зона 1А «Ручей у опушки», наяву", "fit": "width"},
-    {"kind": "bg", "key": "bg_glade_1a_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1А во сне", "fit": "width"},
-    {"kind": "bg", "key": "bg_glade_1b_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1Б во сне", "fit": "width"},
-    {"kind": "bg", "key": "bg_glade_1c", "folder": "backgrounds", "category": "background", "label": "Зона 1В «Терновая чаща», наяву", "fit": "width"},
-    {"kind": "bg", "key": "bg_glade_1c_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1В во сне", "fit": "width"},
+    {"kind": "world", "key": "bg_glade_1a", "folder": "backgrounds", "category": "background", "label": "Зона 1А «Ручей у опушки», наяву", "texW": 1280, "displayW": 1536, "displayH": 2304},
+    {"kind": "world", "key": "bg_glade_1a_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1А во сне", "texW": 1280, "displayW": 1536, "displayH": 2304},
+    {"kind": "world", "key": "bg_glade_1b_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1Б во сне", "texW": 1280, "displayW": 1536, "displayH": 2304},
+    {"kind": "world", "key": "bg_glade_1c", "folder": "backgrounds", "category": "background", "label": "Зона 1В «Терновая чаща», наяву", "texW": 1280, "displayW": 1536, "displayH": 2304},
+    {"kind": "world", "key": "bg_glade_1c_sleep", "folder": "backgrounds", "category": "background", "label": "Зона 1В во сне", "texW": 1280, "displayW": 1536, "displayH": 2304},
     {"kind": "sprite", "key": "prop_cocoon_burrow", "folder": "props", "category": "prop", "label": "Кокон на норе Спорика", "sourceH": 300, "displayH": 100},
     {"kind": "sprite", "key": "prop_cocoon_burrow_open", "folder": "props", "category": "prop", "label": "Кокон растоплен", "sourceH": 300, "displayH": 100},
     {"kind": "sprite", "key": "npc_mandrake", "folder": "props", "category": "prop", "label": "Мандрагора-бегунья", "sourceH": 300, "displayH": 100},
@@ -221,7 +232,8 @@
     {"kind": "sprite", "key": "guardian_thornmother_idle", "folder": "enemies", "category": "enemy", "label": "Матушка-Терновница (покой)", "sourceH": 300, "displayH": 150},
     {"kind": "sprite", "key": "guardian_thornmother_attack", "folder": "enemies", "category": "enemy", "label": "Матушка-Терновница (удар)", "sourceH": 300, "displayH": 150},
     {"kind": "sprite", "key": "guardian_thornmother_hit", "folder": "enemies", "category": "enemy", "label": "Матушка-Терновница (ранена)", "sourceH": 300, "displayH": 150},
-    {"kind": "portrait", "key": "guardian_thornmother_icon", "folder": "enemies", "category": "icon", "label": "Иконка: Матушка-Терновница", "size": 192, "displayH": 64}
+    {"kind": "portrait", "key": "guardian_thornmother_icon", "folder": "enemies", "category": "icon", "label": "Иконка: Матушка-Терновница", "size": 192, "displayH": 64},
+    {"kind": "sprite", "key": "prop_cauldron", "folder": "props", "category": "prop", "label": "Котёл на дворе (ожил, огонь под ним)", "sourceH": 300, "displayH": 110}
   ],
   "s6": [
     {"kind": "sprite", "key": "prop_garden_bed", "folder": "props", "category": "prop", "label": "Огород: грядки у Хижины (пустые и с ростками)", "sourceH": 300, "displayH": 60},

@@ -130,7 +130,9 @@ test('Просьбы жителей: 3 в день, забирают предм�
   const reqs = gs.dailyRequests;
   assert.equal(reqs.length, DAILY.requests.perDay);
   const r = reqs[0];
-  assert.equal(gs.act('fulfill_request', { requestId: r.id }).reason, r.can ? undefined : 'items');
+  // Без нужных предметов просьба не выполняется (запас пресета зависит от дня — обнуляем)
+  for (const k of Object.keys(r.need)) gs.addItem(k, -gs.itemQty(k));
+  assert.equal(gs.act('fulfill_request', { requestId: r.id }).reason, 'items');
   for (const [k, q] of Object.entries(r.need)) gs.addItem(k, q - gs.itemQty(k) + 1);
   const coins = gs.data.coins;
   assert.equal(gs.act('fulfill_request', { requestId: r.id }).ok, true);

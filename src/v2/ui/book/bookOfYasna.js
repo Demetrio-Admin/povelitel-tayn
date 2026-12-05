@@ -219,7 +219,7 @@ export function bookHtml(ui) {
   if (!tabs.includes(ui.bookTab)) ui.bookTab = tabs[0];
   const alerts = gameState.bookAlerts;
   const s = gameState.data;
-  const pageBg = isStandIn('ui_book_page') ? '' : `style="--book-page:url(${assetUrl('ui_book_page')})"`;
+  const pageBg = isStandIn('ui_book_page') ? '' : `style="background-image:url(${assetUrl('ui_book_page')})"`;
   return `
     <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(BOOK.title)}">
       <div class="v2-book" ${pageBg}>

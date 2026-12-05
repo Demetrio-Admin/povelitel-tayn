@@ -38,7 +38,7 @@ export function topBarHtml(ui) {
 export function nextGoalHtml() {
   const goal = gameState.features.nextGoal ? gameState.nextGoal : null;
   if (!goal) return '';
-  const bar = isStandIn('ui_next_bar_9s') ? '' : ` style="--next-bar:url(${assetUrl('ui_next_bar_9s')})"`;
+  const bar = isStandIn('ui_next_bar_9s') ? '' : ` style="background-image:url(${assetUrl('ui_next_bar_9s')})"`;
   return `
     <button class="v2-next-goal v2-interactive" data-act="next-goal" data-goal="${esc(goal.id)}"${bar}>
       <span class="v2-next-kicker">Что дальше${goal.progress ? ` <b class="v2-next-count">${goal.progress.done}/${goal.progress.total}</b>` : ''}</span>

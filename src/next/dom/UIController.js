@@ -72,9 +72,13 @@ export class UIController {
     this.stage = null;
     this.catPeek = null;
     this.catSeed = 0;
+    this.noIdleNudge = true;
+    /** Новая версия: мир узнаёт, что открыто окно (ввод в мире стоит), — см. main.js. */
+    this.onModalChange = null;
+    this._modalWasOpen = false;
 
     gameState.subscribe(() => {
-      if (this.mode === 'world') this.render();
+      if (this.mode === 'world' || (this.mode === 'overlay' && this.modal)) this.render();
     });
 
     // Кот выглядывает из угла, если игрок стоит без дела 20 секунд (дизайн v3.3, раздел 18)
@@ -128,19 +132,19 @@ export class UIController {
     clearTimeout(this._toastTimer);
     this._toastTimer = setTimeout(() => {
       this.toast = null;
-      if (this.mode === 'world') this.render();
+      if (this.mode === 'world' || this.mode === 'overlay') this.render();
     }, 2600);
   }
 
   /** Карточка нового спутника (эффект владения: имя, роль, «теперь он с тобой»), гаснет сама. */
-  showCompanionCard(card) {
+  showCompanionCard(card, ms = 2400) {
     this.companionCard = card;
-    if (this.mode === 'world') this.render();
+    if (this.mode === 'world' || this.mode === 'overlay') this.render();
     clearTimeout(this._companionTimer);
     this._companionTimer = setTimeout(() => {
       this.companionCard = null;
-      if (this.mode === 'world') this.render();
-    }, 2400);
+      if (this.mode === 'world' || this.mode === 'overlay') this.render();
+    }, ms);
   }
 
   showDialogue(dlg) {
@@ -245,6 +249,7 @@ export class UIController {
   _onKey(e) {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (this.mode === 'overlay') return;   // Esc поверх мира обрабатывает InputController основной игры (UIScene)
     if (this.mode !== 'world') return;
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -276,6 +281,8 @@ export class UIController {
   }
 
   _tickCatPeek(now = Date.now()) {
+    // Новая версия: если игрок долго стоит без дела, игра его не подталкивает (дизайн объединённой игры, раздел 11)
+    if (this.noIdleNudge) return;
     if (this.mode !== 'world' || this.modal || this.dialogue || this.catPeek) return;
     if (gameState.data.onboardingStep < 4) return;
     if (now - this.lastInputAt < CAT_IDLE_MS) return;
@@ -312,6 +319,8 @@ export class UIController {
   // -------------------------------------------------------------------------
 
   render() {
+    const open = !!this.modal;
+    if (open !== this._modalWasOpen) { this._modalWasOpen = open; this.onModalChange?.(open); }
     if (this.mode === 'world') {
       this.root.innerHTML = this._worldHtml() + this._companionCardHtml() + this._dialogueHtml() + this._modalHtml();
       this._bindWorldEvents();
@@ -341,6 +350,10 @@ export class UIController {
           </div>
         </div>`;
       this.root.querySelector('[data-act="skip-intro"]')?.addEventListener('pointerdown', () => this.introCtx?.onSkip?.());
+    } else if (this.mode === 'overlay') {
+      // Новая версия: мир и HUD основной игры (Phaser), поверх — только окна прототипа и короткие подсказки
+      this.root.innerHTML = this._companionCardHtml() + (this.toast ? `<div class="v2-toast v2-overlay-toast">${esc(this.toast)}</div>` : '') + this._modalHtml();
+      this._bindModalEvents();
     } else if (this.mode === 'combat') {
       this.root.innerHTML = `<div id="v2-combat-hud" style="display:flex;flex-direction:column;justify-content:space-between;height:100%;"></div>` + this._modalHtml();
       this._renderCombatHudOnly();
@@ -683,13 +696,14 @@ export class UIController {
     let bodyHtml = '';
 
     if (name === 'cauldron') {
-      title = 'Котёл Возвышения и зелий';
+      // Новая версия: котёл у печи — зелья, лакомства и вещи ранга («Сила магии» уступила место уровням сил, этап 3)
+      if (this.cauldronTab === 'power') this.cauldronTab = 'potions';
+      title = 'Котёл';
       tabsHtml = `
         <div class="v2-tabs">
-          <button class="v2-tab ${this.cauldronTab === 'ascend' ? 'active' : ''}" data-tab="ascend">Возвышение</button>
-          <button class="v2-tab ${this.cauldronTab === 'power' ? 'active' : ''}" data-tab="power">Сила магии</button>
           <button class="v2-tab ${this.cauldronTab === 'potions' ? 'active' : ''}" data-tab="potions">Зелья</button>
           <button class="v2-tab ${this.cauldronTab === 'treats' ? 'active' : ''}" data-tab="treats">Лакомства</button>
+          <button class="v2-tab ${this.cauldronTab === 'ascend' ? 'active' : ''}" data-tab="ascend">Вещи ранга</button>
         </div>`;
       bodyHtml = this._cauldronBodyHtml();
     } else if (name === 'altar') {

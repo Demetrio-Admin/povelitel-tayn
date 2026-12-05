@@ -37,7 +37,10 @@ export class AlchemyObject extends InteractiveObject {
   interact() {
     this.react(0x8fe39a, 1.06);
     services.audio.play('modal_open');
-    services.bus.emit(MSG.OPEN_ALCHEMY);
+    // Новая версия (этап 2): котёл прототипа — зелья боя, лакомства фамильяров и вещи ранга (окно DOM)
+    const ui = this.scene.registry.get('ui');
+    if (ui) ui.openModal('cauldron', { tab: 'potions' });
+    else services.bus.emit(MSG.OPEN_ALCHEMY);
   }
 
   /** Сварили зелье: булькание, вспышка цвета зелья, подпрыгивание котла. */

@@ -98,9 +98,14 @@ export class UIScene extends Phaser.Scene {
     }
 
     this.controls = new InputController(this, bus, services.input, {
-      isModal: () => !!this.modal,
+      isModal: () => !!this.modal || services.modalOpen,
       onModalPrimary: () => this.pressModalButton(true),
-      onEscape: () => (this.modal ? this.pressModalButton(false) : this.openMenu()),
+      onEscape: () => {
+        const dom = this.registry.get('ui');   // новая версия: окно прототипа поверх мира закрывается первым
+        if (this.modal) this.pressModalButton(false);
+        else if (dom?.modal) dom.closeModal();
+        else this.openMenu();
+      },
       onDebug: () => { if (services.debug) { services.abilities.update(true); this.toast('[debug] изучение завершено'); } },
     });
     this.setupPointer();

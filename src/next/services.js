@@ -24,6 +24,7 @@ import { ABILITIES } from './config/balance.abilities.js';
 import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
 import { gameState } from './game/GameState.js';
+import { bindForestHerbs } from './game/forestBridge.js';
 
 export const services = {
   bus,
@@ -106,6 +107,7 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   services.quests.mirror = mirror; services.log.mirror = mirror; services.dialogue.mirror = mirror; services.abilities.mirror = mirror;
   if (services.session) services.telemetry = createTelemetry({ session: services.session, bus, state: services.state, heroId: heroIdNow, storage });
   services.presence?.start();
+  bindForestHerbs(bus, gameState);   // лес первой версии: травы идут и в запас отряда (до этапа 7)
   // отправляем прогресс, когда игрок сворачивает вкладку или закрывает игру
   const flushNow = () => { if (!services.session) return; services.savePosition?.(); services.session.flush({ keepalive: true }).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });

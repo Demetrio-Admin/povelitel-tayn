@@ -47,6 +47,28 @@ export const ENEMY_GROUPS = {
 
 const FALLBACK = { enemies: ['enemy_briar', 'enemy_stump'] };
 
+/**
+ * Лес первой версии (до этапа 7 «Карта главы 1»): стражи леса освобождают фамильяров, и отряд растёт.
+ * spawnId → { familiar, squadCap }. С картой главы 1 фамильяров освобождает сюжет полян (этапы 8 и 11).
+ */
+export const SPAWN_FAMILIARS = {
+  forest_guardian_01: { familiar: 'fam_hedgehog', squadCap: 2, line: 'Страж рассыпался — а из-под корней выбрался колючий клубок.' },
+  node_trial: { familiar: 'fam_fox', squadCap: 3, line: 'Хранитель сердца отпустил пленницу: рыжая тень скользнула к твоим ногам.' },
+};
+
+/** Победа над стражем леса: новый фамильяр в отряд и место в отряде. Возвращает карточку для показа или null. */
+export function grantSpawnFamiliar(game, spawnId) {
+  const g = SPAWN_FAMILIARS[spawnId];
+  if (!g || game.data.units[g.familiar]?.unlocked) return null;
+  game.unlockFamiliar(g.familiar);
+  if (g.squadCap > game.data.squadFamiliarCap) game.data.squadFamiliarCap = g.squadCap;
+  if (game.data.squadSlots.length < game.data.squadFamiliarCap && !game.data.squadSlots.includes(g.familiar)) game.data.squadSlots.push(g.familiar);
+  game._emit('familiar_unlocked', { unitId: g.familiar });
+  const def = game.cfg.units[g.familiar];
+  const meta = game.cfg.familiars?.units?.[g.familiar];
+  return { icon: `${g.familiar}_icon`, line: g.line, name: def?.name || g.familiar, role: meta?.special?.name ? `Теперь с тобой • ${meta.special.name}` : 'Теперь с тобой' };
+}
+
 /** Описание боя для SquadCombatScene по врагу мира. */
 export function encounterMeta(enemyType, spawnId, { levelBonus = 0 } = {}) {
   const def = ENEMIES[enemyType] || {};

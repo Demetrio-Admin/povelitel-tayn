@@ -54,7 +54,7 @@ import { enemyDownNow } from '../state/enemyRep.js';
 import { IceObject } from '../objects/IceObject.js';
 import { BoardObject } from '../objects/BoardObject.js';
 import { GateObject, SealSigilObject, DustStashObject, ForestNodeObject } from '../objects/ChapterObjects.js';
-import { encounterMeta, applyWorldVictory } from '../combat/worldCombat.js';
+import { encounterMeta, applyWorldVictory, grantSpawnFamiliar } from '../combat/worldCombat.js';
 
 const ALL_TARGETS = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map(o => [o.id, o]));   // v0.27.0: id → место (для наведения через выход)
 
@@ -103,6 +103,10 @@ export class ExplorationScene extends Phaser.Scene {
     const { state, bus } = services;
     this.bus = bus;
     services.mode = 'exploration';
+    const domUi = this.registry.get('ui');
+    domUi?.setMode('overlay');   // новая версия: окна прототипа поверх мира
+    // «Идти» из окон прототипа (за травой для вещи ранга и т. п.): до карты главы 1 (этап 7) — подсказка, где искать
+    if (domUi) domUi.worldCtx = { onTravel: (loc) => this.onDomTravel(loc) };
     this.random = rng(1337);
     // v0.27.0: сцена перезапускается при переходе между локациями — временное состояние прошлого запуска сбрасывается
     this.speech = null; this.traveling = false; this.navCache = null; this.terrainImages = []; this.terrainTiles = new Map(); this.waterZones = []; this.colliderObjects = [];
@@ -1164,6 +1168,12 @@ export class ExplorationScene extends Phaser.Scene {
     }
   }
 
+  /** «Идти» из окна прототипа. Лес первой версии: травы для рангов и лакомств растут здесь же (см. game/forestBridge.js). */
+  onDomTravel(_loc) {
+    this.registry.get('ui')?.closeModal();
+    this.toast('Лунная трава, грибы и смола растут здесь, в лесу: собирайте их у тропы.', COLORS.gold);
+  }
+
   // ------------------------------------------------------------------ бой
   startCombat(trigger, { manual = false } = {}) {
     if (this.inTransition || this.time.now < (this.combatBlockedUntil || 0)) return;
@@ -1213,6 +1223,8 @@ export class ExplorationScene extends Phaser.Scene {
     if (data.result === 'victory' && trig) {
       // Новая версия: итог боя записывается здесь (раньше — сервер по записи боя), см. combat/worldCombat.js
       for (const ev of applyWorldVictory(state, trig.cfg)) this.bus.emit(MSG.WORLD_EVENT, ev);
+      const card = grantSpawnFamiliar(services.game, trig.id);   // лес первой версии: стражи освобождают фамильяров
+      if (card) this.time.delayedCall(700, () => this.registry.get('ui')?.showCompanionCard(card, 4200));
       trig.clear(true);
       delete state.data.worldObjects[encKey(data.spawnId)];
       state.save();

@@ -1910,3 +1910,23 @@ html, body {
 .v2-book .v2-investigation-lead span, .v2-book .v2-clue-list small { color: #6b4a2a; }
 .v2-book .v2-clue-list .is-found > span, .v2-book .v2-clue-list .is-found small { color: #8a5a2e; }
 .v2-book .v2-clue-list li > span { color: #7a6450; }
+
+/* --- Новая версия: короткая подсказка поверх мира и окон (режим overlay) --- */
+.v2-overlay-toast {
+  position: absolute; left: 50%; top: calc(var(--u) * 210); transform: translateX(-50%); z-index: 60;
+  max-width: calc(var(--u) * 620); padding: calc(var(--u) * 14) calc(var(--u) * 26);
+  font: 700 calc(var(--u) * 26) / 1.25 var(--font-body); color: #fff4dc; text-align: center;
+  background: linear-gradient(180deg, #2a1d16f2, #1a1310f2); border: calc(var(--u) * 2) solid #d4a44c;
+  border-radius: calc(var(--u) * 18); box-shadow: 0 calc(var(--u) * 6) calc(var(--u) * 24) #000a;
+  pointer-events: none; animation: v2-overlay-toast-in .25s ease-out;
+}
+@keyframes v2-overlay-toast-in { from { opacity: 0; transform: translate(-50%, calc(var(--u) * -12)); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* --- Новая версия: переменные оформления «Лунного края» (в прототипе — на #v2-viewport, в next.html его нет) --- */
+#v2-frame.next-frame {
+  --frame-border: #8d683c;
+  --frame-light: #d3ae70;
+  --velvet: #171319;
+  --panel: repeating-linear-gradient(3deg, #f8d08a08 0 1px, transparent 1px 5px),
+    linear-gradient(160deg, #362720, #211a1b 62%, #18151a);
+}

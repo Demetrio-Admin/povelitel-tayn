@@ -1,0 +1,9 @@
+// Новая версия: картинки прототипа (config/assets.manifest.json), которые рисует интерфейс основной игры (Phaser):
+// значки меню и HUD новых разделов. Грузятся вместе с основным пакетом (PreloadScene).
+import manifest from '../../../config/assets.manifest.json' with { type: 'json' };
+
+export const NEXT_HUD_ART = ['ui_tab_familiars', 'ui_tab_story', 'ui_tab_hero', 'ui_tab_herbal', 'ui_tab_bestiary', 'ui_tab_tasks', 'ui_tab_cases',
+  'ui_tab_dreams', 'ui_icon_squad', 'ui_icon_cauldron', 'ui_icon_grimoire', 'ui_icon_tower', 'ui_book_page'];
+
+/** [ключ, путь] для загрузки; ключи без картинки в манифесте пропускаются. */
+export const nextHudArtFiles = () => NEXT_HUD_ART.filter((k) => manifest.assets[k]?.path).map((k) => [k, manifest.assets[k].path]);

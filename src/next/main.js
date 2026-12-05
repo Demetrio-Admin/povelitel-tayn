@@ -13,6 +13,8 @@ import './ui/loadingScreen.css';
 import '@fontsource/philosopher/cyrillic-400.css';
 import '@fontsource/philosopher/latin-400.css';
 import Phaser from 'phaser';
+import { services } from './services.js';
+import { MSG } from './state/EventBus.js';
 import { VIEW } from './config/game.config.js';
 import { GAME_TITLE } from './config/branding.js';
 import { BootScene } from './scenes/BootScene.js';
@@ -64,6 +66,12 @@ loadUIFont().then(() => {
   const ui = new UIController(document.getElementById('v2-ui'));
   game.registry.set('ui', ui);
   window.__nextUi = ui;
+  // Окно прототипа открыто — ввод в мире стоит, как у окон основной игры (services.modalOpen, MODAL_OPEN/CLOSED)
+  ui.onModalChange = (open) => {
+    if (services.mode === 'combat') return;
+    services.modalOpen = open;
+    services.bus.emit(open ? MSG.MODAL_OPEN : MSG.MODAL_CLOSED);
+  };
   game.events.once(Phaser.Core.Events.READY, () => {
     bindBrowserViewport(game, document.getElementById('game'), { editor });
     bindDomFrame(game, document.getElementById('v2-frame'));

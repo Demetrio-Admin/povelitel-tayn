@@ -3,7 +3,7 @@
 // Настройки — рабочий раздел (окно из ui/SettingsPanel.js).
 export const MENU_ITEMS = [
   { id: 'map', label: 'Карта', icon: 'icon_map' },   // v0.27.0: карта мира (отправиться можно только у выхода из локации)
-  { id: 'bank', label: 'Банк', icon: 'icon_bank' },   // v0.20.0: окно кошелька (сапфиры)
+  { id: 'familiars', label: 'Фамильяры', icon: 'ui_tab_familiars', dom: true },   // новая версия, этап 2: Книга → «Фамильяры» (окно прототипа)
   { id: 'rating', label: 'Рейтинг', icon: 'icon_rating' },   // v0.29.0: рейтинги и «Онлайн»
   { id: 'chat', label: 'Чат', icon: 'icon_chat' },
   { id: 'forum', label: 'Форум', icon: 'icon_forum', stub: true },

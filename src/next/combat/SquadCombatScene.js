@@ -134,7 +134,7 @@ export class CombatScene extends Phaser.Scene {
       this.scene.start(this.meta.returnScene, { gladeId: this.meta.gladeId, ...(this.meta.returnData || {}), ...extra });
       return;
     }
-    this.ui?.setMode('none');
+    this.ui?.setMode('overlay');
     services.mode = 'exploration';
     if (this.scene.isSleeping('UIScene')) this.scene.wake('UIScene');
     this.scene.wake('ExplorationScene', { result, spawnId: this.meta.spawnId, ...extra });

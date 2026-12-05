@@ -8,6 +8,7 @@ import { services } from '../services.js';
 import { showLoadingScreen, setLoadingProgress, hideLoadingScreen } from '../ui/loadingScreen.js';
 import { installCityWitchSprites } from '../world/cityWitchArt.js';
 import { WALK_SHEET_FILES, WALK_FRAME } from '../config/hero.walk.js';
+import { nextHudArtFiles } from '../config/nextArt.js';
 
 // PreloadScene — загружает реальные PNG из манифеста (если указаны) и генерирует
 // graybox-заглушки для всех остальных ключей. Логика игры не знает, откуда взялась текстура.
@@ -29,6 +30,7 @@ export class PreloadScene extends Phaser.Scene {
     for (const id of upfront) for (const [key, path] of Object.entries(PACK_IMAGES[id])) this.load.image(key, path);
     // покадровая ходьба героев: ряд кадров 166×240 (config/hero.walk.js)
     for (const [key, path] of Object.entries(WALK_SHEET_FILES)) this.load.spritesheet(key, path, { frameWidth: WALK_FRAME.w, frameHeight: WALK_FRAME.h });
+    for (const [key, path] of nextHudArtFiles()) this.load.image(key, path);   // новая версия: значки разделов прототипа
   }
 
   create() {

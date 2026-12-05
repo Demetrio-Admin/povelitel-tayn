@@ -269,6 +269,7 @@ export const hud082 = {
     // v0.20.0: Банк — окно кошелька; v0.27.0: Карта — карта мира
     if (item.id === 'admin') { this.closeMenu(async () => { if (await services.session?.flush({ force: true })) location.href = new URL('admin.html', location.href).toString(); }); return; }
     if (item.id === 'bank') { this.closeMenu(() => this.openWallet()); return; }
+    if (item.dom) { this.closeMenu(() => this.registry.get('ui')?.openBook(item.id, item.id)); return; }   // окно прототипа (DOM)
     if (item.id === 'map') { this.closeMenu(() => this.openMap()); return; }   // v0.27.0: карта мира (из меню — только посмотреть)
     if (item.id === 'rating') { this.closeMenu(() => this.openRating()); return; }   // v0.29.0: рейтинги и «Онлайн» (Дуэль — вкладка «Арена»)
     this.closeMenu(() => item.id === 'chat' ? this.openChat() : (item.stub ? this.openStub(item) : this.openSettings()));

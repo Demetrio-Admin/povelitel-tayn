@@ -10,7 +10,8 @@ export const bagUsed = inventory => BAG_ITEMS.reduce((n, id) => n + Math.max(0, 
 export function bagData(objects) {
   const raw = objects?.player_bag;
   return {
-    capacity: Number.isInteger(raw?.capacity) && raw.capacity >= BAG.initial && raw.capacity <= BAG.max ? raw.capacity : BAG.initial,
+    // новая версия (этап 5): место мира задаёт мост сумки (game/bagBridge.js) — свободное место общей сумки, может быть меньше 100
+    capacity: Number.isInteger(raw?.capacity) && raw.capacity >= 0 && raw.capacity <= BAG.max ? raw.capacity : BAG.initial,
     pending: Object.fromEntries(Object.entries(raw?.pending || {}).filter(([id, n]) => counted.has(id) && Number.isInteger(n) && n > 0)),
     version: raw?.version === BAG.version ? BAG.version : 0,
   };

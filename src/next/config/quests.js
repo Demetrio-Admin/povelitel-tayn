@@ -52,11 +52,11 @@ export const SIDE_QUESTS = {
     title: 'Пыль древних рун',
     giver: 'selena',
     place: 'Лунный алтарь',
-    summary: 'Селене нужна щепотка рунической пыли, чтобы удержать свет. Пыль оседает на рунной плите за алтарём и прячется под лёгкой плитой рядом.',
-    objectives: [{ type: 'item', item: 'rune_dust', count: 1, text: 'Руническая пыль' }],
+    summary: 'Селене нужна щепотка рунной пыли, чтобы удержать свет. Пыль оседает на рунной плите за алтарём и прячется под лёгкой плитой рядом.',
+    objectives: [{ type: 'item', item: 'rune_dust', count: 1, text: 'Рунная пыль' }],
     turnIn: { npc: 'selena', consume: { rune_dust: 1 } },
-    reward: { heroXP: 20, schoolXP: { telekinesis: 15 }, items: { lunar_shard: 1, elixir_mana: 1, amulet_lunar: 1 } },
-    rewardText: 'Лунный амулет, лунный осколок, лунный эликсир, 20 опыта',
+    reward: { heroXP: 20, schoolXP: { telekinesis: 15 }, items: { lunar_shard: 1, elixir_mana: 1, well_song: 1 } },
+    rewardText: 'Песня колодца, лунный осколок, лунный эликсир, 20 опыта',
     requires: { event: 'lunar_quest_start' }, // Селена просит пыль, когда алтарь уже заговорил с героиней
   },
   sq_hunter: {
@@ -66,8 +66,8 @@ export const SIDE_QUESTS = {
     summary: 'Падальщик разорил лагерь охотника Горана у ручья и утащил силки. Прогоните зверя: Огонь его пугает, брошенный камень ранит.',
     objectives: [{ type: 'enemy', id: 'scavenger_02', text: 'Прогнать падальщика' }],
     turnIn: { npc: 'goran', consume: {} },
-    reward: { heroXP: 25, coins: 40, items: { tree_resin: 2, resin_flask: 1, amulet_focus: 1 } },
-    rewardText: 'Амулет Сосредоточения, смоляная склянка, 2 смолы, 40 монет, 25 опыта',
+    reward: { heroXP: 25, coins: 40, items: { tree_resin: 2, resin_flask: 1, rune_dust: 3 } },
+    rewardText: '3 рунной пыли, смоляная склянка, 2 смолы, 40 монет, 25 опыта',
   },
 };
 

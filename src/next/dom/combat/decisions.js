@@ -16,7 +16,8 @@ export function prepHtml(ui) {
   const info = gameState.prepInfo(meta);
   const s = gameState.data;
   const owned = balanceConfig.familiars.order.filter((id) => s.units[id]?.unlocked);
-  const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.itemQty(pid) > 0);
+  // в бой — только то, что в сумке (сундук остаётся дома)
+  const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.bagQty(pid) > 0);
   const enemies = info.enemies.map((e) => `
     <div class="v2-prep-enemy tier-${e.tier}">
       <img src="${assetUrl(`${e.id}_idle`)}" alt="" />
@@ -45,7 +46,7 @@ export function prepHtml(ui) {
           <div class="v2-muted">Зелье в дорогу (сработает само):</div>
           <div class="v2-subtabs">
             <button class="v2-mini-btn ${!info.travelPotion ? 'accent' : ''}" data-prep-potion="">Без зелья</button>
-            ${pots.map((pid) => `<button class="v2-mini-btn ${info.travelPotion === pid ? 'accent' : ''}" data-prep-potion="${pid}">${esc(balanceConfig.potions[pid].name)} ×${gameState.itemQty(pid)}</button>`).join('')}
+            ${pots.map((pid) => `<button class="v2-mini-btn ${info.travelPotion === pid ? 'accent' : ''}" data-prep-potion="${pid}">${esc(balanceConfig.potions[pid].name)} ×${gameState.bagQty(pid)}</button>`).join('')}
           </div>
         </div>
         <div class="v2-modal-foot v2-row">

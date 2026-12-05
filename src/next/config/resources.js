@@ -7,7 +7,7 @@ export const RESOURCES = {
   lunar_shard:     { name: 'Лунный осколок',    icon: 'icon_shard',    color: 0x9fe9ff, hint: 'Застывший лунный свет. Нужен для изучения даров.' },
   forest_mushroom: { name: 'Лесные грибы',      icon: 'icon_mushroom', color: 0xd9744a, hint: 'Растут в тени старого леса. Основа целебных настоев.' },
   tree_resin:      { name: 'Древесная смола',   icon: 'icon_resin',    color: 0xe8b04a, hint: 'Липкая и горючая. Её собирают с коры или достают из сожжённых зарослей.' },
-  rune_dust:       { name: 'Руническая пыль',   icon: 'icon_dust',     color: 0xc9a2ff, hint: 'Остаётся от древних рун. Без неё магия не держится в зелье.' },
+  rune_dust:       { name: 'Рунная пыль',   icon: 'icon_dust',     color: 0xc9a2ff, hint: 'Остаётся от древних рун. Без неё магия не держится в зелье.' },
   // v0.19.0 — глава II (docs/design/chapter-2-balance-v0.1.md §16): четыре новых ресурса, не больше
   frost_herb:      { name: 'Морозник',          icon: 'icon_frost_herb', color: 0xa8e6d8, hint: 'Растение, изменённое холодной магией. Растёт у города, нужен для тёплых и стабилизирующих составов.' },
   ice_crystal:     { name: 'Ледяной кристалл',  icon: 'icon_ice_crystal', color: 0x9fe6ff, hint: 'Необычный кристалл холода: в особых местах города и у морозных противников.' },

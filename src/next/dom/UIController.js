@@ -19,11 +19,13 @@ import contentConfig from '../../../config/content.config.json';
 import { getRankDef } from '../../../engine/combatSim.js';
 import { gameState } from '../game/GameState.js';
 import { POWERS, powerOfSpell } from '../config/powers.js';
+import { TROPHIES, itemInfo } from '../config/items.js';
 import { platformSDK } from '../game/PlatformSDK.js';
 import { audioAnchors } from './audio/AudioAnchors.js';
 
 import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
 import { bindBook, bookHtml } from './book/bookOfYasna.js';
+import { bagWindowHtml, bindBagWindow } from './bag/bagWindow.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, contextBtnHtml, groupOfTab, menuHtml, nextGoalHtml, sightBtnHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
@@ -224,6 +226,15 @@ export class UIController {
     this.catPeek = null;
     this.journalSeed = (this.journalSeed || 0) + 1;   // кот в Журнале говорит разное
     this.openModal('book');
+  }
+
+  /** Сумка (этап 5): tab — 'bag' | 'chest' | 'trophies'. */
+  openBag(tab = 'bag') {
+    this.bagTab = tab || 'bag';
+    this.bagSel = null;
+    this.bagWallet = null;
+    this.bagConfirm = null;
+    this.openModal('bag');
   }
 
   /** «Меню» как в основной игре: окно с круглыми кнопками; повторное касание закрывает. */
@@ -688,6 +699,7 @@ export class UIController {
     if (!this.modal) return '';
     const { name, opts } = this.modal;
     if (name === 'book') return bookHtml(this);
+    if (name === 'bag') return bagWindowHtml(this);
     if (name === 'menu') return menuHtml(this);
     if (name === 'prep') return prepHtml(this);
     if (name === 'pause_card') return pauseCardHtml(this);
@@ -721,7 +733,7 @@ export class UIController {
         <div class="v2-tabs">
           <button class="v2-tab ${this.altarTab === 'lunar' ? 'active' : ''}" data-tab="lunar">Лунный</button>
           ${gameState.features.starAltar ? `<button class="v2-tab ${this.altarTab === 'star' ? 'active' : ''}" data-tab="star">Звёздный</button>` : ''}
-          ${gameState.features.starDustShop ? `<button class="v2-tab ${this.altarTab === 'dust' ? 'active' : ''}" data-tab="dust">Пыль (${gameState.data.starDust})</button>` : ''}
+          ${gameState.features.starDustShop ? `<button class="v2-tab ${this.altarTab === 'dust' ? 'active' : ''}" data-tab="dust">Знаки (${gameState.data.signs || 0})</button>` : ''}
         </div>`;
       if (!gameState.features.starAltar && this.altarTab !== 'lunar') this.altarTab = 'lunar';
       bodyHtml = this._altarBodyHtml();
@@ -785,7 +797,7 @@ export class UIController {
       const { meta, result, rewards, replayMatched, defeatHint } = opts;
       title = result.victory ? 'Победа!' : 'Поражение';
       const hint = result.triggerRevengeOffer
-        ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или усильте амулет.`
+        ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или поднимите силы в Книге.`
         : defeatHint || contentConfig.defeatSmartHints.find((h) => h.condition === 'default')?.text;
       // Разбор боя: какие реакции сработали и сколько ударов сорвано
       const rxColors = contentConfig.combatView.reactionColors;
@@ -808,8 +820,17 @@ export class UIController {
           ? `Место в Круге: #${rewards?.oldRank ?? gameState.data.arena.rankPos} → <b>#${rewards?.newRank ?? gameState.data.arena.rankPos}</b> (+120 монет, +${rewards?.circle?.circle_sign ?? 3} знака Круга)${rewards?.circle?.letter ? ' · новое письмо Матрёны' : ''}`
           : 'Место в Круге сохранено.';
       } else if (result.victory) {
-        const parts = Object.entries(rewards || {}).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || k)} <b>+${v}</b></span>`);
+        // этап 5: трофей — отдельной строкой (на полку дома), «Сумка полна» — что пропало
+        const { lost, trophy, ...shown } = rewards || {};
+        const parts = Object.entries(shown).filter(([, v]) => v > 0).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || k)} <b>+${v}</b></span>`);
         rewardLine = parts.length ? `<div class="v2-victory-chips">${parts.join('')}</div>` : 'Этап уже пройден ранее.';
+        if (trophy && TROPHIES[trophy]) {
+          rewardLine += `<div class="nx-trophy-line"><img src="${assetUrl(TROPHIES[trophy].icon)}" alt="" /><span><b>Трофей: ${esc(TROPHIES[trophy].name)}</b> — на полку дома. Сундук: +${TROPHIES[trophy].chest} мест.</span></div>`;
+        }
+        if (lost && Object.keys(lost).length) {
+          const what = Object.entries(lost).map(([k, v]) => `${esc(ITEM_NAMES[k] || itemInfo(k).name)} ×${v}`).join(', ');
+          rewardLine += `<div class="nx-lost-line"><b>Сумка полна</b> — не влезло: ${what}. Освободи место: сундук дома или «Выбросить» в Сумке.</div>`;
+        }
       }
 
       const crestKey = gameState.data.heroGender === 'warlock' ? 'ui_victory_warlock' : 'ui_victory_witch';
@@ -978,7 +999,7 @@ export class UIController {
       </div>
     `;
 
-    const listHtml = Object.entries(balanceConfig.potions).map(([pid, p]) => {
+    const listHtml = Object.entries(balanceConfig.potions).filter(([, p]) => !p.found).map(([pid, p]) => {
       const ingStr = `${p.coins}м, ` + Object.entries(p.ingredients).map(([k, v]) => `${ITEM_NAMES[k] || k} ${gameState.itemQty(k)}/${v}`).join(', ');
       const can = s.coins >= p.coins && Object.entries(p.ingredients).every(([k, v]) => gameState.itemQty(k) >= v)
         && (p.craftSec === 0 || gameState.vipInfo.instantCombatBrew || s.cauldronQueue.length < gameState.maxCauldronSlots);
@@ -1102,29 +1123,28 @@ export class UIController {
       `;
     }
 
-    // Лавка Звёздной пыли
-    const dustLabels = {
+    // Лавка знаков (этап 5: звёздная пыль стала знаками, ящиков амулетов больше нет)
+    const signLabels = {
       pot_second_breath: 'Эликсир Второго Дыхания ×1',
-      amulet_epic_box: 'Сундук Эпического амулета',
-      amulet_legendary_box: 'Сундук Легендарного амулета',
       mythic_shards_10: '10 осколков Пепельного Волка',
     };
+    const signs = s.signs || 0;
     return `
       <div class="v2-card">
         <div class="v2-row">
-          <b>Лавка Звёздной пыли</b>
-          <span class="v2-tag-chip">✨ ${s.starDust} пыли</span>
+          <b>Лавка знаков</b>
+          <span class="v2-tag-chip">${signs} знаков</span>
         </div>
-        <div class="v2-muted">Лишние осколки фамильяров на 6★ автоматически превращаются в Звёздную пыль (баз. ×${balanceConfig.stars.starDustConversion.base}, миф. ×${balanceConfig.stars.starDustConversion.mythic}).</div>
+        <div class="v2-muted">Знаки — одни на все режимы: Башня, Разломы, Круг, вылазки. Лишние осколки фамильяров на 6★ становятся знаками (×${balanceConfig.stars.starDustConversion.base}, мифические ×${balanceConfig.stars.starDustConversion.mythic}).</div>
       </div>
-      ${Object.entries(balanceConfig.stars.starDustShop).map(([k, offer]) => `
+      ${Object.entries(balanceConfig.stars.starDustShop).filter(([k]) => signLabels[k]).map(([k, offer]) => `
         <div class="v2-card">
           <div class="v2-row">
             <div>
-              <b>${dustLabels[k] || k}</b>
-              <div class="v2-muted">Цена: ${offer.price} Звёздной пыли</div>
+              <b>${signLabels[k]}</b>
+              <div class="v2-muted">Цена: ${offer.price} знаков</div>
             </div>
-            <button class="v2-mini-btn ${s.starDust >= offer.price ? 'accent' : ''}" data-buy-dust="${k}" ${s.starDust >= offer.price ? '' : 'disabled'}>Обменять</button>
+            <button class="v2-mini-btn ${signs >= offer.price ? 'accent' : ''}" data-buy-dust="${k}" ${signs >= offer.price ? '' : 'disabled'}>Обменять</button>
           </div>
         </div>
       `).join('')}
@@ -1211,7 +1231,7 @@ export class UIController {
           <input class="v2-input" style="flex:1" id="v2-nick-input" value="${esc(s.nickname)}" maxlength="20" placeholder="Имя чародея" />
           <button class="v2-mini-btn emerald" data-act="link-account">${s.isGuest ? 'Сохранить' : 'Имя ✓'}</button>
         </div>
-        <div class="v2-muted">Площадка: <b>${platformSDK.adapter}</b> • Слотов фамильяров: ${s.squadSlots.length}/${s.squadFamiliarCap} • Звёздная пыль: ✨${s.starDust}</div>
+        <div class="v2-muted">Площадка: <b>${platformSDK.adapter}</b> • Слотов фамильяров: ${s.squadSlots.length}/${s.squadFamiliarCap} • Знаки: ${s.signs || 0}</div>
       </div>
 
       <div class="v2-card">
@@ -1643,6 +1663,7 @@ export class UIController {
   _bindModalEvents() {
     if (!this.modal) return;
     if (this.modal.name === 'book') bindBook(this);
+    if (this.modal.name === 'bag') bindBagWindow(this);
     if (this.modal.name === 'menu') {
       const bg = this.root.querySelector('[data-menu-backdrop]');
       bg?.addEventListener('click', (e) => { if (e.target === bg) this.closeModal(); });

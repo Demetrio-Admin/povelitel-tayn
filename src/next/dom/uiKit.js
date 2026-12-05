@@ -4,6 +4,7 @@
 
 import manifest from '../../../config/assets.manifest.json';
 import { ASSET_FILES as WORLD_ART } from '../config/assets.manifest.js';
+import { LOOT, TROPHIES } from '../config/items.js';
 
 /** Картинка ещё не нарисована: в манифесте стоит заглушка из ТЗ или временный дублёр. */
 export function isStandIn(key) {
@@ -16,7 +17,7 @@ export const ITEM_NAMES = {
   coins: 'Монеты',
   sapphires: 'Сапфиры',
   lunar_herb: 'Лунная трава',
-  rune_dust: 'Руническая пыль',
+  rune_dust: 'Рунная пыль',
   glow_mushroom: 'Светящийся гриб',
   amber_resin: 'Янтарная смола',
   silver_dew: 'Серебряная роса',
@@ -26,11 +27,13 @@ export const ITEM_NAMES = {
   treat_berry_pie: 'Ягодный пирог',
   treat_moon_cream: 'Лунная сметанка',
   night_bloom: 'Ночной цвет',
-  lunar_token: 'Лунный жетон',
-  tower_sign: 'Знак Башни',
-  circle_sign: 'Знак Круга',
+  lunar_token: 'Песня колодца',
+  tower_sign: 'Знаки',
+  circle_sign: 'Знаки',
+  wellSongs: 'Песни колодца',
+  signs: 'Знаки',
   moonEnergy: 'Энергия',
-  star_token: 'Звёздный жетон',
+  star_token: 'Песня колодца',
   fam_ash_wolf_shards: 'Осколки Пепельного Волка',
   pot_smoke: 'Дымовая склянка',
   pot_fury_spark: 'Искра Ярости',
@@ -46,6 +49,8 @@ export const ITEM_NAMES = {
   baker_ember: 'Уголёк пекаря',
   trophy_thorn: 'Шип Терновницы',
   mandrake_root: 'Корень мандрагоры',
+  // этап 5: добыча кошмаров и трофеи боссов
+  ...Object.fromEntries([...Object.entries(LOOT), ...Object.entries(TROPHIES)].map(([id, d]) => [id, d.name])),
 };
 
 export const RARITY_LABELS = {

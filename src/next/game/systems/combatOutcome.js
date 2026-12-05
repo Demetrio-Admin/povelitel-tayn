@@ -5,6 +5,7 @@
 
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
+import { lootFor, TROPHY_BY_WORLD_ENEMY, TROPHIES } from '../../config/items.js';
 
 export class CombatOutcomeSystem {
   /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
@@ -21,21 +22,26 @@ export class CombatOutcomeSystem {
     return meta.guardId ? g.guard.level : g.levels[0];
   }
 
-  /** Новая версия: добыча за врага мира — по уровню и числу кошмаров, вожак — вдвое и в «Лучшую победу». */
+  /**
+   * Новая версия: награда за врага мира — монеты и рунная пыль по уровню и числу кошмаров, добыча с каждого кошмара
+   * (этап 5), вожак — вдвое, «Лучшая победа» и трофей за первую победу (на полку дома, сундук растёт).
+   */
   resolveWorldEncounter(meta) {
     const lvl = meta.enemyLevel || 1;
     const n = meta.enemies?.length || 1;
-    const rewards = { coins: 20 + 8 * lvl * n, rune_dust: 1 + Math.floor(lvl / 3) };
+    const rewards = { coins: 20 + 8 * lvl * n, rune_dust: 1 + Math.floor(lvl / 3), ...lootFor(meta.enemies, { boss: meta.boss }) };
     if (meta.boss || meta.tier === 'veteran') {
       rewards.coins *= 2;
       rewards.sapphires = 5;
     }
     if (meta.boss) this.recordVictory?.(lvl, meta.title || 'вожак', meta.enemies?.[0] || null);
+    const trophy = meta.boss ? TROPHY_BY_WORLD_ENEMY[meta.enemyType] : null;
     for (const [k, v] of Object.entries(rewards)) {
       if (k === 'coins') this.data.coins += v;
       else if (k === 'sapphires') this.data.sapphires += v;
       else this.addItem(k, v);
     }
+    if (trophy && this.addTrophy(trophy)) rewards.trophy = trophy;
     return rewards;
   }
 
@@ -58,6 +64,9 @@ export class CombatOutcomeSystem {
     }
 
     let rewards = {};
+    // этап 5: что занимало место до боя — награды сверх места пропадают («Сумка полна»)
+    const bagBefore = this.bagSnapshot();
+    const trophiesBefore = (this.data.trophies || []).length;
     if (meta.mode === 'hunt') {
       // Этап 6: Охота вместо рейдов — энергия и выбранная добыча при победе
       const r = this.resolveHunt(meta.gladeId, meta.huntTarget);
@@ -124,6 +133,20 @@ export class CombatOutcomeSystem {
     if (meta.mode !== 'mythic_trial') {
       const xp = this.grantCombatXp(this.combatEnemyLevel(meta), result?.enemiesDefeated || result?.totalWaves || 1);
       rewards = { ...rewards, xp: xp.xp };
+    }
+
+    // этап 5: трофей стража прототипа (шип Терновницы и др.) — на полку, а не строкой награды
+    for (const id of Object.keys(rewards)) {
+      if (TROPHIES[id]) { delete rewards[id]; if (!rewards.trophy && (this.data.trophies || []).length > trophiesBefore) rewards.trophy = id; }
+    }
+    // этап 5: сумка полна — лишнее из наград боя пропадает, игра пишет «Сумка полна»
+    const lost = this.trimBagOverflow(bagBefore, Object.keys(rewards));
+    if (Object.keys(lost).length) {
+      for (const [id, q] of Object.entries(lost)) {
+        if (rewards[id] > 0) rewards[id] -= q;
+        if (!(rewards[id] > 0)) delete rewards[id];
+      }
+      rewards.lost = lost;
     }
 
     this._emit('combat_victory', { meta, result, rewards });

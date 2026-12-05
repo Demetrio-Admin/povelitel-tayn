@@ -185,7 +185,7 @@ export const CITY_INTERACTIVES = [
   { id: 'plaza_trace', kind: 'seal_sigil', x: 2860, y: 3720, texture: 'city_frost_trace', litTexture: 'city_frost_trace', litTint: 0xe8d6ff, radius: 120,
     requiresEvent: 'ch2_met_ilaria', doneEvent: 'ch2_trace_astral', hint: 'Иней на камнях',
     lockedText: 'Иней лёг узором — слишком ровным для мороза. Без Астрала не разобрать.',
-    doneTitle: 'След проявился', doneText: 'Под Астралом иней расступился: руническая пыль, крошка лунных осколков — и клеймо мастерской. То же, что на игле из сердца рощи.', doneButton: 'Дальше' },
+    doneTitle: 'След проявился', doneText: 'Под Астралом иней расступился: рунная пыль, крошка лунных осколков — и клеймо мастерской. То же, что на игле из сердца рощи.', doneButton: 'Дальше' },
   { id: 'plaza_debris', kind: 'telekinesis', mode: 'push', weight: 'light', x: 2960, y: 3420, texture: 'city_crate', collide: { w: 70, h: 30 },
     target: { x: 3040, y: 3380 }, radius: 120, requiresEvent: 'ch2_met_ilaria', doneEvent: 'ch2_trace_debris', hint: 'Разбитый ящик',
     hiddenReward: { spawnPickup: { item: 'frost_herb', amount: 2 } } },

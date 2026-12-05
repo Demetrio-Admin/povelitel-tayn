@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { GameStateStore } from '../src/next/game/GameState.js';
 import { EventBus, MSG } from '../src/next/state/EventBus.js';
-import { bindForestHerbs, FOREST_HERBS } from '../src/next/game/forestBridge.js';
+import { bindBag } from '../src/next/game/bagBridge.js';
+import { GameState } from '../src/next/state/GameState.js';
 import { grantSpawnFamiliar, SPAWN_FAMILIARS } from '../src/next/combat/worldCombat.js';
 import { BOOK_TABS } from '../src/next/dom/book/tabs.js';
 import { getRankDef } from '../engine/combatSim.js';
@@ -81,16 +82,14 @@ test('Связки включаются, когда все участники в
   assert.ok(gs.activeBondsList.some((b) => b.name === bond.name), `связка «${bond.name}» включена`);
 });
 
-test('Травы леса идут в запас отряда', () => {
+test('Травы леса — те же травы Котла (с этапа 5 — одна сумка, game/bagBridge.js)', () => {
   const gs = fresh();
-  const bus = new EventBus();
-  const off = bindForestHerbs(bus, gs);
-  bus.emit(MSG.GATHERED, { item: 'moon_herb', amount: 2 });
-  bus.emit(MSG.GATHERED, { item: 'lunar_shard', amount: 1 });
-  assert.equal(gs.itemQty(FOREST_HERBS.moon_herb), 2);
-  off();
-  bus.emit(MSG.GATHERED, { item: 'moon_herb', amount: 2 });
+  const world = new GameState(null);
+  const off = bindBag(gs, world);
+  world.addItem('moon_herb', 2);
+  world.save();
   assert.equal(gs.itemQty('lunar_herb'), 2);
+  off();
 });
 
 test('Фамильяры — закладка Книги (меню с Банком убрано на этапе 4)', () => {

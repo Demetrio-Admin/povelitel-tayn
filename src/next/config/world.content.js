@@ -25,7 +25,8 @@ export const CONTENT_INTERACTIVES = [
   { id: 'npc_mirra', kind: 'npc', npc: 'mirra', x: 825, y: 5110, texture: 'npc_mirra', collide: { w: 30, h: 14 }, radius: 115, hideEvent: 'ch3_needle_3', returnEvent: 'chapter_3_complete' },
   { id: 'house_wardrobe', kind: 'inspect', x: 722, y: 5085, texture: 'wardrobe_01', collide: { w: 70, h: 24 }, radius: 100, markerDist: 150,
     lines: ['Платья, плащи, одна шляпа с заплатой. Всё пахнет сушёной лавандой.', fm('В шкафу висит старая мантия. Рукава коротковаты — видно, носила другая ведьма.', 'В шкафу висит старая мантия. Рукава коротковаты — видно, её носила какая-то ведьма.'), 'Шкаф скрипнул. Кажется, ему тоже хочется поговорить, но он пока воздерживается.'] },
-  { id: 'house_trunk', kind: 'inspect', x: 985, y: 5255, texture: 'trunk_01', collide: { w: 76, h: 22 }, radius: 100, markerDist: 150,
+  // этап 5 новой версии: сундук дома — хранилище (Сумка → «Сундук»); первая находка — как раньше
+  { id: 'house_trunk', kind: 'inspect', storage: 'chest', x: 985, y: 5255, texture: 'trunk_01', collide: { w: 76, h: 22 }, radius: 100, markerDist: 150,
     first: { items: { forest_mushroom: 1, tree_resin: 1 }, text: 'В сундуке — запасы Мирры: гриб и кусочек смолы. «Бери, не жалко», — шепчет записка.' },
     lines: ['Сундук с припасами. Сушёные травы, свечные огарки, мотки верёвки.', 'Здесь лежит всё, что Мирра «на всякий случай» не выбрасывает.'] },
   { id: 'house_cat', kind: 'inspect', x: 975, y: 5170, texture: 'cat_01', radius: 95, markerDist: 140, living: 'cat',
@@ -73,12 +74,12 @@ export const CONTENT_INTERACTIVES = [
     reward: { items: { forest_mushroom: 2, rune_dust: 1 }, coins: 10 } },
 
   // ================================================================== v0.10.0 — первая глава
-  // +5 рунической пыли (ТЗ §7): тайник охранника огонька (+1, один раз), охраняемый запас старого леса (+2 за каждый
+  // +5 рунной пыли (ТЗ §7): тайник охранника огонька (+1, один раз), охраняемый запас старого леса (+2 за каждый
   // победный цикл Корневика rootling_02, раз в 600 с), тайник на подходе к Стражу (+2, один раз, его стережёт rootling_05).
   { id: 'guard_cache', kind: 'chest', x: 1400, y: 2690, texture: 'chest_01', collide: { w: 50, h: 24 },
     requiresEnemyDefeated: 'lunar_guard', reward: { items: { rune_dust: 1 } } },
   { id: 'dust_stash', kind: 'stash', guard: 'rootling_02', x: 175, y: 3255, texture: 'dust_stash_01', emptyTexture: 'dust_stash_empty',
-    collide: { w: 60, h: 20 }, radius: 105, items: { rune_dust: 2 }, hint: 'Запас рунической пыли' },
+    collide: { w: 60, h: 20 }, radius: 105, items: { rune_dust: 2 }, hint: 'Запас рунной пыли' },
   { id: 'approach_cache', kind: 'chest', x: 530, y: 1890, texture: 'chest_01', collide: { w: 50, h: 24 },
     requiresEnemyDefeated: 'rootling_05', reward: { items: { rune_dust: 2 } } },
   // Астрал I: учебный камень у алтаря (появляется, когда знаки на воротах проявлены) и сердце рощи за воротами

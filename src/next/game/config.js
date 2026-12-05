@@ -3,7 +3,8 @@
  *
  * Прототип (src/v2) и сервер combat-v2 читают общий JSON как есть; новая версия — только этот модуль, чтобы её правки
  * не меняли прототип до его удаления (этап 11). Правки:
- *   - этап 3: пять сил в бою без слотов — Телекинез стал заклинанием, Вихрь сбивает с ног, камень по инею — «Треск брони».
+ *   - этап 3: пять сил в бою без слотов — Телекинез стал заклинанием, Вихрь сбивает с ног, камень по инею — «Треск брони»;
+ *   - этап 5: зелья мира первой версии (Настой жизни, зелья здоровья, Смоляная склянка) — в бой отряда.
  */
 import base from '../../../config/balance.config.json' with { type: 'json' };
 import { SPELL_TELEKINESIS } from '../config/powers.js';
@@ -22,6 +23,16 @@ function build() {
   };
   const shatter = cfg.reactions.find((r) => r.id === 'armor_shatter');
   if (shatter && !shatter.spell.includes('spell_telekinesis')) shatter.spell.push('spell_telekinesis');
+  // этап 5: зелья мира первой версии годятся в бой отряда — найденные, в Котле не варятся (found)
+  const found = (name, effect, autoTrigger) => ({ name, type: 'combat', found: true, limitPerBattle: 2, craftSec: 0, coins: 0, ingredients: {}, effect, autoTrigger });
+  Object.assign(cfg.potions, {
+    elixir_life: found('Настой жизни', { healTeamPct: 0.35 }, 'ally_low'),
+    potion_life_small: found('Малое зелье здоровья', { healTeamPct: 0.2 }, 'ally_low'),
+    potion_life_medium: found('Густое зелье здоровья', { healTeamPct: 0.3 }, 'ally_low'),
+    potion_life_large: found('Большое зелье здоровья', { healTeamPct: 0.45 }, 'ally_low'),
+    potion_life_regen: found('Восстанавливающее зелье здоровья', { healTeamPct: 0.25 }, 'ally_low'),
+    resin_flask: found('Смоляная склянка', { applyTagAll: 'heat', durationSec: 3 }, 'wave_start'),
+  });
   return cfg;
 }
 

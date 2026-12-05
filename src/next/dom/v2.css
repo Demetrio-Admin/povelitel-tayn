@@ -2057,3 +2057,84 @@ html, body {
 .nx-journal-done { text-align: center; font-size: 12px; padding: 2px 0 6px; }
 .nx-settings .v2-btn { min-height: 46px; }
 .nx-settings .v2-btn.nx-danger { background: linear-gradient(180deg, #7a2f24, #4e1a14); border-color: #c86a50; color: #ffe8df; }
+
+/* --- Новая версия, этап 5: Сумка, сундук, трофеи, кошелёк --- */
+.nx-bag .nx-bag-ico { border-radius: 10px; object-fit: contain; background: rgba(0, 0, 0, 0.2); }
+.nx-bag-tabs { flex-shrink: 0; display: flex; gap: 6px; padding: 6px 10px 2px; }
+.nx-bag-tab {
+  flex: 1; min-height: 44px; border-radius: 10px 10px 4px 4px; border: 1.5px solid #8a5a2e;
+  background: linear-gradient(180deg, #b98552, #8a5a2e); color: #f6e8cd; font: 700 14px var(--font-head); cursor: pointer;
+}
+.nx-bag-tab.active { background: linear-gradient(180deg, #ffd38a, #d49a45); color: #3a2412; border-color: #fff0c2; }
+.nx-cap .v2-row { justify-content: space-between; }
+.nx-cap-bar { height: 12px; border-radius: 6px; background: rgba(60, 36, 18, 0.25); overflow: hidden; border: 1px solid rgba(138, 90, 46, 0.5); }
+.nx-cap-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d49a45, #ffd38a); border-radius: 6px; transition: width 0.3s ease; }
+.nx-cap.is-full .nx-cap-bar i { background: linear-gradient(90deg, #c0503a, #e8845a); }
+.nx-cap-bar.is-chest i { background: linear-gradient(90deg, #6a8f4e, #a9d27a); }
+.nx-cap-full { color: #a4321f; font-weight: 700; }
+.nx-cap-buy { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.nx-inline { width: 20px; height: 20px; vertical-align: middle; object-fit: contain; }
+.nx-wallet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.nx-coin {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 6px;
+  min-height: 48px; padding: 5px 7px; border-radius: 12px; border: 1.5px solid rgba(138, 90, 46, 0.45);
+  background: rgba(255, 250, 238, 0.72); color: #2a1a10; text-align: left; cursor: pointer; font-family: var(--font-body);
+}
+.nx-coin img { grid-row: span 2; width: 32px; height: 32px; object-fit: contain; }
+.nx-coin b { font-size: 16px; line-height: 1; font-variant-numeric: tabular-nums; }
+.nx-coin span { font-size: 11px; color: #6b4a2a; line-height: 1.1; overflow-wrap: anywhere; }
+.nx-coin.active { border-color: #d49a45; box-shadow: 0 0 0 2px #ffd38a inset; }
+.nx-coin-card { font-size: 13px; line-height: 1.3; }
+.nx-coin-card i { color: #8a5a2e; font-style: normal; font-weight: 700; }
+.nx-group h3 { margin: 4px 2px 6px; font: 700 14px var(--font-head); color: #5a2a14; }
+.nx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nx-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+  padding: 6px 3px; min-height: 92px; border-radius: 12px; border: 1.5px solid rgba(138, 90, 46, 0.45);
+  background: rgba(255, 250, 238, 0.72); color: #2a1a10; cursor: pointer; font-family: var(--font-body);
+}
+.nx-tile img { width: 46px; height: 46px; object-fit: contain; }
+.nx-tile b {
+  position: absolute; top: 4px; right: 4px; font-size: 12px; color: #fff; background: #5a2a14;
+  border-radius: 9px; padding: 0 6px; line-height: 18px; font-variant-numeric: tabular-nums;
+}
+.nx-tile span { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.nx-tile.active { border-color: #d49a45; box-shadow: 0 0 0 2px #ffd38a inset; background: rgba(255, 236, 190, 0.9); }
+.nx-tile.is-story { cursor: default; opacity: 0.92; }
+.nx-item { border-color: #d49a45 !important; box-shadow: 0 0 0 2px rgba(255, 211, 138, 0.6) inset; }
+.nx-item-head { display: flex; align-items: center; gap: 10px; }
+.nx-item-head img { width: 52px; height: 52px; object-fit: contain; }
+.nx-item-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nx-item-head span { font-size: 12px; color: #6b4a2a; }
+.nx-bag .nx-item-close { color: #5a2a14; min-width: 44px; min-height: 44px; background: rgba(90, 42, 20, 0.1); border: 1.5px solid rgba(138, 90, 46, 0.5); box-shadow: none; }
+.v2-book-title span { font-weight: 600; text-shadow: 0 0 3px #1a0f08, 0 1px 3px #000, 0 0 6px rgba(26, 15, 8, 0.7); }
+.nx-item-hint { font-size: 13px; line-height: 1.3; }
+.nx-qty { display: flex; align-items: center; gap: 8px; }
+.nx-qty .v2-mini-btn { min-width: 44px; min-height: 44px; }
+.nx-qty b { min-width: 28px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+.nx-item-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.nx-item-acts .v2-btn { flex: 1 1 30%; min-height: 44px; font-size: 13px; }
+.nx-bag .v2-btn.nx-danger { background: linear-gradient(180deg, #7a2f24, #4e1a14); border-color: #c86a50; color: #ffe8df; }
+.nx-bag .v2-btn.nx-danger.is-confirm { background: linear-gradient(180deg, #c0503a, #8a2a1a); border-color: #ffb39a; }
+.nx-put-all { min-height: 44px; }
+.nx-empty { align-items: center; text-align: center; gap: 6px; font-size: 13px; line-height: 1.35; }
+.nx-empty-ico { width: 56px; height: 56px; object-fit: contain; }
+.nx-trophy { flex-direction: row; align-items: center; gap: 10px; }
+.nx-trophy img { width: 52px; height: 52px; object-fit: contain; }
+.nx-trophy > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nx-trophy span { font-size: 12px; color: #6b4a2a; }
+.nx-trophy em { font-style: normal; font-weight: 700; color: #3c6a2a; }
+.nx-trophy-line {
+  display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 8px; border-radius: 10px;
+  background: rgba(212, 164, 76, 0.18); border: 1px solid rgba(212, 164, 76, 0.5);
+}
+.nx-trophy-line img { width: 40px; height: 40px; object-fit: contain; }
+.nx-lost-line {
+  margin-top: 6px; padding: 6px 8px; border-radius: 10px; color: #ffd1c2; font-size: 13px;
+  background: rgba(160, 50, 30, 0.25); border: 1px solid rgba(255, 140, 110, 0.5);
+}
+@media (max-width: 370px) {
+  .nx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nx-coin { grid-template-columns: 26px minmax(0, 1fr); padding: 4px 5px; }
+  .nx-coin img { width: 26px; height: 26px; }
+}

@@ -4,6 +4,7 @@
  */
 
 import { calcHeroAtk, calcSquadPower, calcUnitStats } from '../../../../engine/combatSim.js';
+import { CURRENCY_ITEMS, TROPHIES } from '../../config/items.js';
 
 export class SquadStatsSystem {
   // --- Вычисляемые статы и отряд ---
@@ -57,12 +58,31 @@ export class SquadStatsSystem {
     });
   }
 
+  /**
+   * Сколько вещи есть. Новая версия (этап 5): Котёл берёт из сумки и сундука сразу — запас считается вместе;
+   * жетоны и знаки прототипа — валюты (песни колодца, знаки), трофей — есть или нет.
+   */
   itemQty(id) {
-    return this.data.inventory[id] || 0;
+    const cur = CURRENCY_ITEMS[id];
+    if (cur) return this.data[cur] || 0;
+    if (TROPHIES[id]) return (this.data.trophies || []).includes(id) ? 1 : 0;
+    return (this.data.inventory[id] || 0) + (this.data.chest?.[id] || 0);
   }
 
+  /** Положить или взять: брать — сначала из сумки, потом из сундука; трофей ложится на полку, валюты — в кошелёк. */
   addItem(id, qty = 1) {
     if (!qty) return;
-    this.data.inventory[id] = Math.max(0, (this.data.inventory[id] || 0) + qty);
+    const cur = CURRENCY_ITEMS[id];
+    if (cur) { this.data[cur] = Math.max(0, (this.data[cur] || 0) + qty); return; }
+    if (TROPHIES[id]) { if (qty > 0) this.addTrophy?.(id); return; }
+    const inv = this.data.inventory;
+    if (qty > 0) { inv[id] = (inv[id] || 0) + qty; return; }
+    const fromBag = Math.min(inv[id] || 0, -qty);
+    inv[id] = (inv[id] || 0) - fromBag;
+    const rest = -qty - fromBag;
+    if (rest > 0 && this.data.chest?.[id]) {
+      this.data.chest[id] = Math.max(0, this.data.chest[id] - rest);
+      if (!this.data.chest[id]) delete this.data.chest[id];
+    }
   }
 }

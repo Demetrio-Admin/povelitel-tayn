@@ -47,7 +47,7 @@ export class ProgressionSystem {
     return { ok: true, rank: u.rank };
   }
 
-  // Звёзды 1★–6★ и автоконвертация лишних осколков в Звёздную пыль
+  // Звёзды 1★–6★; лишние осколки после 6★ становятся знаками (новая версия, этап 5: звёздной пыли больше нет)
   addFamiliarShards(unitId, amount) {
     const u = this.data.units[unitId];
     const def = this.cfg.units[unitId];
@@ -55,8 +55,8 @@ export class ProgressionSystem {
     if (u.unlocked && u.stars >= 6) {
       const rate = def.rarity === 'mythic' ? this.cfg.stars.starDustConversion.mythic : this.cfg.stars.starDustConversion.base;
       const dustGained = amount * rate;
-      this.data.starDust += dustGained;
-      return { dustGained };
+      this.data.signs = (this.data.signs || 0) + dustGained;
+      return { dustGained, signs: dustGained };
     }
     u.shards += amount;
     return { dustGained: 0 };
@@ -167,7 +167,7 @@ export class ProgressionSystem {
   // Варка зелий (мгновенная для детективных и VIP 10, очередь 1–3 слота с таймером для боевых)
   brewPotion(potionId, { useAltRecipe = false } = {}) {
     const pot = this.cfg.potions[potionId];
-    if (!pot) return { ok: false, reason: 'unknown' };
+    if (!pot || pot.found) return { ok: false, reason: 'unknown' };   // этап 5: зелья мира не варятся в Котле
     const ing = useAltRecipe && pot.altIngredients ? pot.altIngredients : pot.ingredients;
     if (this.data.coins < pot.coins) return { ok: false, reason: 'coins' };
     for (const [k, need] of Object.entries(ing)) {

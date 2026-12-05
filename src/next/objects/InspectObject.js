@@ -1,5 +1,6 @@
 import { COLORS, DEPTH } from '../config/game.config.js';
 import { services } from '../services.js';
+import { MSG } from '../state/EventBus.js';
 import { InteractiveObject, itemName } from './InteractiveObject.js';
 
 /**
@@ -15,9 +16,11 @@ export class InspectObject extends InteractiveObject {
       this.zz = 2;
     }
   }
-  get markerIcon() { return 'icon_inspect'; }
+  get markerIcon() { return this.isStorage() ? 'icon_bag' : 'icon_inspect'; }
   get markerColor() { return this.cfg.living ? 0xffb6c9 : 0xd9c49a; }
-  get label() { return this.cfg.living ? 'Погладить' : 'Осмотреть'; }
+  get label() { return this.cfg.living ? 'Погладить' : this.isStorage() ? 'Сундук' : 'Осмотреть'; }
+  /** Сундук дома (этап 5): после первой находки открывает хранилище. */
+  isStorage() { return this.cfg.storage === 'chest' && (!this.cfg.first || this.looted()); }
   get markerDistance() { return this.cfg.markerDist ?? 150; }
   looted() { return this.saved.state === 'looted'; }
 
@@ -43,6 +46,7 @@ export class InspectObject extends InteractiveObject {
     sc.player.face(this.x - sc.player.x, this.baseY - sc.player.y);
     this.react(this.markerColor, this.cfg.living ? 1.1 : 1.04);
     if (this.cfg.first && !this.looted()) { this.lootFirst(); return; }
+    if (this.isStorage()) { services.audio.play('chest'); services.bus.emit(MSG.OPEN_CHEST); return; }
     const lines = this.cfg.lines || ['…'];
     const line = lines[this.n++ % lines.length];
     if (this.cfg.living === 'cat') {

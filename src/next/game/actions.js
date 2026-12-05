@@ -62,6 +62,12 @@ export const ACTIONS = {
 
   // Новая версия, этап 3: силы героини поднимаются в Книге (ступени героя ушли)
   power_upgrade: { rpc: null, op: null, run: (s, p) => s.upgradePower(p.power) },
+  // Новая версия, этап 5: сумка и сундук (bag.js)
+  bag_expand: { rpc: null, op: null, run: (s) => s.expandBag() },
+  bag_discard: { rpc: null, op: null, run: (s, p) => s.discardItem(p.itemId, p.qty) },
+  chest_put: { rpc: null, op: null, run: (s, p) => s.chestPut(p.itemId, p.qty) },
+  chest_take: { rpc: null, op: null, run: (s, p) => s.chestTake(p.itemId, p.qty) },
+  chest_put_all: { rpc: null, op: null, run: (s) => s.chestPutAll() },
 
   // Призыв
   summon: { rpc: 'altar_summon', op: null, run: (s, p) => s.summonAltar(p.altar || 'lunar', p.count || 1) },

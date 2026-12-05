@@ -36,6 +36,7 @@ export const MSG = {
   UI_MODE: 'ui:mode',              // ('exploration' | 'combat' | 'modal')
   OPEN_UPGRADE: 'ui:upgrade',
   OPEN_BAG: 'ui:bag',
+  OPEN_CHEST: 'ui:chest',            // новая версия, этап 5: сундук дома (Сумка → «Сундук»)
   OPEN_GIFTS: 'ui:gifts',
   SIGHT: 'world:sight',              // новая версия (этап 3): «Взгляд» — подсветить рядом травы, тайники, следы
   REWARD: 'ui:reward',             // ({ title, granted, levelUps })

@@ -1274,6 +1274,10 @@ export class CombatEngine {
     if (eff.applyTagAll) {
       for (const f of foes) this._applyTag(f, eff.applyTagAll, eff.durationSec || 5.0);
     }
+    // новая версия (этап 5): зелья здоровья мира первой версии лечат весь отряд (поле есть только у них)
+    if (eff.healTeamPct) {
+      for (const u of this._alive('player')) this._applyHeal(null, u, u.maxHp * eff.healTeamPct);
+    }
     if (eff.immortalHeroSec) {
       hero.immortalSec = Math.max(hero.immortalSec, eff.immortalHeroSec);
       hero.spellDmgBonusSec = Math.max(hero.spellDmgBonusSec, eff.immortalHeroSec);

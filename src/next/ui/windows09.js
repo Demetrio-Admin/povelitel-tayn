@@ -51,25 +51,6 @@ export const windows09 = {
     this.refreshHud();
   },
 
-  // ================================================================== зелья из сумки
-  async drinkFromBag(id) {
-    const p = POTIONS[id];
-    if (!p?.outside) { services.audio.play('locked'); this.toast('Это зелье применяется только в бою.'); return; }
-    if (services.actions.busy) return;
-    const r = await services.actions.drink(id);   // v0.12.0: проверку и расход делает сервер
-    if (!r.ok) {
-      services.audio.play('locked');
-      const msg = { full: r.kind === 'heal' ? 'Здоровье уже полное — настой не потрачен.' : 'Мана уже полная — эликсир не потрачен.', none: 'Такого зелья нет в сумке.', combat: 'Во время боя зелья из сумки не работают.', unknown: 'Это зелье применяется только в бою.' }[r.reason];
-      this.toast(msg || actionFailText(r, 'зелье не выпито', 'Зелье осталось в сумке.'), msg ? undefined : COLORS.danger);
-      return;
-    }
-    services.audio.play('potion');
-    this.toast(`${p.name}: +${Math.round(r.amount)} ${r.kind === 'heal' ? 'здоровья' : 'маны'}`, p.color);
-    this.onHudHighlight(r.kind === 'heal' ? 'hp' : 'mana');
-    this.refreshHud();
-    this.reopenModal();   // число в сумке и кнопки «Выпить» обновляются, позиция прокрутки сохраняется
-  },
-
   // ================================================================== лечение у Мирры
   /** Окно подтверждения: текущее HP, результат, цена и монеты — по состоянию на момент открытия (после закрытия диалога). */
   openHeal() {
@@ -137,7 +118,7 @@ export const windows09 = {
  * ошибка сервера и сбой клиента — отдельный текст, техническая причина — в консоль (и на экран в режиме ?debug).
  */
 export function actionFailText(r, what, retry = 'Попробуйте ещё раз.') {
-  if (r.reason === 'bag_full') return 'В сумке не хватает места. Освободите его или расширьте сумку.';
+  if (r.reason === 'bag_full') return 'Сумка полна — найденное осталось на месте. Освободи место: сундук дома, «Выбросить» или расширь сумку.';
   if (r.reason === 'bag_pending') return 'Сначала заберите незабранные награды в сумке.';
   if (r.reason === 'network') return `Нет связи с сервером — ${what}.`;
   if (r.reason === 'session') return 'Сессия завершилась. Войдите снова.';

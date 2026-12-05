@@ -173,15 +173,13 @@ export class AltarsSystem {
     return this.summonAltar('lunar', 1);
   }
 
+  /** Лавка знаков (новая версия, этап 5: звёздная пыль стала знаками; амулетов больше нет — их ящики не продаются). */
   buyStarDustItem(key, mythicChoice = 'fam_ash_wolf') {
     const offer = this.cfg.stars.starDustShop[key];
-    if (!offer) return { ok: false, reason: 'unknown' };
-    if (this.data.starDust < offer.price) return { ok: false, reason: 'star_dust' };
-    this.data.starDust -= offer.price;
-    const amuIds = Object.keys(this.cfg.amulets.catalog);
+    if (!offer || key.startsWith('amulet_')) return { ok: false, reason: 'unknown' };
+    if ((this.data.signs || 0) < offer.price) return { ok: false, reason: 'signs' };
+    this.data.signs -= offer.price;
     if (key === 'pot_second_breath') this.addItem('pot_second_breath', offer.qty);
-    else if (key === 'amulet_epic_box') this.grantAmulet(amuIds[Math.floor(Math.random() * amuIds.length)], 'epic');
-    else if (key === 'amulet_legendary_box') this.grantAmulet(amuIds[Math.floor(Math.random() * amuIds.length)], 'legendary');
     else if (key === 'mythic_shards_10') this.addFamiliarShards(mythicChoice, offer.qty);
     this._emit('star_dust_buy', { key });
     return { ok: true };

@@ -24,7 +24,7 @@ import { ABILITIES } from './config/balance.abilities.js';
 import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
 import { gameState } from './game/GameState.js';
-import { bindForestHerbs } from './game/forestBridge.js';
+import { bindBag } from './game/bagBridge.js';
 import { bindPowers } from './game/powersBridge.js';
 
 export const services = {
@@ -108,9 +108,10 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   services.quests.mirror = mirror; services.log.mirror = mirror; services.dialogue.mirror = mirror; services.abilities.mirror = mirror;
   if (services.session) services.telemetry = createTelemetry({ session: services.session, bus, state: services.state, heroId: heroIdNow, storage });
   services.presence?.start();
-  bindForestHerbs(bus, gameState);   // лес первой версии: травы идут и в запас отряда (до этапа 7)
   // этап 3: один уровень героини и одни силы на мир и бой (уровень и силы — у отряда, мана — у мира)
   if (!services.edit) bindPowers(gameState, services.state, { onChange: () => bus.emit(MSG.HUD_REFRESH) });
+  // этап 5: одна сумка и один кошелёк на мир и отряд (травы леса — те же травы Котла)
+  if (!services.edit) bindBag(gameState, services.state);
   // отправляем прогресс, когда игрок сворачивает вкладку или закрывает игру
   const flushNow = () => { if (!services.session) return; services.savePosition?.(); services.session.flush({ keepalive: true }).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });

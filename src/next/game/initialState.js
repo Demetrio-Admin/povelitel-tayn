@@ -68,10 +68,16 @@ export function createInitialState(guestUser = null) {
       lunar_shard: 0,
       mill_pollen: 0,
       night_bloom: 0,
-      lunar_token: 1,
-      star_token: 0,
       pot_smoke: 1,
     },
+    // Новая версия, этап 5: вещи и валюты (game/systems/bag.js). Жетоны призыва стали песнями колодца, знаки режимов
+    // и звёздная пыль — одними знаками; сумка растёт от уровня и за сапфиры, сундук дома — от трофеев
+    wellSongs: 1,
+    signs: 0,
+    bag: { bought: 0 },
+    chest: {},
+    trophies: [],
+    bagUnified: true,
     // 6 амулетов билда: [{ id, rarity, level, equipped }]
     amulets: [],
     // Очередь варки боевых зелий с таймерами (1–3 слота по Подписке и VIP 5)

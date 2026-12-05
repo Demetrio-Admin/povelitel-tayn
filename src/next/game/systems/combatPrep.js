@@ -97,7 +97,7 @@ export class CombatPrepSystem {
 
   /** Зелье в дорогу: одно, срабатывает само (11.2). null — без зелья. */
   setTravelPotion(potionId) {
-    if (potionId && (this.cfg.potions[potionId]?.type !== 'combat' || this.itemQty(potionId) < 1)) return { ok: false, reason: 'no_potion' };
+    if (potionId && (this.cfg.potions[potionId]?.type !== 'combat' || this.bagQty(potionId) < 1)) return { ok: false, reason: 'no_potion' };
     this.data.travelPotion = potionId || null;
     this._emit('travel_potion', { potionId });
     return { ok: true };
@@ -106,7 +106,8 @@ export class CombatPrepSystem {
   /** Спецификация движка для боя игрока. */
   engineSpecFor(meta, extra = {}) {
     const squad = this.squadSpec;
-    const travel = this.data.travelPotion && this.itemQty(this.data.travelPotion) > 0 ? this.data.travelPotion : null;
+    // этап 5: в бой идёт только то, что в сумке (сундук стоит дома)
+    const travel = this.data.travelPotion && this.bagQty(this.data.travelPotion) > 0 ? this.data.travelPotion : null;
     return {
       mode: meta.mode,
       gladeId: meta.gladeId,
@@ -115,7 +116,7 @@ export class CombatPrepSystem {
       ...(meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
       ...(meta.mode === 'rift' ? { riftLevel: meta.riftLevel || 1, riftTraits: meta.riftTraits || [] } : {}),
       decisions: this.usesDecisions(meta),
-      playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.itemQty(travel) } : squad.potions },
+      playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.bagQty(travel) } : squad.potions },
       ...extra,
     };
   }

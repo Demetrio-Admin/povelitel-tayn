@@ -16,6 +16,7 @@ import { ChatService } from '../cloud/ChatService.js';
 import { InputController } from '../systems/InputController.js';
 import { ABILITY_ORDER } from '../systems/AbilitySystem.js';
 import { SIGHT } from '../config/powers.js';
+import { POTIONS } from '../config/resources.js';
 import { itemName, ROMAN } from '../objects/InteractiveObject.js';
 import { buildSettingsPanel } from '../ui/SettingsPanel.js';
 import { UI } from '../config/ui.config.js';
@@ -24,7 +25,6 @@ import { addScrollViewport } from '../ui/scrollViewport.js';
 import { windows08 } from '../ui/windows08.js';
 import { hud082 } from '../ui/hud082.js';
 import { windows09 } from '../ui/windows09.js';
-import { windowsBag } from '../ui/windowsBag.js';
 import { windows17 } from '../ui/windows17.js';
 import { windows19 } from '../ui/windows19.js';
 import { windows23 } from '../ui/windows23.js';
@@ -120,7 +120,8 @@ export class UIScene extends Phaser.Scene {
     bus.on(MSG.FOCUS_CHANGED, this.onFocus, this);
     bus.on(MSG.UI_MODE, this.setMode, this);
     bus.on(MSG.OPEN_UPGRADE, this.openUpgrade, this);
-    bus.on(MSG.OPEN_BAG, this.openBag, this);
+    bus.on(MSG.OPEN_BAG, () => this.openBag('bag'), this);
+    bus.on(MSG.OPEN_CHEST, () => this.openBag('chest'), this);   // этап 5: сундук дома
     bus.on(MSG.OPEN_SHOP, () => this.openShop('Лавка Бориса'), this);   // v0.20.0
     bus.on(MSG.OPEN_WALLET, () => this.openWallet(), this);
     bus.on(MSG.OPEN_DAILY, () => this.openDaily(), this);   // v0.23.0: доска поручений
@@ -153,6 +154,7 @@ export class UIScene extends Phaser.Scene {
         openProfile: () => this.openHeroProfile(),
         confirmReset: () => this.confirmReset(),
         toast: (text) => this.toast(text),
+        drink: (id) => this.drinkForBag(id),   // этап 5: зелья маны мира из Сумки
       };
     }
     services.audio.setMusic(services.mode === 'combat' ? 'combat' : 'explore');
@@ -785,6 +787,31 @@ export class UIScene extends Phaser.Scene {
     this.registry.get('ui')?.openBook(typeof tab === 'string' ? tab : 'journal');
   }
 
+  /** Сумка (DOM, этап 5): вещи, кошелёк, сундук дома, трофеи. Кнопка «Сумка», клавиши B и I, сундук в доме. */
+  openBag(tab = 'bag') {
+    if (this.modal || services.modalOpen || this.mode !== 'exploration') return;
+    services.tutorial.complete('bag');
+    services.audio.play('ui_click');
+    this.pointer?.setVisible(false);
+    if (this.goalBanner) { this.goalBanner.destroy(); this.goalBanner = null; }
+    this.registry.get('ui')?.openBag(typeof tab === 'string' ? tab : 'bag');
+  }
+
+  /** Выпить зелье маны мира из Сумки: проверку и расход делает действие мира. Возвращает { ok, text }. */
+  async drinkForBag(id) {
+    const p = POTIONS[id];
+    if (!p?.outside || p.effect?.type !== 'mana') return { ok: false, text: 'Это зелье — для боя отряда: возьми его в «Сборах».' };
+    if (services.actions.busy) return { ok: false, text: '' };
+    const r = await services.actions.drink(id);
+    if (!r.ok) {
+      services.audio.play('locked');
+      return { ok: false, text: r.reason === 'full' ? 'Мана уже полная — эликсир не потрачен.' : r.reason === 'none' ? 'Такого зелья нет в сумке.' : 'Не получилось выпить. Попробуй ещё раз.' };
+    }
+    services.audio.play('potion');
+    this.refreshHud();
+    return { ok: true, text: `${p.name}: +${Math.round(r.amount)} маны` };
+  }
+
   /** Прежний Журнал основной игры (кнопки диалогов, J) — теперь закладка «Журнал» Книги. */
   openJournal() { this.openBook('journal'); }
 
@@ -1011,4 +1038,4 @@ export class UIScene extends Phaser.Scene {
   }
 }
 
-Object.assign(UIScene.prototype, windows08, hud082, windows09, windows17, windows19, windows23, windows27, windowsBag, windows28);
+Object.assign(UIScene.prototype, windows08, hud082, windows09, windows17, windows19, windows23, windows27, windows28);

@@ -262,11 +262,9 @@ const addItem = (s, id, n) => {
   if (n > 0 && takesBagSpace(id) && n > freeBag(s)) throw new BagFull();
   s.inventory[id] = clamp((s.inventory[id] || 0) + n, 0, LIMITS.maxCounter);
 };
+/** Новая версия (этап 5): сюжет и поручения отдают своё всегда — даже сверх места в сумке (незабранных наград больше нет). */
 function awardItem(s, id, n) {
-  if (n > 0 && takesBagSpace(id) && n > freeBag(s)) {
-    const b = bag(s); b.pending[id] = Math.min(LIMITS.maxCounter, (b.pending[id] || 0) + n);
-    s.objects.player_bag = { ...b, version: BAG.version };
-  } else addItem(s, id, n);
+  s.inventory[id] = clamp((s.inventory[id] || 0) + n, 0, LIMITS.maxCounter);
 }
 function bagAction(s, action) {
   const b = bag(s);

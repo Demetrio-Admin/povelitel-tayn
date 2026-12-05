@@ -206,7 +206,7 @@ export class WorldSystem {
   getTraderOffers() {
     const disc = 1 - (this.vipInfo.traderDiscountPct || 0);
     return [
-      { id: 'tr_dust', label: 'Мешок Рунической пыли ×6', itemId: 'rune_dust', qty: 6, coins: Math.round(240 * disc) },
+      { id: 'tr_dust', label: 'Мешок рунной пыли ×6', itemId: 'rune_dust', qty: 6, coins: Math.round(240 * disc) },
       { id: 'tr_token', label: 'Лунный жетон призыва ×1', itemId: 'lunar_token', qty: 1, coins: Math.round(900 * disc) },
       { id: 'tr_frost', label: 'Флакон Стужи ×2', itemId: 'pot_frost_vial', qty: 2, coins: Math.round(320 * disc) },
     ];

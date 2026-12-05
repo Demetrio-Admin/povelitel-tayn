@@ -122,6 +122,8 @@ export class ExplorationScene extends Phaser.Scene {
         // этап 4: Журнал в Книге — цели мира и «Показать путь»
         journal: () => journalView(services),
         showPath: (goalId) => this.showPath(goalId),
+        // этап 5: сундук — только дома
+        atHome: () => this.zone?.id === VITALS.houseZone,
       };
     }
     this.random = rng(1337);
@@ -1317,7 +1319,7 @@ export class ExplorationScene extends Phaser.Scene {
     }
   }
 
-  /** «Идти» из окна прототипа. Лес первой версии: травы для рангов и лакомств растут здесь же (см. game/forestBridge.js). */
+  /** «Идти» из окна прототипа. Лес первой версии: травы для рангов и лакомств растут здесь же (одна сумка — game/bagBridge.js). */
   onDomTravel(_loc) {
     this.registry.get('ui')?.closeModal();
     this.toast('Лунная трава, грибы и смола растут здесь, в лесу: собирайте их у тропы.', COLORS.gold);

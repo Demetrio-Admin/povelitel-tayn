@@ -126,9 +126,7 @@ export class PlayerActions {
   // combat/worldCombat.js. Старые combatStart / combatSubmit и Дуэль удалены вместе с одиночным боем первой версии.
 
   craft(recipe) { return this.run({ op: 'craft', recipe }); }
-  bagExpand() { return this.confirm({ op: 'bag_expand' }); }
-  bagDiscard(item, qty, pending = false) { return this.confirm({ op: 'bag_discard', item, qty, pending }); }
-  bagClaim(item, qty) { return this.confirm({ op: 'bag_claim', item, qty }); }
+  // Новая версия (этап 5): сумка — у хранилища отряда (gameState.act('bag_expand' / 'bag_discard' / 'chest_*')), мир видит зеркало
   use(item) { return this.run({ op: 'use', item }); }
   migrateV10() { return this.run({ op: 'migrate_v10' }); }
 

@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { GameStateStore } from '../src/next/game/GameState.js';
-import { migrateSave } from '../src/next/game/save.js';
+import { migrateSave, SAVE_VERSION } from '../src/next/game/save.js';
 import { createInitialState } from '../src/next/game/initialState.js';
 import { GameState } from '../src/next/state/GameState.js';
 import { POWERS, POWER_ORDER, SIGHT, powerUpgradeCost, powerOfSpell, powerOfWorld, spellLevelMult } from '../src/next/config/powers.js';
@@ -199,7 +199,7 @@ test('Старое сохранение: открытые заклинания �
   const v1 = { ...base, saveVersion: 1, powers: undefined, unlockedSpells: ['spell_fire', 'spell_ice'], heroAtkStage: 4, heroLevel: 3 };
   const m = migrateSave(v1, base);
   assert.deepEqual(m.powers, { fire: 3, ice: 1 }, 'ступень 4 при героине 3 → Огонь 3');
-  assert.equal(m.saveVersion, 2);
+  assert.equal(m.saveVersion, SAVE_VERSION);
   const gs = new GameStateStore();
   gs.init(null, { reset: true });
   gs.data = m;

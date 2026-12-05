@@ -32,6 +32,17 @@ import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtm
 import { bindCircleUi, circleHtml, circleLetterHtml, dreamsBookHtml } from './circle/circleUi.js';
 import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
 
+/** Счётчик находок поляны (v3.4, 9.7) и значки сил для замков, которые пока нечем открыть. */
+function findsRowHtml(gladeId) {
+  const f = gameState.gladeFinds(gladeId);
+  const icons = f.closed.map((pw) => `<img src="${assetUrl(pw.icon)}" alt="${esc(pw.name)}" title="${esc(pw.name)}: ${esc(pw.where)}" />`).join('');
+  return `
+    <div class="v2-finds-row" data-finds="${gladeId}">
+      <span>Найдено <b>${f.found}</b> из ${f.total}</span>
+      ${icons ? `<span class="v2-finds-locks" aria-label="Замки ждут сил">${icons}</span>` : ''}
+    </div>`;
+}
+
 export class UIController {
   constructor(rootEl) {
     this.root = rootEl;
@@ -1264,6 +1275,7 @@ export class UIController {
                   ? `<button class="v2-mini-btn accent" data-travel="${g.id}">Войти</button>`
                   : `<span class="v2-muted">Пройдите Поляну ${idx}</span>`}
               </div>
+              ${unlocked ? findsRowHtml(g.id) : ''}
               <div class="v2-muted">Охота: ${esc(huntList)}</div>
               ${mastered ? `
                 <div class="v2-subtabs">

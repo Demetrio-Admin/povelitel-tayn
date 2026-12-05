@@ -134,6 +134,15 @@ NEW = {
     'world_ice_wall': ('assets/chapter2/ice_wall.webp', 'wall', 1.5, 'Стена инея'),
     'world_barrel': ('assets/sprites/barrel_01.webp', 'barrel', 0.55, 'Бочка'),
     'world_crate': ('assets/sprites/crate_01.webp', 'smallProp', 0.45, 'Ящик'),
+    # Замки на тропах (v3.4, 9.6): часть дорисована tools/art/draw-locks.py
+    'world_roots': ('assets/sprites/corrupted_roots_01.webp', 'bush', 0.7, 'Лаз в спутанных корнях'),
+    'world_poison_puddle': ('assets/v2/world/world_poison_puddle.webp', 'flat', 0.5, 'Ядовитая лужа'),
+    'world_lantern_dark': ('assets/v2/world/world_lantern_dark.webp', 'lamp', 1.5, 'Погасший фонарь'),
+    'world_lantern_lit': ('assets/v2/world/world_lantern_lit.webp', 'lamp', 1.5, 'Зажжённый фонарь'),
+    'world_nest_ledge': ('assets/v2/world/world_nest_ledge.webp', 'boulder', 1.2, 'Гнездо на высоком уступе'),
+    'world_key_tree': ('assets/v2/world/world_key_tree.webp', 'treeYoung', 2.2, 'Ключ на сухой ветке'),
+    'world_stash': ('assets/sprites/dust_stash_01.webp', 'smallProp', 0.45, 'Тайник под камнем'),
+    'world_stash_empty': ('assets/sprites/dust_stash_empty.webp', 'smallProp', 0.45, 'Пустой тайник'),
 }
 
 WORLD_CATS = set(SCALE['worldCategories'])

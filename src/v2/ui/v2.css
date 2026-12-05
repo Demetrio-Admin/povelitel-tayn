@@ -1729,3 +1729,8 @@ html, body {
   .v2-prep-fams { margin: 2px 0 4px; }
   .v2-modal-foot { padding: 6px 10px 8px; }
 }
+/* Счётчик находок поляны на карте края (v3.4, 9.7) */
+.v2-finds-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #ebdcc7; }
+.v2-finds-row b { color: var(--magic-amber); }
+.v2-finds-locks { display: inline-flex; gap: 3px; }
+.v2-finds-locks img { width: 24px; height: 24px; object-fit: contain; border-radius: 50%; background: rgba(0,0,0,.35); filter: grayscale(0.4); }

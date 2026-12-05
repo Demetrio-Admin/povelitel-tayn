@@ -167,7 +167,56 @@ export class ZoneSystem {
   puzzleSolvable(p) {
     if (p.requires?.spell) return this.data.unlockedSpells.includes(p.requires.spell);
     if (p.requires?.familiar) return !!this.data.units[p.requires.familiar]?.unlocked;
+    if (p.requires?.anyFamiliar) return p.requires.anyFamiliar.some((id) => this.data.units[id]?.unlocked);
+    if (p.requires?.item) return this.itemQty(p.requires.item) > 0;
     return true;
+  }
+
+  /**
+   * Замок на тропе (v3.4, 9.6): чем открыть, кто из фамильяров «прибегает» и строка кота у закрытого замка.
+   * Умение работает у любого открытого фамильяра, даже если его нет в отряде.
+   */
+  lockInfo(p) {
+    const req = p.requires || {};
+    const ids = req.spell ? [req.spell] : req.item ? [req.item] : req.familiar ? [req.familiar] : req.anyFamiliar || [];
+    const src = zonesConfig.lockSources || {};
+    const powers = ids.map((id) => ({ id, name: src[id]?.name || id, fem: !!src[id]?.fem, icon: src[id]?.icon || (id.startsWith('fam_') ? `${id}_icon` : 'prop_coven_cellar'), where: src[id]?.where || '' }));
+    const open = this.puzzleSolvable(p);
+    const helper = ids.find((id) => id.startsWith('fam_') && this.data.units[id]?.unlocked) || null;
+    const names = powers.map((x) => x.name).join(' или ');
+    const where = powers.map((x) => x.where).filter(Boolean).join('. ');
+    return { open, powers, helper, line: open ? '' : `Тут ${powers[0]?.fem ? 'нужна' : 'нужен'} ${names}. ${where}.` };
+  }
+
+  /**
+   * Счётчик находок поляны для карты края (v3.4, 9.7): «Найдено 9 из 14». Считаются сундуки и тайники,
+   * находки, замки и тайник с возвратом. closed — силы, которых пока нет: значки на карте.
+   */
+  gladeFinds(gladeId) {
+    let found = 0;
+    let total = 0;
+    const closed = new Map();
+    for (const zid of zonesConfig.glades[gladeId] || []) {
+      const z = ZONES.zones[zid];
+      const st = this.zoneState(zid);
+      for (const c of z.chests) { total++; if (st.chests[c.id]) found++; }
+      for (const f of z.finds) { total++; if (st.finds[f.id]) found++; }
+      for (const p of z.puzzles) {
+        total++;
+        if (st.puzzles[p.id]) { found++; continue; }
+        const info = this.lockInfo(p);
+        if (!info.open) for (const pw of info.powers.slice(0, 1)) closed.set(pw.id, pw);
+      }
+      if (z.barrier) {
+        total++;
+        if (this.data.worldState.openedSecrets?.[gladeId]) found++;
+        else {
+          const info = this.lockInfo({ requires: z.barrier.requires || { spell: 'spell_ice' } });
+          if (!info.open) closed.set(info.powers[0].id, info.powers[0]);
+        }
+      }
+    }
+    return { found, total, closed: [...closed.values()] };
   }
 
   solveZonePuzzle(zoneId, puzzleId) {

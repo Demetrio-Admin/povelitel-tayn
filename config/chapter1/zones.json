@@ -1,19 +1,32 @@
 {
   "rules": "Зоны главы 1: Поляна 1 (этап 4), Поляны 2–4 (этап 8). Мир 1536×2304, наполнение по норме дизайна 9.2. Сгенерировано tools/world/gen-zones-chapter1.py. ID постоянные: на них ссылаются сохранения (worldState.zones).",
-  "world": { "w": 1536, "h": 2304, "walkBounds": {"minX": 130, "maxX": 1406, "minY": 300, "maxY": 2170} },
-  "respawn": {
-    "herbHours": [8, 12],
-    "hiddenHours": 12,
-    "groupMinutes": 30,
-    "veteranMinutes": 60,
-    "goldenEvery": 20
-  },
+  "world": { "w": 1536, "h": 2304, "walkBounds": { "minX": 130, "maxX": 1406, "minY": 300, "maxY": 2170 } },
+  "respawn": { "herbHours": [8, 12], "hiddenHours": 12, "groupMinutes": 30, "veteranMinutes": 60, "goldenEvery": 20 },
   "events": { "pool": ["mandrake", "golden_herb", "lost_familiar"], "maxPerVisit": 2, "chancePct": 45 },
   "glades": {
     "glade_1": ["glade_1_a", "glade_1_b", "glade_1_c"],
     "glade_2": ["glade_2_a", "glade_2_b", "glade_2_c"],
     "glade_3": ["glade_3_a", "glade_3_b", "glade_3_c"],
     "glade_4": ["glade_4_a", "glade_4_b", "glade_4_c"]
+  },
+  "lockSources": {
+    "spell_fire": { "name": "Огонь", "icon": "icon_gift_fire", "where": "Огонь уже в твоей руке" },
+    "spell_ice": { "name": "Лёд", "icon": "icon_gift_ice", "where": "Лёд у Хозяйки Зеркального пруда" },
+    "spell_whirlwind": { "name": "Вихрь", "icon": "icon_gift_whirlwind", "where": "Вихрь отдаст Мельник" },
+    "spell_astral": {
+      "name": "Астрал",
+      "icon": "icon_gift_astral",
+      "where": "Астрал откроется в Башне снов, на пятнадцатом этаже"
+    },
+    "coven_key": { "name": "Ключ Ковена", "icon": "prop_coven_cellar", "where": "Ключ Ковена найдётся во второй главе" },
+    "fam_badger": { "name": "Барсук", "where": "Барсук ждёт у терновника на крыльце Хижины" },
+    "fam_hedgehog": { "name": "Ёж", "where": "Ёж Спорик спит в коконе на Светлячковой опушке" },
+    "fam_snow_ermine": { "name": "Горностайка", "fem": true, "where": "Горностайку дают Лунный колодец и Торговец" },
+    "fam_herb_toad": { "name": "Жаба", "fem": true, "where": "Жабу-травницу зовут на Лунном алтаре" },
+    "fam_ember_salamander": { "name": "Саламандра", "fem": true, "where": "Саламандру зовут на Лунном алтаре" },
+    "fam_fox": { "name": "Лиса", "fem": true, "where": "Лиса застыла в янтаре на Грибной тропе" },
+    "fam_owl": { "name": "Сова", "fem": true, "where": "Сова прячется в отражении Зеркального пруда" },
+    "fam_raven": { "name": "Ворон", "where": "Ворон заперт в клетке у Старой мельницы" }
   },
   "zones": {
     "glade_1_a": {
@@ -184,13 +197,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g1a_chest_1", "x": 320, "y": 1039, "reward": {"coins": 60, "rune_dust": 3} },
+        { "id": "g1a_chest_1", "x": 320, "y": 1039, "reward": { "coins": 60, "rune_dust": 3 } },
         {
           "id": "g1a_chest_2",
           "x": 1199,
           "y": 699,
           "reward": { "coins": 120, "sapphires": 10 },
           "lockedBy": "g1a_stone"
+        },
+        {
+          "id": "g1a_cache",
+          "kind": "stash",
+          "x": 1053,
+          "y": 1209,
+          "reward": { "glow_mushroom": 4, "rune_dust": 4 },
+          "lockedBy": "g1a_lock"
         }
       ],
       "puzzles": [
@@ -203,6 +224,17 @@
           "opens": "g1a_chest_2",
           "x": 217,
           "y": 945
+        },
+        {
+          "id": "g1a_lock",
+          "kind": "root_passage",
+          "label": "Лаз в спутанных корнях",
+          "requires": { "anyFamiliar": ["fam_hedgehog", "fam_snow_ermine"] },
+          "hint": "Ёж или Горностайка пролезут",
+          "opens": "g1a_cache",
+          "x": 1163,
+          "y": 1249,
+          "lock": true
         }
       ],
       "finds": [
@@ -409,7 +441,7 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g1b_chest_1", "x": 372, "y": 1010, "reward": {"coins": 100, "rune_dust": 4} },
+        { "id": "g1b_chest_1", "x": 372, "y": 1010, "reward": { "coins": 100, "rune_dust": 4 } },
         {
           "id": "g1b_chest_2",
           "x": 235,
@@ -448,14 +480,8 @@
           "y": 568
         }
       ],
-      "story": {
-        "kind": "heart",
-        "id": "g1b_heart",
-        "label": "Старый дуб — Сердце поляны",
-        "x": 753,
-        "y": 1152
-      },
-      "barrier": { "id": "hot_spring_1", "x": 369, "y": 598, "chest": {"x": 459, "y": 528} }
+      "story": { "kind": "heart", "id": "g1b_heart", "label": "Старый дуб — Сердце поляны", "x": 753, "y": 1152 },
+      "barrier": { "id": "hot_spring_1", "x": 369, "y": 598, "chest": { "x": 459, "y": 528 } }
     },
     "glade_1_c": {
       "id": "glade_1_c",
@@ -478,7 +504,7 @@
           [768, 0]
         ]
       },
-      "exits": [{"to": "glade_1_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "exits": [{ "to": "glade_1_b", "x": 768, "y": 2230, "label": "↓ Назад" }],
       "nodes": [
         {
           "id": "g1c_herb_1",
@@ -644,13 +670,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g1c_chest_1", "x": 336, "y": 1005, "reward": {"coins": 140, "rune_dust": 5} },
+        { "id": "g1c_chest_1", "x": 336, "y": 1005, "reward": { "coins": 140, "rune_dust": 5 } },
         {
           "id": "g1c_chest_2",
           "x": 150,
           "y": 778,
           "reward": { "coins": 240, "sapphires": 10 },
           "lockedBy": "g1c_sign"
+        },
+        {
+          "id": "g1c_cache",
+          "kind": "stash",
+          "x": 912,
+          "y": 1124,
+          "reward": { "amber_resin": 3, "sapphires": 10 },
+          "lockedBy": "g1c_lock"
         }
       ],
       "puzzles": [
@@ -673,6 +707,17 @@
           "opens": "g1c_find_2",
           "x": 951,
           "y": 501
+        },
+        {
+          "id": "g1c_lock",
+          "kind": "poison_puddle",
+          "label": "Ядовитая лужа",
+          "requires": { "familiar": "fam_herb_toad" },
+          "hint": "Жаба очистит",
+          "opens": "g1c_cache",
+          "x": 1022,
+          "y": 1164,
+          "lock": true
         }
       ],
       "finds": [
@@ -864,13 +909,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g2a_chest_1", "x": 1296, "y": 1074, "reward": {"coins": 120, "rune_dust": 5} },
+        { "id": "g2a_chest_1", "x": 1296, "y": 1074, "reward": { "coins": 120, "rune_dust": 5 } },
         {
           "id": "g2a_chest_2",
           "x": 235,
           "y": 577,
           "reward": { "coins": 240, "sapphires": 20 },
           "lockedBy": "g2a_stone"
+        },
+        {
+          "id": "g2a_cache",
+          "kind": "stash",
+          "x": 1027,
+          "y": 1176,
+          "reward": { "amber_resin": 4, "rune_dust": 6 },
+          "lockedBy": "g2a_lock"
         }
       ],
       "puzzles": [
@@ -883,6 +936,17 @@
           "opens": "g2a_chest_2",
           "x": 1242,
           "y": 790
+        },
+        {
+          "id": "g2a_lock",
+          "kind": "dark_lantern",
+          "label": "Погасший фонарь",
+          "requires": { "anyFamiliar": ["fam_ember_salamander", "fam_fox"] },
+          "hint": "Саламандра или Лиса зажгут",
+          "opens": "g2a_cache",
+          "x": 1137,
+          "y": 1216,
+          "lock": true
         }
       ],
       "finds": [
@@ -1090,7 +1154,7 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g2b_chest_1", "x": 1286, "y": 988, "reward": {"coins": 200, "rune_dust": 6} },
+        { "id": "g2b_chest_1", "x": 1286, "y": 988, "reward": { "coins": 200, "rune_dust": 6 } },
         {
           "id": "g2b_chest_2",
           "x": 603,
@@ -1183,7 +1247,7 @@
           [768, 0]
         ]
       },
-      "exits": [{"to": "glade_2_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "exits": [{ "to": "glade_2_b", "x": 768, "y": 2230, "label": "↓ Назад" }],
       "nodes": [
         {
           "id": "g2c_herb_1",
@@ -1349,13 +1413,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g2c_chest_1", "x": 401, "y": 1076, "reward": {"coins": 280, "rune_dust": 7} },
+        { "id": "g2c_chest_1", "x": 401, "y": 1076, "reward": { "coins": 280, "rune_dust": 7 } },
         {
           "id": "g2c_chest_2",
           "x": 449,
           "y": 710,
           "reward": { "coins": 480, "sapphires": 20 },
           "lockedBy": "bramble_2"
+        },
+        {
+          "id": "g2c_cache",
+          "kind": "stash",
+          "x": 1255,
+          "y": 1161,
+          "reward": { "silver_dew": 3, "sapphires": 15 },
+          "lockedBy": "g2c_lock"
         }
       ],
       "puzzles": [
@@ -1368,6 +1440,17 @@
           "opens": "g2c_chest_2",
           "x": 266,
           "y": 869
+        },
+        {
+          "id": "g2c_lock",
+          "kind": "high_ledge",
+          "label": "Гнездо на высоком уступе",
+          "requires": { "familiar": "fam_owl" },
+          "hint": "Сова достанет",
+          "opens": "g2c_cache",
+          "x": 1365,
+          "y": 1201,
+          "lock": true
         }
       ],
       "finds": [
@@ -1574,13 +1657,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g3a_chest_1", "x": 1386, "y": 1079, "reward": {"coins": 180, "rune_dust": 7} },
+        { "id": "g3a_chest_1", "x": 1386, "y": 1079, "reward": { "coins": 180, "rune_dust": 7 } },
         {
           "id": "g3a_chest_2",
           "x": 322,
           "y": 737,
           "reward": { "coins": 360, "sapphires": 30 },
           "lockedBy": "g3a_sign"
+        },
+        {
+          "id": "g3a_cache",
+          "kind": "stash",
+          "x": 744,
+          "y": 1077,
+          "reward": { "silver_dew": 4, "lunar_token": 1 },
+          "lockedBy": "g3a_lock"
         }
       ],
       "puzzles": [
@@ -1593,6 +1684,17 @@
           "opens": "g3a_chest_2",
           "x": 596,
           "y": 941
+        },
+        {
+          "id": "g3a_lock",
+          "kind": "fetch_key",
+          "label": "Ключ на сухой ветке",
+          "requires": { "familiar": "fam_raven" },
+          "hint": "Ворон принесёт",
+          "opens": "g3a_cache",
+          "x": 634,
+          "y": 1117,
+          "lock": true
         }
       ],
       "finds": [
@@ -1800,7 +1902,7 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g3b_chest_1", "x": 1148, "y": 985, "reward": {"coins": 300, "rune_dust": 8} },
+        { "id": "g3b_chest_1", "x": 1148, "y": 985, "reward": { "coins": 300, "rune_dust": 8 } },
         {
           "id": "g3b_chest_2",
           "x": 1334,
@@ -1883,7 +1985,7 @@
           [768, 0]
         ]
       },
-      "exits": [{"to": "glade_3_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "exits": [{ "to": "glade_3_b", "x": 768, "y": 2230, "label": "↓ Назад" }],
       "nodes": [
         {
           "id": "g3c_herb_1",
@@ -2049,13 +2151,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g3c_chest_1", "x": 542, "y": 1061, "reward": {"coins": 420, "rune_dust": 9} },
+        { "id": "g3c_chest_1", "x": 542, "y": 1061, "reward": { "coins": 420, "rune_dust": 9 } },
         {
           "id": "g3c_chest_2",
           "x": 1386,
           "y": 613,
           "reward": { "coins": 720, "sapphires": 30 },
           "lockedBy": "g3c_bramble"
+        },
+        {
+          "id": "g3c_cache",
+          "kind": "stash",
+          "x": 1276,
+          "y": 1114,
+          "reward": { "silver_dew": 3, "rune_dust": 8 },
+          "lockedBy": "g3c_lock"
         }
       ],
       "puzzles": [
@@ -2068,6 +2178,17 @@
           "opens": "g3c_chest_2",
           "x": 334,
           "y": 865
+        },
+        {
+          "id": "g3c_lock",
+          "kind": "root_passage",
+          "label": "Лаз в корнях ивы",
+          "requires": { "anyFamiliar": ["fam_hedgehog", "fam_snow_ermine"] },
+          "hint": "Ёж или Горностайка пролезут",
+          "opens": "g3c_cache",
+          "x": 1386,
+          "y": 1154,
+          "lock": true
         }
       ],
       "finds": [
@@ -2286,13 +2407,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g4a_chest_1", "x": 1342, "y": 991, "reward": {"coins": 240, "rune_dust": 9} },
+        { "id": "g4a_chest_1", "x": 1342, "y": 991, "reward": { "coins": 240, "rune_dust": 9 } },
         {
           "id": "g4a_chest_2",
           "x": 517,
           "y": 682,
           "reward": { "coins": 480, "sapphires": 40 },
           "lockedBy": "g4a_stone"
+        },
+        {
+          "id": "g4a_cache",
+          "kind": "stash",
+          "x": 562,
+          "y": 1186,
+          "reward": { "mill_pollen": 4, "rune_dust": 8 },
+          "lockedBy": "g4a_lock"
         }
       ],
       "puzzles": [
@@ -2305,6 +2434,17 @@
           "opens": "g4a_chest_2",
           "x": 579,
           "y": 875
+        },
+        {
+          "id": "g4a_lock",
+          "kind": "dark_lantern",
+          "label": "Погасший фонарь у дороги",
+          "requires": { "anyFamiliar": ["fam_ember_salamander", "fam_fox"] },
+          "hint": "Саламандра или Лиса зажгут",
+          "opens": "g4a_cache",
+          "x": 452,
+          "y": 1226,
+          "lock": true
         }
       ],
       "finds": [
@@ -2326,9 +2466,7 @@
         }
       ],
       "story": { "kind": "none", "id": "g4a_road", "label": "Мельничный тракт", "x": 1125, "y": 1152 },
-      "clues": [
-        { "id": "clue_torn_sacks", "tex": "prop_torn_sacks", "label": "Дырявые мешки", "x": 1386, "y": 1228 }
-      ]
+      "clues": [{ "id": "clue_torn_sacks", "tex": "prop_torn_sacks", "label": "Дырявые мешки", "x": 1386, "y": 1228 }]
     },
     "glade_4_b": {
       "id": "glade_4_b",
@@ -2506,13 +2644,21 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g4b_chest_1", "x": 1336, "y": 1028, "reward": {"coins": 400, "rune_dust": 10} },
+        { "id": "g4b_chest_1", "x": 1336, "y": 1028, "reward": { "coins": 400, "rune_dust": 10 } },
         {
           "id": "g4b_chest_2",
           "x": 567,
           "y": 667,
           "reward": { "coins": 720, "sapphires": 40, "lunar_token": 1 },
           "lockedBy": "g4b_sign"
+        },
+        {
+          "id": "g4b_cache",
+          "kind": "stash",
+          "x": 625,
+          "y": 1103,
+          "reward": { "mill_pollen": 3, "sapphires": 20 },
+          "lockedBy": "g4b_lock"
         }
       ],
       "puzzles": [
@@ -2525,6 +2671,17 @@
           "opens": "g4b_chest_2",
           "x": 504,
           "y": 836
+        },
+        {
+          "id": "g4b_lock",
+          "kind": "poison_puddle",
+          "label": "Ядовитая лужа у амбара",
+          "requires": { "familiar": "fam_herb_toad" },
+          "hint": "Жаба очистит",
+          "opens": "g4b_cache",
+          "x": 515,
+          "y": 1143,
+          "lock": true
         }
       ],
       "finds": [
@@ -2588,7 +2745,7 @@
           [768, 0]
         ]
       },
-      "exits": [{"to": "glade_4_b", "x": 768, "y": 2230, "label": "↓ Назад"}],
+      "exits": [{ "to": "glade_4_b", "x": 768, "y": 2230, "label": "↓ Назад" }],
       "nodes": [
         {
           "id": "g4c_herb_1",
@@ -2754,7 +2911,7 @@
         "wander": 60
       },
       "chests": [
-        { "id": "g4c_chest_1", "x": 150, "y": 1087, "reward": {"coins": 560, "rune_dust": 11} },
+        { "id": "g4c_chest_1", "x": 150, "y": 1087, "reward": { "coins": 560, "rune_dust": 11 } },
         {
           "id": "g4c_chest_2",
           "x": 1052,
@@ -2814,13 +2971,7 @@
           "y": 1294
         }
       ],
-      "heart": {
-        "id": "g4c_heart",
-        "label": "Мельничное колесо",
-        "tex": "prop_heart_wheel",
-        "x": 323,
-        "y": 737
-      }
+      "heart": { "id": "g4c_heart", "label": "Мельничное колесо", "tex": "prop_heart_wheel", "x": 323, "y": 737 }
     }
   }
 }

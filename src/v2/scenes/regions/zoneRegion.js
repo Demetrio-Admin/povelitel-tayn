@@ -12,14 +12,20 @@ import manifest from '../../../../config/assets.manifest.json';
 import { gameState } from '../../state/GameState.js';
 import { audioAnchors } from '../../audio/AudioAnchors.js';
 import { LAYER } from '../../world/WorldRenderer.js';
-import { VETERAN_MUL as VETERAN } from '../../world/scale.js';
+import { VETERAN_MUL as VETERAN, worldSize } from '../../world/scale.js';
 import { STORY } from '../../state/systems/story.js';
 import chapter1 from '../../../../config/chapter1/chapter.json';
 import { ZONES } from '../../state/systems/zones.js';
 import { herbUses } from '../../ui/book/bookOfYasna.js';
 import { ITEM_NAMES } from '../../ui/uiKit.js';
 
-const PUZZLE_TEX = { burn_bramble: 'prop_bramble_cursed', freeze_stream: 'prop_hot_spring', push_stone: 'prop_boulder_moss', reveal_sign: 'prop_alien_seal' };
+const PUZZLE_TEX = {
+  burn_bramble: 'prop_bramble_cursed', freeze_stream: 'prop_hot_spring', push_stone: 'prop_boulder_moss', reveal_sign: 'prop_alien_seal',
+  // v3.4, 9.6: замки умений фамильяров
+  root_passage: 'world_roots', poison_puddle: 'world_poison_puddle', dark_lantern: 'world_lantern_dark',
+  high_ledge: 'world_nest_ledge', fetch_key: 'world_key_tree',
+};
+const FLAT_LOCKS = new Set(['reveal_sign', 'poison_puddle']);
 const LIVE_HINT = { frost: 'Во сне покрыта инеем — коснись, чтобы оттаяла', ice: 'Вмёрз в лёд — разбить Огнём', ripen: 'Капля растёт, пока зреет', dew: 'Утром росы вдвое больше' };
 
 function rewardText(r) {
@@ -183,6 +189,7 @@ export class ZoneRegion {
   }
 
   _addChestsPuzzlesFinds(z) {
+    const ui = this.ui;
     const st = gameState.zoneState(this.zoneId);
     // Этап 9: сонный тайник дня — стоит до полуночи МСК в зоне, которую показал сон
     const dc = gameState.dreamCache;
@@ -207,47 +214,55 @@ export class ZoneRegion {
       });
     }
     for (const p of z.puzzles) {
-      if (st.puzzles[p.id]) continue;
-      const can = gameState.puzzleSolvable(p);
-      this._prop({
+      if (st.puzzles[p.id]) {
+        // Зажжённый фонарь остаётся гореть на тропе
+        if (p.kind === 'dark_lantern') this._prop({ id: p.id, texture: 'world_lantern_lit', x: p.x, y: p.y, glowColor: 0xffbe55 });
+        continue;
+      }
+      const lock = gameState.lockInfo(p);
+      const can = lock.open;
+      const tex = PUZZLE_TEX[p.kind];
+      const lockProp = this._prop({
         id: p.id,
-        texture: PUZZLE_TEX[p.kind] || 'decor_rock_medium',
+        texture: tex && manifest.assets[tex] ? tex : 'decor_rock_medium',
         x: p.x,
         y: p.y,
-        flatGround: p.kind === 'reveal_sign',
+        flatGround: FLAT_LOCKS.has(p.kind),
         glowColor: can ? 0xffbe55 : 0x8888aa,
         badgeText: `${p.label}: ${p.hint}`,
         badgeColor: can ? 0xffbe55 : 0x8888aa,
         onInteract: (prop) => {
-          const r = gameState.act('solve_zone_puzzle', { zoneId: this.zoneId, puzzleId: p.id });
-          if (!r.ok) {
-            this._toast(r.reason === 'requires' ? `Пока не выйдет: ${p.hint.toLowerCase()}` : 'Уже сделано');
+          if (!lock.open) {
+            // Подсказка у закрытого замка: значок силы и строка кота, без чисел уровня
+            ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text: lock.line });
             return;
           }
-          audioAnchors.playSpellCast(p.requires?.spell || 'spell_astral');
-          this.stage.spawnBurst(prop.x, prop.y - 20, 0xffbe55, 18);
-          this.stage.removeProp(prop);
-          this.host.time.delayedCall(300, () => this.host.restartStay());
+          this._solveLock(p, prop, lock);
         },
       });
+      // Значок силы над замком, который пока нечем открыть
+      if (!can && lock.powers[0] && this.host.textures.exists(lock.powers[0].icon)) {
+        this._prop({ id: `${p.id}_icon`, texture: lock.powers[0].icon, icon: 40, x: p.x - (lockProp.dw || 80) / 2 - 26, y: p.y - 6, collides: false, bob: true, shadow: false });
+      }
     }
     for (const c of z.chests) {
       const opened = !!st.chests[c.id];
       const locked = c.lockedBy && !st.puzzles[c.lockedBy];
+      const stash = c.kind === 'stash';
       this._prop({
         id: c.id,
-        texture: opened ? 'prop_chest_open' : 'prop_chest_closed',
+        texture: stash ? (opened ? 'world_stash_empty' : 'world_stash') : opened ? 'prop_chest_open' : 'prop_chest_closed',
         x: c.x,
         y: c.y,
         glowColor: opened ? null : locked ? 0x8888aa : 0xffbe55,
-        badgeText: opened ? null : locked ? 'Сундук за загадкой' : 'Сундук',
+        badgeText: opened ? null : stash ? (locked ? 'Тайник за замком' : 'Тайник') : locked ? 'Сундук за загадкой' : 'Сундук',
         badgeColor: 0xffbe55,
         onInteract: opened ? null : (prop) => {
           const r = gameState.act('open_zone_chest', { zoneId: this.zoneId, chestId: c.id });
-          if (!r.ok) { this._toast(r.reason === 'locked' ? 'Заперт: сначала загадка рядом' : 'Пусто'); return; }
+          if (!r.ok) { this._toast(r.reason === 'locked' ? (stash ? 'Тайник за замком рядом' : 'Заперт: сначала загадка рядом') : 'Пусто'); return; }
           audioAnchors.playVictoryCoins?.();
           this.stage.spawnFloatingText(prop.x, prop.y - 46, rewardText(r.reward), '#ffbe55');
-          prop.sprite?.setTexture?.('prop_chest_open');
+          prop.sprite?.setTexture?.(stash ? 'world_stash_empty' : 'prop_chest_open');
           prop.onInteract = null;
         },
       });
@@ -273,6 +288,39 @@ export class ZoneRegion {
         },
       });
     }
+  }
+
+  /**
+   * Открыть замок: нужный фамильяр «прибегает» к замку на 2–3 секунды (любой открытый, даже не из отряда),
+   * делает своё дело и убегает. Силы героя (Огонь, Лёд) — вспышка заклинания.
+   */
+  _solveLock(p, prop, lock) {
+    const r = gameState.act('solve_zone_puzzle', { zoneId: this.zoneId, puzzleId: p.id });
+    if (!r.ok) return;
+    const h = this.host;
+    const done = () => {
+      audioAnchors.playSpellCast(p.requires?.spell || 'spell_astral');
+      this.stage.spawnBurst(prop.x, prop.y - 20, 0xffbe55, 18);
+      if (p.kind === 'dark_lantern') prop.sprite?.setTexture?.('world_lantern_lit');
+      else this.stage.removeProp(prop);
+      h.time.delayedCall(400, () => h.restartStay());
+    };
+    const key = lock.helper ? `${lock.helper}_idle` : null;
+    if (!key || !h.textures.exists(key)) return done();
+    const hero = this.stage.hero;
+    const size = worldSize(key);
+    const fam = h.add.image(hero.x - 70, hero.y, key).setOrigin(0.5, 1).setDisplaySize(size.w, size.h).setDepth(LAYER.ENTITY_BASE + hero.y + 1).setAlpha(0);
+    fam.setFlipX(prop.x < hero.x);
+    this.stage.spawnFloatingText(hero.x, hero.y - 150, gameState.cfg.units[lock.helper]?.name?.split(' ')[0] || 'Помощник', '#ffe3a8');
+    h.tweens.add({ targets: fam, alpha: 1, duration: 200 });
+    h.tweens.add({
+      targets: fam, x: prop.x + (prop.x < hero.x ? 50 : -50), y: prop.y + 10, duration: 900, ease: 'Sine.easeInOut',
+      onUpdate: () => fam.setDepth(LAYER.ENTITY_BASE + fam.y + 1),
+      onComplete: () => {
+        done();
+        h.tweens.add({ targets: fam, alpha: 0, y: fam.y + 30, duration: 900, delay: 500, onComplete: () => fam.destroy() });
+      },
+    });
   }
 
   _addStory(z, ui) {

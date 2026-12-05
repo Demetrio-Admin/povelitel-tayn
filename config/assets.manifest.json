@@ -10930,6 +10930,203 @@
         0.9167,
         0.9909
       ]
+    },
+    "world_roots": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/corrupted_roots_01.webp",
+      "sourceW": 220,
+      "sourceH": 120,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лаз в спутанных корнях",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.7,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.1273,
+        0.0,
+        0.8727,
+        1.0
+      ]
+    },
+    "world_poison_puddle": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_poison_puddle.webp",
+      "sourceW": 260,
+      "sourceH": 140,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ядовитая лужа",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.5,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0231,
+        0.1,
+        0.9808,
+        0.9643
+      ]
+    },
+    "world_lantern_dark": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_lantern_dark.webp",
+      "sourceW": 50,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Погасший фонарь",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.04,
+        0.0,
+        0.98,
+        0.9944
+      ]
+    },
+    "world_lantern_lit": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_lantern_lit.webp",
+      "sourceW": 50,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Зажжённый фонарь",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "world_nest_ledge": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_nest_ledge.webp",
+      "sourceW": 420,
+      "sourceH": 370,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Гнездо на высоком уступе",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.2,
+      "scaleClass": "boulder",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.3
+      },
+      "trim": [
+        0.0714,
+        0.0838,
+        0.9286,
+        1.0
+      ]
+    },
+    "world_key_tree": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_key_tree.webp",
+      "sourceW": 220,
+      "sourceH": 340,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ключ на сухой ветке",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.2,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0727,
+        0.0,
+        0.9227,
+        1.0
+      ]
+    },
+    "world_stash": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dust_stash_01.webp",
+      "sourceW": 150,
+      "sourceH": 110,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Тайник под камнем",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0,
+        0.1364,
+        0.96,
+        1.0
+      ]
+    },
+    "world_stash_empty": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dust_stash_empty.webp",
+      "sourceW": 150,
+      "sourceH": 110,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пустой тайник",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.1133,
+        0.1364,
+        0.96,
+        0.9727
+      ]
     }
   }
 }

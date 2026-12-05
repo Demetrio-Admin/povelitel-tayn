@@ -106,7 +106,7 @@ async function run() {
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) failed.push(`${r.status()} ${r.url()}`); });
 
     await page.goto(`http://127.0.0.1:${port}/v2.html?reset`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 12000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 12000 });
 
     // 1. Поляна 2: намерение -> пас -> кольцо реакции
     await startFight(page, { gladeId: 'glade_2', familiars: ['fam_badger', 'fam_hedgehog'], spells: ['spell_fire'] });

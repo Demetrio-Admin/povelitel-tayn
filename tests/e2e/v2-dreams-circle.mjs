@@ -26,20 +26,20 @@ await withV2Browser(async ({ page, open, shot }) => {
   // «К тайнику» ведёт в зону, тайник забирается
   const cache = await page.evaluate(() => window.__koldovstvoV2.state.dreamCache);
   await page.click('[data-act="dlg-cta"]');
-  await page.waitForFunction((z) => window.__koldovstvoV2.game.scene.isActive('ZoneScene') && window.__koldovstvoV2.game.scene.getScene('ZoneScene').zoneId === z, cache.zoneId, { timeout: 8000 });
+  await page.waitForFunction((z) => window.__koldovstvoV2.game.scene.isActive('MapScene') && window.__koldovstvoV2.game.scene.getScene('MapScene').zoneId === z, cache.zoneId, { timeout: 8000 });
   await page.waitForTimeout(800);
   await closeDlg();
-  const has = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('ZoneScene').stage.props.some((p) => p.id === 'dream_cache' && !p.removed));
+  const has = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('MapScene').stage.props.some((p) => p.id === 'dream_cache' && !p.removed));
   assert.equal(has, true, 'тайник стоит в зоне');
   await page.evaluate(() => {
-    const sc = window.__koldovstvoV2.game.scene.getScene('ZoneScene');
+    const sc = window.__koldovstvoV2.game.scene.getScene('MapScene');
     const p = sc.stage.props.find((x) => x.id === 'dream_cache');
-    sc.stage.hero.x = p.x; sc.stage.hero.y = p.y + 120;
+    sc.stage.placeHero(p.x, p.y + 120);
   });
   await page.waitForTimeout(900);
   await shot('dream_03_cache');
   await page.evaluate(() => {
-    const sc = window.__koldovstvoV2.game.scene.getScene('ZoneScene');
+    const sc = window.__koldovstvoV2.game.scene.getScene('MapScene');
     sc.stage.props.find((x) => x.id === 'dream_cache').onInteract(sc.stage.props.find((x) => x.id === 'dream_cache'));
   });
   assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.dreamCache), null);
@@ -53,7 +53,7 @@ await withV2Browser(async ({ page, open, shot }) => {
   await page.waitForSelector('[data-dream-open]', { timeout: 5000 });
   await page.waitForTimeout(600);
   await page.locator('[data-dream-open]').dispatchEvent('pointerdown');
-  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('ZoneScene') && !document.querySelector('[data-dream-open]'), null, { timeout: 6000 });
+  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('MapScene') && !document.querySelector('[data-dream-open]'), null, { timeout: 6000 });
   assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.dreams.seen.length), 1, 'пересмотр не тратит сон');
   console.log('  ✓ Сон пересматривается из Книги, касание пропускает');
 

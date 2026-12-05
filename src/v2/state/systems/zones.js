@@ -129,7 +129,7 @@ export class ZoneSystem {
       mode: 'glade', gladeId: z.glade, zoneId, groupId,
       enemies: g.enemies, tier: g.tier || 'common', enemyLevel: g.level + (this.depthLevelBonus?.(z.glade) || 0),
       title: g.tier === 'veteran' ? 'Матёрый кошмар' : z.title,
-      returnScene: 'ZoneScene', returnData: { zoneId },
+      returnScene: 'MapScene', returnData: {},
     };
   }
 

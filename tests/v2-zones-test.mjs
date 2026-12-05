@@ -102,7 +102,7 @@ test('Группа даёт добычу, возвращается через 30
   const gs = fresh();
   const g = ZONES.zones[ZA].groups[0];
   const meta = gs.zoneGroupMeta(ZA, g.id);
-  assert.equal(meta.returnScene, 'ZoneScene');
+  assert.equal(meta.returnScene, 'MapScene');
   assert.equal(gs.zoneGroupWaves(meta)[0].length, g.enemies.length);
   const coins = gs.data.coins;
   gs.applyCombatOutcome(meta, { victory: true, actionsLog: [], stats: {} });

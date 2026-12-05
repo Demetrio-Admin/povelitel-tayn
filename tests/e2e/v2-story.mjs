@@ -10,12 +10,13 @@ import { withV2Browser } from './v2-harness.mjs';
 await withV2Browser(async ({ page, open, shot }) => {
   const frame = async () => page.locator('#v2-frame').boundingBox();
   const tapProp = async (id, dy = -30) => {
+    await page.evaluate((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.revealProp?.(pid), id);
     await page.waitForFunction((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.stage?.props?.some((x) => x.id === pid && !x.removed), id, { timeout: 6000 });
     const pt = await page.evaluate(([pid, d]) => {
       const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
       const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
       // Камера следит за героем: подводим героя ближе и ждём, пока предмет попадёт в кадр
-      sc.stage.hero.x = p.x; sc.stage.hero.y = Math.min(p.y + 160, 2150);
+      sc.stage.placeHero(p.x, p.y + 140);
       return { x: p.x, y: p.y + d };
     }, [id, dy]);
     await page.waitForTimeout(900);
@@ -29,7 +30,7 @@ await withV2Browser(async ({ page, open, shot }) => {
   const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
 
   // Кокон: Отвар тепла из первой варки освобождает Спорика
-  await open('?preset=in_village&go=zone:glade_1_a', 'ZoneScene');
+  await open('?preset=in_village&go=zone:glade_1_a', 'MapScene');
   await page.waitForTimeout(600);
   await closeDlg();
   await tapProp('g1a_cocoon');
@@ -43,12 +44,12 @@ await withV2Browser(async ({ page, open, shot }) => {
   console.log('  ✓ Кокон: Отвар тепла → Спорик и его реплика');
 
   // Ритуал у Сердца поляны после стража
-  await open('?preset=in_village&go=zone:glade_1_b', 'ZoneScene');
+  await open('?preset=in_village&go=zone:glade_1_b', 'MapScene');
   await page.evaluate(() => {
     const gs = window.__koldovstvoV2.state;
     gs.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' });
     gs.applyCombatOutcome({ mode: 'glade', gladeId: 'glade_1', guardId: 'guard_1' }, { victory: true, actionsLog: [], stats: {} });
-    window.__koldovstvoV2.game.scene.getScene('ZoneScene').scene.restart({ zoneId: 'glade_1_b' });
+    window.__koldovstvoV2.game.scene.getScene('MapScene').scene.restart({ at: 'glade_1_b' });
   });
   await page.waitForTimeout(800);
   await closeDlg();
@@ -74,7 +75,7 @@ await withV2Browser(async ({ page, open, shot }) => {
   await page.click('[data-suspect="case_hearth_ember:shadow"]');
   await shot('story_03_verdict');
   await page.click('[data-hearth-travel="village"]');
-  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('VillageScene'), null, { timeout: 6000 });
+  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('MapScene'), null, { timeout: 6000 });
   await page.waitForTimeout(500);
   await closeDlg();
   await tapProp('baker_oven', -20);

@@ -52,7 +52,9 @@ export async function withV2Browser(fn, { shotDir = process.env.V2_SHOT_DIR || n
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`); });
     const open = async (query = '', scene = 'HubScene') => {
       await page.goto(`http://127.0.0.1:${port}/v2.html${query}`, { waitUntil: 'networkidle' });
-      await page.waitForFunction((s) => window.__koldovstvoV2?.game?.scene?.isActive(s), scene, { timeout: 15000 });
+      // После вступления дом — карта главы 1 (MapScene): «HubScene» ждёт крыльцо или карту
+      const keys = scene === 'HubScene' ? ['HubScene', 'MapScene'] : [scene];
+      await page.waitForFunction((ks) => ks.some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), keys, { timeout: 15000 });
     };
     const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.join(shotDir, `${name}.png`) }); };
     await fn({ page, open, errors, shot });

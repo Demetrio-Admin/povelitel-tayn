@@ -10,11 +10,12 @@ import { withV2Browser } from './v2-harness.mjs';
 await withV2Browser(async ({ page, open, shot }) => {
   const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
   const tapProp = async (id, dy = -30) => {
+    await page.evaluate((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.revealProp?.(pid), id);
     await page.waitForFunction((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.stage?.props?.some((x) => x.id === pid && !x.removed), id, { timeout: 6000 });
     const pt = await page.evaluate(([pid, d]) => {
       const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
       const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
-      sc.stage.hero.x = p.x; sc.stage.hero.y = Math.min(p.y + 160, 2150);
+      sc.stage.placeHero(p.x, p.y + 140);
       return { x: p.x, y: p.y + d };
     }, [id, dy]);
     await page.waitForTimeout(900);
@@ -27,10 +28,10 @@ await withV2Browser(async ({ page, open, shot }) => {
   };
 
   // Поляна 2: сюжет ведёт в 2А, зона открыта
-  await open('?preset=after_glade_1&go=glade_2', 'ZoneScene');
-  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('ZoneScene'), null, { timeout: 8000 });
+  await open('?preset=after_glade_1&go=glade_2', 'MapScene');
+  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('MapScene'), null, { timeout: 8000 });
   await page.waitForTimeout(800);
-  const z = await page.evaluate(() => ({ zone: window.__koldovstvoV2.game.scene.getScene('ZoneScene').zoneId, step: window.__koldovstvoV2.state.storyStep?.id }));
+  const z = await page.evaluate(() => ({ zone: window.__koldovstvoV2.game.scene.getScene('MapScene').zoneId, step: window.__koldovstvoV2.state.storyStep?.id }));
   assert.equal(z.zone, 'glade_2_a');
   assert.equal(z.step, 'g2_enter');
   await shot('chapter_01_glade2');
@@ -50,8 +51,8 @@ await withV2Browser(async ({ page, open, shot }) => {
   await page.waitForFunction(() => window.__koldovstvoV2.state.caseVerdict('case_invisible_thief'), null, { timeout: 4000 });
   await shot('chapter_02_verdict');
   await page.evaluate(() => window.__koldovstvoV2.ui.closeBook?.());
-  await page.evaluate(() => window.__koldovstvoV2.game.scene.getScenes(true).forEach((s) => s.scene.start('VillageScene')));
-  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('VillageScene'), null, { timeout: 6000 });
+  await page.evaluate(() => window.__koldovstvoV2.game.scene.getScenes(true).forEach((s) => s.scene.start('MapScene', { at: 'village' })));
+  await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('MapScene'), null, { timeout: 6000 });
   await page.waitForTimeout(600);
   await closeDlg();
   await tapProp('agafya', -20);
@@ -69,7 +70,7 @@ await withV2Browser(async ({ page, open, shot }) => {
     const gs = window.__koldovstvoV2.state;
     if (!gs.data.worldState.gladesUnlocked.includes('glade_4')) gs.unlockGlade('glade_4');
     gs.applyCombatOutcome({ mode: 'glade', gladeId: 'glade_4', guardId: 'guard_4' }, { victory: true });
-    window.__koldovstvoV2.game.scene.getScenes(true).forEach((s) => s.scene.start('ZoneScene', { zoneId: 'glade_4_c' }));
+    window.__koldovstvoV2.game.scene.getScenes(true).forEach((s) => s.scene.start('MapScene', { at: 'glade_4_c' }));
   });
   await page.waitForSelector('[data-mill-choice="exile"]', { timeout: 8000 });
   await shot('chapter_04_mill');

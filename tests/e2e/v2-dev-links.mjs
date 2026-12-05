@@ -8,9 +8,9 @@ import { withV2Browser } from './v2-harness.mjs';
 
 const CASES = [
   ['?preset=fresh&go=hub', 'HubScene'],
-  ['?preset=after_prologue&go=glade_1', 'ZoneScene'],
-  ['?preset=after_prologue&go=zone:glade_1_c', 'ZoneScene'],
-  ['?preset=after_glade_3&go=glade_3', 'ZoneScene'],
+  ['?preset=after_prologue&go=glade_1', 'MapScene'],
+  ['?preset=after_prologue&go=zone:glade_1_c', 'MapScene'],
+  ['?preset=after_glade_3&go=glade_3', 'MapScene'],
   ['?preset=chapter_end&go=combat:tower:5', 'CombatScene'],
   ['?preset=after_prologue&go=combat:glade_1:guard_1', 'CombatScene'],
 ];

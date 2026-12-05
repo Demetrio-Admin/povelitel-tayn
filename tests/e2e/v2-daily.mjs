@@ -9,13 +9,21 @@ import { withV2Browser } from './v2-harness.mjs';
 
 await withV2Browser(async ({ page, open, shot }) => {
   const tapProp = async (id, dy = -30) => {
+    await page.evaluate((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.revealProp?.(pid), id);
     await page.waitForFunction((pid) => window.__koldovstvoV2.game.scene.getScenes(true)[0]?.stage?.props?.some((x) => x.id === pid && !x.removed), id, { timeout: 6000 });
     const pt = await page.evaluate(([pid, d]) => {
       const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
       const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
+      sc.stage.placeHero?.(p.x, p.y + 140);
+      return { pid, d };
+    }, [id, dy]);
+    await page.waitForTimeout(500);
+    Object.assign(pt, await page.evaluate(({ pid, d }) => {
+      const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
+      const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
       const cam = sc.cameras.main;
       return { x: p.x - cam.scrollX, y: p.y + d - cam.scrollY };
-    }, [id, dy]);
+    }, pt));
     const fb = await page.locator('#v2-frame').boundingBox();
     await page.touchscreen.tap(fb.x + fb.width * pt.x / 540, fb.y + fb.height * pt.y / 960);
   };
@@ -82,7 +90,7 @@ await withV2Browser(async ({ page, open, shot }) => {
   console.log('  ✓ Колодец: шансы на экране, без амулетов');
 
   // Каравай в деревне
-  await open('?preset=after_glade_1&go=village', 'VillageScene');
+  await open('?preset=after_glade_1&go=village', 'MapScene');
   await page.waitForTimeout(600);
   await closeDlg();
   const energy = await page.evaluate(() => window.__koldovstvoV2.state.data.moonEnergy);

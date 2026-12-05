@@ -8,7 +8,8 @@
  *   step 2 (35–60 с): Светится «Чужая печать», пульсирует «Взгляд сквозь морок» -> волна проявляет следы,
  *                     Кот: «Стоп. Это чужая печать… Кто-то метит твой дом.» -> открывается дверь в Хижину.
  *   step 3:           выбор героя (П6, этап 5).
- *   step 4+:          двор Хижины (hubYard.js): пролог П7–П9 и дом после пролога. Интерьер выведен из игры.
+ *   step 4+:          карта главы 1 (MapScene): двор Хижины с прологом П7–П9, поляны и деревня.
+ * Крыльцо — на той же земле и в том же масштабе, что и карта: дом Ясны — спрайт 3,6 R, а не картина.
  */
 
 import Phaser from 'phaser';
@@ -17,11 +18,11 @@ import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WorldStage, LAYER } from '../world/WorldRenderer.js';
-import { buildYard, yardBgKey } from './hubYard.js';
+import { worldSize } from '../world/scale.js';
 import { travelTo } from './travel.js';
 
 /** Дверь Хижины на фоне крыльца: x, точка подсказки и центр тёплого окна для вступления. */
-const PORCH_DOOR_LEGACY = { x: 270, hintY: 425, windowY: 400 };
+const PORCH_DOOR_LEGACY = { x: 270, hintY: 400, windowY: 300 };
 const PORCH_DOOR_PAINTED = { x: 292, hintY: 330, windowY: 290 };
 
 export class HubScene extends Phaser.Scene {
@@ -37,11 +38,12 @@ export class HubScene extends Phaser.Scene {
     this.stations = null;
     this.tapHint = null;
 
-    if (step < 4) {
-      this._buildOnboardingPorch(step, ui);
-    } else {
-      buildYard(this, ui);
+    if (step >= 4) {
+      // После вступления дом — карта главы 1: двор, поляны и деревня одной картой
+      this.scene.start('MapScene', this.sys.settings.data || {});
+      return;
     }
+    this._buildOnboardingPorch(step, ui);
 
     this.unsub = gameState.subscribe((state, evt) => {
       if (evt === 'hero_gender' && this.stage) {
@@ -57,38 +59,38 @@ export class HubScene extends Phaser.Scene {
   _buildOnboardingPorch(step, ui) {
     audioAnchors.setMusicTheme('forest');
 
-    // Двор Хижины в ночь первого инея (этап 5; заглушка — крыльцо пакета 1, дом и забор на картине)
-    const bgKey = yardBgKey();
-    const painted = !!manifest.assets[bgKey]?.bakedScene;
-    this.porchPainted = painted;
-    this.porchDoor = painted ? PORCH_DOOR_PAINTED : PORCH_DOOR_LEGACY;
+    // Двор Хижины в ночь первого инея: та же трава и тропа, что на карте, дом и всё вокруг — в росте героя
+    this.porchPainted = false;
+    this.porchDoor = PORCH_DOOR_LEGACY;
 
     this.stage = new WorldStage(this, {
-      bgKey,
+      bgKey: 'tile_grass',
+      terrain: {
+        groundTile: 'tile_grass',
+        groundTint: 0xaebfd6,
+        paths: [{ tile: 'tile_dirt', width: 120, points: [[270, 470], [256, 600], [226, 760], [210, 980]] }],
+      },
       wildlife: true,
       fireflyCount: 16,
-      walkBounds: painted ? { minX: 40, maxX: 468, minY: 410, maxY: 800 } : { minX: 48, maxX: 492, minY: 460, maxY: 790 },
+      walkBounds: { minX: 48, maxX: 492, minY: 500, maxY: 800 },
       heroStart: { x: 223, y: 705 },
       heroGender: gameState.data.heroGender,
     });
 
     this.cottage = this.stage.addProp({
       id: 'cottage',
-      ...(painted
-        ? { texture: 'prop_cottage_exterior', baked: true, x: 292, y: 392, displayW: 150, displayH: 150, hitbox: { w: 170, h: 30, offsetY: 0 } }
-        : { texture: 'prop_cottage_exterior', x: 270, y: 455, displayW: 332, displayH: 282, hitbox: { w: 255, h: 48, offsetY: 0 } }),
+      texture: 'prop_cottage_exterior',
+      x: 270,
+      y: 470,
+      shadow: false,
       glowColor: 0xffbe55,
-      glowAlpha: painted ? 0.1 : 0.14,
+      glowAlpha: 0.12,
       onInteract: step >= 3 ? () => this._pickHero() : null,
       badgeText: step >= 3 ? 'Кем ты будешь?' : null,
+      badgeY: 420,
       badgeColor: 0x5ec46a,
     });
-    if (painted) {
-      // Забор справа: герой не проходит сквозь нарисованные столбы
-      this.stage.obstacles.push({ x: 505, y: 690, w: 70, h: 300, offsetY: 0 });
-    } else {
-      this._addLegacyPorchDecor();
-    }
+    this._addLegacyPorchDecor();
 
     // Кот-хранитель у крыльца справа
     this.cat = this.stage.addProp({
@@ -114,20 +116,17 @@ export class HubScene extends Phaser.Scene {
 
   /** Окружение старого фона крыльца (до пакета 1): деревья, кусты, костёр, фонарь. */
   _addLegacyPorchDecor() {
-    this.stage.addProp({ texture: 'prop_tree_dark_2', x: 28, y: 267, sway: true, collides: false });
-    this.stage.addProp({ texture: 'prop_tree_autumn_2', x: 517, y: 276, sway: true, collides: false });
-    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 52, y: 475, sway: true });
-    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 490, y: 495, sway: true });
-    this.stage.addProp({ texture: 'decor_birch', x: 486, y: 780, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_1', x: 82, y: 556, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_2', x: 468, y: 618, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_purple', x: 130, y: 582, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_white', x: 174, y: 510, sway: true, collides: false });
-    this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 682, glowColor: 0xff6b2b, glowAlpha: 0.24 });
-    this.stage.addProp({ texture: 'decor_lantern_1', x: 404, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22, collides: false });
-    this.stage.addProp({ texture: 'decor_signpost', x: 94, y: 775, collides: false });
-    this.stage.addProp({ texture: 'decor_flower_purple', x: 455, y: 747, collides: false });
-    this.stage.addProp({ texture: 'decor_bush_1', x: 40, y: 808, collides: false });
+    this.stage.addProp({ texture: 'prop_tree_dark_1', x: 14, y: 640, sway: true });
+    this.stage.addProp({ texture: 'prop_tree_autumn_1', x: 540, y: 690, sway: true });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 70, y: 560, sway: true });
+    this.stage.addProp({ texture: 'decor_bush_2', x: 470, y: 560, sway: true });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 130, y: 600, sway: true });
+    this.stage.addProp({ texture: 'decor_flower_white', x: 160, y: 530, sway: true });
+    this.stage.addProp({ texture: 'decor_campfire', x: 112, y: 700, glowColor: 0xff6b2b, glowAlpha: 0.24 });
+    this.stage.addProp({ texture: 'decor_lantern_1', x: 410, y: 500, glowColor: 0xffbe55, glowAlpha: 0.22 });
+    this.stage.addProp({ texture: 'decor_flower_purple', x: 455, y: 760 });
+    this.stage.addProp({ texture: 'decor_bush_1', x: 40, y: 830 });
+    this.stage.addProp({ texture: 'world_fence_wood', x: 420, y: 870 });
   }
 
   _buildPorchStep(step, ui) {
@@ -294,9 +293,9 @@ export class HubScene extends Phaser.Scene {
 
     this.time.delayedCall(1250, () => {
       if (finished) return;
-      const sealMeta = manifest.assets.prop_alien_seal;
+      const sealSize = worldSize('prop_alien_seal');
       const seal = this.add.image(345, 650, 'prop_alien_seal')
-        .setDisplaySize(sealMeta?.displayW ?? 96, sealMeta?.displayH ?? 58)
+        .setDisplaySize(sealSize.w, sealSize.h)
         .setDepth(LAYER.SHADOW + 4)
         .setAlpha(0);
       objs.push(seal);
@@ -428,8 +427,8 @@ export class HubScene extends Phaser.Scene {
       const b = this.badger;
       this.tweens.killTweensOf(b.sprite);
       if (b.sprite.texture.key !== 'fam_badger_idle') {
-        const idle = manifest.assets.fam_badger_idle;
-        b.sprite.setTexture('fam_badger_idle').setDisplaySize(idle?.displayW ?? b.dw, idle?.displayH ?? b.dh);
+        const idle = worldSize('fam_badger_idle');
+        b.sprite.setTexture('fam_badger_idle').setOrigin(idle.originX, idle.originY).setDisplaySize(idle.w, idle.h);
       }
       // Барсук отряхивается (короткая дрожь), подпрыгивает от радости и бежит к герою
       this.tweens.add({
@@ -468,11 +467,12 @@ export class HubScene extends Phaser.Scene {
       y: 645,
       glowColor: 0xff3b4e,
     });
-    briar.sprite.setScale(0.2);
+    const full = { x: briar.sprite.scaleX, y: briar.sprite.scaleY };
+    briar.sprite.setScale(full.x * 0.2, full.y * 0.2);
     this.tweens.add({
       targets: briar.sprite,
-      displayWidth: briar.dw,
-      displayHeight: briar.dh,
+      scaleX: full.x,
+      scaleY: full.y,
       duration: 320,
       ease: 'Back.easeOut',
     });

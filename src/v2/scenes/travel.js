@@ -1,27 +1,19 @@
 /**
- * src/v2/scenes/travel.js — переход между местами мира (этап 5): Хижина, деревня, зоны полян, старые поляны.
+ * src/v2/scenes/travel.js — переход по миру (этап 5; v3.4 — одна карта главы 1).
  *   hub · village · zone:glade_1_b · glade_N
+ * На карте главы 1 переход делает сама карта (MapScene.travel): Хижина и деревня — сразу, проснувшаяся
+ * поляна — к фонарю, остальное — пешком по тропе. Из других сцен (бой, вступление) — старт карты в точке.
  */
 
 import { gameState } from '../state/GameState.js';
-import { zonesOfGlade } from '../state/systems/zones.js';
 
 export function travelTo(scene, loc) {
   if (!loc) return;
-  if (loc === 'hub') {
-    gameState.setLocation('hub');
-    scene.scene.start('HubScene');
-  } else if (loc === 'village') {
-    gameState.setLocation('village');
-    scene.scene.start('VillageScene');
-  } else if (loc.startsWith('zone:')) {
-    const zoneId = loc.slice(5);
-    scene.scene.start('ZoneScene', { zoneId });
-  } else if (zonesOfGlade(loc)) {
-    gameState.setLocation(loc);
-    scene.scene.start('ZoneScene', { zoneId: zonesOfGlade(loc)[0] });
-  } else {
-    gameState.setLocation(loc);
-    scene.scene.start('GladeScene', { gladeId: loc });
+  if (typeof scene.travel === 'function') {
+    scene.travel(loc);
+    return;
   }
+  if (loc === 'hub') gameState.setLocation('hub');
+  else if (loc === 'village') gameState.setLocation('village');
+  scene.scene.start('MapScene', { at: loc });
 }

@@ -86,7 +86,7 @@ async function run() {
     await page.goto(`http://127.0.0.1:${port}/v2.html?reset`, { waitUntil: 'networkidle' });
 
     // 1. Ждём мгновенный старт HubScene (0–5 с): вступление движком, пропуск касанием, реплика Кота
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 12000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 12000 });
     const intro = page.locator('[data-act="skip-intro"]');
     await intro.waitFor({ timeout: 5000 });
     assert.match(await intro.innerText(), /Колдовство/);
@@ -138,12 +138,27 @@ async function run() {
     // 4. П5–П6: «Взгляд сквозь морок» -> «Чужая печать» -> выбор героя (этап 5: двор вместо интерьера)
     const W = () => window.__koldovstvoV2;
     const tapAt = async (pt) => page.touchscreen.tap(frameBox.x + frameBox.width * pt.x / 540, frameBox.y + frameBox.height * pt.y / 960);
-    const propPt = (id, dy = -30) => page.evaluate(([pid, d]) => {
-      const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
-      const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
-      if (!p) return null;
-      return { x: p.x - sc.cameras.main.scrollX, y: p.y - sc.cameras.main.scrollY + d };
-    }, [id, dy]);
+    const propPt = async (id, dy = -30) => {
+      // Двор — часть большой карты: подводим героя, чтобы предмет был в кадре
+      const near = await page.evaluate((pid) => {
+        const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
+        const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
+        if (!p || !sc.stage.placeHero || sc.sys.settings.key !== 'MapScene') return false;
+        const cam = sc.cameras.main;
+        const sx = p.x - cam.scrollX;
+        const sy = p.y - cam.scrollY;
+        if (sx > 60 && sx < 480 && sy > 200 && sy < 760) return false;
+        sc.stage.placeHero(p.x, p.y + 140);
+        return true;
+      }, id);
+      if (near) await page.waitForTimeout(500);
+      return page.evaluate(([pid, d]) => {
+        const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
+        const p = sc.stage.props.find((x) => x.id === pid && !x.removed);
+        if (!p) return null;
+        return { x: p.x - sc.cameras.main.scrollX, y: p.y - sc.cameras.main.scrollY + d };
+      }, [id, dy]);
+    };
     const tapProp = async (id, dy) => {
       await page.waitForFunction((pid) => {
         const sc = window.__koldovstvoV2.game.scene.getScenes(true)[0];
@@ -155,9 +170,9 @@ async function run() {
     };
     const flag = (f) => page.waitForFunction((x) => window.__koldovstvoV2.state.data.story.flags[x], f, { timeout: 8000 });
     const closeDlg = async () => { const b = page.locator('[data-act="dlg-close"]'); if (await b.count()) await b.click().catch(() => {}); };
-    const hubReady = () => page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('HubScene') && window.__koldovstvoV2.game.scene.getScene('HubScene').stage, null, { timeout: 6000 });
+    const hubReady = () => page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2.game.scene.isActive(k)) && window.__koldovstvoV2.game.scene.getScenes(true)[0].stage, null, { timeout: 6000 });
 
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 5000 });
     await page.click('[data-act="sight"]');
     await page.waitForSelector('[data-act="dlg-cta"]', { timeout: 4000 });
     const sealText = await page.textContent('.v2-dialogue-text');
@@ -211,7 +226,7 @@ async function run() {
     await hubReady();
     await page.waitForTimeout(400);
     const c = await propPt('yard_cauldron', 0);
-    const ch = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScene('HubScene').stage.props.find((p) => p.id === 'yard_cauldron').dh);
+    const ch = await page.evaluate(() => window.__koldovstvoV2.game.scene.getScenes(true)[0].stage.props.find((p) => p.id === 'yard_cauldron').dh);
     const cx = frameBox.x + frameBox.width * c.x / 540;
     const cy = frameBox.y + frameBox.height * (c.y - ch * 0.55) / 960;
     const r = frameBox.width * 40 / 540;
@@ -243,7 +258,7 @@ async function run() {
     await hubReady();
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '04_yard_home.png') });
     await page.click('[data-act="next-goal"]');
-    await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('VillageScene'), null, { timeout: 6000 });
+    await page.waitForFunction(() => window.__koldovstvoV2.game.scene.isActive('MapScene'), null, { timeout: 6000 });
     await page.waitForTimeout(300);
     await closeDlg();
     await tapProp('baker_oven', -20);
@@ -260,7 +275,7 @@ async function run() {
     console.log('  ✓ П9: Тихон -> деревня -> иней в горячей печи (улика 1 из 3)');
 
     await page.goto(`http://127.0.0.1:${port}/v2.html`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('VillageScene'), null, { timeout: 12000 });
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('MapScene'), null, { timeout: 12000 });
     assert.equal(await page.evaluate(() => window.__koldovstvoV2.state.data.units.fam_snow_ermine.unlocked), true, 'Вход без reset сохраняет прогресс');
 
     assert.deepEqual(failed404, [], `Обнаружены 404 ассеты: ${failed404.join(', ')}`);

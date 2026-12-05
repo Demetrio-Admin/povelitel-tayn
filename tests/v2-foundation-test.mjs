@@ -123,7 +123,7 @@ test('Ссылки проверки: разбор адреса и сцены', (
   assert.equal(parseDevLink('?foo=1'), null);
   assert.deepEqual(parseDevLink('?preset=after_glade_1&go=glade_2'), { preset: 'after_glade_1', go: 'glade_2' });
   assert.equal(parseDevLink('?preset=nope').preset, null);
-  assert.deepEqual(resolveGo('glade_3'), { scene: 'ZoneScene', data: { zoneId: 'glade_3_a' } });
+  assert.deepEqual(resolveGo('glade_3'), { scene: 'MapScene', data: { at: 'glade_3_a' } });
   assert.equal(resolveGo('combat:tower:15').data.floor, 15);
   assert.equal(resolveGo('combat:glade_1:guard_1').data.guardId, 'guard_1');
   assert.equal(resolveGo('mars'), null);

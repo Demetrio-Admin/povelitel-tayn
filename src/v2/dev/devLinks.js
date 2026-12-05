@@ -151,12 +151,12 @@ export function applyPreset(store, presetId, guestUser = null) {
  */
 export function resolveGo(go) {
   if (!go) return null;
-  if (go === 'hub') return { scene: 'HubScene', data: {} };
-  if (go === 'village') return { scene: 'VillageScene', data: {} };
-  if (go === 'dream') return { scene: 'HubScene', data: {} };
-  if (/^glade_\d+$/.test(go)) return { scene: 'ZoneScene', data: { zoneId: `${go}_a` } };
+  if (go === 'hub') return { scene: 'HubScene', data: { at: 'hub' } };
+  if (go === 'village') return { scene: 'MapScene', data: { at: 'village' } };
+  if (go === 'dream') return { scene: 'HubScene', data: { at: 'hub' } };
+  if (/^glade_\d+$/.test(go)) return { scene: 'MapScene', data: { at: `${go}_a` } };
   const parts = go.split(':');
-  if (parts[0] === 'zone' && parts[1]) return { scene: 'ZoneScene', data: { zoneId: parts[1] } };
+  if (parts[0] === 'zone' && parts[1]) return { scene: 'MapScene', data: { at: parts[1] } };
   if (parts[0] !== 'combat') return null;
   const mode = parts[1] || 'glade';
   if (mode === 'tutorial') return { scene: 'CombatScene', data: { mode: 'tutorial', gladeId: 'glade_1', title: 'Учебный бой', returnScene: 'HubScene' } };
@@ -165,7 +165,7 @@ export function resolveGo(go) {
     return { scene: 'CombatScene', data: { mode: 'tower', floor, title: `Башня, этаж ${floor}`, returnScene: 'HubScene' } };
   }
   if (/^glade_\d+$/.test(mode)) {
-    return { scene: 'CombatScene', data: { mode: 'glade', gladeId: mode, guardId: parts[2] || null, title: 'Бой на поляне', returnScene: 'GladeScene' } };
+    return { scene: 'CombatScene', data: { mode: 'glade', gladeId: mode, guardId: parts[2] || null, title: 'Бой на поляне', returnScene: 'MapScene' } };
   }
   return null;
 }

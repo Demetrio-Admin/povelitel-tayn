@@ -1,5 +1,8 @@
 /**
- * src/v2/scenes/hubYard.js — двор Хижины (этап 5, дизайн v3.3, 8.0 и 14.1).
+ * src/v2/scenes/hubYard.js — двор Хижины (этап 5, дизайн v3.3, 8.0 и 14.1) — участок карты главы 1 (v3.4, 9.0).
+ *
+ * Двор — низ одной карты: тропа на север ведёт на опушку, калитка на восток — в деревню. Дом Ясны и все
+ * предметы — спрайты в масштабе героя (9.5). Пока идёт пролог, тропа и калитка закрыты (MapScene).
  *
  * Правило двора: каждый предмет скрыт под инеем, пока не нужен (без света, значков и подписей, на касание
  * не отвечает). Когда приходит его время — иней тает, предмет вспыхивает, кот говорит одну строку.
@@ -13,13 +16,16 @@ import manifest from '../../../config/assets.manifest.json';
 import { gameState } from '../state/GameState.js';
 import { STORY } from '../state/systems/story.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
-import { WorldStage, LAYER } from '../world/WorldRenderer.js';
+import { LAYER } from '../world/WorldRenderer.js';
+import MAP from '../../../config/chapter1/map.json';
 import { travelTo } from './travel.js';
 import { playDream } from './dreamPlayer.js';
 import { gladeTitle } from '../state/systems/dreams.js';
 import { ITEM_NAMES } from '../ui/uiKit.js';
 
-const Y = STORY.yard.objects;
+// Предметы двора стоят на карте главы 1 (якоря map.json); лавка Фрола — на причале в деревне
+const A = { ...MAP.anchors.yard, pier: MAP.anchors.village.pier };
+const Y = Object.fromEntries(Object.entries(STORY.yard.objects).map(([k, o]) => [k, { ...o, ...(A[k] || {}) }]));
 
 function catSay(ui, text, extra = {}) {
   ui?.showDialogue({ speaker: 'Кот-хранитель', portrait: 'portrait_cat_keeper', text, ...extra });
@@ -27,13 +33,6 @@ function catSay(ui, text, extra = {}) {
 
 function say(ui, line, extra = {}) {
   ui?.showDialogue({ ...gameState.storyLine(line), ...extra });
-}
-
-/** Фон двора: ночь до пробуждения Поляны 1, потом день. */
-export function yardBgKey() {
-  const awake = (gameState.data.worldState.awakenedGlades || []).includes('glade_1');
-  const key = awake ? STORY.yard.day : STORY.yard.night;
-  return manifest.assets[key] ? key : 'bg_porch_twilight';
 }
 
 /** Иней на предмете: бледный и без отклика. */
@@ -51,33 +50,15 @@ function meltInto(scene, prop, onDone) {
   });
 }
 
+/** Двор на карте: дом Ясны, спутники у крыльца, пролог П7–П9 или дом после пролога. */
 export function buildYard(scene, ui) {
-  audioAnchors.setMusicTheme(gameState.prologueDone ? 'city' : 'forest');
-  const painted = !!manifest.assets[yardBgKey()]?.bakedScene;
-  scene.stage = new WorldStage(scene, {
-    bgKey: yardBgKey(),
-    wildlife: true,
-    fireflyCount: 14,
-    walkBounds: painted ? { minX: 40, maxX: 468, minY: 410, maxY: 800 } : { minX: 48, maxX: 492, minY: 460, maxY: 790 },
-    heroStart: { x: 260, y: 700 },
-    heroGender: gameState.data.heroGender,
-  });
-  if (painted) scene.stage.obstacles.push({ x: 505, y: 690, w: 70, h: 300, offsetY: 0 });
   scene.yard = {};
-
-  ui?.setMode('world', {
-    scene,
-    locationTitle: 'Двор Хижины',
-    highlightSight: false,
-    onSight: () => scene._onSightButton(ui),
-    onTravel: (loc) => travelTo(scene, loc),
-    onStartCombat: (spec) => scene.scene.start('CombatScene', spec),
-  });
+  scene.stage.addProp({ id: 'yard_cottage', texture: 'prop_cottage_exterior', x: A.cottage.x, y: A.cottage.y, shadow: false });
 
   // Барсук и выбранный в Колодце спутник греются у крыльца
-  if (gameState.data.units.fam_badger.unlocked) scene.stage.addProp({ texture: 'fam_badger_idle', x: 168, y: 690, bob: true, collides: false });
+  if (gameState.data.units.fam_badger.unlocked) scene.stage.addProp({ texture: 'fam_badger_idle', x: A.badger.x, y: A.badger.y, bob: true });
   const pick = gameState.story.wellPick;
-  if (pick && gameState.data.units[pick]?.unlocked) scene.stage.addProp({ texture: `${pick}_idle`, x: 350, y: 720, bob: true, collides: false });
+  if (pick && gameState.data.units[pick]?.unlocked) scene.stage.addProp({ texture: `${pick}_idle`, x: A.companion.x, y: A.companion.y, bob: true });
 
   if (!gameState.prologueDone) buildPrologue(scene, ui);
   else buildHome(scene, ui);
@@ -152,7 +133,7 @@ function buildPrologue(scene, ui) {
       const o = Y[key];
       const herb = scene.stage.addProp({
         id: `yard_${key}`, texture: manifest.assets.node_lunar_herb_frost ? 'node_lunar_herb_frost' : 'node_lunar_herb', x: o.x, y: o.y,
-        glowColor: 0xbfe6ff, collides: false,
+        glowColor: 0xbfe6ff,
         onInteract: (p) => {
           const step = f('brew_herb_1') ? 'brew_herb_2' : 'brew_herb_1';
           const r = gameState.act('story_brew_step', { step });
@@ -214,7 +195,7 @@ function buildPrologue(scene, ui) {
   // Склянка из пара (шаг 6)
   if (!f('brew_done')) {
     const vial = scene.stage.addProp({
-      id: 'yard_vial', texture: `icon_${STORY.brew.potion}`, x: cauldron.x + 4, y: cauldron.y - 80, displayW: 54, displayH: 54,
+      id: 'yard_vial', texture: `icon_${STORY.brew.potion}`, x: cauldron.x + 4, y: cauldron.y - 80, icon: 54,
       bob: true, collides: false, glowColor: 0xffcf5a, badgeText: STORY.brew.card, badgeColor: 0xffbe55, instantInteract: true,
       onInteract: (p) => {
         if (!gameState.act('story_brew_step', { step: 'brew_done' })?.ok) return;
@@ -286,7 +267,8 @@ function dragHerbsIntoCauldron(scene, cauldron, onDone) {
     const hx = cauldron.x + 90 + i * 70;
     const hy = cauldron.y - 70 + i * 20;
     const img = scene.add.image(hx, hy, 'node_lunar_herb')
-      .setDisplaySize(52, 52).setDepth(LAYER.FX + 1).setInteractive({ draggable: true, useHandCursor: true });
+      .setDepth(LAYER.FX + 1).setInteractive({ draggable: true, useHandCursor: true });
+    img.setScale(52 / Math.max(img.width, img.height)); // травинка в руке — значок, а не предмет мира
     img.setData('yardHerb', true);
     const bob = scene.tweens.add({ targets: img, y: hy - 6, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     let start = null;
@@ -374,16 +356,16 @@ function buildHome(scene, ui) {
     collides: false, badgeText: Y.map.label, badgeColor: 0xd4a44c, onInteract: () => ui?.openModal('map_tower', { tab: 'map' }),
   });
   st.gate = scene.stage.addProp({
-    id: 'exit_village', texture: 'decor_signpost', x: Y.gate.x, y: Y.gate.y, displayW: 48, displayH: 76, collides: false,
-    glowColor: 0x5ec46a, badgeText: 'В деревню ↓', badgeColor: 0x5ec46a, onInteract: () => travelTo(scene, 'village'),
+    id: 'exit_village', texture: 'decor_signpost', x: Y.gate.x, y: Y.gate.y, collides: false,
+    glowColor: 0x5ec46a, badgeText: 'В деревню →', badgeColor: 0x5ec46a, onInteract: () => travelTo(scene, 'village'),
   });
   st.glade = scene.stage.addProp({
-    id: 'exit_glade_1', texture: 'decor_signpost', x: 70, y: 790, displayW: 44, displayH: 70, collides: false, flipX: true,
-    badgeText: '← Опушка', badgeColor: 0x5ec46a, onInteract: () => travelTo(scene, 'glade_1'),
+    id: 'exit_glade_1', texture: 'decor_signpost', x: A.exitGlade.x, y: A.exitGlade.y, collides: false,
+    badgeText: '↑ Опушка', badgeColor: 0x5ec46a, onInteract: () => travelTo(scene, 'glade_1'),
   });
   if (g1) {
     st.tower = scene.stage.addProp({
-      id: 'station_tower', texture: Y.tower.texture, x: Y.tower.x, y: Y.tower.y, displayW: 70, displayH: 90, alpha: 0.75, collides: false,
+      id: 'station_tower', texture: Y.tower.texture, x: Y.tower.x, y: Y.tower.y, alpha: 0.8,
       glowColor: 0x9b6bff, badgeText: Y.tower.label, badgeColor: 0x9b6bff, onInteract: () => ui?.openModal('map_tower', { tab: 'tower' }),
     });
     st.board = scene.stage.addProp({
@@ -399,25 +381,25 @@ function buildHome(scene, ui) {
   if (gameState.dailyOpen) {
     const ripe = gameState.gardenBeds().some((b) => b.ripe);
     st.garden = scene.stage.addProp({
-      id: 'station_garden', texture: Y.garden.texture, x: Y.garden.x, y: Y.garden.y, displayW: 96, displayH: 60, flatGround: true, collides: false,
+      id: 'station_garden', texture: Y.garden.texture, x: Y.garden.x, y: Y.garden.y,
       glowColor: ripe ? 0x5ec46a : undefined, badgeText: ripe ? 'Огород: созрело!' : Y.garden.label, badgeColor: 0x5ec46a,
       onInteract: () => ui?.openModal('garden'),
     });
     st.hunt = scene.stage.addProp({
-      id: 'station_hunt', texture: Y.hunt.texture, x: Y.hunt.x, y: Y.hunt.y, displayW: 52, displayH: 74, collides: false,
+      id: 'station_hunt', texture: Y.hunt.texture, x: Y.hunt.x, y: Y.hunt.y,
       badgeText: Y.hunt.label, badgeColor: 0xff8a5c, onInteract: () => ui?.openModal('hunt'),
     });
   }
   if (gameState.features.arena) {
     st.coven = scene.stage.addProp({
-      id: 'station_arena', texture: Y.coven.texture, x: Y.coven.x, y: Y.coven.y, displayW: 80, displayH: 52, flatGround: true,
+      id: 'station_arena', texture: Y.coven.texture, x: Y.coven.x, y: Y.coven.y, flatGround: true,
       glowColor: 0xd4a44c, badgeText: Y.coven.label, badgeColor: 0xd4a44c, onInteract: () => ui?.openModal('arena'),
     });
   }
   scene.stations = st;
 
   scene.stage.addProp({
-    id: 'hub_cat', texture: 'npc_cat_keeper', x: 196, y: 600, bob: true, collides: false,
+    id: 'hub_cat', texture: 'npc_cat_keeper', x: A.cat.x, y: A.cat.y, bob: true,
     onInteract: () => catSay(ui, step ? `${step.goal}. Я бы на твоём месте поторопился. Но я кот.` : 'Край ждёт. А я жду сметану.'),
   });
 

@@ -32,6 +32,17 @@ import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtm
 import { bindCircleUi, circleHtml, circleLetterHtml, dreamsBookHtml } from './circle/circleUi.js';
 import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
 
+/** Счётчик находок поляны (v3.4, 9.7) и значки сил для замков, которые пока нечем открыть. */
+function findsRowHtml(gladeId) {
+  const f = gameState.gladeFinds(gladeId);
+  const icons = f.closed.map((pw) => `<img src="${assetUrl(pw.icon)}" alt="${esc(pw.name)}" title="${esc(pw.name)}: ${esc(pw.where)}" />`).join('');
+  return `
+    <div class="v2-finds-row" data-finds="${gladeId}">
+      <span>Найдено <b>${f.found}</b> из ${f.total}</span>
+      ${icons ? `<span class="v2-finds-locks" aria-label="Замки ждут сил">${icons}</span>` : ''}
+    </div>`;
+}
+
 export class UIController {
   constructor(rootEl) {
     this.root = rootEl;
@@ -757,11 +768,13 @@ export class UIController {
       `;
     }
 
+    // Вкладка одна (например, у Алтаря до Звёздного) — полоса вкладок не нужна
+    if (tabsHtml && (tabsHtml.match(/data-tab=/g) || []).length < 2) tabsHtml = '';
     const hideClose = name === 'combat_result' || name === 'mill_choice';
     const isVictoryModal = name === 'combat_result' && opts?.result?.victory;
     return `
       <div class="v2-modal-backdrop v2-interactive">
-        <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''}">
+        <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''} ${tabsHtml ? 'has-tabs' : ''}">
           <div class="v2-modal-header">
             <span class="v2-modal-title">${esc(title)}</span>
             ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal">✕</button>' : ''}
@@ -1262,6 +1275,7 @@ export class UIController {
                   ? `<button class="v2-mini-btn accent" data-travel="${g.id}">Войти</button>`
                   : `<span class="v2-muted">Пройдите Поляну ${idx}</span>`}
               </div>
+              ${unlocked ? findsRowHtml(g.id) : ''}
               <div class="v2-muted">Охота: ${esc(huntList)}</div>
               ${mastered ? `
                 <div class="v2-subtabs">

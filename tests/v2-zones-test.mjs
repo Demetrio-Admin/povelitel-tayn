@@ -43,8 +43,10 @@ test('Норма наполнения 9.2 в каждой зоне', () => {
     assert.equal(f.hidden, 2, `${z.id} тайники`);
     assert.ok(f.groups >= 3 && f.groups <= 4, `${z.id} группы ${f.groups}`);
     assert.equal(f.veteran, 1);
-    assert.equal(f.chests, 2);
-    assert.ok(f.puzzles >= 1 && f.puzzles <= 2);
+    // v3.4, 9.6: + замок умения фамильяра и тайник за ним (не во всех зонах)
+    const stash = z.chests.filter((c) => c.kind === 'stash').length;
+    assert.equal(f.chests - stash, 2);
+    assert.ok(f.puzzles - stash >= 1 && f.puzzles - stash <= 2);
     assert.equal(f.finds, 2);
     assert.equal(f.story, 1);
   }
@@ -102,7 +104,7 @@ test('Группа даёт добычу, возвращается через 30
   const gs = fresh();
   const g = ZONES.zones[ZA].groups[0];
   const meta = gs.zoneGroupMeta(ZA, g.id);
-  assert.equal(meta.returnScene, 'ZoneScene');
+  assert.equal(meta.returnScene, 'MapScene');
   assert.equal(gs.zoneGroupWaves(meta)[0].length, g.enemies.length);
   const coins = gs.data.coins;
   gs.applyCombatOutcome(meta, { victory: true, actionsLog: [], stats: {} });
@@ -142,4 +144,55 @@ test('Вход в зону: счёт визитов, 0–2 события, со�
   assert.equal(gs.claimZoneEvent(ZA, ev).reason, 'taken');
 });
 
-console.log(`\n✓ Зоны этапа 4: ${passed} проверок пройдено.`);
+
+test('v3.4, 9.6: замки на тропах — 4–6 на поляне, у каждого тайник и строка кота', () => {
+  const gs = fresh();
+  for (const gid of ['glade_1', 'glade_2', 'glade_3', 'glade_4']) {
+    const zones = zonesOfGlade(gid).map((id) => ZONES.zones[id]);
+    const locks = zones.flatMap((z) => z.puzzles).length + zones.filter((z) => z.barrier).length;
+    assert.ok(locks >= 4 && locks <= 7, `${gid}: замков ${locks}`);
+    for (const z of zones) {
+      for (const p of z.puzzles) {
+        const info = gs.lockInfo(p);
+        assert.ok(info.powers.length >= 1, `${p.id}: сила`);
+        assert.ok(info.powers.every((pw) => pw.where), `${p.id}: у силы есть «где взять»`);
+        if (!info.open) {
+          assert.match(info.line, /^Тут (нужна|нужен) /, `${p.id}: строка кота`);
+          assert.doesNotMatch(info.line, /\d/, `${p.id}: без чисел уровня`);
+        }
+        if (p.lock) assert.ok(z.chests.some((c) => c.lockedBy === p.id && c.kind === 'stash'), `${p.id}: за замком тайник`);
+      }
+    }
+  }
+  const kinds = new Set(Object.values(ZONES.zones).flatMap((z) => z.puzzles.map((p) => p.kind)));
+  for (const k of ['root_passage', 'poison_puddle', 'dark_lantern', 'high_ledge', 'fetch_key']) assert.ok(kinds.has(k), `замок ${k}`);
+});
+
+test('v3.4: умение работает у любого открытого фамильяра, даже не в отряде; тайник открывается после замка', () => {
+  const gs = fresh();
+  const lock = ZONES.zones.glade_1_a.puzzles.find((p) => p.lock);
+  assert.deepEqual(lock.requires, { anyFamiliar: ['fam_hedgehog', 'fam_snow_ermine'] });
+  assert.equal(gs.lockInfo(lock).open, false);
+  assert.equal(gs.openZoneChest('glade_1_a', 'g1a_cache').reason, 'locked');
+  gs.unlockFamiliar('fam_snow_ermine');
+  gs.data.squadSlots = gs.data.squadSlots.filter((id) => id !== 'fam_snow_ermine');
+  const info = gs.lockInfo(lock);
+  assert.equal(info.open, true);
+  assert.equal(info.helper, 'fam_snow_ermine', 'прибегает Горностайка');
+  assert.equal(gs.solveZonePuzzle('glade_1_a', lock.id).ok, true);
+  assert.equal(gs.openZoneChest('glade_1_a', 'g1a_cache').ok, true);
+});
+
+test('v3.4, 9.7: счётчик находок поляны и значки сил для закрытых замков', () => {
+  const gs = fresh();
+  const f0 = gs.gladeFinds('glade_1');
+  assert.equal(f0.found, 0);
+  assert.ok(f0.total >= 14, `всего ${f0.total}`);
+  assert.ok(f0.closed.some((pw) => pw.id === 'spell_ice'), 'Лёд для горячего ключа');
+  assert.ok(f0.closed.some((pw) => pw.id === 'fam_herb_toad'), 'Жаба для ядовитой лужи');
+  gs.openZoneChest('glade_1_a', 'g1a_chest_1');
+  gs.collectZoneFind('glade_1_a', 'g1a_find_1');
+  assert.equal(gs.gladeFinds('glade_1').found, 2);
+});
+
+console.log(`\n✓ Зоны этапа 4 и замки v3.4: ${passed} проверок пройдено.`);

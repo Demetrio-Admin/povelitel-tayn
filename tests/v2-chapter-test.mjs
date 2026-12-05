@@ -44,7 +44,7 @@ test('12 зон главы: по 3 на поляну, норма 9.2, Полян
     assert.equal(z.hidden.length, 2);
     assert.ok(z.groups.length >= 3 && z.groups.length <= 4);
     assert.ok(z.veteran);
-    assert.equal(z.chests.length, 2);
+    assert.equal(z.chests.filter((c) => c.kind !== 'stash').length, 2, `${z.id}: 2 сундука (+ тайник за замком v3.4)`);
     assert.equal(z.finds.length, 2);
     for (const x of [...z.nodes, ...z.hidden, ...z.groups, z.veteran, ...z.chests, ...z.puzzles, ...z.finds]) {
       assert.ok(!ids.has(x.id), `ID ${x.id} уникален`);

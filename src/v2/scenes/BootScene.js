@@ -24,8 +24,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    const w = 540;
-    const h = 960;
+    const w = this.scale.width;
+    const h = this.scale.height;
 
     let coverImg = null;
     const shade = this.add.rectangle(w / 2, h - 130, 440, 120, 0x1f140e, 0.72)
@@ -47,9 +47,9 @@ export class BootScene extends Phaser.Scene {
 
     this.load.once('filecomplete-image-ui_welcome_cover', () => {
       if (!this.textures.exists('ui_welcome_cover')) return;
-      coverImg = this.add.image(w / 2, h / 2, 'ui_welcome_cover')
-        .setDisplaySize(w, h)
-        .setDepth(0);
+      coverImg = this.add.image(w / 2, h / 2, 'ui_welcome_cover').setDepth(0);
+      // Под обрез: картинка закрывает весь экран, пропорции не искажаются
+      coverImg.setScale(Math.max(w / coverImg.width, h / coverImg.height));
     });
 
     this.load.on('progress', (p) => {
@@ -71,7 +71,7 @@ export class BootScene extends Phaser.Scene {
 
     for (const [key, entry] of Object.entries(manifest.assets)) {
       if (key === 'ui_welcome_cover' || SPELL_ART_KEYS.has(key)) continue;
-      // Картины полян грузит GladeScene при входе (lazy): старт игры на телефоне не ждёт их
+      // Старые картины полян (lazy) больше не грузятся при старте: земля карты рисуется кусками
       if (entry.lazy) continue;
       if (WALK_SHEETS.includes(key)) {
         // Герой из пакета арта ходит одной позой: старый покадровый лист не нужен
@@ -94,14 +94,9 @@ export class BootScene extends Phaser.Scene {
       this.scene.start(devGo.scene, devGo.data);
       return;
     }
-    const loc = gameState.data.worldState.currentLocation;
-    if (gameState.data.onboardingStep >= 4 && loc && loc.startsWith('glade_')) {
-      this.scene.start('GladeScene', { gladeId: loc });
-    } else if (gameState.data.onboardingStep >= 4 && loc === 'village') {
-      this.scene.start('VillageScene');
-    } else {
-      this.scene.start('HubScene');
-    }
+    // После вступления — карта главы 1 (с того места, где герой стоял); до — крыльцо Хижины
+    if (gameState.data.onboardingStep >= 4) this.scene.start('MapScene', {});
+    else this.scene.start('HubScene');
   }
 
   _registerWalkAnims() {

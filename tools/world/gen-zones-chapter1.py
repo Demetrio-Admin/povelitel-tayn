@@ -160,12 +160,50 @@ ZONES = [
    "barrier": {"id": "coven_cellar_4", "requires": {"item": "coven_key"}, "label": "Погреб под замком Ковена", "hint": "Ключ Ковена — глава 2", "tex": "prop_coven_cellar", "texOpen": "prop_coven_cellar"}},
 ]
 
+# v3.4, 9.6: замки на тропах — умения фамильяров. Работает любой открытый фамильяр, даже не в отряде.
+# За каждым замком — тайник. На поляне 4–6 замков: часть открывается сразу, часть — силами следующих полян.
+LOCKS = {
+    "glade_1_a": {"kind": "root_passage", "label": "Лаз в спутанных корнях", "requires": {"anyFamiliar": ["fam_hedgehog", "fam_snow_ermine"]},
+                  "hint": "Ёж или Горностайка пролезут", "reward": {"glow_mushroom": 4, "rune_dust": 4}},
+    "glade_1_c": {"kind": "poison_puddle", "label": "Ядовитая лужа", "requires": {"familiar": "fam_herb_toad"},
+                  "hint": "Жаба очистит", "reward": {"amber_resin": 3, "sapphires": 10}},
+    "glade_2_a": {"kind": "dark_lantern", "label": "Погасший фонарь", "requires": {"anyFamiliar": ["fam_ember_salamander", "fam_fox"]},
+                  "hint": "Саламандра или Лиса зажгут", "reward": {"amber_resin": 4, "rune_dust": 6}},
+    "glade_2_c": {"kind": "high_ledge", "label": "Гнездо на высоком уступе", "requires": {"familiar": "fam_owl"},
+                  "hint": "Сова достанет", "reward": {"silver_dew": 3, "sapphires": 15}},
+    "glade_3_a": {"kind": "fetch_key", "label": "Ключ на сухой ветке", "requires": {"familiar": "fam_raven"},
+                  "hint": "Ворон принесёт", "reward": {"silver_dew": 4, "lunar_token": 1}},
+    "glade_3_c": {"kind": "root_passage", "label": "Лаз в корнях ивы", "requires": {"anyFamiliar": ["fam_hedgehog", "fam_snow_ermine"]},
+                  "hint": "Ёж или Горностайка пролезут", "reward": {"silver_dew": 3, "rune_dust": 8}},
+    "glade_4_a": {"kind": "dark_lantern", "label": "Погасший фонарь у дороги", "requires": {"anyFamiliar": ["fam_ember_salamander", "fam_fox"]},
+                  "hint": "Саламандра или Лиса зажгут", "reward": {"mill_pollen": 4, "rune_dust": 8}},
+    "glade_4_b": {"kind": "poison_puddle", "label": "Ядовитая лужа у амбара", "requires": {"familiar": "fam_herb_toad"},
+                  "hint": "Жаба очистит", "reward": {"mill_pollen": 3, "sapphires": 20}},
+}
+# Где взять силу: строка кота у закрытого замка — «Тут нужен Лёд. Он у Хозяйки пруда» (без чисел уровня)
+LOCK_SOURCES = {
+    "spell_fire": {"name": "Огонь", "icon": "icon_gift_fire", "where": "Огонь уже в твоей руке"},
+    "spell_ice": {"name": "Лёд", "icon": "icon_gift_ice", "where": "Лёд у Хозяйки Зеркального пруда"},
+    "spell_whirlwind": {"name": "Вихрь", "icon": "icon_gift_whirlwind", "where": "Вихрь отдаст Мельник"},
+    "spell_astral": {"name": "Астрал", "icon": "icon_gift_astral", "where": "Астрал откроется в Башне снов, на пятнадцатом этаже"},
+    "coven_key": {"name": "Ключ Ковена", "icon": "prop_coven_cellar", "where": "Ключ Ковена найдётся во второй главе"},
+    "fam_badger": {"name": "Барсук", "where": "Барсук ждёт у терновника на крыльце Хижины"},
+    "fam_hedgehog": {"name": "Ёж", "where": "Ёж Спорик спит в коконе на Светлячковой опушке"},
+    "fam_snow_ermine": {"name": "Горностайка", "fem": True, "where": "Горностайку дают Лунный колодец и Торговец"},
+    "fam_herb_toad": {"name": "Жаба", "fem": True, "where": "Жабу-травницу зовут на Лунном алтаре"},
+    "fam_ember_salamander": {"name": "Саламандра", "fem": True, "where": "Саламандру зовут на Лунном алтаре"},
+    "fam_fox": {"name": "Лиса", "fem": True, "where": "Лиса застыла в янтаре на Грибной тропе"},
+    "fam_owl": {"name": "Сова", "fem": True, "where": "Сова прячется в отражении Зеркального пруда"},
+    "fam_raven": {"name": "Ворон", "where": "Ворон заперт в клетке у Старой мельницы"},
+}
+
 def build():
     out = {"rules": "Зоны главы 1: Поляна 1 (этап 4), Поляны 2–4 (этап 8). Мир 1536×2304, наполнение по норме дизайна 9.2. Сгенерировано tools/world/gen-zones-chapter1.py. ID постоянные: на них ссылаются сохранения (worldState.zones).",
            "world": {"w": W, "h": H, "walkBounds": WALK},
            "respawn": {"herbHours": [8, 12], "hiddenHours": 12, "groupMinutes": 30, "veteranMinutes": 60, "goldenEvery": 20},
            "events": {"pool": ["mandrake", "golden_herb", "lost_familiar"], "maxPerVisit": 2, "chancePct": 45},
            "glades": {},
+           "lockSources": LOCK_SOURCES,
            "zones": {}}
     for gz, z in enumerate(ZONES):
         gid = z["id"][:7]
@@ -241,6 +279,15 @@ def build():
         if z.get("heart"):
             hx, hy = along(pts, 0.68)
             zone["heart"] = {**z["heart"], "x": int(hx) - 170, "y": int(hy)}
+        # v3.4: замок умения фамильяра и тайник за ним — в конце, чтобы прежние места не сдвинулись
+        if z["id"] in LOCKS:
+            L = LOCKS[z["id"]]
+            lx, ly = spot(r, pts, 0.5, 360, used, 170)
+            lock_id = f"{pre}_lock"
+            zone["puzzles"].append({"id": lock_id, "kind": L["kind"], "label": L["label"], "requires": L["requires"],
+                                    "hint": L["hint"], "opens": f"{pre}_cache", "x": lx, "y": ly, "lock": True})
+            cx2 = lx + (110 if lx < W / 2 else -110)
+            zone["chests"].append({"id": f"{pre}_cache", "kind": "stash", "x": int(cx2), "y": ly - 40, "reward": L["reward"], "lockedBy": lock_id})
         ids = [zz["id"] for zz in siblings]
         down = "hub" if zi == 0 else ids[zi - 1]
         zone["exits"].append({"to": down, "x": pts[0][0], "y": 2230, "label": "← В Хижину" if down == "hub" else "↓ Назад"})
@@ -249,8 +296,26 @@ def build():
         out["zones"][z["id"]] = zone
     return out
 
+def fmt(v, ind=0, width=110):
+    """Форматирование как в репозитории: строка целиком, если влезает в 110 знаков, иначе по строкам."""
+    pad = "  " * ind
+    one = inline(v)
+    if len(pad) + len(one) <= width or not isinstance(v, (dict, list)) or not v:
+        return one
+    if isinstance(v, dict):
+        items = [f"{pad}  {json.dumps(k, ensure_ascii=False)}: {fmt(x, ind + 1, width)}" for k, x in v.items()]
+        return "{\n" + ",\n".join(items) + f"\n{pad}}}"
+    return "[\n" + ",\n".join(f"{pad}  {fmt(x, ind + 1, width)}" for x in v) + f"\n{pad}]"
+
+def inline(v):
+    if isinstance(v, dict):
+        return "{ " + ", ".join(f"{json.dumps(k, ensure_ascii=False)}: {inline(x)}" for k, x in v.items()) + " }" if v else "{}"
+    if isinstance(v, list):
+        return "[" + ", ".join(inline(x) for x in v) + "]"
+    return json.dumps(v, ensure_ascii=False)
+
 if __name__ == "__main__":
     data = build()
     p = ROOT / "config/chapter1/zones.json"
-    p.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    p.write_text(fmt(data) + "\n", encoding="utf-8")
     print(f"✓ {p.relative_to(ROOT)}: {', '.join(data['zones'])}")

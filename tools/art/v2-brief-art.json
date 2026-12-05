@@ -1800,7 +1800,7 @@
         "folder": "props",
         "category": "prop",
         "label": "Огород: грядки у Хижины (пустые и с ростками)",
-        "standIn": "decor_bush_1",
+        "standIn": "world_herbbed",
         "spec": {
           "sourceH": 300,
           "displayH": 60

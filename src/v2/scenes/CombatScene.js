@@ -21,6 +21,7 @@ import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
 import { gameState } from '../state/GameState.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
 import { WORLD_W, WORLD_H } from '../world/WorldRenderer.js';
+import { centerFixedLayout } from './fitView.js';
 
 const VIEW = contentConfig.combatView;
 
@@ -138,9 +139,11 @@ export class CombatScene extends Phaser.Scene {
           ? 'bg_combat_mill'
           : 'bg_combat_forest';
 
-    this.add.image(WORLD_W / 2, WORLD_H / 2, bgKey)
+    const bg = this.add.image(WORLD_W / 2, WORLD_H / 2, bgKey)
       .setDisplaySize(WORLD_W, WORLD_H)
       .setDepth(0);
+    // Высокий экран: поле боя 540×960 по центру, фон закрывает весь экран
+    centerFixedLayout(this, { cover: bg });
     if (bgKey === 'bg_combat_forest') this._addForestFireflies();
 
     // Сборка спецификации боя для CombatEngine

@@ -75,6 +75,10 @@ def main():
                 if not cur or cur.get('brief') != pack or cur.get('path') != entry['path']:
                     errors.append(f"{it['key']}: заглушка не записана (запустите без --check)")
             else:
+                # Масштаб мира (heightR, основание) пишет tools/art/world-scale.py — его поля не теряем
+                for k in ('heightR', 'scaleClass', 'footprint', 'trim'):
+                    if cur and k in cur:
+                        entry[k] = cur[k]
                 manifest['assets'][it['key']] = entry
                 added += 1
         if check:

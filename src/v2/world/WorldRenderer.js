@@ -1,15 +1,24 @@
 /**
- * src/v2/world/WorldRenderer.js — гибридный 4-слойный ортографический 3/4 мир v1 + v2.
+ * src/v2/world/WorldRenderer.js — мир v2: земля, предметы в едином масштабе, физика и ходьба героя.
  *
- * Поддерживает оба формата мира:
- *   - Компактная Хижина 540×960 (один уютный экран без прокрутки поверх живописного интерьера coven-v1);
- *   - Просторные живые Поляны 960×1520 с плавным следованием камеры за героем, бесшовным тайловым террейном v1
- *     (трава, тропы, мостовая, зеркальный пруд), мягкой виньеткой и живой природой v1 (птицы, зайцы, белки,
- *     осенние листья, рябь на воде, покачивание крон и светлячки).
+ * Два вида мира:
+ *   - Карта главы 1 (дизайн v3.4, 9.0): одна связная карта с двором, полянами и деревней. Земля — трава,
+ *     тропы и вода, нарисованные кусками 512×512 рядом с камерой (как в основной игре); предметы — отдельные
+ *     спрайты, которые появляются у камеры и убираются далеко позади.
+ *   - Маленькая сцена 540×960 на картине (крыльцо вступления) или на тайловой земле (старые поляны).
+ *
+ * Масштаб (9.5): размер любого предмета мира считается из его роста в R (src/v2/world/scale.js),
+ * ни сцена, ни карта не задают его вручную. Физика: основания деревьев, камней, домов, заборов, жителей,
+ * зверей и кошмаров, вода и закрытые замки непроходимы; касание ведёт героя в обход, а к недостижимой
+ * точке — до ближайшего места, откуда можно подойти (src/v2/world/mapNav.js). ?debug показывает основания.
  */
 
 import manifest from '../../../config/assets.manifest.json';
-import { findPath } from './pathfinding.js';
+import { worldSize, footprintRect, isSoftBody } from './scale.js';
+import { buildMapNav, route } from './mapNav.js';
+import { mapStaticSolids } from './mapSolids.js';
+import { onViewResize } from '../scenes/fitView.js';
+import { paintTerrainChunk, chunkTouches, CHUNK } from '../../world/terrainPaint.js';
 
 export const WORLD_W = 540;
 export const WORLD_H = 960;
@@ -19,16 +28,21 @@ export const LAYER = {
   PATH: 2,
   SHADOW: 10,
   ENTITY_BASE: 100,
-  ATMOS: 20000,
-  BADGE: 25000,
-  FX: 30000,
+  ATMOS: 100000,
+  BADGE: 110000,
+  FX: 120000,
 };
 
 let _terrainTexSeq = 0;
+const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
 
 export function assetDisplaySize(key, fallback = [64, 64]) {
   const a = manifest.assets[key];
   return a ? [a.displayW, a.displayH] : fallback;
+}
+
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
 export class WorldStage {
@@ -44,21 +58,24 @@ export class WorldStage {
     walkBounds,
     heroStart,
     heroGender = 'witch',
+    map = null,
+    sleepingAt = null,
   }) {
     this.scene = scene;
-    this.worldW = worldW;
-    this.worldH = worldH;
+    this.map = map;
+    this.worldW = map ? map.w : worldW;
+    this.worldH = map ? map.h : worldH;
     this.terrainCfg = terrain;
-    // Пруды для живности (круги на воде): из тайлового террейна или из раскладки живописной поляны
     this.ponds = terrain?.ponds?.length ? terrain.ponds : (ponds || []);
     this.wildlifeEnabled = !!wildlife;
-    this.walkBounds = walkBounds || { minX: 40, maxX: worldW - 40, minY: 220, maxY: worldH - 135 };
+    this.walkBounds = walkBounds || { minX: 40, maxX: this.worldW - 40, minY: 220, maxY: this.worldH - 135 };
+    this.sleepingAt = sleepingAt || (() => false);
     this.heroGender = heroGender;
     this.props = [];
-    this.obstacles = [];
+    this.staticSolids = [];
     this.path = [];
     this.pendingAction = null;
-    this.heroSpeed = (worldW > WORLD_W || worldH > WORLD_H) ? 235 : 195;
+    this.heroSpeed = (this.worldW > WORLD_W || this.worldH > WORLD_H) ? 235 : 195;
     this.heroFacing = 'down';
     this.heroWalking = false;
     this.fireflies = [];
@@ -66,19 +83,26 @@ export class WorldStage {
     this.hiddenNodes = [];
     this.sightRevealSec = 0;
     this.wildlifeTimers = [];
-    this.critters = new Set();
     this.leaves = [];
     this.generatedTexKeys = [];
+    this.chunks = new Map();
+    this.fadeables = new Set();
+    this.navGrid = null;
+    this.navDirty = true;
     this.destroyed = false;
+    this.debug = DEBUG;
 
-    // Слой 0: живой тайловый террейн (для Полян и Крыльца) или готовый интерьер (для Хижины)
-    if (terrain && scene.textures.exists(terrain.groundTile || 'tile_grass')) {
+    if (map) {
+      this._initMap(map);
+    } else if (terrain && scene.textures.exists(terrain.groundTile || 'tile_grass')) {
       this._buildTiledTerrain(terrain);
     } else {
-      this.bg = scene.add.image(worldW / 2, worldH / 2, bgKey)
-        .setDisplaySize(worldW, worldH)
+      this.bg = scene.add.image(this.worldW / 2, this.worldH / 2, bgKey)
+        .setDisplaySize(this.worldW, this.worldH)
         .setDepth(LAYER.GROUND);
     }
+    const b = this.walkBounds;
+    this.areas = map ? map.areas : [{ x: b.minX - 20, y: b.minY - 22, w: b.maxX - b.minX + 40, h: b.maxY - b.minY + 22 }];
 
     // Маркер тапа
     this.tapRing = scene.add.ellipse(0, 0, 28, 14)
@@ -87,19 +111,16 @@ export class WorldStage {
       .setDepth(LAYER.SHADOW + 2)
       .setVisible(false);
 
-    // Герой (Слой 1 тень + Слой 2 спрайт)
-    const hx = heroStart?.x ?? worldW / 2;
-    const hy = heroStart?.y ?? Math.min(worldH - 180, 660);
+    // Герой: рост 1 R, тень у ног
+    const hx = heroStart?.x ?? this.worldW / 2;
+    const hy = heroStart?.y ?? Math.min(this.worldH - 180, 660);
     this.heroShadow = scene.add.ellipse(hx, hy - 2, 46, 16, 0x120a06, 0.48)
       .setDepth(LAYER.SHADOW + 1);
     const idleKey = this._heroTexture('down');
-    const [hw, hh] = assetDisplaySize(idleKey, [83, 120]);
-    this.hero = scene.add.sprite(hx, hy, idleKey)
-      .setOrigin(0.5, 1)
-      .setDisplaySize(hw, hh)
-      .setDepth(LAYER.ENTITY_BASE + hy);
+    this.hero = scene.add.sprite(hx, hy, idleKey).setDepth(LAYER.ENTITY_BASE + hy);
+    this._sizeHero();
 
-    // Гибридная камера: неподвижная в Хижине 540×960, плавное следование на просторных Полянах
+    // Камера: неподвижна на маленькой сцене, плавно следует за героем по большому миру
     const cam = scene.cameras.main;
     cam.setBounds(0, 0, this.worldW, this.worldH);
     if (this.worldW > WORLD_W || this.worldH > WORLD_H) {
@@ -107,19 +128,19 @@ export class WorldStage {
       cam.centerOn(hx, hy);
     } else {
       cam.stopFollow();
-      cam.setScroll(0, 0);
     }
+    // Высокий экран: маленькая сцена (крыльцо 540×960) приближается «под обрез», без пустых полос
+    onViewResize(scene, () => this.fitCamera());
+    if (map) this._streamChunks(true);
 
-    // Слой 3: живые светлячки + дикая природа v1
+    // Светлячки и тихая жизнь мира (листья, рябь на воде). Птиц и зверьков нет: отвлекали (05.12)
     this._spawnFireflies(fireflyCount, fireflyColor);
-    if (this.wildlifeEnabled) {
-      this._startWildlife();
-    }
+    if (this.wildlifeEnabled) this._startWildlife();
 
     // Тап-ходьба с учётом прокрутки камеры (screen Y отсекает верхний/нижний HTML HUD)
     scene.input.on('pointerdown', (pointer) => {
       if (this.inputLocked || this.destroyed) return;
-      if (pointer.y < 86 || pointer.y > 875) return;
+      if (pointer.y < 86 || pointer.y > scene.scale.height - 85) return; // экран бывает выше 960 (EXPAND)
       const wx = pointer.worldX;
       const wy = pointer.worldY;
       const hitProp = this._pickPropAt(wx, wy);
@@ -133,11 +154,141 @@ export class WorldStage {
     scene.events.once('shutdown', () => this.destroy());
   }
 
+  // ------------------------------------------------------------------ Карта главы 1
+  _initMap(map) {
+    const s = this.scene;
+    const stat = mapStaticSolids(map);
+    this.terrain = stat.terrain;
+    this.staticSolids.push(...stat.solids);
+    const src = (k) => (s.textures.exists(k) ? s.textures.get(k).getSourceImage() : null);
+    this.terrainImgs = { dirt: src('tile_dirt'), stone: src('tile_stone'), water: src('tile_water') };
+    this.decorByChunk = new Map();
+    for (const d of map.decor) {
+      const key = `${Math.floor(d[1] / CHUNK)}_${Math.floor(d[2] / CHUNK)}`;
+      if (!this.decorByChunk.has(key)) this.decorByChunk.set(key, []);
+      this.decorByChunk.get(key).push(d);
+    }
+    this.bridgeImgs = [];
+    for (const b of map.bridges) {
+      if (!s.textures.exists('decor_bridge')) continue;
+      const img = s.add.image(b.x, b.y, 'decor_bridge').setDepth(LAYER.PATH + 1);
+      if (b.dir === 'v') img.setAngle(90).setDisplaySize(b.h + 40, b.w);
+      else img.setDisplaySize(b.w + 40, b.h);
+      this.bridgeImgs.push(img);
+    }
+    this.lastStream = { x: -1e9, y: -1e9, t: 0 };
+  }
+
+  /** Земля и декор у камеры: рисуем куски рядом, убираем далёкие. first — всё сразу, иначе 2 куска за кадр. */
+  _streamChunks(first = false) {
+    const cam = this.scene.cameras.main;
+    // Скролл камеры (а не worldView): после переноса героя worldView обновится только в следующем кадре
+    const vw = cam.width / (cam.zoom || 1);
+    const vh = cam.height / (cam.zoom || 1);
+    const vx = cam.scrollX + (cam.width - vw) / 2;
+    const vy = cam.scrollY + (cam.height - vh) / 2;
+    const c0 = Math.max(0, Math.floor((vx - 160) / CHUNK));
+    const c1 = Math.min(Math.ceil(this.worldW / CHUNK) - 1, Math.floor((vx + vw + 160) / CHUNK));
+    const r0 = Math.max(0, Math.floor((vy - 160) / CHUNK));
+    const r1 = Math.min(Math.ceil(this.worldH / CHUNK) - 1, Math.floor((vy + vh + 560) / CHUNK));
+    let budget = first ? 99 : 2;
+    for (let r = r0; r <= r1 && budget > 0; r++) {
+      for (let c = c0; c <= c1 && budget > 0; c++) {
+        const key = `${c}_${r}`;
+        if (this.chunks.has(key)) continue;
+        this.chunks.set(key, this._makeChunk(c, r));
+        budget -= 1;
+      }
+    }
+    for (const [key, ch] of this.chunks) {
+      if (ch.c >= c0 - 1 && ch.c <= c1 + 1 && ch.r >= r0 - 1 && ch.r <= r1 + 1) continue;
+      this._dropChunk(ch);
+      this.chunks.delete(key);
+    }
+    return budget === 0;
+  }
+
+  _makeChunk(c, r) {
+    const s = this.scene;
+    const x = c * CHUNK;
+    const y = r * CHUNK;
+    const w = Math.min(CHUNK, this.worldW - x);
+    const h = Math.min(CHUNK, this.worldH - y);
+    const ch = { c, r, objs: [], texKey: null, decor: [] };
+    const inside = this.areas.some((a) => overlap(a, { x, y, w, h }));
+    const sleeping = this.sleepingAt(x + w / 2, y + h / 2);
+    const tint = !inside ? 0x55654a : sleeping ? 0xbfd2ea : null;
+    const ground = s.add.image(x, y, 'tile_grass').setOrigin(0).setDepth(LAYER.GROUND);
+    if (w < CHUNK || h < CHUNK) ground.setCrop(0, 0, w, h);
+    if (tint) ground.setTint(tint);
+    ch.objs.push(ground);
+    const box = { x, y, w, h };
+    const shapes = [...this.terrain.roads, ...this.terrain.waters];
+    if (typeof document !== 'undefined' && shapes.some((sh) => chunkTouches(sh.bounds, box))) {
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      paintTerrainChunk(cv.getContext('2d'), box, this.terrain, this.terrainImgs, () => document.createElement('canvas'));
+      ch.texKey = `v2map_${c}_${r}_${++_terrainTexSeq}`;
+      s.textures.addCanvas(ch.texKey, cv);
+      const img = s.add.image(x, y, ch.texKey).setOrigin(0).setDepth(LAYER.PATH);
+      if (sleeping) img.setTint(0xd2e0f2);
+      ch.objs.push(img);
+    }
+    for (const d of this.decorByChunk.get(`${c}_${r}`) || []) {
+      const [key0, dx, dy, flip] = d;
+      const frost = this.sleepingAt(dx, dy) && manifest.assets[`${key0}_frost`] ? `${key0}_frost` : key0;
+      if (!s.textures.exists(frost)) continue;
+      const sz = worldSize(frost);
+      if (!sz) continue;
+      const solid = !!footprintRect(key0, dx, dy);
+      if (solid && sz.visH > 40) {
+        ch.objs.push(s.add.ellipse(dx, dy - 2, sz.visW * 0.55, Math.max(8, sz.visW * 0.12), 0x120a06, 0.22).setDepth(LAYER.SHADOW));
+      }
+      const img = s.add.image(dx, dy, frost).setOrigin(sz.originX, sz.originY).setDisplaySize(sz.w, sz.h)
+        .setDepth(solid ? LAYER.ENTITY_BASE + dy : LAYER.SHADOW + 4);
+      if (flip) img.setFlipX(true);
+      ch.objs.push(img);
+      if (sz.visH > 170) {
+        const f = { img, x: dx, y: dy, visW: sz.visW, visH: sz.visH };
+        ch.decor.push(f);
+        this.fadeables.add(f);
+      }
+    }
+    return ch;
+  }
+
+  _dropChunk(ch) {
+    for (const o of ch.objs) o.destroy();
+    for (const f of ch.decor) this.fadeables.delete(f);
+    if (ch.texKey && this.scene.textures.exists(ch.texKey)) this.scene.textures.remove(ch.texKey);
+  }
+
+  /** Перерисовать землю и декор (сон сменился пробуждением). */
+  refreshGround() {
+    for (const ch of this.chunks.values()) this._dropChunk(ch);
+    this.chunks.clear();
+    this._streamChunks(true);
+  }
+
+  /** Крона дерева и крыша дома становятся прозрачными, когда герой заходит за них. */
+  _fadeBehind() {
+    const hx = this.hero.x;
+    const hy = this.hero.y;
+    for (const f of this.fadeables) {
+      const behind = hy < f.y - 8 && hy > f.y - f.visH * 0.92 && Math.abs(hx - f.x) < f.visW * 0.42;
+      const target = behind ? 0.42 : 1;
+      const img = f.img || f.sprite;
+      if (img && Math.abs(img.alpha - target) > 0.01) img.setAlpha(img.alpha + (target - img.alpha) * 0.25);
+    }
+  }
+
+  // ------------------------------------------------------------------ Тайловая земля старых полян
   _buildTiledTerrain(cfg) {
     const s = this.scene;
     const tileKey = cfg.groundTile || 'tile_grass';
     this.bg = s.add.tileSprite(this.worldW / 2, this.worldH / 2, this.worldW, this.worldH, tileKey)
-      .setTileScale(0.56)
+      .setTileScale(1)
       .setDepth(LAYER.GROUND);
     if (cfg.groundTint) {
       this.bg.setTint(cfg.groundTint);
@@ -273,6 +424,19 @@ export class WorldStage {
     return `${prefix}_${dir}`;
   }
 
+  /** Рост героя — 1 R; смена позы не меняет рост. */
+  _sizeHero() {
+    const sz = worldSize(this._heroTexture('down'));
+    if (sz) {
+      this.hero.setOrigin(sz.originX, sz.originY).setDisplaySize(sz.w, sz.h);
+      this.heroOriginY = sz.originY;
+    } else {
+      const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
+      this.hero.setOrigin(0.5, 1).setDisplaySize(hw, hh);
+      this.heroOriginY = 1;
+    }
+  }
+
   /** Позы героя из пакета арта: ходьба — покачиванием одной позы, без покадрового листа. */
   _heroWalksStill() {
     return manifest.assets[this._heroTexture('down')]?.walk === 'still';
@@ -287,50 +451,93 @@ export class WorldStage {
     this.heroGender = gender;
     if (!this.heroWalking) {
       this.hero.setTexture(this._heroTexture(this.heroFacing));
-      const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
-      this.hero.setDisplaySize(hw, hh);
+      this._sizeHero();
     }
   }
 
+  /** Поставить героя в точку (быстрый путь у фонаря, возврат из боя). */
+  /** Наименьший зум, при котором мир закрывает весь экран (1 — для большой карты). */
+  get baseZoom() {
+    const cam = this.scene.cameras.main;
+    return Math.max(1, cam.width / this.worldW, cam.height / this.worldH);
+  }
+
+  /** Ставит зум «под обрез»; маленькую сцену — по центру. */
+  fitCamera() {
+    const cam = this.scene.cameras.main;
+    cam.setZoom(this.baseZoom);
+    if (this.worldW <= WORLD_W && this.worldH <= WORLD_H) cam.centerOn(this.worldW / 2, this.worldH / 2);
+  }
+
+  placeHero(x, y) {
+    this.path = [];
+    this.pendingAction = null;
+    this.hero.setPosition(x, y);
+    this.heroShadow.setPosition(x, y - 2);
+    this.hero.setDepth(LAYER.ENTITY_BASE + y);
+    this._stopWalk();
+    this.scene.cameras.main.centerOn(x, y);
+    if (this.map) this._streamChunks(true);
+  }
+
+  // ------------------------------------------------------------------ Предметы
+  /**
+   * Предмет мира. Размер — только из роста в R (манифест: heightR); spec.scale — множитель ступени
+   * (матёрый ×1,25). Значок предмета (зелье над котлом) — spec.icon: размер иконки, не предмета мира.
+   */
   addProp(spec) {
     const meta = manifest.assets[spec.texture] || {};
-    const dw = spec.displayW ?? meta.displayW ?? 64;
-    const dh = spec.displayH ?? meta.displayH ?? 64;
-    const hb = spec.hitbox !== undefined ? spec.hitbox : (meta.hitbox || null);
+    const mul = spec.scale || 1;
+    const sz = spec.icon ? null : worldSize(spec.texture, mul);
+    let dw;
+    let dh;
+    let ox = 0.5;
+    let oy = spec.flatGround ? 0.5 : 1;
+    let visW;
+    let visH;
+    if (sz) {
+      dw = sz.w; dh = sz.h; visW = sz.visW; visH = sz.visH;
+      ox = sz.originX;
+      if (!spec.flatGround) oy = sz.originY;
+    } else {
+      const icon = spec.icon || 48;
+      dw = spec.icon ? icon : meta.displayW ?? 64;
+      dh = spec.icon ? icon : meta.displayH ?? 64;
+      visW = dw; visH = dh;
+    }
+    const soft = isSoftBody(spec.texture);
+    const solidRect = spec.flatGround || spec.collides === false ? null : footprintRect(spec.texture, spec.x, spec.y, mul);
 
     // Слой 1: контактная тень
     let shadow = null;
-    if (spec.shadow !== false && !spec.flatGround && !spec.baked) {
-      const sw = Math.max(28, (hb?.w || dw * 0.62) * 1.1);
-      const sh = Math.max(12, (hb?.h || 20) * 0.75);
-      shadow = this.scene.add.ellipse(spec.x, spec.y - 2, sw, sh, 0x120a06, 0.42)
-        .setDepth(LAYER.SHADOW);
+    if (spec.shadow !== false && !spec.flatGround && !spec.baked && !spec.icon) {
+      const sw = Math.max(26, (solidRect?.w || visW * 0.5) * 1.15);
+      const sh = Math.max(10, (solidRect?.h || 16) * 0.9);
+      shadow = this.scene.add.ellipse(spec.x, spec.y - 2, sw, sh, 0x120a06, 0.4).setDepth(LAYER.SHADOW);
     }
 
-    // Слой 2: Y-sorted спрайт с pivot (0.5, 1.0)
+    // Слой 2: Y-сортировка по основанию
     const sprite = this.scene.add.image(spec.x, spec.y, spec.texture)
-      .setOrigin(0.5, spec.flatGround ? 0.5 : 1)
+      .setOrigin(ox, oy)
       .setDisplaySize(dw, dh)
       .setDepth(spec.flatGround ? LAYER.SHADOW + 3 : LAYER.ENTITY_BASE + spec.y);
-
     if (spec.flipX) sprite.setFlipX(true);
     if (spec.alpha != null) sprite.setAlpha(spec.alpha);
-    // Предмет нарисован на самом фоне: остаётся касаемая зона, подпись и свечение
     if (spec.baked) sprite.setVisible(false);
     if (spec.tint != null) sprite.setTint(spec.tint);
 
-    // Подпись / контекстная кнопка над объектом
+    // Подпись над предметом
     let badge = null;
     if (spec.badgeText || spec.badgeIcon) {
-      const badgeY = spec.badgeY ?? (spec.flatGround ? spec.y - dh * 0.55 - 8 : spec.y - dh - 8);
+      const badgeY = spec.badgeY ?? (spec.flatGround ? spec.y - visH * 0.55 - 8 : spec.y - Math.min(visH, 300) - 12);
       badge = this._createBadge(spec.x, badgeY, spec.badgeText, spec.badgeColor || 0xffbe55, spec.badgeIcon);
     }
 
-    // Мягкое свечение для интерактивных станций / ресурсов / фонарей / костров
+    // Мягкое свечение станций, ресурсов, фонарей
     let glow = null;
     if (spec.glowColor) {
-      const glowY = spec.flatGround ? spec.y : spec.y - dh * 0.35;
-      glow = this.scene.add.ellipse(spec.x, glowY, dw * 0.9, dh * 0.55, spec.glowColor, spec.glowAlpha ?? 0.16)
+      const glowY = spec.flatGround ? spec.y : spec.y - Math.min(visH, 240) * 0.4;
+      glow = this.scene.add.ellipse(spec.x, glowY, Math.min(visW, 260) * 0.95, Math.min(visH, 260) * 0.6, spec.glowColor, spec.glowAlpha ?? 0.16)
         .setDepth(LAYER.ATMOS);
       this.scene.tweens.add({
         targets: glow,
@@ -344,7 +551,6 @@ export class WorldStage {
       });
     }
 
-    // Мягкое «дыхание ветра» (scaleX/scaleY вместо angle, чтобы избежать WebGL-обрезки в Phaser 4)
     if (spec.sway) {
       const baseSX = sprite.scaleX;
       const baseSY = sprite.scaleY;
@@ -370,15 +576,15 @@ export class WorldStage {
 
     const prop = {
       ...spec,
-      dw,
-      dh,
-      hb,
+      dw: visW,
+      dh: visH,
       sprite,
       shadow,
       badge,
       glow,
+      soft,
       removed: false,
-      obstacle: hb && hb.w > 0 && hb.h > 0 ? { x: spec.x, y: spec.y, w: hb.w, h: hb.h, offsetY: hb.offsetY || 0 } : null,
+      obstacle: solidRect,
     };
 
     if (spec.hiddenUntilSight) {
@@ -386,42 +592,54 @@ export class WorldStage {
       if (badge) badge.setAlpha(0);
       this.hiddenNodes.push(prop);
     }
+    if (visH > 200 && !spec.flatGround) {
+      prop.fade = { sprite, x: spec.x, y: spec.y, visW, visH };
+      this.fadeables.add(prop.fade);
+    }
 
     this.props.push(prop);
-    if (prop.obstacle && spec.collides !== false) {
-      this.obstacles.push(prop.obstacle);
-    }
-
-    if (spec.steam) {
-      this._attachSteam(spec.x, spec.y - dh * 0.85);
-    }
-
+    if (solidRect) this.navDirty = true;
+    if (spec.steam) this._attachSteam(spec.x, spec.y - visH * 0.85);
     return prop;
   }
 
-  /** Непроходимые места, нарисованные на фоне (скалы, вода, стены): прямоугольники {x, y — низ, w, h}. */
+  /** Непроходимые места, нарисованные на картине сцены: {x — центр, y — низ, w, h}. */
   addBlocks(blocks = []) {
     for (const b of blocks) {
-      if (b.w > 0 && b.h > 0) this.obstacles.push({ x: b.x, y: b.y, w: b.w, h: b.h, offsetY: b.offsetY || 0 });
+      if (b.w > 0 && b.h > 0) this.staticSolids.push({ x: b.x - b.w / 2, y: b.y - b.h + (b.offsetY || 0), w: b.w, h: b.h });
     }
+    this.navDirty = true;
+  }
+
+  /** Непроходимые прямоугольники {x, y, w, h} (левый верхний угол): закрытые замки и стены инея. */
+  addSolids(rects = []) {
+    this.staticSolids.push(...rects);
+    this.navDirty = true;
+    return rects;
+  }
+
+  removeSolids(rects = []) {
+    this.staticSolids = this.staticSolids.filter((r) => !rects.includes(r));
+    this.navDirty = true;
   }
 
   removeProp(prop) {
     if (!prop || prop.removed) return;
     prop.removed = true;
+    this.scene.tweens.killTweensOf(prop.sprite);
     prop.sprite?.destroy();
     prop.shadow?.destroy();
     prop.badge?.destroy();
     prop.glow?.destroy();
-    if (prop.obstacle) {
-      const idx = this.obstacles.indexOf(prop.obstacle);
-      if (idx >= 0) this.obstacles.splice(idx, 1);
-    }
+    if (prop.fade) this.fadeables.delete(prop.fade);
+    if (prop.obstacle) this.navDirty = true;
+    const i = this.props.indexOf(prop);
+    if (i >= 0) this.props.splice(i, 1);
   }
 
   _createBadge(x, y, text, colorHex, iconKey = null) {
     const pillW = Math.max(62, (text ? text.length * 8.5 : 0) + (iconKey ? 34 : 20));
-    // Подпись станции у стены не уходит за край экрана
+    // Подпись у края мира не уходит за экран
     x = Math.max(pillW / 2 + 6, Math.min(this.worldW - pillW / 2 - 6, x));
     const container = this.scene.add.container(x, y).setDepth(LAYER.BADGE);
     container.setSize(pillW, 32);
@@ -463,8 +681,8 @@ export class WorldStage {
       if (p.badge?.alpha > 0.5 &&
           Math.abs(px - p.badge.x) <= Math.max(30, p.badge.width / 2) &&
           Math.abs(py - p.badge.y) <= 23) return p;
-      const hitW = Math.max(58, p.dw * 0.95);
-      const hitH = Math.max(58, p.dh * 1.05);
+      const hitW = Math.max(58, Math.min(p.dw, 300) * 0.95);
+      const hitH = Math.max(58, Math.min(p.dh, 320) * 1.05);
       const topY = p.flatGround ? p.y - hitH / 2 - 22 : p.y - hitH - 20;
       const botY = p.flatGround ? p.y + hitH / 2 + 18 : p.y + 18;
       if (px >= p.x - hitW / 2 && px <= p.x + hitW / 2 && py >= topY && py <= botY) {
@@ -474,9 +692,36 @@ export class WorldStage {
     return null;
   }
 
+  // ------------------------------------------------------------------ Физика и ходьба
+  /** Сетка проходимости: основания предметов, вода, замки, области, где можно стоять. */
+  nav() {
+    if (this.navGrid && !this.navDirty) return this.navGrid;
+    const solids = [...this.staticSolids];
+    for (const p of this.props) if (!p.removed && p.obstacle && !p.dynamic) solids.push(p.obstacle);
+    this.navGrid = buildMapNav({ width: this.worldW, height: this.worldH, solids, areas: this.areas, cell: this.map ? 14 : 10 });
+    this.navDirty = false;
+    if (this.debug) this._drawDebug(solids);
+    return this.navGrid;
+  }
+
+  /** ?debug — основания всех предметов (красные), живых тел (оранжевые) и где можно ходить (зелёные). */
+  _drawDebug(solids) {
+    this.debugGfx?.destroy();
+    const g = this.scene.add.graphics().setDepth(LAYER.FX + 20);
+    g.lineStyle(2, 0x5ef08a, 0.5);
+    for (const a of this.areas) g.strokeRect(a.x, a.y, a.w, a.h);
+    for (const r of solids) {
+      const soft = this.props.some((p) => p.obstacle === r && p.soft);
+      g.lineStyle(2, soft ? 0xffa040 : 0xff3b4e, 0.85).fillStyle(soft ? 0xffa040 : 0xff3b4e, 0.18);
+      g.fillRect(r.x, r.y, r.w, r.h).strokeRect(r.x, r.y, r.w, r.h);
+    }
+    this.debugGfx = g;
+  }
+
+  /** Идти к точке в обход препятствий; если туда не дойти — к ближайшему месту, откуда можно подойти. */
   walkTo(x, y, onArrive = null) {
-    const start = { x: this.hero.x, y: this.hero.y };
-    const pts = findPath(start, { x, y }, this.obstacles, this.walkBounds, 14);
+    const res = route(this.nav(), { x: this.hero.x, y: this.hero.y }, { x, y });
+    const pts = res.points;
     this.path = pts;
     this.pendingAction = onArrive;
     if (pts.length) {
@@ -492,29 +737,32 @@ export class WorldStage {
         onComplete: () => this.tapRing.setVisible(false),
       });
     } else if (onArrive) {
+      this.pendingAction = null;
       onArrive();
     }
+    return res;
   }
 
+  /** Подойти к предмету спереди (у основания) и коснуться его, когда герой рядом. */
   walkToProp(prop) {
     if (!prop || prop.removed) return;
     if (prop.instantInteract) {
       prop.onInteract(prop);
       return;
     }
-    // approach — точка на полу перед предметом (нарисованные станции у стен подходят сбоку)
     const ax = prop.approach?.x ?? prop.x;
-    const ay = prop.approach?.y ?? prop.y;
-    const dist = Math.hypot(this.hero.x - ax, this.hero.y - ay);
-    const reach = prop.interactRadius || 86;
-    if (dist <= reach) {
+    const depth = prop.obstacle ? prop.obstacle.h : 0;
+    const ay = prop.approach?.y ?? (prop.flatGround ? prop.y + 30 : prop.y + Math.min(60, depth * 0.3 + 26));
+    const reach = prop.interactRadius || 96;
+    if (Math.hypot(this.hero.x - ax, this.hero.y - ay) <= reach) {
       this.path = [];
       prop.onInteract(prop);
       return;
     }
-    const goalY = prop.approach ? ay : Math.min(this.walkBounds.maxY, prop.y + (prop.hb?.h ? prop.hb.h * 0.6 + 22 : 26));
-    this.walkTo(ax, goalY, () => {
-      if (!prop.removed) prop.onInteract(prop);
+    this.walkTo(ax, ay, () => {
+      if (prop.removed) return;
+      if (Math.hypot(this.hero.x - ax, this.hero.y - ay) <= reach + 60) prop.onInteract(prop);
+      else this.spawnFloatingText(this.hero.x, this.hero.y - 130, 'Отсюда не подойти', '#cfe6ff');
     });
   }
 
@@ -607,11 +855,40 @@ export class WorldStage {
     }
   }
 
-  // ------------------------------------------------------------------ Живой мир из v1 (птицы, зверьки, листья, рябь)
+  _spawnFireflies(n, colorHex = 0xffbe55) {
+    // На большой карте светлячки висят в кадре (экранные), на маленькой сцене — в мире
+    const screen = !!this.map;
+    const w = screen ? WORLD_W : this.worldW;
+    const h = screen ? WORLD_H : this.worldH;
+    for (let i = 0; i < n; i++) {
+      const x = 40 + Math.random() * (w - 80);
+      const y = 140 + Math.random() * (h - 260);
+      const dot = this.scene.add.circle(x, y, 2 + Math.random() * 2.5, colorHex, 0.65)
+        .setDepth(LAYER.ATMOS + 10);
+      if (screen) dot.setScrollFactor(0);
+      this.fireflies.push({
+        dot,
+        baseX: x,
+        baseY: y,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.7 + Math.random() * 0.9,
+        ampX: 10 + Math.random() * 18,
+        ampY: 8 + Math.random() * 14,
+      });
+    }
+  }
+
+  _attachSteam(x, y) {
+    for (let i = 0; i < 4; i++) {
+      const puff = this.scene.add.circle(x + (Math.random() - 0.5) * 18, y, 6 + Math.random() * 5, 0xdff5e6, 0.25)
+        .setDepth(LAYER.ATMOS + 5);
+      this.steamPuffs.push({ puff, x, y, phase: i * 0.25 });
+    }
+  }
+
+  // ------------------------------------------------------------------ Тихая жизнь: листья и рябь
   _startWildlife() {
     const s = this.scene;
-
-    // 1. Падающие осенние листья (лёгкие экранные спрайты)
     if (s.textures.exists('life_leaf')) {
       for (let i = 0; i < 6; i++) {
         const leaf = s.add.image(0, 0, 'life_leaf')
@@ -623,36 +900,9 @@ export class WorldStage {
         this.wildlifeTimers.push(s.time.delayedCall(i * 1400 + Math.random() * 800, () => this._dropLeaf(leaf)));
       }
     }
-
-    // 2. Птицы, пролетающие над лесом
-    if (s.textures.exists('life_bird_1')) {
-      const birdLoop = () => {
-        if (this.destroyed) return;
-        this._flyBird();
-        this.wildlifeTimers.push(s.time.delayedCall(10000 + Math.random() * 11000, birdLoop));
-      };
-      this.wildlifeTimers.push(s.time.delayedCall(2600, birdLoop));
-    }
-
-    // 3. Зайцы и белки, пробегающие по поляне в укрытие
-    if (s.textures.exists('life_rabbit_1') && s.textures.exists('life_squirrel_1')) {
-      let nextKind = Math.random() < 0.5 ? 'life_rabbit_' : 'life_squirrel_';
-      const critterLoop = () => {
-        if (this.destroyed) return;
-        this._runCritter(nextKind);
-        nextKind = nextKind === 'life_rabbit_' ? 'life_squirrel_' : 'life_rabbit_';
-        this.wildlifeTimers.push(s.time.delayedCall(8500 + Math.random() * 9000, critterLoop));
-      };
-      this.wildlifeTimers.push(s.time.delayedCall(1400, critterLoop));
-    }
-
-    // 4. Рябь на зеркальном пруду (если есть пруды)
+    // Птиц и пробегающих зайцев с белками нет — убраны по просьбе владельца (05.12): отвлекали от мира
     if (this.ponds.length) {
-      this.wildlifeTimers.push(s.time.addEvent({
-        delay: 1300,
-        loop: true,
-        callback: () => this._spawnPondRipple(),
-      }));
+      this.wildlifeTimers.push(s.time.addEvent({ delay: 1300, loop: true, callback: () => this._spawnPondRipple() }));
     }
   }
 
@@ -684,117 +934,6 @@ export class WorldStage {
     s.tweens.add({ targets: leaf, alpha: 0.88, duration: dur * 0.48, yoyo: true, ease: 'Sine.easeInOut' });
   }
 
-  _flyBird() {
-    if (this.destroyed) return;
-    const s = this.scene;
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const x0 = dir > 0 ? -48 : WORLD_W + 48;
-    const x1 = dir > 0 ? WORLD_W + 48 : -48;
-    const y = WORLD_H * (0.16 + Math.random() * 0.24);
-    const count = Math.random() < 0.45 ? 2 : 1;
-    const frames = ['life_bird_1', 'life_bird_2', 'life_bird_3', 'life_bird_2'];
-
-    for (let i = 0; i < count; i++) {
-      const img = s.add.image(x0 - dir * i * 44, y + i * 20, 'life_bird_1')
-        .setScrollFactor(0)
-        .setDisplaySize(44, 32)
-        .setFlipX(dir < 0)
-        .setDepth(LAYER.ATMOS + 15);
-      let step = i;
-      const timer = s.time.addEvent({
-        delay: 110,
-        loop: true,
-        callback: () => {
-          if (img.active) img.setTexture(frames[++step % 4]).setDisplaySize(44, 32);
-        },
-      });
-      const rec = { img, timer };
-      this.critters.add(rec);
-      s.tweens.add({
-        targets: img,
-        x: x1,
-        duration: 6200 + Math.random() * 2200 + i * 350,
-        ease: 'Linear',
-        onComplete: () => {
-          timer.remove(false);
-          img.destroy();
-          this.critters.delete(rec);
-        },
-      });
-      s.tweens.add({
-        targets: img,
-        y: img.y - 14,
-        duration: 850 + Math.random() * 400,
-        yoyo: true,
-        repeat: 8,
-        ease: 'Sine.easeInOut',
-      });
-    }
-  }
-
-  _runCritter(prefix) {
-    if (this.destroyed) return;
-    const s = this.scene;
-    const view = s.cameras.main.worldView;
-    const dir = Math.random() < 0.5 ? 1 : -1;
-    const startX = Math.max(this.walkBounds.minX + 20, Math.min(this.walkBounds.maxX - 20, view.centerX - dir * (130 + Math.random() * 90)));
-    const endX = Math.max(this.walkBounds.minX + 20, Math.min(this.walkBounds.maxX - 20, startX + dir * (200 + Math.random() * 140)));
-    const startY = Math.max(this.walkBounds.minY + 40, Math.min(this.walkBounds.maxY - 40, view.centerY + (Math.random() - 0.5) * 280));
-    const endY = Math.max(this.walkBounds.minY + 40, Math.min(this.walkBounds.maxY - 40, startY + (Math.random() - 0.5) * 90));
-    const size = prefix === 'life_rabbit_' ? [44, 32] : [44, 34];
-
-    const shadow = s.add.ellipse(startX, startY - 2, 26, 8, 0x120a06, 0.32)
-      .setDepth(LAYER.SHADOW);
-    const img = s.add.image(startX, startY, `${prefix}1`)
-      .setOrigin(0.5, 1)
-      .setDisplaySize(size[0], size[1])
-      .setFlipX(dir < 0)
-      .setAlpha(0)
-      .setDepth(LAYER.ENTITY_BASE + startY);
-
-    const rec = { img, shadow };
-    this.critters.add(rec);
-    const dist = Math.hypot(endX - startX, endY - startY);
-    const dur = Math.max(900, (dist / 170) * 1000);
-    let curFrame = 1;
-
-    s.tweens.add({ targets: img, alpha: 1, duration: 220 });
-    s.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: dur,
-      ease: 'Linear',
-      onUpdate: (tw) => {
-        if (this.destroyed || !img.active) return;
-        const t = tw.getValue();
-        const ph = ((t * dur) / 300) % 1;
-        const x = startX + (endX - startX) * t;
-        const y = startY + (endY - startY) * t;
-        const hop = ph < 0.8 ? Math.sin((ph / 0.8) * Math.PI) * 9 : 0;
-        img.setPosition(x, y - hop).setDepth(LAYER.ENTITY_BASE + y);
-        shadow.setPosition(x, y - 2).setAlpha(Math.max(0.12, 0.32 - hop * 0.014));
-        const fr = ph < 0.18 ? 1 : ph < 0.7 ? 2 : 3;
-        if (fr !== curFrame) {
-          curFrame = fr;
-          img.setTexture(`${prefix}${fr}`).setDisplaySize(size[0], size[1]);
-        }
-      },
-      onComplete: () => {
-        if (this.destroyed || !img.active) return;
-        s.tweens.add({
-          targets: [img, shadow],
-          alpha: 0,
-          duration: 280,
-          onComplete: () => {
-            img.destroy();
-            shadow.destroy();
-            this.critters.delete(rec);
-          },
-        });
-      },
-    });
-  }
-
   _spawnPondRipple() {
     if (this.destroyed || !this.ponds.length) return;
     const pond = this.ponds[Math.floor(Math.random() * this.ponds.length)];
@@ -819,14 +958,13 @@ export class WorldStage {
     this.destroyed = true;
     for (const t of this.wildlifeTimers) t.remove(false);
     this.wildlifeTimers = [];
-    for (const c of this.critters) {
-      c.timer?.remove?.(false);
-      c.img?.destroy?.();
-      c.shadow?.destroy?.();
-    }
-    this.critters.clear();
     for (const l of this.leaves) l?.destroy?.();
     this.leaves = [];
+    for (const ch of this.chunks.values()) {
+      if (ch.texKey && this.scene?.textures?.exists(ch.texKey)) this.scene.textures.remove(ch.texKey);
+    }
+    this.chunks.clear();
+    this.fadeables.clear();
     for (const key of this.generatedTexKeys) {
       if (this.scene?.textures?.exists(key)) this.scene.textures.remove(key);
     }
@@ -835,7 +973,7 @@ export class WorldStage {
 
   update(dtSec) {
     if (this.destroyed) return;
-    // 1. Обновление движения героя по A* пути
+    // 1. Ходьба героя по пути
     if (this.path.length) {
       const next = this.path[0];
       const dx = next.x - this.hero.x;
@@ -862,7 +1000,18 @@ export class WorldStage {
       this.hero.setDepth(LAYER.ENTITY_BASE + this.hero.y);
     }
 
-    // 2. Таймер «Взгляда сквозь морок»
+    // 2. Земля и декор у камеры, прозрачные кроны над героем
+    if (this.map) {
+      const now = this.scene.time.now;
+      const cam = this.scene.cameras.main;
+      if (now - this.lastStream.t > 60 && (Math.abs(cam.scrollX - this.lastStream.x) > 48 || Math.abs(cam.scrollY - this.lastStream.y) > 48 || this.chunksPending)) {
+        this.chunksPending = this._streamChunks(false);
+        this.lastStream = { x: cam.scrollX, y: cam.scrollY, t: now };
+      }
+    }
+    this._fadeBehind();
+
+    // 3. Таймер «Взгляда сквозь морок»
     if (this.sightRevealSec > 0) {
       this.sightRevealSec = Math.max(0, this.sightRevealSec - dtSec);
       if (this.sightRevealSec === 0) {
@@ -874,7 +1023,7 @@ export class WorldStage {
       }
     }
 
-    // 3. Слой 3: светлячки и пар над котлом
+    // 4. Светлячки и пар над котлом
     const now = this.scene.time.now / 1000;
     for (const f of this.fireflies) {
       f.dot.x = f.baseX + Math.sin(now * f.speed + f.phase) * f.ampX;
@@ -905,8 +1054,7 @@ export class WorldStage {
       if (!this.heroWalking || this.hero.texture.key !== this._heroTexture(dir)) {
         this.heroWalking = true;
         this.hero.setTexture(this._heroTexture(dir));
-        const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
-        this.hero.setDisplaySize(hw, hh);
+        this._sizeHero();
         this.walkBaseScale = { x: this.hero.scaleX, y: this.hero.scaleY };
       }
       return;
@@ -919,8 +1067,7 @@ export class WorldStage {
       } else {
         this.hero.setTexture(this._heroTexture(dir));
       }
-      const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
-      this.hero.setDisplaySize(hw, hh);
+      this._sizeHero();
     }
   }
 
@@ -930,7 +1077,7 @@ export class WorldStage {
     this.walkPhase = (this.walkPhase || 0) + dtSec * Math.PI * 2 * 1.3;
     const lift = Math.abs(Math.sin(this.walkPhase)) * 4;
     const squash = 1 - Math.max(0, Math.cos(this.walkPhase * 2)) * 0.025;
-    this.hero.setOrigin(0.5, 1 + lift / this.hero.displayHeight);
+    this.hero.setOrigin(this.hero.originX, (this.heroOriginY ?? 1) + lift / this.hero.displayHeight);
     this.hero.setScale(this.walkBaseScale.x * (2 - squash), this.walkBaseScale.y * squash);
   }
 
@@ -939,10 +1086,8 @@ export class WorldStage {
     this.heroWalking = false;
     this.walkPhase = 0;
     this.walkBaseScale = null;
-    this.hero.setOrigin(0.5, 1);
     this.hero.stop();
     this.hero.setTexture(this._heroTexture(this.heroFacing));
-    const [hw, hh] = assetDisplaySize(this._heroTexture('down'), [83, 120]);
-    this.hero.setDisplaySize(hw, hh);
+    this._sizeHero();
   }
 }

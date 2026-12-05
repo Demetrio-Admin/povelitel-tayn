@@ -56,7 +56,7 @@ export class GladeScene extends Phaser.Scene {
     const zones = zonesOfGlade(this.gladeId);
     if (!zones) return false;
     const cur = gameState.data.worldState.currentZone;
-    this.scene.start('ZoneScene', { zoneId: zones.includes(cur) ? cur : zones[0] });
+    this.scene.start('MapScene', { at: zones.includes(cur) ? cur : zones[0] });
     return true;
   }
 

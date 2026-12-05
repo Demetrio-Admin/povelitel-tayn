@@ -81,7 +81,7 @@ async function run() {
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) failed404.push(`${r.status()} ${r.url()}`); });
 
     await page.goto(`http://127.0.0.1:${port}/v2.html?reset`, { waitUntil: 'networkidle' });
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 12000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 12000 });
 
     // Быстро переводим состояние в полноценный Хаб после первых 60 секунд для сквозной проверки Спринтов 3–5
     await page.evaluate(() => {
@@ -160,7 +160,7 @@ async function run() {
     if (await page.locator('[data-raid-glade]').count()) throw new Error('рейды должны исчезнуть с карты');
     await page.click('[data-travel="glade_4"]');
     // Этап 8: поляна — три зоны; выбор судьбы духа предлагается в зоне после Мельника
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('ZoneScene'), null, { timeout: 6000 });
+    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('MapScene'), null, { timeout: 6000 });
     await page.waitForSelector('[data-mill-choice="pact"]', { timeout: 4000 });
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '09_mill_moral_choice.png') });
     await page.click('[data-mill-choice="pact"]');
@@ -179,7 +179,7 @@ async function run() {
 
     // 6. Круг ведьм (Арена) открыт после главы 1: один рейтинг и бой с соперником
     await page.evaluate(() => { window.__koldovstvoV2.state.setLocation('hub'); window.__koldovstvoV2.game.scene.getScenes(true)[0].scene.start('HubScene'); });
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 6000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 6000 });
     await page.evaluate(() => window.__koldovstvoV2.ui.openModal('arena'));
     assert.equal(await page.locator('[data-tab="race"]').count(), 0, 'лишних рейтингов нет');
     if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, '07_arena_modal.png') });
@@ -190,7 +190,7 @@ async function run() {
     await page.click('[data-act="toggle-speed"]');
     await page.waitForSelector('[data-act="combat-continue"]', { timeout: 25000 });
     await page.click('[data-act="combat-continue"]');
-    await page.waitForFunction(() => window.__koldovstvoV2?.game?.scene?.isActive('HubScene'), null, { timeout: 5000 });
+    await page.waitForFunction(() => ['HubScene', 'MapScene'].some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), null, { timeout: 5000 });
     console.log('  ✓ Арена после главы: выплата 20:00, один рейтинг, бой с соперником');
 
     assert.deepEqual(failed404, [], `Обнаружены 404 ассеты: ${failed404.join(', ')}`);

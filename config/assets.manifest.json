@@ -77,7 +77,19 @@
       "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
       "art": "p1",
       "sourceSha": "01ecfd4c0f98",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.1635,
+        0.0196,
+        0.8942,
+        1.0
+      ]
     },
     "hero_witch_walk_down": {
       "status": "ready",
@@ -120,7 +132,19 @@
       "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
       "art": "p1",
       "sourceSha": "12119d291486",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0144,
+        0.0719,
+        0.875,
+        1.0
+      ]
     },
     "hero_witch_walk_side": {
       "status": "ready",
@@ -163,7 +187,19 @@
       "note": "Пакет 1. Общий масштаб и общая точка опоры: смена позы не меняет рост. Ходьба — покачиванием в коде (walk: still), листы hero_witch_walk_* не грузятся.",
       "art": "p1",
       "sourceSha": "bcc541a7742c",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.1923,
+        0.0654,
+        0.9183,
+        1.0
+      ]
     },
     "hero_witch_walk_up": {
       "status": "ready",
@@ -206,7 +242,19 @@
         "h": 20,
         "offsetY": 0
       },
-      "walk": "still"
+      "walk": "still",
+      "heightR": 0.95,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0286,
+        0.0161,
+        0.981,
+        1.0
+      ]
     },
     "hero_witch_portrait": {
       "status": "ready",
@@ -246,7 +294,19 @@
       "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
       "art": "p1",
       "sourceSha": "d6859de25d4c",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.1636,
+        0.0291,
+        0.8955,
+        1.0
+      ]
     },
     "hero_warlock_walk_down": {
       "status": "ready",
@@ -289,7 +349,19 @@
       "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
       "art": "p1",
       "sourceSha": "b2bbac32f7d5",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0136,
+        0.0194,
+        0.8727,
+        1.0
+      ]
     },
     "hero_warlock_walk_side": {
       "status": "ready",
@@ -332,7 +404,19 @@
       "note": "Пакет 1. Как у Ведьмы: общий масштаб и точка опоры, ходьба покачиванием позы.",
       "art": "p1",
       "sourceSha": "95f63422ffcf",
-      "walk": "still"
+      "walk": "still",
+      "heightR": 1.0,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.1909,
+        0.0324,
+        0.9045,
+        1.0
+      ]
     },
     "hero_warlock_walk_up": {
       "status": "ready",
@@ -375,7 +459,19 @@
         "h": 20,
         "offsetY": 0
       },
-      "walk": "still"
+      "walk": "still",
+      "heightR": 0.95,
+      "scaleClass": "hero",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0491,
+        0.0204,
+        0.9821,
+        1.0
+      ]
     },
     "hero_warlock_portrait": {
       "status": "ready",
@@ -565,7 +661,19 @@
         "h": 0,
         "offsetY": 0
       },
-      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий."
+      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий.",
+      "heightR": 1.15,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0159,
+        0.0531,
+        0.9841,
+        1.0
+      ]
     },
     "bg_porch_twilight": {
       "status": "ready",
@@ -691,7 +799,19 @@
       },
       "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе.",
       "art": "p1",
-      "sourceSha": "51d87e6ca208"
+      "sourceSha": "51d87e6ca208",
+      "heightR": 0.4,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.1018,
+        0.0204,
+        0.979,
+        1.0
+      ]
     },
     "fam_badger_pass": {
       "status": "ready",
@@ -713,7 +833,19 @@
         "w": 53,
         "h": 22,
         "offsetY": 0
-      }
+      },
+      "heightR": 0.4,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0136,
+        0.0185,
+        0.6855,
+        1.0
+      ]
     },
     "fam_badger_icon": {
       "status": "ready",
@@ -752,7 +884,19 @@
       },
       "note": "Урон (Поляна 2). Сухие искры.",
       "art": "s2",
-      "sourceSha": "305e4ec9737d"
+      "sourceSha": "305e4ec9737d",
+      "heightR": 0.42,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.022,
+        0.0133,
+        0.978,
+        1.0
+      ]
     },
     "fam_fox_pass": {
       "status": "ready",
@@ -769,7 +913,19 @@
       "label": "Искра-Лиса (приём), перерисовка",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_fox_ult).",
       "art": "s2",
-      "sourceSha": "06d210c03254"
+      "sourceSha": "06d210c03254",
+      "heightR": 0.42,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0131,
+        0.02,
+        0.9843,
+        1.0
+      ]
     },
     "fam_fox_icon": {
       "status": "ready",
@@ -806,7 +962,19 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Поддержка (Поляна 3). Лунная метка + хил."
+      "note": "Поддержка (Поляна 3). Лунная метка + хил.",
+      "heightR": 0.36,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0455,
+        0.0326,
+        0.9545,
+        0.9837
+      ]
     },
     "fam_owl_pass": {
       "status": "ready",
@@ -823,7 +991,19 @@
       "label": "Лунная Сова (приём)",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_owl_ult).",
       "art": "s2",
-      "sourceSha": "2d54ac6d506f"
+      "sourceSha": "2d54ac6d506f",
+      "heightR": 0.36,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0199,
+        0.02,
+        0.9801,
+        1.0
+      ]
     },
     "fam_owl_icon": {
       "status": "ready",
@@ -858,7 +1038,19 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Контроль (Поляна 4). Иней."
+      "note": "Контроль (Поляна 4). Иней.",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0326,
+        0.1915,
+        0.9674,
+        0.984
+      ]
     },
     "fam_raven_pass": {
       "status": "ready",
@@ -875,7 +1067,19 @@
       "label": "Ворон (приём)",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_raven_ult).",
       "art": "s2",
-      "sourceSha": "64eb627a5abd"
+      "sourceSha": "64eb627a5abd",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0186,
+        0.02,
+        0.9814,
+        1.0
+      ]
     },
     "fam_raven_icon": {
       "status": "ready",
@@ -912,7 +1116,19 @@
       },
       "note": "Пакет 1. Стойка и пас (облако спор) в одном масштабе.",
       "art": "p1",
-      "sourceSha": "97c6c0c6a532"
+      "sourceSha": "97c6c0c6a532",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0164,
+        0.0179,
+        0.9795,
+        1.0
+      ]
     },
     "fam_hedgehog_pass": {
       "status": "ready",
@@ -934,7 +1150,19 @@
         "w": 47,
         "h": 22,
         "offsetY": 0
-      }
+      },
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0524,
+        0.0195,
+        0.9879,
+        1.0
+      ]
     },
     "fam_hedgehog_icon": {
       "status": "ready",
@@ -973,7 +1201,19 @@
       },
       "note": "Мифический (Неделя 1). Готовый арт волка из monster-redesign/14.webp.",
       "art": "s2",
-      "sourceSha": "2d2e4d1c4ae7"
+      "sourceSha": "2d2e4d1c4ae7",
+      "heightR": 0.66,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0164,
+        0.02,
+        0.9836,
+        1.0
+      ]
     },
     "fam_ash_wolf_pass": {
       "status": "ready",
@@ -990,7 +1230,19 @@
       "label": "Пепельный Волк (приём), перерисовка",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_ash_wolf_ult).",
       "art": "s2",
-      "sourceSha": "1ec6c05de3de"
+      "sourceSha": "1ec6c05de3de",
+      "heightR": 0.66,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0194,
+        0.0233,
+        0.9838,
+        1.0
+      ]
     },
     "fam_ash_wolf_icon": {
       "status": "ready",
@@ -1029,7 +1281,19 @@
       },
       "note": "Мифический (Неделя 2). Готовый арт из monster-redesign/19.webp.",
       "art": "s2",
-      "sourceSha": "7e2af4b68680"
+      "sourceSha": "7e2af4b68680",
+      "heightR": 0.6,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0216,
+        0.02,
+        0.9748,
+        1.0
+      ]
     },
     "fam_mirror_lynx_pass": {
       "status": "ready",
@@ -1046,7 +1310,19 @@
       "label": "Зеркальная Рысь (приём), перерисовка",
       "note": "Поза наложения «паса» (в Арт-ТЗ v1.1 также упоминается как fam_mirror_lynx_ult).",
       "art": "s2",
-      "sourceSha": "8c1ac9f51df8"
+      "sourceSha": "8c1ac9f51df8",
+      "heightR": 0.6,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0135,
+        0.02,
+        0.9865,
+        1.0
+      ]
     },
     "fam_mirror_lynx_icon": {
       "status": "ready",
@@ -1086,7 +1362,19 @@
       "note": "Пакет 1. Смотрит влево. Поза атаки на спецударе «Колючий хлёст», общий масштаб с позой покоя.",
       "art": "p1",
       "sourceSha": "e914195566e4",
-      "faces": "left"
+      "faces": "left",
+      "heightR": 0.6,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.1886,
+        0.0196,
+        0.985,
+        1.0
+      ]
     },
     "enemy_briar_icon": {
       "status": "ready",
@@ -1126,7 +1414,19 @@
       "note": "Пакет 2. Лесной пень-громила: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "faces": "left",
       "art": "p2",
-      "sourceSha": "6483b0d1d37b"
+      "sourceSha": "6483b0d1d37b",
+      "heightR": 0.72,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0152,
+        0.0196,
+        0.9574,
+        1.0
+      ]
     },
     "enemy_stump_icon": {
       "status": "ready",
@@ -1166,7 +1466,19 @@
       "note": "Пакет 2. Болотный огонёк: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "art": "p2",
       "sourceSha": "8eddf3b9829f",
-      "faces": "left"
+      "faces": "left",
+      "heightR": 0.8,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0652,
+        0.0196,
+        0.9891,
+        1.0
+      ]
     },
     "enemy_wisp_icon": {
       "status": "ready",
@@ -1206,7 +1518,19 @@
       "note": "Пакет 2. Мельничный голем: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "art": "p2",
       "sourceSha": "865b8740fb4b",
-      "faces": "left"
+      "faces": "left",
+      "heightR": 0.9,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0544,
+        0.0196,
+        0.9864,
+        1.0
+      ]
     },
     "enemy_golem_icon": {
       "status": "ready",
@@ -1246,7 +1570,19 @@
       "note": "Пакет 2. Жадный Мельник: смотрит влево; позы в общем масштабе, «ранен» — необязательная.",
       "art": "p2",
       "sourceSha": "57bff2c687da",
-      "faces": "left"
+      "faces": "left",
+      "heightR": 2.2,
+      "scaleClass": "boss",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0224,
+        0.0196,
+        0.984,
+        1.0
+      ]
     },
     "boss_miller_telegraph": {
       "status": "ready",
@@ -1308,7 +1644,19 @@
       },
       "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер.",
       "art": "p1",
-      "sourceSha": "c1002b8cbf07"
+      "sourceSha": "c1002b8cbf07",
+      "heightR": 0.3,
+      "scaleClass": "cat",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0303,
+        0.0217,
+        0.9596,
+        1.0
+      ]
     },
     "portrait_cat_keeper": {
       "status": "ready",
@@ -1347,7 +1695,19 @@
       },
       "note": "Пакет 1. В Хижине стоит у своего сундука.",
       "art": "p1",
-      "sourceSha": "73d2e60878ab"
+      "sourceSha": "73d2e60878ab",
+      "heightR": 1.0,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0256,
+        0.0167,
+        0.9692,
+        1.0
+      ]
     },
     "portrait_trader": {
       "status": "ready",
@@ -1386,7 +1746,19 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "s5",
-      "sourceSha": "63be83965c8a"
+      "sourceSha": "63be83965c8a",
+      "heightR": 0.55,
+      "scaleClass": "cauldron",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.3
+      },
+      "trim": [
+        0.0268,
+        0.0167,
+        0.9732,
+        1.0
+      ]
     },
     "prop_altar_summon": {
       "status": "temp_existing",
@@ -1407,7 +1779,19 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_altar_summon.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 0.9,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0875,
+        0.0045,
+        0.9125,
+        1.0
+      ]
     },
     "prop_chest_closed": {
       "status": "ready",
@@ -1429,7 +1813,19 @@
       },
       "note": "Пакет 3. Тайник за преградой.",
       "art": "p3",
-      "sourceSha": "fe434085552b"
+      "sourceSha": "fe434085552b",
+      "heightR": 0.36,
+      "scaleClass": "chest",
+      "footprint": {
+        "w": 0.8,
+        "d": 0.34
+      },
+      "trim": [
+        0.0147,
+        0.1848,
+        0.7892,
+        1.0
+      ]
     },
     "prop_chest_open": {
       "status": "ready",
@@ -1451,7 +1847,19 @@
       },
       "note": "Пакет 3. Тайник за преградой.",
       "art": "p3",
-      "sourceSha": "ed4748927615"
+      "sourceSha": "ed4748927615",
+      "heightR": 0.4,
+      "scaleClass": "chest",
+      "footprint": {
+        "w": 0.8,
+        "d": 0.34
+      },
+      "trim": [
+        0.1324,
+        0.0217,
+        0.8529,
+        1.0
+      ]
     },
     "prop_notice_board": {
       "status": "ready",
@@ -1473,7 +1881,19 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p1",
-      "sourceSha": "12e567ec9b19"
+      "sourceSha": "12e567ec9b19",
+      "heightR": 1.3,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0214,
+        0.0179,
+        0.9786,
+        1.0
+      ]
     },
     "prop_bramble_cursed": {
       "status": "ready",
@@ -1495,7 +1915,19 @@
       },
       "note": "Пакет 1. Крыльцо (Барсук в ловушке) и преграда на Поляне 2.",
       "art": "p1",
-      "sourceSha": "d95502c52415"
+      "sourceSha": "d95502c52415",
+      "heightR": 0.85,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0189,
+        0.02,
+        0.9811,
+        1.0
+      ]
     },
     "prop_hot_spring": {
       "status": "ready",
@@ -1517,7 +1949,16 @@
       },
       "note": "Пакет 3. Преграда Поляны 1 под Лёд: горячий и замёрзший ключ в одном кадре.",
       "art": "p3",
-      "sourceSha": "5fda9f0c4e5b"
+      "sourceSha": "5fda9f0c4e5b",
+      "heightR": 0.75,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0548,
+        0.0367,
+        0.976,
+        1.0
+      ]
     },
     "prop_frozen_spring": {
       "status": "ready",
@@ -1539,7 +1980,16 @@
       },
       "note": "Пакет 3. Преграда Поляны 1 под Лёд: горячий и замёрзший ключ в одном кадре.",
       "art": "p3",
-      "sourceSha": "331dca695bec"
+      "sourceSha": "331dca695bec",
+      "heightR": 0.75,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0137,
+        0.0204,
+        0.9623,
+        1.0
+      ]
     },
     "prop_alien_seal": {
       "status": "ready",
@@ -1561,7 +2011,16 @@
       },
       "note": "Пакет 1. Лежит на земле (flatGround).",
       "art": "p1",
-      "sourceSha": "833196ae7f0e"
+      "sourceSha": "833196ae7f0e",
+      "heightR": 0.5,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0133,
+        0.0167,
+        0.9834,
+        1.0
+      ]
     },
     "prop_tree_autumn_1": {
       "status": "ready",
@@ -1583,7 +2042,19 @@
       },
       "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
       "art": "p3",
-      "sourceSha": "ead36c3e2c32"
+      "sourceSha": "ead36c3e2c32",
+      "heightR": 3.6,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0189,
+        0.0183,
+        0.9811,
+        1.0
+      ]
     },
     "prop_tree_autumn_2": {
       "status": "ready",
@@ -1605,7 +2076,19 @@
       },
       "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
       "art": "p3",
-      "sourceSha": "863c1705dafd"
+      "sourceSha": "863c1705dafd",
+      "heightR": 3.4,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.021,
+        0.0183,
+        0.979,
+        1.0
+      ]
     },
     "prop_tree_dark_1": {
       "status": "ready",
@@ -1627,7 +2110,19 @@
       },
       "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
       "art": "p3",
-      "sourceSha": "f9297fa4a190"
+      "sourceSha": "f9297fa4a190",
+      "heightR": 3.8,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0288,
+        0.0067,
+        0.9712,
+        1.0
+      ]
     },
     "prop_tree_dark_2": {
       "status": "ready",
@@ -1649,7 +2144,19 @@
       },
       "note": "Пакет 3. Дерево переднего плана у края поляны: герой заходит за крону.",
       "art": "p3",
-      "sourceSha": "a70f8d07f58d"
+      "sourceSha": "a70f8d07f58d",
+      "heightR": 3.2,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0217,
+        0.01,
+        0.9783,
+        1.0
+      ]
     },
     "prop_tower_portal": {
       "status": "temp_existing",
@@ -1670,7 +2177,19 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_tower_portal.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 1.9,
+      "scaleClass": "portal",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.2
+      },
+      "trim": [
+        0.0017,
+        0.055,
+        1.0,
+        0.9983
+      ]
     },
     "prop_arena_gate": {
       "status": "temp_existing",
@@ -1691,7 +2210,16 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_arena_gate.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 0.55,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.002,
+        0.001,
+        0.999,
+        0.999
+      ]
     },
     "prop_investigation_wall": {
       "status": "temp_existing",
@@ -1712,7 +2240,19 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_investigation_wall.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 1.3,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0767,
+        0.0117,
+        0.92,
+        0.9844
+      ]
     },
     "prop_cottage_exterior": {
       "status": "temp_existing",
@@ -1733,7 +2273,19 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_cottage_exterior.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 3.6,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0,
+        0.998,
+        1.0
+      ]
     },
     "prop_old_mill": {
       "status": "temp_existing",
@@ -1754,7 +2306,19 @@
         "offsetY": 0
       },
       "replacePath": "assets/v2/props/prop_old_mill.webp",
-      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта)."
+      "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
+      "heightR": 3.8,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0029,
+        0.0,
+        0.998,
+        0.9965
+      ]
     },
     "node_lunar_herb": {
       "status": "ready",
@@ -1776,7 +2340,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "bcfcbd248ff0"
+      "sourceSha": "bcfcbd248ff0",
+      "heightR": 0.3,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0224,
+        0.0208,
+        0.9821,
+        1.0
+      ]
     },
     "node_rune_dust": {
       "status": "ready",
@@ -1798,7 +2371,19 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "5cda7809d087"
+      "sourceSha": "5cda7809d087",
+      "heightR": 0.55,
+      "scaleClass": "node",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0286,
+        0.0208,
+        0.9771,
+        1.0
+      ]
     },
     "node_glow_mushroom": {
       "status": "ready",
@@ -1820,7 +2405,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "06a026078101"
+      "sourceSha": "06a026078101",
+      "heightR": 0.28,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0163,
+        0.0208,
+        0.9796,
+        1.0
+      ]
     },
     "node_amber_resin": {
       "status": "ready",
@@ -1842,7 +2436,19 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "a510c98a5625"
+      "sourceSha": "a510c98a5625",
+      "heightR": 0.6,
+      "scaleClass": "node",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0296,
+        0.0167,
+        0.9763,
+        1.0
+      ]
     },
     "node_silver_dew": {
       "status": "ready",
@@ -1864,7 +2470,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "fe20dca8279d"
+      "sourceSha": "fe20dca8279d",
+      "heightR": 0.3,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0228,
+        0.0208,
+        0.9772,
+        1.0
+      ]
     },
     "node_lunar_shard": {
       "status": "ready",
@@ -1886,7 +2501,19 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "69d808d83fdd"
+      "sourceSha": "69d808d83fdd",
+      "heightR": 0.42,
+      "scaleClass": "node",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0203,
+        0.0167,
+        0.9797,
+        1.0
+      ]
     },
     "node_mill_pollen": {
       "status": "ready",
@@ -1908,7 +2535,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "1fb812d9feff"
+      "sourceSha": "1fb812d9feff",
+      "heightR": 0.28,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.02,
+        0.0208,
+        0.975,
+        1.0
+      ]
     },
     "node_night_bloom": {
       "status": "ready",
@@ -1930,7 +2566,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p3",
-      "sourceSha": "8d7a57a85b44"
+      "sourceSha": "8d7a57a85b44",
+      "heightR": 0.3,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0201,
+        0.0208,
+        0.9749,
+        1.0
+      ]
     },
     "prop_paper_bird": {
       "status": "ready",
@@ -1952,7 +2597,16 @@
       },
       "note": "Готовый спрайт из povelitel-tayn (replacePath сохранён для v2-арта).",
       "art": "p1",
-      "sourceSha": "7e79e826995f"
+      "sourceSha": "7e79e826995f",
+      "heightR": 0.2,
+      "scaleClass": "tiny",
+      "footprint": "pass",
+      "trim": [
+        0.0181,
+        0.02,
+        0.9819,
+        0.9867
+      ]
     },
     "prop_spirit_tracks": {
       "status": "ready",
@@ -1974,7 +2628,16 @@
       },
       "note": "Пакет 1. Проявляются «Взглядом сквозь морок».",
       "art": "p1",
-      "sourceSha": "abe94b1fd1af"
+      "sourceSha": "abe94b1fd1af",
+      "heightR": 0.4,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0136,
+        0.0208,
+        0.9864,
+        1.0
+      ]
     },
     "icon_gift_fire": {
       "status": "ready",
@@ -3311,7 +3974,19 @@
         "h": 18,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.6,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_bush_2": {
       "status": "ready",
@@ -3331,7 +4006,19 @@
         "h": 18,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.55,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_flower_purple": {
       "status": "ready",
@@ -3346,7 +4033,16 @@
         1.0
       ],
       "label": "Сиреневые цветы",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.2,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_flower_white": {
       "status": "ready",
@@ -3361,7 +4057,16 @@
         1.0
       ],
       "label": "Белые цветы",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.2,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_campfire": {
       "status": "ready",
@@ -3381,7 +4086,19 @@
         "h": 20,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.4,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0859,
+        0.0268,
+        0.9062,
+        0.9821
+      ]
     },
     "decor_lantern_1": {
       "status": "ready",
@@ -3401,7 +4118,19 @@
         "h": 14,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 1.4,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_lantern_2": {
       "status": "ready",
@@ -3421,7 +4150,19 @@
         "h": 16,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 1.6,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_birch": {
       "status": "ready",
@@ -3441,7 +4182,19 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 2.4,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0,
+        0.1545,
+        1.0,
+        0.9977
+      ]
     },
     "decor_reeds": {
       "status": "ready",
@@ -3456,7 +4209,16 @@
         1.0
       ],
       "label": "Камыш у пруда",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.3,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_rock_small": {
       "status": "ready",
@@ -3476,7 +4238,19 @@
         "h": 18,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.3,
+      "scaleClass": "stoneSmall",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.3
+      },
+      "trim": [
+        0.0,
+        0.0106,
+        1.0,
+        0.9894
+      ]
     },
     "decor_rock_medium": {
       "status": "ready",
@@ -3496,7 +4270,19 @@
         "h": 26,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.8,
+      "scaleClass": "boulder",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.3
+      },
+      "trim": [
+        0.0,
+        0.0,
+        0.995,
+        1.0
+      ]
     },
     "decor_mush_red": {
       "status": "ready",
@@ -3511,7 +4297,16 @@
         1.0
       ],
       "label": "Красные грибы",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.18,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_mush_brown": {
       "status": "ready",
@@ -3526,7 +4321,16 @@
         1.0
       ],
       "label": "Лесные грибы",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 0.18,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.125,
+        0.0435,
+        0.9,
+        0.9457
+      ]
     },
     "decor_bridge": {
       "status": "ready",
@@ -3541,7 +4345,16 @@
         1.0
       ],
       "label": "Деревянный мостик",
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 1.0,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "decor_signpost": {
       "status": "ready",
@@ -3561,7 +4374,19 @@
         "h": 16,
         "offsetY": 0
       },
-      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2)."
+      "note": "Готовый арт живого мира и интерфейса из povelitel-tayn (гибрид v1+v2).",
+      "heightR": 1.1,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0,
+        0.0056,
+        1.0,
+        1.0
+      ]
     },
     "life_bird_1": {
       "status": "ready",
@@ -3898,7 +4723,19 @@
         "h": 22,
         "offsetY": 0
       },
-      "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе."
+      "note": "Пакет 1. Стойка, пас (каменная корка) и в терновнике на крыльце — в одном масштабе.",
+      "heightR": 0.4,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.2524,
+        0.0192,
+        0.9835,
+        1.0
+      ]
     },
     "npc_cat_keeper_fence": {
       "status": "ready",
@@ -3920,7 +4757,19 @@
         "h": 18,
         "offsetY": 0
       },
-      "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер."
+      "note": "Пакет 1. Сидит и кричит с забора; общий масштаб, смена позы не меняет размер.",
+      "heightR": 0.28,
+      "scaleClass": "cat",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.1275,
+        0.0194,
+        0.9755,
+        1.0
+      ]
     },
     "portrait_cat_keeper_alarm": {
       "status": "ready",
@@ -4412,7 +5261,19 @@
       ],
       "label": "Кот выглядывает из угла",
       "art": "s1",
-      "sourceSha": "80d1a4a09274"
+      "sourceSha": "80d1a4a09274",
+      "heightR": 0.32,
+      "scaleClass": "cat",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0,
+        0.02,
+        0.9703,
+        1.0
+      ]
     },
     "ui_next_bar_9s": {
       "status": "ready",
@@ -4444,7 +5305,19 @@
       ],
       "label": "Каменный Черепах Валун (стойка)",
       "art": "s2",
-      "sourceSha": "1f74fa29ba60"
+      "sourceSha": "1f74fa29ba60",
+      "heightR": 0.4,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0173,
+        0.02,
+        0.9827,
+        1.0
+      ]
     },
     "fam_stone_turtle_pass": {
       "status": "ready",
@@ -4460,7 +5333,19 @@
       ],
       "label": "Каменный Черепах Валун (приём)",
       "art": "s2",
-      "sourceSha": "abc468a85846"
+      "sourceSha": "abc468a85846",
+      "heightR": 0.4,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0156,
+        0.02,
+        0.9844,
+        1.0
+      ]
     },
     "fam_stone_turtle_icon": {
       "status": "ready",
@@ -4492,7 +5377,19 @@
       ],
       "label": "Кабан-Корнелом (стойка)",
       "art": "s2",
-      "sourceSha": "5cfd265b128e"
+      "sourceSha": "5cfd265b128e",
+      "heightR": 0.62,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0181,
+        0.02,
+        0.9849,
+        1.0
+      ]
     },
     "fam_root_boar_pass": {
       "status": "ready",
@@ -4508,7 +5405,19 @@
       ],
       "label": "Кабан-Корнелом (приём)",
       "art": "s2",
-      "sourceSha": "0a201598fc18"
+      "sourceSha": "0a201598fc18",
+      "heightR": 0.62,
+      "scaleClass": "midBeast",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0098,
+        0.02,
+        0.9902,
+        1.0
+      ]
     },
     "fam_root_boar_icon": {
       "status": "ready",
@@ -4540,7 +5449,19 @@
       ],
       "label": "Жаба-Травница (стойка)",
       "art": "s2",
-      "sourceSha": "1fe3ebf4effc"
+      "sourceSha": "1fe3ebf4effc",
+      "heightR": 0.34,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0172,
+        0.02,
+        0.9828,
+        1.0
+      ]
     },
     "fam_herb_toad_pass": {
       "status": "ready",
@@ -4556,7 +5477,19 @@
       ],
       "label": "Жаба-Травница (приём)",
       "art": "s2",
-      "sourceSha": "2796cc48e071"
+      "sourceSha": "2796cc48e071",
+      "heightR": 0.34,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0142,
+        0.02,
+        0.9858,
+        1.0
+      ]
     },
     "fam_herb_toad_icon": {
       "status": "ready",
@@ -4588,7 +5521,19 @@
       ],
       "label": "Плющевая Белка (стойка)",
       "art": "s2",
-      "sourceSha": "61c18d228fb9"
+      "sourceSha": "61c18d228fb9",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0235,
+        0.02,
+        0.9725,
+        1.0
+      ]
     },
     "fam_ivy_squirrel_pass": {
       "status": "ready",
@@ -4604,7 +5549,19 @@
       ],
       "label": "Плющевая Белка (приём)",
       "art": "s2",
-      "sourceSha": "f31d87f0861e"
+      "sourceSha": "f31d87f0861e",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0141,
+        0.02,
+        0.9859,
+        1.0
+      ]
     },
     "fam_ivy_squirrel_icon": {
       "status": "ready",
@@ -4636,7 +5593,19 @@
       ],
       "label": "Саламандра Уголёк (стойка)",
       "art": "s2",
-      "sourceSha": "e718fd50767d"
+      "sourceSha": "e718fd50767d",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0162,
+        0.02,
+        0.9838,
+        1.0
+      ]
     },
     "fam_ember_salamander_pass": {
       "status": "ready",
@@ -4652,7 +5621,19 @@
       ],
       "label": "Саламандра Уголёк (приём)",
       "art": "s2",
-      "sourceSha": "ac1af7560341"
+      "sourceSha": "ac1af7560341",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0148,
+        0.02,
+        0.9882,
+        1.0
+      ]
     },
     "fam_ember_salamander_icon": {
       "status": "ready",
@@ -4684,7 +5665,19 @@
       ],
       "label": "Снежная Горностайка (стойка)",
       "art": "s2",
-      "sourceSha": "b4f00d9deadd"
+      "sourceSha": "b4f00d9deadd",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0126,
+        0.02,
+        0.9832,
+        1.0
+      ]
     },
     "fam_snow_ermine_pass": {
       "status": "ready",
@@ -4700,7 +5693,19 @@
       ],
       "label": "Снежная Горностайка (приём)",
       "art": "s2",
-      "sourceSha": "e2d0a9e302ea"
+      "sourceSha": "e2d0a9e302ea",
+      "heightR": 0.3,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0095,
+        0.02,
+        0.9921,
+        1.0
+      ]
     },
     "fam_snow_ermine_icon": {
       "status": "ready",
@@ -4732,7 +5737,19 @@
       ],
       "label": "Морозный Лось (стойка)",
       "art": "s2",
-      "sourceSha": "4e7c20f7b4fb"
+      "sourceSha": "4e7c20f7b4fb",
+      "heightR": 1.4,
+      "scaleClass": "elk",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0278,
+        0.0,
+        0.9722,
+        1.0
+      ]
     },
     "fam_frost_elk_pass": {
       "status": "ready",
@@ -4748,7 +5765,19 @@
       ],
       "label": "Морозный Лось (приём)",
       "art": "s2",
-      "sourceSha": "1c429e6ba913"
+      "sourceSha": "1c429e6ba913",
+      "heightR": 1.4,
+      "scaleClass": "elk",
+      "footprint": {
+        "w": 0.4,
+        "d": 0.16
+      },
+      "trim": [
+        0.0143,
+        0.02,
+        0.9857,
+        1.0
+      ]
     },
     "fam_frost_elk_icon": {
       "status": "ready",
@@ -4780,7 +5809,19 @@
       ],
       "label": "Летучая мышь Тень (стойка)",
       "art": "s2",
-      "sourceSha": "884407e519fc"
+      "sourceSha": "884407e519fc",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0183,
+        0.02,
+        0.9817,
+        1.0
+      ]
     },
     "fam_shadow_bat_pass": {
       "status": "ready",
@@ -4796,7 +5837,19 @@
       ],
       "label": "Летучая мышь Тень (приём)",
       "art": "s2",
-      "sourceSha": "cd26c130cb83"
+      "sourceSha": "cd26c130cb83",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.0157,
+        0.02,
+        0.9764,
+        1.0
+      ]
     },
     "fam_shadow_bat_icon": {
       "status": "ready",
@@ -4828,7 +5881,19 @@
       ],
       "label": "Леший Мохнач (стойка)",
       "art": "s2",
-      "sourceSha": "3286a6b9485b"
+      "sourceSha": "3286a6b9485b",
+      "heightR": 1.2,
+      "scaleClass": "spirit",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0246,
+        0.0133,
+        0.9754,
+        1.0
+      ]
     },
     "fam_leshy_pass": {
       "status": "ready",
@@ -4844,7 +5909,19 @@
       ],
       "label": "Леший Мохнач (приём)",
       "art": "s2",
-      "sourceSha": "255038b1ed1f"
+      "sourceSha": "255038b1ed1f",
+      "heightR": 1.2,
+      "scaleClass": "spirit",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0135,
+        0.0167,
+        0.9838,
+        1.0
+      ]
     },
     "fam_leshy_icon": {
       "status": "ready",
@@ -5474,7 +6551,19 @@
         "h": 0,
         "offsetY": 0
       },
-      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий."
+      "note": "Пакет 3. Очаг пекаря (дело «Погасший очаг»): холодный и горящий.",
+      "heightR": 1.15,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0476,
+        0.0204,
+        0.9471,
+        1.0
+      ]
     },
     "bg_glade_1a": {
       "status": "ready",
@@ -5600,7 +6689,19 @@
       ],
       "label": "Кокон на норе Спорика",
       "art": "s4",
-      "sourceSha": "5d4e66a74002"
+      "sourceSha": "5d4e66a74002",
+      "heightR": 0.95,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0193,
+        0.02,
+        0.9807,
+        1.0
+      ]
     },
     "prop_cocoon_burrow_open": {
       "status": "ready",
@@ -5616,7 +6717,19 @@
       ],
       "label": "Кокон растоплен",
       "art": "s4",
-      "sourceSha": "85ceb57f3dfc"
+      "sourceSha": "85ceb57f3dfc",
+      "heightR": 0.95,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0193,
+        0.02,
+        0.9807,
+        1.0
+      ]
     },
     "npc_mandrake": {
       "status": "ready",
@@ -5632,7 +6745,19 @@
       ],
       "label": "Мандрагора-бегунья",
       "art": "s4",
-      "sourceSha": "eba4f4ededa2"
+      "sourceSha": "eba4f4ededa2",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.021,
+        0.0167,
+        0.979,
+        1.0
+      ]
     },
     "npc_mandrake_frozen": {
       "status": "ready",
@@ -5648,7 +6773,19 @@
       ],
       "label": "Мандрагора замерла",
       "art": "s4",
-      "sourceSha": "785c09c1b9e8"
+      "sourceSha": "785c09c1b9e8",
+      "heightR": 0.32,
+      "scaleClass": "smallBeast",
+      "footprint": {
+        "w": 0.55,
+        "d": 0.22
+      },
+      "trim": [
+        0.019,
+        0.02,
+        0.981,
+        1.0
+      ]
     },
     "node_lunar_herb_frost": {
       "status": "ready",
@@ -5664,7 +6801,16 @@
       ],
       "label": "Лунная трава под инеем",
       "art": "s4",
-      "sourceSha": "d8b79f666c2e"
+      "sourceSha": "d8b79f666c2e",
+      "heightR": 0.3,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0214,
+        0.02,
+        0.9786,
+        1.0
+      ]
     },
     "prop_bramble_burnt": {
       "status": "ready",
@@ -5680,7 +6826,19 @@
       ],
       "label": "Терновник после Огня",
       "art": "s4",
-      "sourceSha": "b77989bc4b99"
+      "sourceSha": "b77989bc4b99",
+      "heightR": 0.6,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0189,
+        0.02,
+        0.9843,
+        1.0
+      ]
     },
     "prop_boulder_moss": {
       "status": "ready",
@@ -5696,7 +6854,19 @@
       ],
       "label": "Валун для Барсука",
       "art": "s4",
-      "sourceSha": "d6453692f42c"
+      "sourceSha": "d6453692f42c",
+      "heightR": 1.0,
+      "scaleClass": "boulder",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.3
+      },
+      "trim": [
+        0.0166,
+        0.02,
+        0.9834,
+        1.0
+      ]
     },
     "prop_owl_stone": {
       "status": "ready",
@@ -5712,7 +6882,19 @@
       ],
       "label": "Камень со скрытым знаком",
       "art": "s4",
-      "sourceSha": "9ae6ecff9034"
+      "sourceSha": "9ae6ecff9034",
+      "heightR": 1.6,
+      "scaleClass": "block",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0259,
+        0.0167,
+        0.9741,
+        1.0
+      ]
     },
     "prop_owl_stone_revealed": {
       "status": "ready",
@@ -5728,7 +6910,19 @@
       ],
       "label": "Знак проявлен Совой",
       "art": "s4",
-      "sourceSha": "51c8567c6841"
+      "sourceSha": "51c8567c6841",
+      "heightR": 1.6,
+      "scaleClass": "block",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0261,
+        0.02,
+        0.9739,
+        1.0
+      ]
     },
     "prop_tree_autumn_1_frost": {
       "status": "ready",
@@ -5744,7 +6938,19 @@
       ],
       "label": "Осенний дуб во сне",
       "art": "s4",
-      "sourceSha": "0ba104dc4b62"
+      "sourceSha": "0ba104dc4b62",
+      "heightR": 3.6,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0206,
+        0.02,
+        0.9794,
+        1.0
+      ]
     },
     "prop_tree_autumn_2_frost": {
       "status": "ready",
@@ -5760,7 +6966,19 @@
       ],
       "label": "Осенний клён во сне",
       "art": "s4",
-      "sourceSha": "13ac06848216"
+      "sourceSha": "13ac06848216",
+      "heightR": 3.4,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0212,
+        0.0133,
+        0.9788,
+        1.0
+      ]
     },
     "prop_thorn_soot_tracks": {
       "status": "ready",
@@ -5776,7 +6994,16 @@
       ],
       "label": "Улика: следы шипов и сажи",
       "art": "s4",
-      "sourceSha": "4a948dae9729"
+      "sourceSha": "4a948dae9729",
+      "heightR": 0.45,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0064,
+        0.02,
+        0.9871,
+        1.0
+      ]
     },
     "icon_res_mandrake": {
       "status": "ready",
@@ -5808,7 +7035,19 @@
       ],
       "label": "Сонная моль (покой)",
       "art": "s4",
-      "sourceSha": "e3a1cfae4f38"
+      "sourceSha": "e3a1cfae4f38",
+      "heightR": 0.55,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0175,
+        0.02,
+        0.9854,
+        1.0
+      ]
     },
     "enemy_dream_moth_attack": {
       "status": "ready",
@@ -5951,7 +7190,19 @@
       ],
       "label": "Котёл под сугробом инея",
       "art": "s5",
-      "sourceSha": "62da3285fa83"
+      "sourceSha": "62da3285fa83",
+      "heightR": 0.55,
+      "scaleClass": "cauldron",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.3
+      },
+      "trim": [
+        0.0232,
+        0.02,
+        0.9768,
+        1.0
+      ]
     },
     "prop_moon_well": {
       "status": "ready",
@@ -5967,7 +7218,19 @@
       ],
       "label": "Лунный колодец ожил",
       "art": "s5",
-      "sourceSha": "0198ab46b4d6"
+      "sourceSha": "0198ab46b4d6",
+      "heightR": 1.35,
+      "scaleClass": "well",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.34
+      },
+      "trim": [
+        0.0263,
+        0.0067,
+        0.9737,
+        1.0
+      ]
     },
     "prop_moon_well_frost": {
       "status": "ready",
@@ -5983,7 +7246,19 @@
       ],
       "label": "Лунный колодец под инеем",
       "art": "s5",
-      "sourceSha": "f089a9b85315"
+      "sourceSha": "f089a9b85315",
+      "heightR": 1.35,
+      "scaleClass": "well",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.34
+      },
+      "trim": [
+        0.0263,
+        0.0067,
+        0.9737,
+        1.0
+      ]
     },
     "prop_book_lectern": {
       "status": "ready",
@@ -5999,7 +7274,19 @@
       ],
       "label": "Книга Ясны на крыльце, открыта и светится",
       "art": "s5",
-      "sourceSha": "28674b07dfb1"
+      "sourceSha": "28674b07dfb1",
+      "heightR": 0.95,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0256,
+        0.0067,
+        0.9744,
+        1.0
+      ]
     },
     "prop_book_lectern_frost": {
       "status": "ready",
@@ -6015,7 +7302,19 @@
       ],
       "label": "Книга Ясны под инеем",
       "art": "s5",
-      "sourceSha": "af5ffd6d2ade"
+      "sourceSha": "af5ffd6d2ade",
+      "heightR": 0.95,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0235,
+        0.02,
+        0.9765,
+        1.0
+      ]
     },
     "prop_heart_oak_sleep": {
       "status": "ready",
@@ -6031,7 +7330,19 @@
       ],
       "label": "Сердце поляны спит",
       "art": "s5",
-      "sourceSha": "971ac358357c"
+      "sourceSha": "971ac358357c",
+      "heightR": 4.4,
+      "scaleClass": "treeOld",
+      "footprint": {
+        "w": 0.18,
+        "d": 0.07
+      },
+      "trim": [
+        0.0066,
+        0.0067,
+        0.9934,
+        1.0
+      ]
     },
     "prop_heart_oak_awake": {
       "status": "ready",
@@ -6047,7 +7358,19 @@
       ],
       "label": "Сердце поляны проснулось",
       "art": "s5",
-      "sourceSha": "a6c4a8595eb4"
+      "sourceSha": "a6c4a8595eb4",
+      "heightR": 4.4,
+      "scaleClass": "treeOld",
+      "footprint": {
+        "w": 0.18,
+        "d": 0.07
+      },
+      "trim": [
+        0.0066,
+        0.0067,
+        0.9934,
+        1.0
+      ]
     },
     "prop_wall_map": {
       "status": "temp_existing",
@@ -6064,7 +7387,19 @@
       "label": "Карта края на стене Хижины",
       "replacePath": "assets/v2/props/prop_wall_map.webp",
       "brief": "s5",
-      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_notice_board."
+      "note": "Заглушка до арта из ТЗ (пакет s5); пока показывается prop_notice_board.",
+      "heightR": 1.25,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0214,
+        0.0179,
+        0.9786,
+        1.0
+      ]
     },
     "icon_item_baker_ember": {
       "status": "ready",
@@ -6226,7 +7561,19 @@
       ],
       "label": "Пекарь Тихон",
       "art": "s5",
-      "sourceSha": "c39199518077"
+      "sourceSha": "c39199518077",
+      "heightR": 1.05,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0299,
+        0.02,
+        0.9801,
+        1.0
+      ]
     },
     "portrait_tikhon": {
       "status": "ready",
@@ -6274,7 +7621,19 @@
       ],
       "label": "Мальчишка Митя",
       "art": "s5",
-      "sourceSha": "591a60b3a779"
+      "sourceSha": "591a60b3a779",
+      "heightR": 0.7,
+      "scaleClass": "child",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0545,
+        0.02,
+        0.9455,
+        1.0
+      ]
     },
     "portrait_mitya": {
       "status": "ready",
@@ -6306,7 +7665,19 @@
       ],
       "label": "Матушка-Терновница (покой)",
       "art": "s5",
-      "sourceSha": "0e4467915db4"
+      "sourceSha": "0e4467915db4",
+      "heightR": 1.8,
+      "scaleClass": "guardian",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0181,
+        0.0133,
+        0.9783,
+        1.0
+      ]
     },
     "guardian_thornmother_attack": {
       "status": "ready",
@@ -6359,11 +7730,11 @@
     "prop_garden_bed": {
       "status": "temp_existing",
       "category": "prop",
-      "path": "assets/sprites/bush_01.webp",
-      "displayW": 82,
-      "displayH": 70,
-      "sourceW": 160,
-      "sourceH": 136,
+      "path": "assets/city-cozy/herbbed.webp",
+      "displayW": null,
+      "displayH": null,
+      "sourceW": 372,
+      "sourceH": 201,
       "pivot": [
         0.5,
         1.0
@@ -6371,7 +7742,19 @@
       "label": "Огород: грядки у Хижины (пустые и с ростками)",
       "replacePath": "assets/v2/props/prop_garden_bed.webp",
       "brief": "s6",
-      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_bush_1."
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается world_herbbed.",
+      "heightR": 0.4,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.1129,
+        0.0149,
+        0.879,
+        0.9801
+      ]
     },
     "prop_garden_bed_ripe": {
       "status": "temp_existing",
@@ -6388,7 +7771,16 @@
       "label": "Огород: созревшие грядки",
       "replacePath": "assets/v2/props/prop_garden_bed_ripe.webp",
       "brief": "s6",
-      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_flower_white."
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_flower_white.",
+      "heightR": 0.28,
+      "scaleClass": "herb",
+      "footprint": "pass",
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
     },
     "prop_hunt_trail": {
       "status": "temp_existing",
@@ -6405,7 +7797,19 @@
       "label": "Тропа Охоты: столб с когтями и фонарём",
       "replacePath": "assets/v2/props/prop_hunt_trail.webp",
       "brief": "s6",
-      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_signpost."
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается decor_signpost.",
+      "heightR": 1.0,
+      "scaleClass": "stand",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0,
+        0.0056,
+        1.0,
+        1.0
+      ]
     },
     "prop_karavai": {
       "status": "temp_existing",
@@ -6422,7 +7826,16 @@
       "label": "Каравай Тихона на рушнике",
       "replacePath": "assets/v2/props/prop_karavai.webp",
       "brief": "s6",
-      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается prop_chest_closed."
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается prop_chest_closed.",
+      "heightR": 0.2,
+      "scaleClass": "tiny",
+      "footprint": "pass",
+      "trim": [
+        0.0147,
+        0.1848,
+        0.7892,
+        1.0
+      ]
     },
     "ui_frol_shelf": {
       "status": "temp_existing",
@@ -6456,7 +7869,19 @@
       "label": "Фрол на лодке у причала",
       "replacePath": "assets/v2/props/npc_frol.webp",
       "brief": "s6",
-      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается npc_trader."
+      "note": "Заглушка до арта из ТЗ (пакет s6); пока показывается npc_trader.",
+      "heightR": 1.0,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0256,
+        0.0167,
+        0.9692,
+        1.0
+      ]
     },
     "portrait_frol": {
       "status": "temp_existing",
@@ -6928,7 +8353,19 @@
       "label": "Споровик (покой)",
       "replacePath": "assets/v2/enemies/enemy_sporeling_idle.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_idle."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_dream_moth_idle.",
+      "heightR": 0.55,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0175,
+        0.02,
+        0.9854,
+        1.0
+      ]
     },
     "enemy_sporeling_attack": {
       "status": "temp_existing",
@@ -6996,7 +8433,19 @@
       "label": "Зеркальник (покой)",
       "replacePath": "assets/v2/enemies/enemy_mirrorling_idle.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle.",
+      "heightR": 0.8,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0652,
+        0.0196,
+        0.9891,
+        1.0
+      ]
     },
     "enemy_mirrorling_attack": {
       "status": "temp_existing",
@@ -7064,7 +8513,19 @@
       "label": "Мучной призрак (покой)",
       "replacePath": "assets/v2/enemies/enemy_flour_ghost_idle.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle.",
+      "heightR": 0.8,
+      "scaleClass": "nightmare",
+      "footprint": {
+        "w": 0.5,
+        "d": 0.2
+      },
+      "trim": [
+        0.0652,
+        0.0196,
+        0.9891,
+        1.0
+      ]
     },
     "enemy_flour_ghost_attack": {
       "status": "temp_existing",
@@ -7132,7 +8593,19 @@
       "label": "Смоляной Медведь (покой)",
       "replacePath": "assets/v2/enemies/guardian_resin_bear_idle.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_idle."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_stump_idle.",
+      "heightR": 2.0,
+      "scaleClass": "guardian",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0152,
+        0.0196,
+        0.9574,
+        1.0
+      ]
     },
     "guardian_resin_bear_attack": {
       "status": "temp_existing",
@@ -7200,7 +8673,19 @@
       "label": "Хозяйка пруда (покой)",
       "replacePath": "assets/v2/enemies/guardian_pond_mistress_idle.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается enemy_wisp_idle.",
+      "heightR": 1.6,
+      "scaleClass": "guardian",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0652,
+        0.0196,
+        0.9891,
+        1.0
+      ]
     },
     "guardian_pond_mistress_attack": {
       "status": "temp_existing",
@@ -7268,7 +8753,19 @@
       "label": "Лиса в янтарной капле",
       "replacePath": "assets/v2/props/prop_amber_fox.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow.",
+      "heightR": 1.0,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0193,
+        0.02,
+        0.9807,
+        1.0
+      ]
     },
     "prop_amber_fox_open": {
       "status": "temp_existing",
@@ -7285,7 +8782,19 @@
       "label": "Расколотая янтарная капля",
       "replacePath": "assets/v2/props/prop_amber_fox_open.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow_open."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_cocoon_burrow_open.",
+      "heightR": 1.0,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0193,
+        0.02,
+        0.9807,
+        1.0
+      ]
     },
     "prop_owl_reflection": {
       "status": "temp_existing",
@@ -7302,7 +8811,19 @@
       "label": "Сова в отражении на льду (видна во Взгляде)",
       "replacePath": "assets/v2/props/prop_owl_reflection.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone_revealed."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone_revealed.",
+      "heightR": 1.0,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0261,
+        0.02,
+        0.9739,
+        1.0
+      ]
     },
     "prop_owl_reflection_open": {
       "status": "temp_existing",
@@ -7319,7 +8840,19 @@
       "label": "Пустое отражение на льду",
       "replacePath": "assets/v2/props/prop_owl_reflection_open.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_owl_stone.",
+      "heightR": 1.0,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0259,
+        0.0167,
+        0.9741,
+        1.0
+      ]
     },
     "prop_ice_cage": {
       "status": "temp_existing",
@@ -7336,7 +8869,19 @@
       "label": "Ворон в ледяной клетке",
       "replacePath": "assets/v2/props/prop_ice_cage.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring.",
+      "heightR": 1.2,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0137,
+        0.0204,
+        0.9623,
+        1.0
+      ]
     },
     "prop_ice_cage_open": {
       "status": "temp_existing",
@@ -7353,7 +8898,19 @@
       "label": "Разбитая ледяная клетка",
       "replacePath": "assets/v2/props/prop_ice_cage_open.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_frozen_spring.",
+      "heightR": 1.2,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0137,
+        0.0204,
+        0.9623,
+        1.0
+      ]
     },
     "prop_spore_cloud": {
       "status": "temp_existing",
@@ -7370,7 +8927,19 @@
       "label": "Облако спор над уступом",
       "replacePath": "assets/v2/props/prop_spore_cloud.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_cursed."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_cursed.",
+      "heightR": 1.3,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0189,
+        0.02,
+        0.9811,
+        1.0
+      ]
     },
     "prop_spore_cloud_gone": {
       "status": "temp_existing",
@@ -7387,7 +8956,16 @@
       "label": "Уступ без спор",
       "replacePath": "assets/v2/props/prop_spore_cloud_gone.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_burnt."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_bramble_burnt.",
+      "heightR": 0.4,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0189,
+        0.02,
+        0.9843,
+        1.0
+      ]
     },
     "prop_star_door": {
       "status": "temp_existing",
@@ -7404,7 +8982,19 @@
       "label": "Звёздная дверь в иве",
       "replacePath": "assets/v2/props/prop_star_door.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal.",
+      "heightR": 1.6,
+      "scaleClass": "portal",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.2
+      },
+      "trim": [
+        0.0133,
+        0.0167,
+        0.9834,
+        1.0
+      ]
     },
     "prop_star_door_open": {
       "status": "temp_existing",
@@ -7421,7 +9011,19 @@
       "label": "Открытая звёздная дверь",
       "replacePath": "assets/v2/props/prop_star_door_open.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_alien_seal.",
+      "heightR": 1.6,
+      "scaleClass": "portal",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.2
+      },
+      "trim": [
+        0.0133,
+        0.0167,
+        0.9834,
+        1.0
+      ]
     },
     "prop_coven_cellar": {
       "status": "temp_existing",
@@ -7438,7 +9040,16 @@
       "label": "Погреб под замком Ковена",
       "replacePath": "assets/v2/props/prop_coven_cellar.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_chest_closed."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_chest_closed.",
+      "heightR": 0.45,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0147,
+        0.1848,
+        0.7892,
+        1.0
+      ]
     },
     "prop_heart_mushroom_sleep": {
       "status": "temp_existing",
@@ -7455,7 +9066,19 @@
       "label": "Гриб-великан спит",
       "replacePath": "assets/v2/props/prop_heart_mushroom_sleep.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_1."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_1.",
+      "heightR": 2.4,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0288,
+        0.0067,
+        0.9712,
+        1.0
+      ]
     },
     "prop_heart_mushroom_awake": {
       "status": "temp_existing",
@@ -7472,7 +9095,19 @@
       "label": "Гриб-великан проснулся",
       "replacePath": "assets/v2/props/prop_heart_mushroom_awake.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_2."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_dark_2.",
+      "heightR": 2.4,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0217,
+        0.01,
+        0.9783,
+        1.0
+      ]
     },
     "prop_heart_willow_sleep": {
       "status": "temp_existing",
@@ -7489,7 +9124,19 @@
       "label": "Старая ива спит",
       "replacePath": "assets/v2/props/prop_heart_willow_sleep.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2_frost."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2_frost.",
+      "heightR": 4.2,
+      "scaleClass": "treeOld",
+      "footprint": {
+        "w": 0.18,
+        "d": 0.07
+      },
+      "trim": [
+        0.0212,
+        0.0133,
+        0.9788,
+        1.0
+      ]
     },
     "prop_heart_willow_awake": {
       "status": "temp_existing",
@@ -7506,7 +9153,19 @@
       "label": "Старая ива проснулась",
       "replacePath": "assets/v2/props/prop_heart_willow_awake.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_tree_autumn_2.",
+      "heightR": 4.2,
+      "scaleClass": "treeOld",
+      "footprint": {
+        "w": 0.18,
+        "d": 0.07
+      },
+      "trim": [
+        0.021,
+        0.0183,
+        0.979,
+        1.0
+      ]
     },
     "prop_heart_wheel_sleep": {
       "status": "temp_existing",
@@ -7523,7 +9182,19 @@
       "label": "Мельничное колесо замерло",
       "replacePath": "assets/v2/props/prop_heart_wheel_sleep.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill.",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0029,
+        0.0,
+        0.998,
+        0.9965
+      ]
     },
     "prop_heart_wheel_awake": {
       "status": "temp_existing",
@@ -7540,7 +9211,19 @@
       "label": "Колесо крутится назад, золотые мотыльки",
       "replacePath": "assets/v2/props/prop_heart_wheel_awake.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_old_mill.",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0029,
+        0.0,
+        0.998,
+        0.9965
+      ]
     },
     "prop_basket_tracks": {
       "status": "temp_existing",
@@ -7676,7 +9359,19 @@
       "label": "Деревенский колодец",
       "replacePath": "assets/v2/props/prop_village_well.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_moon_well."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается prop_moon_well.",
+      "heightR": 1.35,
+      "scaleClass": "well",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.34
+      },
+      "trim": [
+        0.0263,
+        0.0067,
+        0.9737,
+        1.0
+      ]
     },
     "clue_basket_tracks": {
       "status": "temp_existing",
@@ -7846,7 +9541,19 @@
       "label": "Агафья с корзиной",
       "replacePath": "assets/v2/npcs/npc_agafya.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon.",
+      "heightR": 0.96,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0299,
+        0.02,
+        0.9801,
+        1.0
+      ]
     },
     "npc_savva": {
       "status": "temp_existing",
@@ -7863,7 +9570,19 @@
       "label": "Паромщик Савва",
       "replacePath": "assets/v2/npcs/npc_savva.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon.",
+      "heightR": 1.02,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0299,
+        0.02,
+        0.9801,
+        1.0
+      ]
     },
     "npc_gordey": {
       "status": "temp_existing",
@@ -7880,7 +9599,19 @@
       "label": "Мельник Гордей (очнулся)",
       "replacePath": "assets/v2/npcs/npc_gordey.webp",
       "brief": "s8",
-      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon."
+      "note": "Заглушка до арта из ТЗ (пакет s8); пока показывается npc_tikhon.",
+      "heightR": 1.08,
+      "scaleClass": "adult",
+      "footprint": {
+        "w": 0.45,
+        "d": 0.18
+      },
+      "trim": [
+        0.0299,
+        0.02,
+        0.9801,
+        1.0
+      ]
     },
     "portrait_agafya": {
       "status": "temp_existing",
@@ -8159,7 +9890,19 @@
       "label": "Сонный тайник дня: сундучок в сиреневом тумане",
       "replacePath": "assets/v2/props/prop_dream_cache.webp",
       "brief": "s9",
-      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается prop_chest_closed."
+      "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается prop_chest_closed.",
+      "heightR": 0.38,
+      "scaleClass": "chest",
+      "footprint": {
+        "w": 0.8,
+        "d": 0.34
+      },
+      "trim": [
+        0.0147,
+        0.1848,
+        0.7892,
+        1.0
+      ]
     },
     "ui_matryona_letter": {
       "status": "temp_existing",
@@ -8262,6 +10005,1128 @@
       "replacePath": "assets/v2/ui/ui_tab_dreams.webp",
       "brief": "s9",
       "note": "Заглушка до арта из ТЗ (пакет s9); пока показывается ui_tab_story."
+    },
+    "world_house_bakery": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/cellar_exterior-v1.webp",
+      "sourceW": 1024,
+      "sourceH": 762,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пекарня Тихона",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.3,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0013,
+        0.998,
+        0.9961
+      ]
+    },
+    "world_house_bakery_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_bakery_frost.webp",
+      "sourceW": 1024,
+      "sourceH": 762,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пекарня Тихона под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.3,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0013,
+        0.998,
+        0.9961
+      ]
+    },
+    "world_house_agafya": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter2/city_house.webp",
+      "sourceW": 480,
+      "sourceH": 315,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом Агафьи",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0563,
+        0.0,
+        0.9708,
+        0.9968
+      ]
+    },
+    "world_house_agafya_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter2/frozen_house.webp",
+      "sourceW": 480,
+      "sourceH": 320,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом Агафьи под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0437,
+        0.0,
+        0.9854,
+        1.0
+      ]
+    },
+    "world_house_savva": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/north_workshop_exterior-v1.webp",
+      "sourceW": 1024,
+      "sourceH": 579,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мастерская Саввы",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.1,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0068,
+        0.0052,
+        0.9951,
+        0.9983
+      ]
+    },
+    "world_house_savva_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_savva_frost.webp",
+      "sourceW": 1024,
+      "sourceH": 579,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мастерская Саввы под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.1,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0068,
+        0.0052,
+        0.9951,
+        0.9983
+      ]
+    },
+    "world_house_frol": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/rescue_exterior-v1.webp",
+      "sourceW": 1024,
+      "sourceH": 709,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом Фрола у причала",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0028,
+        0.999,
+        0.9944
+      ]
+    },
+    "world_house_frol_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_frol_frost.webp",
+      "sourceW": 1024,
+      "sourceH": 709,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом Фрола у причала под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.2,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0028,
+        0.999,
+        0.9944
+      ]
+    },
+    "world_house_gordey": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/warehouse_a_exterior-v1.webp",
+      "sourceW": 1024,
+      "sourceH": 569,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Амбар Гордея",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.0,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0029,
+        0.0,
+        0.998,
+        0.9965
+      ]
+    },
+    "world_house_gordey_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_gordey_frost.webp",
+      "sourceW": 1024,
+      "sourceH": 569,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Амбар Гордея под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.0,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0029,
+        0.0,
+        0.998,
+        0.9965
+      ]
+    },
+    "world_house_tall": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/north_bay_exterior-v1.webp",
+      "sourceW": 1024,
+      "sourceH": 879,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом старосты",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.9,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0011,
+        0.999,
+        0.9989
+      ]
+    },
+    "world_house_tall_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_tall_frost.webp",
+      "sourceW": 1024,
+      "sourceH": 879,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Дом старосты под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.9,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.001,
+        0.0011,
+        0.999,
+        0.9989
+      ]
+    },
+    "world_house_hut": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter3/iva_hut.webp",
+      "sourceW": 480,
+      "sourceH": 315,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Изба на краю",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.0,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0563,
+        0.0,
+        0.9708,
+        0.9968
+      ]
+    },
+    "world_house_hut_frost": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_house_hut_frost.webp",
+      "sourceW": 480,
+      "sourceH": 315,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Изба на краю под инеем",
+      "note": "Дорисовано из готового спрайта: холодный тон и снег на кромках (сон до раскрытия дела).",
+      "heightR": 3.0,
+      "scaleClass": "house",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.3
+      },
+      "trim": [
+        0.0563,
+        0.0,
+        0.9708,
+        0.9968
+      ]
+    },
+    "world_fence_wood": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/fence_wood.webp",
+      "sourceW": 256,
+      "sourceH": 72,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Плетень",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.7,
+      "scaleClass": "fence",
+      "footprint": {
+        "w": 1.0,
+        "d": 0.09
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "world_hedge": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/hedge.webp",
+      "sourceW": 348,
+      "sourceH": 189,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Живая изгородь",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.6,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0115,
+        0.0423,
+        0.9885,
+        0.9735
+      ]
+    },
+    "world_woodpile": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/woodpile.webp",
+      "sourceW": 312,
+      "sourceH": 207,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Поленница",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.5,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0096,
+        0.2029,
+        0.9904,
+        0.9855
+      ]
+    },
+    "world_cart": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/cart.webp",
+      "sourceW": 396,
+      "sourceH": 291,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Телега",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.85,
+      "scaleClass": "bigProp",
+      "footprint": {
+        "w": 0.68,
+        "d": 0.28
+      },
+      "trim": [
+        0.0379,
+        0.0103,
+        0.9621,
+        0.9897
+      ]
+    },
+    "world_sacks": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/sacks.webp",
+      "sourceW": 240,
+      "sourceH": 174,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Мешки с мукой",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.42,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0417,
+        0.0172,
+        0.9542,
+        0.9828
+      ]
+    },
+    "world_pumpkins": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/pumpkins.webp",
+      "sourceW": 330,
+      "sourceH": 192,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Тыквы",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.36,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0697,
+        0.0208,
+        0.9303,
+        0.9844
+      ]
+    },
+    "world_herbbed": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/herbbed.webp",
+      "sourceW": 372,
+      "sourceH": 201,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Грядка с травами",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.4,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.1129,
+        0.0149,
+        0.879,
+        0.9801
+      ]
+    },
+    "world_market_stall": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter2/market_stall.webp",
+      "sourceW": 480,
+      "sourceH": 444,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Прилавок ярмарки",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.4,
+      "scaleClass": "stall",
+      "footprint": {
+        "w": 0.86,
+        "d": 0.28
+      },
+      "trim": [
+        0.025,
+        0.0045,
+        1.0,
+        0.9797
+      ]
+    },
+    "world_bench": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-final/bench-v1.webp",
+      "sourceW": 1774,
+      "sourceH": 887,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лавка",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.5,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0135,
+        0.0068,
+        0.9859,
+        0.9887
+      ]
+    },
+    "world_lamp": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/lamp.webp",
+      "sourceW": 156,
+      "sourceH": 426,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Фонарь деревни",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.2179,
+        0.0117,
+        0.7756,
+        0.9906
+      ]
+    },
+    "world_lantern_post": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/lantern_02.webp",
+      "sourceW": 100,
+      "sourceH": 200,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Фонарь-переход",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.6,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "world_tree_amber": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/tree_amber.webp",
+      "sourceW": 288,
+      "sourceH": 444,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Яблоня",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.2,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0174,
+        0.1689,
+        0.9826,
+        0.9842
+      ]
+    },
+    "world_tree_plum": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/tree_plum.webp",
+      "sourceW": 288,
+      "sourceH": 444,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Слива",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.1,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0174,
+        0.1712,
+        0.9792,
+        0.9865
+      ]
+    },
+    "world_tree_sage": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/city-cozy/tree_sage.webp",
+      "sourceW": 288,
+      "sourceH": 444,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Липа",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.3,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0174,
+        0.1869,
+        0.9792,
+        0.9842
+      ]
+    },
+    "world_tree_willow": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter3/tree_willow_01.webp",
+      "sourceW": 392,
+      "sourceH": 421,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ива",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.4,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0026,
+        0.0048,
+        1.0,
+        0.9952
+      ]
+    },
+    "world_tree_willow_2": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter3/tree_willow_02.webp",
+      "sourceW": 373,
+      "sourceH": 410,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ива плакучая",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 3.2,
+      "scaleClass": "treeAdult",
+      "footprint": {
+        "w": 0.12,
+        "d": 0.05
+      },
+      "trim": [
+        0.0,
+        0.0049,
+        0.9973,
+        0.9976
+      ]
+    },
+    "world_tree_dead": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dead_tree_01.webp",
+      "sourceW": 220,
+      "sourceH": 340,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сухое дерево",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.3,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0727,
+        0.0,
+        0.9227,
+        1.0
+      ]
+    },
+    "world_bush_dry": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dry_bush_01.webp",
+      "sourceW": 168,
+      "sourceH": 140,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Сухой куст",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.6,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "world_log": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/resin_log_01.webp",
+      "sourceW": 168,
+      "sourceH": 132,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Бревно",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "stump",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.28
+      },
+      "trim": [
+        0.0774,
+        0.0379,
+        0.9107,
+        0.9242
+      ]
+    },
+    "world_boulder_big": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/heavy_boulder_01.webp",
+      "sourceW": 420,
+      "sourceH": 300,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Большой валун",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.15,
+      "scaleClass": "boulder",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.3
+      },
+      "trim": [
+        0.0714,
+        0.0,
+        0.9286,
+        1.0
+      ]
+    },
+    "world_ice_wall": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/chapter2/ice_wall.webp",
+      "sourceW": 480,
+      "sourceH": 321,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Стена инея",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "wall",
+      "footprint": {
+        "w": 0.96,
+        "d": 0.22
+      },
+      "trim": [
+        0.0146,
+        0.0031,
+        1.0,
+        0.9907
+      ]
+    },
+    "world_barrel": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/barrel_01.webp",
+      "sourceW": 90,
+      "sourceH": 120,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Бочка",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.55,
+      "scaleClass": "barrel",
+      "footprint": {
+        "w": 0.7,
+        "d": 0.36
+      },
+      "trim": [
+        0.1,
+        0.0667,
+        0.9,
+        1.0
+      ]
+    },
+    "world_crate": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/crate_01.webp",
+      "sourceW": 120,
+      "sourceH": 110,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ящик",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0833,
+        0.1636,
+        0.9167,
+        0.9909
+      ]
+    },
+    "world_roots": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/corrupted_roots_01.webp",
+      "sourceW": 220,
+      "sourceH": 120,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Лаз в спутанных корнях",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.7,
+      "scaleClass": "bush",
+      "footprint": {
+        "w": 0.62,
+        "d": 0.24
+      },
+      "trim": [
+        0.1273,
+        0.0,
+        0.8727,
+        1.0
+      ]
+    },
+    "world_poison_puddle": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_poison_puddle.webp",
+      "sourceW": 260,
+      "sourceH": 140,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ядовитая лужа",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.5,
+      "scaleClass": "flat",
+      "footprint": "pass",
+      "trim": [
+        0.0231,
+        0.1,
+        0.9808,
+        0.9643
+      ]
+    },
+    "world_lantern_dark": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_lantern_dark.webp",
+      "sourceW": 50,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Погасший фонарь",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.04,
+        0.0,
+        0.98,
+        0.9944
+      ]
+    },
+    "world_lantern_lit": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_lantern_lit.webp",
+      "sourceW": 50,
+      "sourceH": 180,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Зажжённый фонарь",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.5,
+      "scaleClass": "lamp",
+      "footprint": {
+        "w": 0.3,
+        "d": 0.12
+      },
+      "trim": [
+        0.0,
+        0.0,
+        1.0,
+        1.0
+      ]
+    },
+    "world_nest_ledge": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_nest_ledge.webp",
+      "sourceW": 420,
+      "sourceH": 370,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Гнездо на высоком уступе",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 1.2,
+      "scaleClass": "boulder",
+      "footprint": {
+        "w": 0.76,
+        "d": 0.3
+      },
+      "trim": [
+        0.0714,
+        0.0838,
+        0.9286,
+        1.0
+      ]
+    },
+    "world_key_tree": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/v2/world/world_key_tree.webp",
+      "sourceW": 220,
+      "sourceH": 340,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Ключ на сухой ветке",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 2.2,
+      "scaleClass": "treeYoung",
+      "footprint": {
+        "w": 0.13,
+        "d": 0.06
+      },
+      "trim": [
+        0.0727,
+        0.0,
+        0.9227,
+        1.0
+      ]
+    },
+    "world_stash": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dust_stash_01.webp",
+      "sourceW": 150,
+      "sourceH": 110,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Тайник под камнем",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.0,
+        0.1364,
+        0.96,
+        1.0
+      ]
+    },
+    "world_stash_empty": {
+      "status": "ready",
+      "category": "world",
+      "path": "assets/sprites/dust_stash_empty.webp",
+      "sourceW": 150,
+      "sourceH": 110,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "label": "Пустой тайник",
+      "note": "Готовый спрайт основной игры в едином масштабе мира v2 (раздел 9.5).",
+      "heightR": 0.45,
+      "scaleClass": "smallProp",
+      "footprint": {
+        "w": 0.72,
+        "d": 0.28
+      },
+      "trim": [
+        0.1133,
+        0.1364,
+        0.96,
+        0.9727
+      ]
     }
   }
 }

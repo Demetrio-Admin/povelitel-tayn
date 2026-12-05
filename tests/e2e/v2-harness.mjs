@@ -38,21 +38,23 @@ function startStaticServer(rootDir) {
 }
 
 /** Запускает сервер и браузер; fn(ctx) получает { page, open, errors, shot }. */
-export async function withV2Browser(fn, { shotDir = process.env.V2_SHOT_DIR || null } = {}) {
+export async function withV2Browser(fn, { shotDir = process.env.V2_SHOT_DIR || null, viewport = { width: 390, height: 844 } } = {}) {
   assert.ok(fs.existsSync(path.join(DIST, 'v2.html')), 'Сначала выполните npm run build');
   if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
   const { server, port } = await startStaticServer(DIST);
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-gpu', '--use-gl=angle', '--use-angle=swiftshader'] });
   const errors = [];
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`); });
     const open = async (query = '', scene = 'HubScene') => {
       await page.goto(`http://127.0.0.1:${port}/v2.html${query}`, { waitUntil: 'networkidle' });
-      await page.waitForFunction((s) => window.__koldovstvoV2?.game?.scene?.isActive(s), scene, { timeout: 15000 });
+      // После вступления дом — карта главы 1 (MapScene): «HubScene» ждёт крыльцо или карту
+      const keys = scene === 'HubScene' ? ['HubScene', 'MapScene'] : [scene];
+      await page.waitForFunction((ks) => ks.some((k) => window.__koldovstvoV2?.game?.scene?.isActive(k)), keys, { timeout: 15000 });
     };
     const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.join(shotDir, `${name}.png`) }); };
     await fn({ page, open, errors, shot });

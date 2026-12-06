@@ -133,6 +133,8 @@ export const windows27 = {
       { id: 'glade_3', name: gladeTitle('glade_3'), fx: 0.79, fy: 0.53, icon: 'prop_heart_willow' },
       { id: 'glade_4', name: gladeTitle('glade_4'), fx: 0.33, fy: 0.40, icon: 'prop_heart_wheel' },
     ];
+    // этап 10: Разломы — трещина в инее на карте края (дизайн, раздел 4.4)
+    if (game?.riftOpen) PINS.push({ id: 'rift', name: 'Разлом сна', fx: 0.56, fy: 0.62, icon: 'grove_rift', rift: true });
     const statusOf = (id) => (GLADE_IDS.includes(id) ? gladeStatus(game, st, id) : 'open');
     if (!this.regionSel || !PINS.some((x) => x.id === this.regionSel)) this.regionSel = hereId && hereId !== 'home' ? hereId : (GLADE_IDS.find((g) => statusOf(g) === 'sleep') || 'home');
     const sel = PINS.find((x) => x.id === this.regionSel);
@@ -157,6 +159,7 @@ export const windows27 = {
         for (const pin of PINS) {
           const status = statusOf(pin.id), selected = pin.id === sel.id;
           const px = mx + pin.fx * dw, py = my + (pin.fy * 1280 - CROP_Y) / CROP_H * dh;
+          if (pin.rift) { this.regionRiftPin(c, pin, px, py, dw, selected, opts); continue; }
           if (selected) {
             const halo = this.add.image(px, py, 'fx_glow').setTint(RING[status]).setBlendMode('ADD').setScale(R / 40).setAlpha(0.8);
             this.tweens.add({ targets: halo, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
@@ -208,6 +211,15 @@ export const windows27 = {
             const f = game.gladeFinds?.(sel.id);
             if (f) text(`Найдено ${f.found} из ${f.total}${f.closed.length ? `. Ещё откроют: ${f.closed.map((pw) => pw.name).join(', ')}` : ''}.`);
           }
+          // этап 10: у пробуждённой поляны — глубина сна (окно у Сердца, кнопка ниже)
+          if (st0 === 'awake' && game.depthOpen?.(sel.id)) {
+            const dst = game.depthState(sel.id), names = ['I', 'II', 'III', 'IV', 'V'];
+            text(`Глубина сна: ${names[dst.current - 1]} (открыто до ${names[dst.unlocked - 1]}) · вожак ур. ${game.leaderLevel(sel.id)}`, { color: '#d9c8ff' });
+          }
+        } else if (sel.id === 'rift') {
+          const rb = game.growth.rift;
+          text('Разлом сна · трещина в инее', { fontSize: UI.type.body, fontStyle: 'bold', color: '#d9c8ff' });
+          text(`Из трещины тянет чужим сном. Уровень выбираешь сам, в конце — босс. Рекорд: ${rb.best}, за неделю: ${rb.weekBest}.`);
         } else if (sel.id === 'village') {
           text('Светлый Брод · деревня у брода', { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
           text('Печь Тихона, Лавка Фрола, жители и их просьбы. Отсюда тропы ведут на поляны 2–4.');
@@ -215,12 +227,18 @@ export const windows27 = {
           text('Хижина Ясны', { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
           text('Книга, котёл, печь с котом, кровать и сундук; во дворе — Лунный колодец.');
         }
-        if (!inChapter && sel.id !== 'home') text('Перенестись на поляну можно, когда вы в Заречье.', { color: COLORS.textDim });
+        if (!inChapter && sel.id !== 'home' && sel.id !== 'rift') text('Перенестись на поляну можно, когда вы в Заречье.', { color: COLORS.textDim });
         return cy - y;
       },
     };
     const H_MAX = 600;
-    const canTravel = inChapter && sel.id !== hereId && statusOf(sel.id) !== 'locked';
+    const canTravel = inChapter && sel.id !== hereId && statusOf(sel.id) !== 'locked' && sel.id !== 'rift';
+    // этап 10: окна роста из карты — Разлом и глубина пробуждённой поляны (DOM, UIController)
+    const domUi = () => this.registry.get('ui');
+    const growth = sel.id === 'rift'
+      ? [{ label: 'В Разлом', primary: true, onClick: () => { this.regionSel = null; domUi()?.openModal('rift'); } }]
+      : statusOf(sel.id) === 'awake' && game.depthOpen?.(sel.id)
+        ? [{ label: 'Глубина сна', onClick: () => domUi()?.openModal('depth', { gladeId: sel.id }) }] : [];
     const travel = () => {
       this.regionSel = null;
       if (sel.id === 'home') { this.bus.emit(MSG.GO_HOME); return; }
@@ -230,10 +248,36 @@ export const windows27 = {
     this.openModal({
       title: 'Заречье · глава 1 «Иней»', color: COLORS.gold, text: '', content, worldMap: true,
       buttons: [
+        ...growth,
         ...(canTravel || (sel.id === 'home' && !inHouse(p)) ? [{ label: sel.id === 'home' ? 'Домой' : `Идти: ${sel.name}`, primary: true, onClick: travel }] : []),
-        { label: 'Карта мира', primary: !canTravel, onClick: () => { this.regionSel = null; this.time.delayedCall(0, () => this.openMap({ ...opts, region: false })); } },
+        { label: 'Карта мира', primary: !canTravel && !growth.some((b) => b.primary), onClick: () => { this.regionSel = null; this.time.delayedCall(0, () => this.openMap({ ...opts, region: false })); } },
         ...home,
       ],
     });
+  },
+  /** Этап 10: трещина Разлома на карте края — светится лиловым, касание выбирает её (подпись и кнопка «В Разлом»). */
+  regionRiftPin(c, pin, px, py, dw, selected, opts) {
+    const w = dw * 0.36;
+    const glow = this.add.image(px, py, 'fx_glow').setTint(0x9a7bff).setBlendMode('ADD').setScale(w / 50, 1.3).setRotation(-0.32).setAlpha(selected ? 0.95 : 0.7);
+    this.tweens.add({ targets: glow, alpha: selected ? 0.5 : 0.35, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    c.add(glow);
+    if (this.textures.exists(pin.icon)) {
+      // трещина: тёмная щель и лиловый свет из неё (картинка разлома рощи, растянутая в толщину)
+      const k = w / (this.textures.get(pin.icon).getSourceImage().width || 1);
+      const dark = this.add.image(px, py, pin.icon).setTint(0x2a1640).setScale(k, k * 4.2).setRotation(-0.32);
+      const lit = this.add.image(px, py, pin.icon).setTint(0xcbb2ff).setBlendMode('ADD').setScale(k, k * 2.4).setRotation(-0.32);
+      this.tweens.add({ targets: lit, alpha: 0.45, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      c.add(dark); c.add(lit);
+    }
+    if (selected) c.add(this.add.circle(px, py, w * 0.55, 0, 0).setStrokeStyle(3, 0xd9c8ff, 0.9));
+    c.add(this.add.text(px, py + 14, pin.name, {
+      fontFamily: FONT, fontSize: '18px', color: '#e9dcff', fontStyle: selected ? 'bold' : 'normal', stroke: '#1a1222', strokeThickness: 5,
+    }).setOrigin(0.5, 0));
+    const hit = this.add.zone(px, py, w * 1.05, 64).setInteractive({ useHandCursor: true }).setName('region-pin-rift');
+    hit.on('pointerup', () => {
+      if (this.modal?.scroll?.canTap?.() === false || this.regionSel === pin.id) return;
+      this.regionSel = pin.id; services.audio.play('ui_click'); this.startSwap(true); this.openRegion(opts);
+    });
+    c.add(hit);
   },
 };

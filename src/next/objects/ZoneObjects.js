@@ -645,7 +645,9 @@ export class ZoneHeart extends ZoneObject {
   guardDown() { return (this.game.data.worldState.masteredGlades || []).includes(this.glade); }
   isDone() { return false; }
 
-  get label() { return this.awake() ? 'Сердце' : this.guardDown() ? 'Пробудить' : 'Сердце спит'; }
+  /** Этап 10: у пробуждённого Сердца — глубина сна (с седьмой ступени лестницы). */
+  depthReady() { return this.awake() && !!this.game.depthOpen?.(this.glade); }
+  get label() { return this.depthReady() ? 'Глубина сна' : this.awake() ? 'Сердце' : this.guardDown() ? 'Пробудить' : 'Сердце спит'; }
   get title() { return this.cfg.label; }
   get markerIcon() { return this.scene.textures.exists('icon_elem_moon') ? 'icon_elem_moon' : 'icon_hand'; }
   get markerColor() { return this.awake() ? HEART_GOLD : this.guardDown() ? 0xffbe55 : 0x9fc8ff; }
@@ -673,6 +675,12 @@ export class ZoneHeart extends ZoneObject {
 
   interact() {
     const sc = this.scene;
+    if (this.depthReady()) {
+      this.react(0x9a7bff, 1.04);
+      services.audio.play('modal_open');
+      this.scene.registry.get('ui')?.openModal('depth', { gladeId: this.glade });
+      return;
+    }
     if (this.awake()) { catSay('Сердце бьётся. Слышишь? Это светлячки так храпят.', 'laugh'); this.react(HEART_GOLD, 1.03); return; }
     if (!this.guardDown()) { catSay(`Сердце спит. Его держит страж этой поляны — ${guardOf(this.glade)?.label || 'страж'}.`, 'grumpy'); this.react(0x9fc8ff, 1.03); return; }
     if (this.glade === 'glade_4' && !this.game.data.worldState.chapterChoice) { this.millChoice(); return; }

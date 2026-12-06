@@ -34,7 +34,8 @@ import { caseById } from '../game/systems/story.js';
 import { DAILY } from '../game/systems/daily.js';
 import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtml, towerHtml } from './growth/growthUi.js';
 import { bindCircleUi, circleHtml, circleLetterHtml, dreamsBookHtml } from './circle/circleUi.js';
-import { bindDailyUi, frolHtml, gardenHtml, huntHtml, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
+import { bindDailyUi, frolHtml, gardenHtml, huntHtml, itemName, tasksHtml, wellOddsHtml } from './daily/dailyUi.js';
+import { bindGrowthWindows, depthWindowHtml, greenhouseHtml, riftWindowHtml, towerWindowHtml } from './growth/growthWindows.js';
 
 /** Счётчик находок поляны (v3.4, 9.7) и значки сил для замков, которые пока нечем открыть. */
 function findsRowHtml(gladeId) {
@@ -721,6 +722,11 @@ export class UIController {
     if (name === 'frol') return frolHtml();
     if (name === 'hunt') return huntHtml();
     if (name === 'garden') return gardenHtml(this);
+    // этап 10: рост без сюжета — окна из мира (отражение Башни, Сердце поляны, трещина на карте, Оранжерея)
+    if (name === 'tower') return towerWindowHtml();
+    if (name === 'depth') return depthWindowHtml(opts.gladeId);
+    if (name === 'rift') return riftWindowHtml();
+    if (name === 'greenhouse') return greenhouseHtml();
     if (name === 'diary') return diaryHtml(opts.floor);
     if (name === 'circle_letter') return circleLetterHtml(opts.letterId);
     let title = '';
@@ -833,7 +839,7 @@ export class UIController {
       } else if (result.victory) {
         // этап 5: трофей — отдельной строкой (на полку дома), «Сумка полна» — что пропало
         const { lost, trophy, ...shown } = rewards || {};
-        const parts = Object.entries(shown).filter(([, v]) => v > 0).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || k)} <b>+${v}</b></span>`);
+        const parts = Object.entries(shown).filter(([, v]) => v > 0).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || itemName(k))} <b>+${v}</b></span>`);
         rewardLine = parts.length ? `<div class="v2-victory-chips">${parts.join('')}</div>` : 'Этап уже пройден ранее.';
         if (trophy && TROPHIES[trophy]) {
           rewardLine += `<div class="nx-trophy-line"><img src="${assetUrl(TROPHIES[trophy].icon)}" alt="" /><span><b>Трофей: ${esc(TROPHIES[trophy].name)}</b> — на полку дома. Сундук: +${TROPHIES[trophy].chest} мест.</span></div>`;
@@ -1688,6 +1694,7 @@ export class UIController {
     bindStoryUi(this);
     bindDailyUi(this);
     bindGrowthUi(this);
+    bindGrowthWindows(this);
     bindCircleUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());

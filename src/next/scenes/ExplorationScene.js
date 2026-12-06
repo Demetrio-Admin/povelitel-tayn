@@ -1069,6 +1069,7 @@ export class ExplorationScene extends Phaser.Scene {
   /** К какому объекту ведёт путь цели (в этой локации — к самой цели, в другой — к выходу). */
   pathTarget(goalId) {
     if (!goalId || goalId.startsWith('main:')) return this.guideTarget();
+    if (goalId.startsWith('grow:')) return this.leadTo([goalId.slice(5)]);   // этап 10: журнал → «Рост и дела дня»
     if (goalId.startsWith('side:')) {
       const npcObjects = this.objects.filter((o) => o.cfg?.kind === 'npc').map((o) => ({ id: o.id, npc: o.cfg.npc }));
       const npcElsewhere = INTERACTIVES.filter((o) => o.kind === 'npc').map((o) => ({ id: o.id, npc: o.npc }));
@@ -1426,8 +1427,11 @@ export class ExplorationScene extends Phaser.Scene {
     this.interaction.clearFocus();
     this.savePosition();
     const spawnId = meta.spawnId || 'dom_combat';
-    this.domCombat = { spawnId, mode: meta.mode, before: { coins: services.game.data.coins } };
+    this.domCombat = { spawnId, mode: meta.mode, gladeId: meta.gladeId, before: { coins: services.game.data.coins } };
     if (meta.mode === 'hunt') this.toast('Горан свистнул — кошмары вышли на тропу!', COLORS.gold);
+    else if (meta.mode === 'tower') this.toast(`Башня снов, этаж ${meta.floor}: вода колодца смыкается над головой…`, 0xc9b6ff);   // этап 10
+    else if (meta.mode === 'leader') this.toast('Сердце потемнело — вожак поднимается из глубины сна!', 0xc9b6ff);
+    else if (meta.mode === 'rift') this.toast('Трещина в инее раскрылась — шаг в чужой сон!', 0xc9b6ff);
     services.audio.play('combat_start');
     services.audio.vibrate(60);
     const cam = this.cameras.main;

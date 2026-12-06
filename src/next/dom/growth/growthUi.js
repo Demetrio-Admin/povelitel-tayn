@@ -85,7 +85,7 @@ export function diaryHtml(floor) {
 
 // --- Глубина сна на карте края ---
 
-export function depthRowHtml(gladeId) {
+export function depthRowHtml(gladeId, { leader = true } = {}) {
   if (!gameState.depthOpen(gladeId)) return '';
   const st = gameState.depthState(gladeId);
   const D = GROWTH.depth;
@@ -97,7 +97,7 @@ export function depthRowHtml(gladeId) {
   return `
     <div class="v2-depth" data-depth-glade="${gladeId}">
       <span class="v2-muted">Глубина сна</span>${btns}
-      <button class="v2-mini-btn accent" data-leader="${gladeId}">Вожак ур. ${lead}</button>
+      ${leader ? `<button class="v2-mini-btn accent" data-leader="${gladeId}">Вожак ур. ${lead}</button>` : ''}
     </div>
     <div class="v2-muted">Кошмары +${gameState.depthLevelBonus(gladeId)} ур., добыча ×${gameState.depthLootMult(gladeId)}${st.unlocked < D.steps ? ' · победа над вожаком открывает следующую' : ''}</div>`;
 }
@@ -160,7 +160,9 @@ export function bindGrowthUi(ui) {
   q('[data-diary]').forEach((el) => el.addEventListener('click', () => {
     const floor = Number(el.dataset.diary);
     gameState.act('read_diary_page', { floor });
-    ui.openModal('diary', { floor, onClose: () => ui.openModal('map_tower', { tab: 'tower' }) });
+    // этап 10: из окна Башни у колодца дневник возвращает туда же
+    const back = ui.modal?.name === 'tower' ? () => ui.openModal('tower') : () => ui.openModal('map_tower', { tab: 'tower' });
+    ui.openModal('diary', { floor, onClose: back });
   }));
   q('[data-tower-shop]').forEach((el) => el.addEventListener('click', () => {
     const res = gameState.act('tower_shop_buy', { offerId: el.dataset.towerShop });

@@ -81,6 +81,8 @@ export function createInitialState(guestUser = null) {
     hub: { revealed: {}, told: {} },
     // Новая версия, этап 9: лестница открытий после Поляны 1 (config/ladder.js) — сказанные строки и первые действия
     ladder: { seen: {}, first: {}, legacy: false },
+    // Новая версия, этап 10: Оранжерея Ясны (config/greenhouse.js) — колпаки, семена, сбор дня, подарок Агафьи
+    greenhouse: { slots: [], seeds: {}, harvestDate: null, gifted: false },
     victories: 0,
     // 6 амулетов билда: [{ id, rarity, level, equipped }]
     amulets: [],

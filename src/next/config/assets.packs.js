@@ -27,7 +27,9 @@ const FOLDER_PACK = {
 export const CORE_KEYS = new Set(['city_final_paving', 'city_walk_paving', 'city_archive_worn_paving', 'glass_leaf_token']);
 
 /** Картинки первой версии из других пакетов, которые нужны и краю главы 1 (этап 7). */
-const CH1_SHARED_KEYS = ['frost_patch_01', 'water_patch_01', 'market_stall_01', 'notice_board_01'];
+const CH1_SHARED_KEYS = ['frost_patch_01', 'water_patch_01', 'market_stall_01', 'notice_board_01',
+  // этап 10: колпаки Оранжереи Ясны и трещина Разлома на карте края — арт главы 3
+  'glass_jar_flower', 'glass_jar_empty', 'grove_rift'];
 
 const ALWAYS_CORE = /^(icon_|portrait_|npc_|companion_|enemy_|ui_)/;
 

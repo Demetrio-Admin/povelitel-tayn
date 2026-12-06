@@ -7,6 +7,7 @@
  */
 import { assetUrl, esc } from '../uiKit.js';
 import { catJournalLine } from '../../game/journal.js';
+import { growthJournalHtml } from '../growth/growthWindows.js';   // этап 10: свободное плавание — рост и дела дня
 
 const bar = (p) => (p && p.need > 0
   ? `<div class="nx-goal-bar" aria-hidden="true"><i style="width:${Math.round(Math.min(1, p.have / p.need) * 100)}%"></i></div>` : '');
@@ -83,6 +84,7 @@ export function journalHtml(ui) {
         <p><b>Варфоломей:</b> ${esc(cat.text)}</p>
       </div>
       ${goalCard(view.main, opened(view.main.id))}
+      ${growthJournalHtml()}
       ${view.side.length ? `<h3 class="nx-journal-head">Поручения жителей</h3>${view.side.map((g) => goalCard(g, opened(g.id))).join('')}` : ''}
       ${view.available.length ? `
         <h3 class="nx-journal-head">Можно взять</h3>

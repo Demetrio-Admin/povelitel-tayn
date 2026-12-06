@@ -146,9 +146,15 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
   const lvlPct = isHero ? cfg.levels?.heroStatPerLevelPct || 0 : cfg.levels?.familiarStatPerLevelPct || 0;
   const levelMult = 1 + lvlPct * (lvl - 1);
 
-  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult);
-  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult);
-  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult);
+  // Новая версия, этап 10: постоянная прибавка (Оранжерея Ясны) — доли к здоровью, урону и защите. Без поля — ×1.
+  const bonus = unitSpec.bonus || {};
+  const bonusHp = 1 + Math.max(0, bonus.hpPct || 0);
+  const bonusAtk = 1 + Math.max(0, bonus.atkPct || 0);
+  const bonusDef = 1 + Math.max(0, bonus.defPct || 0);
+
+  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult * bonusHp);
+  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult * bonusAtk);
+  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult * bonusDef);
   const spd = +(def.spd * (1 + slotSpdPct) * (evo ? evo.spdMult : 1)).toFixed(3);
   const crit = Math.min(0.85, +(def.crit + slotCrit + (isHero ? amuletBonuses?.heroCritPct || 0 : 0)).toFixed(4));
 

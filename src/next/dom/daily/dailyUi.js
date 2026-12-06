@@ -8,10 +8,13 @@ import manifest from '../../../../config/assets.manifest.json';
 import { gameState } from '../../game/GameState.js';
 import { DAILY } from '../../game/systems/daily.js';
 import { ITEM_NAMES, assetUrl, esc, fmtDur } from '../uiKit.js';
+import { PLANTS, plantOfSeed } from '../../config/greenhouse.js';
 
 /** Иконка предмета или осколков. */
 export function itemIcon(id) {
   if (id.endsWith('_shards')) return assetUrl(`${id.slice(0, -7)}_icon`);
+  const plant = plantOfSeed(id);   // этап 10: семя Оранжереи — значок его растения
+  if (plant) return assetUrl(PLANTS[plant].icon);
   for (const k of [`icon_res_${id}`, `icon_${id}`, `icon_item_${id}`, id === 'lunar_token' ? 'icon_token_lunar' : '', id === 'coins' ? 'icon_cur_coins' : '',
     id === 'sapphires' ? 'icon_cur_sapphires' : '', id === 'moonEnergy' ? 'icon_cur_moon_energy' : '']) {
     if (k && manifest.assets[k]) return assetUrl(k);
@@ -22,6 +25,8 @@ export function itemIcon(id) {
 export function itemName(id) {
   if (id.endsWith('_shards')) return `Осколки: ${balanceConfig.units[id.slice(0, -7)]?.name || id}`;
   if (id === 'moonEnergy') return 'Лунная энергия';
+  const plant = plantOfSeed(id);
+  if (plant) return `Семя: ${PLANTS[plant].name}`;
   return ITEM_NAMES[id] || id;
 }
 
@@ -29,7 +34,7 @@ function rewardChips(reward) {
   return Object.entries(reward || {}).map(([k, v]) => `<span class="v2-reward-chip"><img src="${itemIcon(k)}" alt="" />${v}</span>`).join('');
 }
 
-function modal(title, body, extraClass = '') {
+export function modal(title, body, extraClass = '') {
   return `
     <div class="v2-modal-backdrop v2-interactive" role="dialog" aria-label="${esc(title)}">
       <div class="v2-modal ${extraClass}">

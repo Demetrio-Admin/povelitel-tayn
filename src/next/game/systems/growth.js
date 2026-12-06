@@ -13,6 +13,7 @@
 import growthConfig from '../../../../config/growth.json' with { type: 'json' };
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import { mskDateInfo } from '../time.js';
+import { SEED_OFFERS, SEED_DROPS, seedItem } from '../../config/greenhouse.js';
 
 export const GROWTH = growthConfig;
 
@@ -49,7 +50,9 @@ export class GrowthSystem {
   recordVictory(level, label, enemyId = null) {
     const g = this.growth;
     if (g.bestVictory && g.bestVictory.level >= level) return false;
+    const prev = g.bestVictory?.level || 0;
     g.bestVictory = { level, label, enemyId };
+    this._emit('best_victory', { level, label, prev });   // этап 10: мир показывает новую «Лучшую победу»
     return true;
   }
 
@@ -68,6 +71,7 @@ export class GrowthSystem {
       tower_sign: M.signsBase + M.signsPer10 * Math.floor(floor / 10),
     };
     if (floor % M.tokenEvery === 0) reward.lunar_token = 1;
+    if (floor % SEED_DROPS.towerEvery === 0) reward[seedItem(SEED_DROPS.towerSeed)] = 1;   // этап 10: семя Оранжереи
     const sp = growthConfig.tower.specials[String(floor)];
     for (const [k, v] of Object.entries(sp?.reward || {})) reward[k] = (reward[k] || 0) + v;
     return { reward, special: sp || null };
@@ -78,6 +82,7 @@ export class GrowthSystem {
     const d = this.data;
     if (floor <= d.maxTowerFloor) return {};
     d.maxTowerFloor = floor;
+    this._ladderFirst?.('tower');   // этап 10: шестая ступень — первый этаж
     const base = this.cfg.tower.floorRewardBase;
     const rewards = {
       coins: Math.round(base.coins * (1 + (Math.min(floor, 40) - 1) * 0.15) + Math.max(0, floor - 40) * 20),
@@ -124,7 +129,8 @@ export class GrowthSystem {
     const g = this.growth;
     const today = mskDateInfo().dateStr;
     if (g.towerShop.date !== today) g.towerShop = { date: today, bought: {} };
-    return growthConfig.tower.shop.map((o) => {
+    // этап 10: с Оранжереей в Лавке знаков — семена
+    return [...growthConfig.tower.shop, ...(this.greenhouseOpen ? SEED_OFFERS : [])].map((o) => {
       const bought = g.towerShop.bought[o.id] || 0;
       const locked = o.minFloor && this.data.maxTowerFloor < o.minFloor;
       return { ...o, bought, soldOut: bought >= o.limit, locked: !!locked };
@@ -152,8 +158,10 @@ export class GrowthSystem {
     return g.depth[gladeId];
   }
 
+  /** Глубина — у пробуждённой поляны, с седьмой ступени лестницы (этап 10). */
   depthOpen(gladeId) {
-    return this.data.worldState.awakenedGlades?.includes(gladeId) || this.data.worldState.masteredGlades.includes(gladeId);
+    const ws = this.data.worldState;
+    return (ws.awakenedGlades?.includes(gladeId) || ws.masteredGlades.includes(gladeId)) && this.ladderOpen('depth');
   }
 
   /** Прибавка к уровню кошмаров поляны от выбранной глубины (I — 0, V — +32). */
@@ -172,6 +180,7 @@ export class GrowthSystem {
     const st = this.depthState(gladeId);
     if (depth < 1 || depth > st.unlocked) return { ok: false, reason: 'locked' };
     st.current = depth;
+    if (depth >= 2) this._ladderFirst('depth');   // этап 10: седьмая ступень — «зайти на глубину II»
     this._emit('depth_set', { gladeId, depth });
     return { ok: true };
   }
@@ -201,6 +210,9 @@ export class GrowthSystem {
     const depth = meta.depth || st.current;
     const rewards = {};
     for (const [k, v] of Object.entries(D.leaderReward)) rewards[k] = Math.round(v * depth);
+    // этап 10: вожак глубины IV–V в первый раз роняет семя Плакун-травы
+    if (depth >= SEED_DROPS.leaderDepth && depth >= st.unlocked) rewards[seedItem(SEED_DROPS.leaderSeed)] = 1;
+    if (depth >= 2) this._ladderFirst('depth');
     if (depth >= st.unlocked && st.unlocked < D.steps) st.unlocked = depth + 1;
     const name = this.cfg.worldAndEnergy.glades.find((g) => g.id === meta.gladeId)?.name || meta.gladeId;
     this.recordVictory(this.leaderLevel(meta.gladeId, depth), `вожак: ${name}, глубина ${D.names[depth - 1]}`, chapterGlade(meta.gladeId)?.guard.template);
@@ -211,9 +223,10 @@ export class GrowthSystem {
 
   // --- Разломы сна ---
 
+  /** Разломы — после всей лестницы открытий (этап 10), по Поляне 2 или «Лучшей победе» 15. */
   get riftOpen() {
     const U = growthConfig.rift.unlock;
-    return this.data.worldState.masteredGlades.includes(U.glade) || this.bestVictoryLevel >= U.bestVictory;
+    return this.ladderComplete && (this.data.worldState.masteredGlades.includes(U.glade) || this.bestVictoryLevel >= U.bestVictory);
   }
 
   /** Свойства недели: меняются раз в неделю по МСК. */
@@ -260,6 +273,7 @@ export class GrowthSystem {
       rewards.sapphires = growthConfig.rift.reward.sapphiresPerRecord;
       const RS = growthConfig.rift.recordShards;
       if (L % RS.every === 0) rewards[`${RS.unitId}_shards`] = RS.qty;
+      if (L % SEED_DROPS.riftEvery === 0) rewards[seedItem(SEED_DROPS.riftSeed)] = 1;   // этап 10: семя Огнецвета
     }
     r.weekBest = Math.max(r.weekBest, L);
     this.recordVictory(this.riftBossLevel(L), `Разлом сна, уровень ${L}`, this.cfg.rift.bosses[(L - 1) % this.cfg.rift.bosses.length]);

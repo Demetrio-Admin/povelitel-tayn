@@ -214,6 +214,11 @@ async function fullPath(page, shot) {
   assert.ok(await page.evaluate(() => window.__witch.game.ladderDone('requests')));
   await page.evaluate(() => window.__nextUi.closeModal());
   console.log('  ✓ Ступень 5: доска просьб открыла «Задания», первая просьба выполнена');
+  // этап 10: следом открывается шестая ступень — Селена у колодца (её проверяет next-endless.mjs)
+  await until(page, 'ступень «Башня снов» объявлена', () => !!window.__witch.game.ladder.seen.tower, null);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); if (u.modal?.opts?.title === 'Селена') u.closeModal(u.modal.buttons[0]); });
+  await dropBanner(page);
 
   // Каравай на крыльце: взять раз в день
   await go(page, 820, 4900);

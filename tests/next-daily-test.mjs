@@ -92,14 +92,15 @@ test('Одно новое за раз: «Силы» (Огонь 2) → Охот�
   assert.deepEqual(rungs(gs), ['powers', 'hunt', 'garden', 'frol']);
   // 4 → 5: покупка у Фрола
   assert.ok(gs.act('frol_buy', { offerId: gs.frolShelf[0].id }).ok);
-  assert.deepEqual(rungs(gs), LADDER_IDS);
+  assert.deepEqual(rungs(gs), LADDER_IDS.slice(0, 5));
   assert.ok(gs.bookTabs.includes('tasks'), 'закладка «Задания» — с пятой ступенью');
   // 5: одна просьба
   assert.equal(gs.ladderDone('requests'), false);
   gs.addItem('lunar_herb', 3);
   assert.ok(gs.act('fulfill_request', { requestId: STARTER_REQUEST.id }).ok);
   assert.equal(gs.ladderDone('requests'), true);
-  assert.deepEqual(gs.ladderRungs.map((r) => r.done), [true, true, true, true, true]);
+  assert.deepEqual(gs.ladderRungs.map((r) => r.done), [true, true, true, true, true, false, false]);
+  assert.equal(gs.ladderOpen('tower'), true, 'этап 10: шестая ступень — Башня снов');
 });
 
 test('Первая охота — даром (лунная энергия не тратится), дальше — 6 капель; бой Охоты возвращает в мир', () => {
@@ -198,7 +199,7 @@ test('Журнал: после печи Тихона — ступени l1–l5,
   const world = new GameState(memStorage());
   const ids = QUEST_STEPS.map((s) => s.id);
   const i = ids.indexOf('g1_oven');
-  assert.deepEqual(ids.slice(i + 1, i + 7), [...LADDER.map(ladderStepId), 'g2_guard']);
+  assert.deepEqual(ids.slice(i + 1, i + 2 + LADDER.length), [...LADDER.map(ladderStepId), 'g2_guard']);
   for (const r of LADDER) {
     const id = ladderStepId(r);
     assert.deepEqual(STEP_GUIDE[id].targets, [r.target]);

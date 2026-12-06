@@ -49,6 +49,11 @@ export const ACTIONS = {
   // Новая версия, этап 9: лестница открытий — строка ступени сказана; прошедшим главу 1 в старом лесу открыто всё
   ladder_seen: { rpc: 'claim_world_and_case', op: 'ladder_seen', run: (s, p) => s.markLadderSeen(p.id) },
   ladder_legacy: { rpc: 'claim_world_and_case', op: 'ladder_legacy', run: (s) => s.openLadderLegacy() },
+  // Новая версия, этап 10: Оранжерея Ясны
+  greenhouse_plant: { rpc: 'claim_world_and_case', op: 'greenhouse_plant', run: (s, p) => s.plantGreenhouse(p.slot, p.plant) },
+  greenhouse_upgrade: { rpc: 'shop_purchase_and_claim', op: 'greenhouse_upgrade', run: (s, p) => s.upgradeGreenhouse(p.slot) },
+  greenhouse_speedup: { rpc: 'shop_purchase_and_claim', op: 'greenhouse_speedup', run: (s, p) => s.speedupGreenhouse(p.slot, { seed: !!p.seed }) },
+  greenhouse_harvest: { rpc: 'claim_world_and_case', op: 'greenhouse_harvest', run: (s) => s.harvestGreenhouse() },
 
   // Этап 7: рост без сюжета (growth.js) — Башня, глубина сна, Разломы
   read_diary_page: { rpc: 'claim_world_and_case', op: 'diary_page', run: (s, p) => s.readDiaryPage(p.floor) },

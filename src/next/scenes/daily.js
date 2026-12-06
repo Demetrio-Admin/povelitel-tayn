@@ -6,18 +6,24 @@
  * или Фрол (если житель далеко — кот передаёт его слова). Камера показывает место, у него — кольцо. Каждый день:
  * каравай Тихона на крыльце (строка кота в первый раз), после утреннего сна — где сонный тайник дня, после первой
  * охоты — слово Горана про лунную энергию. Прошедшим главу 1 в старом лесу лестница открыта сразу (ladder_legacy).
+ * Этап 10: ступени 6–7 (Селена у колодца — Башня снов, кот — глубина сна), после седьмой — строка свободного плавания;
+ * открытия роста (Разломы — трещина на карте, Оранжерея — семечко Агафьи); новая «Лучшая победа» — тост и строка кота
+ * на рубежах (первая, 15, 30); первая посадка в Оранжерее — строка кота.
  */
 import { COLORS } from '../config/game.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
 import { lineOf } from '../config/prologue.js';
-import { LADDER_SPEAKERS, KARAVAI_LINE, DREAM_CACHE_LINE, HUNT_AFTER_LINE } from '../config/ladder.js';
+import { LADDER_SPEAKERS, KARAVAI_LINE, DREAM_CACHE_LINE, HUNT_AFTER_LINE, FREE_ROAM_LINE, BEST_VICTORY_LINES } from '../config/ladder.js';
+import { GREENHOUSE_LINES } from '../config/greenhouse.js';
 import { gladeTitle } from '../config/chapter1.content.js';
 import { coldOpenActive } from '../dom/story/coldOpen.js';
 
 /** События хранилища, после которых места каждого дня пересчитываются. */
 const DAILY_EVENTS = new Set(['ladder_seen', 'power_up', 'hunt', 'garden_plant', 'garden_harvest', 'frol_buy', 'request_done', 'karavai',
-  'dream_cache', 'dream_watched', 'case_completed', 'daily_task', 'daily_chest']);
+  'dream_cache', 'dream_watched', 'case_completed', 'daily_task', 'daily_chest',
+  // этап 10: рост без сюжета
+  'combat_victory', 'best_victory', 'depth_set', 'tower_shop', 'greenhouse_plant', 'greenhouse_upgrade', 'greenhouse_speedup', 'greenhouse_harvest']);
 const HOME_ZONES = new Set(['A', 'B']);
 /** Сколько секунд игрок должен быть свободен, прежде чем режиссёр заговорит. */
 const CALM_S = 2.5;
@@ -52,6 +58,16 @@ export function createDaily(scene) {
         refreshQueued = true;
         scene.time.delayedCall(0, () => { refreshQueued = false; if (scene.sys?.isActive()) { scene.refreshAll(); services.bus.emit(MSG.QUEST_CHANGED); } });
       }
+      // Этап 10: новая «Лучшая победа» — тост, когда героиня снова в мире; на рубежах — строка кота
+      if (ev === 'best_victory' && p?.level) {
+        const game = g();
+        const toast = `Лучшая победа: ${p.level} — ${p.label}`;
+        const key = !p.prev ? 'first' : [30, 15].find((n) => p.prev < n && p.level >= n);
+        const line = key && BEST_VICTORY_LINES[key] && game?.takeStoryLine(`best_victory_${key}`) ? BEST_VICTORY_LINES[key] : null;
+        queue.push({ toast, text: line, mood: 'proud' });
+      }
+      // Первая посадка в Оранжерее — строка кота
+      if (ev === 'greenhouse_plant' && g()?.takeStoryLine('greenhouse_planted')) queue.push({ text: GREENHOUSE_LINES.planted, mood: 'laugh' });
       // Утро после сна: где тайник дня (сон его показал)
       if (ev === 'dream_watched' && p?.dreamId) {
         const c = g()?.dreamCache;
@@ -74,7 +90,18 @@ export function createDaily(scene) {
         return;
       }
       const next = queue.shift();
-      if (next) { calm = -4; say(next.text, next.mood); if (next.pulse) scene.time.delayedCall(900, () => scene.pulseTarget?.(next.pulse)); }
+      if (next) {
+        calm = next.text ? -4 : -1.5;
+        if (next.toast) { scene.toast(next.toast, COLORS.gold); services.audio.play('unlock_magic'); }
+        if (next.text) say(next.text, next.mood);   // тост сверху, строка кота — внизу: показываются вместе
+        if (next.pulse) scene.time.delayedCall(900, () => scene.pulseTarget?.(next.pulse));
+        return;
+      }
+      // Этап 10: седьмая ступень пройдена — свободное плавание (один раз; прошедшим главу 1 в старом лесу не нужно)
+      if (game.ladderComplete && !game.ladder.legacy && game.takeStoryLine('free_roam')) {
+        calm = -4;
+        say(FREE_ROAM_LINE.text, FREE_ROAM_LINE.mood);
+      }
     },
 
     /** Ступень открылась: место появляется, звучит строка, камера показывает место, у него — кольцо. */
@@ -93,7 +120,7 @@ export function createDaily(scene) {
         if (near && Math.hypot(o.x - p.x, o.y - p.y) > 260) scene.panTo(o.x, o.y - 80);
         scene.time.delayedCall(near ? 700 : 300, () => scene.pulseTarget?.(r.target));
       };
-      if (r.who === 'cat') { say(r.line, r.mood); scene.time.delayedCall(1200, show); return; }
+      if (r.who === 'cat') { say(r.line, r.mood); if (r.target) scene.time.delayedCall(1200, show); return; }
       if (!near && r.relay) { say(r.relay, 'proud'); return; }
       const sp = LADDER_SPEAKERS[r.who] || {};
       scene.dialog({ title: sp.name || r.who, color: 0xe8c56a, text: `«${lineOf(r.line, gender())}»`,
@@ -103,7 +130,15 @@ export function createDaily(scene) {
     /** Бой из окна кончился (Охота): после первой охоты Горан объясняет лунную энергию. */
     onCombatEnd(dc, data) {
       const game = g();
-      if (dc.mode !== 'hunt' || data?.result !== 'victory' || !game) return;
+      if (!game || data?.result !== 'victory') return;
+      // Этап 10: после боя роста — снова его окно (следующий этаж, глубина, уровень Разлома)
+      const back = { tower: ['tower'], leader: ['depth', { gladeId: dc.gladeId }], rift: ['rift'] }[dc.mode];
+      if (back) {
+        services.bus.emit(MSG.HUD_REFRESH);
+        scene.time.delayedCall(650, () => { if (services.mode === 'exploration' && !services.modalOpen) scene.registry.get('ui')?.openModal(...back); });
+        return;
+      }
+      if (dc.mode !== 'hunt') return;
       services.bus.emit(MSG.HUD_REFRESH);
       if (game.takeStoryLine('hunt_after_first')) {
         scene.time.delayedCall(900, () => scene.dialog({ title: LADDER_SPEAKERS.goran.name, color: 0xe8c56a, text: `«${HUNT_AFTER_LINE}»`, buttons: [{ label: 'Понятно', primary: true }] }));

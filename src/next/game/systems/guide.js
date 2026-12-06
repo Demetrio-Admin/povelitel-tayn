@@ -37,7 +37,7 @@ export class GuideSystem {
       ratings: ['arena'],
       // Круг ведьм — после главы 1 или по «Лучшей победе» 30 (этап 9)
       arena: this.circleOpen,
-      tower: mastered.includes('glade_1'),
+      tower: mastered.includes('glade_1') && this.ladderOpen('tower'),   // этап 10: шестая ступень лестницы
       moonEnergyPill: false,
     };
   }
@@ -106,8 +106,9 @@ export class GuideSystem {
     }
     if (alerts.cases) return { id: 'cases', text: 'Можно закрыть дело', act: { type: 'book', tab: 'cases' } };
     if (alerts.powers) return { id: 'powers', text: 'Можно поднять силу', act: { type: 'book', tab: 'powers' } };
+    if (!this.ladderOpen('tower')) return null;   // этап 10: Башня — шестая ступень лестницы
     const nextFloor = d.maxTowerFloor + 1;
-    return { id: 'tower', text: `Башня снов: этаж ${nextFloor}`, act: { type: 'modal', name: 'map_tower', tab: 'tower' } };
+    return { id: 'tower', text: `Башня снов: этаж ${nextFloor}`, act: { type: 'modal', name: 'tower' } };
   }
 
   /** Реплика кота, который выглядывает из угла, когда игрок стоит без дела. Меняется по кругу. */

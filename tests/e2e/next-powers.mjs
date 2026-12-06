@@ -7,7 +7,7 @@
  *   npm run build && node tests/e2e/next-powers.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 /** Все пять сил, героиня 12-го уровня и запас на прокачку. */
 const giveAllPowers = () => {
@@ -23,6 +23,7 @@ async function run(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     const W = viewport.width;
     await open('?reset&skipmenu');
+    await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
     // вступление Мирры не открывается посреди проверки (его проверяют свои тесты)
     await page.evaluate(() => { window.__witch.state.markEvent('prologue_seen'); const u = window.__game.scene.getScene('UIScene'); if (u.dlg) u.closeDialogue(true); });
     await page.waitForTimeout(800);

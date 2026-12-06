@@ -64,3 +64,17 @@ export async function withNextBrowser(fn, { shotDir = process.env.NEXT_SHOT_DIR 
     server.close();
   }
 }
+
+/**
+ * Этап 8: новая игра начинается с ночи пролога. Проверкам других систем пролог не нужен:
+ * 'porch' — крыльцо пройдено (Барсук в отряде, печать осмотрена); 'village' — весь пролог до калитки (двор, деревня и карта открыты).
+ */
+export async function skipPrologue(page, to = 'village') {
+  await page.waitForFunction(() => !!window.__game?.scene?.getScene('ExplorationScene')?.prologue, null, { timeout: 15000 });
+  await page.evaluate((t) => {
+    const p = window.__game.scene.getScene('ExplorationScene').prologue;
+    if (t === 'porch') p.skipPorch(); else p.skipToVillage();
+    const u = window.__game.scene.getScene('UIScene');
+    u.goalBanner?.destroy?.(); u.goalBanner = null;
+  }, to);
+}

@@ -7,6 +7,11 @@ import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
 import * as vitals from '../state/vitals.js';
 import { useFailText } from '../ui/windows09.js';
+import { chapterGame } from '../game/chapterLink.js';
+import { bookFrozen, PROLOGUE_LINES } from '../config/prologue.js';
+
+/** Флаг сюжета главы 1 в хранилище отряда (этап 8: предметы, которые ждут пролог). */
+const storyFlagNow = (f) => !!chapterGame()?.data?.story?.flags?.[f];
 
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 
@@ -67,13 +72,21 @@ export class InteractiveObject {
     const s = this.state;
     if (this.cfg.requiresEvent && !s.hasEvent(this.cfg.requiresEvent)) return false;
     if (this.cfg.requiresEnemyDefeated && !s.isEnemyDefeated(this.cfg.requiresEnemyDefeated)) return false;
+    // этап 8: жители и находки двора ждут конца пролога (один новый предмет за раз)
+    if (this.cfg.requiresStory && !storyFlagNow(this.cfg.requiresStory) && !this.storyBypassed()) return false;
     // v0.22.0: персонаж ушёл по сюжету; v0.38.0: returnEvent — и вернулся (Мирра уходит в рощу и возвращается домой после главы III)
     if (this.cfg.hideEvent && s.hasEvent(this.cfg.hideEvent) && !(this.cfg.returnEvent && s.hasEvent(this.cfg.returnEvent))) return false;
     return true;
   }
 
+  /** Этап 8: кто прошёл главу 1 в старом лесу (событие из storyBypass), пролог не ждёт. */
+  storyBypassed() { return (this.cfg.storyBypass || []).some((k) => this.state.hasEvent(k)); }
+
   /** v0.21.0: waitEvent — объект виден и мешает с самого начала, но поддаётся только после события (ледяная стена до волны холода). */
-  waiting() { return !!this.cfg.waitEvent && !this.state.hasEvent(this.cfg.waitEvent); }
+  waiting() {
+    if (this.cfg.waitStory && !storyFlagNow(this.cfg.waitStory) && !this.storyBypassed()) return true;   // этап 8: корни ждут конца пролога
+    return !!this.cfg.waitEvent && !this.state.hasEvent(this.cfg.waitEvent);
+  }
 
   isDone() { return false; }
   isAvailable() { return !this.removed && !this.busy && this.requirementsMet() && !this.isDone(); }
@@ -192,54 +205,114 @@ export class InteractiveObject {
 // Магическая книга (зона A) — выдаёт Телекинез I. Новая версия (этап 6): Книга Ясны лежит на пюпитре у стола и
 // после первого чтения остаётся на месте — касание открывает Книгу (журнал, силы, фамильяры, травник, бестиарий).
 export class BookObject extends InteractiveObject {
+  /**
+   * Книга Ясны (этап 8): в прологе она под инеем, пока колодец не выбрал зверя; затем оттаивает и открывает рецепт
+   * первой варки (две лунные травы + котёл = Отвар тепла). Прочитанная — журнал (дела, сны, травник).
+   * Телекинез книга больше не даёт: его вернёт Поляна 2 (дизайн, раздел 10.3).
+   */
   constructor(scene, cfg) {
     super(scene, cfg);
-    if (!this.isRead()) {
+    this.frostShown = false;
+    this.lookNow();
+  }
+  /** Иней, бирюзовое «дыхание» нечитанной книги или тёплый огонёк прочитанной. */
+  lookNow() {
+    const fr = this.frozen();
+    this.frostShown = fr;
+    const tex = fr && this.scene.textures.exists('prop_book_lectern_frost') ? 'prop_book_lectern_frost' : this.cfg.texture;
+    if (this.sprite.texture.key !== tex) this.sprite.setTexture(tex);
+    if (this.cfg.size) this.sprite.setDisplaySize(this.cfg.size[0], this.cfg.size[1]);
+    this.baseScale = { x: this.sprite.scaleX, y: this.sprite.scaleY };
+    if (fr) { this.dropGlows(); return; }
+    if (this.isRead()) { this.dropGlows(); this.warm(); return; }
+    if (!this.calling) {
+      this.calling = true;
       // книга «дышит»: маленькая — чуть парит; на пюпитре — только подсвечивается
-      if (!cfg.size) scene.tweens.add({ targets: this.sprite, y: this.sprite.y - 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      scene.addGlow(cfg.x, cfg.y - (cfg.size ? cfg.size[1] * 0.62 : 40), COLORS.telekinesis, 0.4, this, 1.1);
-    } else this.warm();
+      if (!this.cfg.size) this.scene.tweens.add({ targets: this.sprite, y: this.sprite.y - 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.scene.addGlow(this.cfg.x, this.cfg.y - (this.cfg.size ? this.cfg.size[1] * 0.62 : 40), COLORS.telekinesis, 0.4, this, 1.1);
+    }
+  }
+  dropGlows() {
+    for (const g of this.glows || []) if (g !== this.warmGlow) this.scene.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
+    this.glows = this.warmGlow ? [this.warmGlow] : [];
+    this.calling = false;
   }
   /** Тёплый огонёк над раскрытой Книгой — её видно из любого угла Хижины. */
   warm() {
     if (this.warmGlow) return;
     this.warmGlow = this.scene.addGlow(this.x, this.baseY - (this.cfg.size ? this.cfg.size[1] * 0.62 : 40), 0xffd38a, 0.26, this, 0.8);
   }
-  isRead() { return this.saved.state === 'read'; }
-  get markerIcon() { return this.isRead() ? (this.scene.textures.exists('icon_journal') ? 'icon_journal' : 'icon_hand') : 'icon_telekinesis'; }
-  get markerColor() { return this.isRead() ? COLORS.gold : COLORS.telekinesis; }
-  get label() { return this.isRead() ? 'Книга' : 'Читать'; }
+  frozen() { return this.saved.state !== 'read' && bookFrozen(chapterGame()); }
+  isRead() { return this.saved.state === 'read' || storyFlagNow('book_opened'); }
+  isAvailable() { return super.isAvailable() && !this.thawing; }
+  get markerIcon() { return this.isRead() || this.frozen() ? (this.scene.textures.exists('icon_journal') ? 'icon_journal' : 'icon_hand') : 'icon_telekinesis'; }
+  get markerColor() { return this.frozen() ? 0xcfe6ff : this.isRead() ? COLORS.gold : COLORS.telekinesis; }
+  get label() { return this.frozen() ? 'Осмотреть' : this.isRead() ? 'Книга' : 'Читать'; }
   get title() { return this.isRead() ? 'Книга Ясны' : ''; }
 
+  /** Иней сходит не сразу: сначала закрывается окно колодца и звучит строка кота (режиссёр зовёт thaw()). */
+  refresh() {
+    super.refresh();
+    if (this.thawing) return;
+    if (this.frostShown && !this.frozen()) { this.thawPending = true; this.thawWait = this.thawWait ?? 6; }
+    else if (this.frostShown !== this.frozen()) this.lookNow();
+  }
+
+  update(dt) {
+    if (this.removed || !this.sprite.active || !this.frostShown) return;
+    if (this.thawPending && services.mode === 'exploration' && !services.modalOpen && (this.thawWait -= dt) <= 0) this.thaw();
+    this.sparkT = (this.sparkT ?? 1) - dt;
+    if (this.sparkT <= 0) { this.sparkT = 1.3 + Math.random(); this.scene.twinkle?.(this.x + (Math.random() - 0.5) * 50, this.baseY - Math.random() * 80, 0xcfe6ff); }
+  }
+
+  /** Колодец выбрал зверя — иней сходит с Книги на глазах у игрока, по страницам бежит бирюзовая спираль. */
+  thaw() {
+    this.thawPending = false; this.thawWait = null;
+    if (!this.frostShown || this.thawing || !this.sprite.active) { if (!this.thawing) this.lookNow(); return; }
+    const sc = this.scene;
+    this.thawing = true;
+    services.audio.play('thaw');
+    const cy = this.baseY - this.sprite.displayHeight * 0.5;
+    const ice = sc.add.image(this.sprite.x, this.sprite.y, this.sprite.texture.key).setOrigin(0.5, 1).setDepth(this.sprite.depth + 0.5);
+    if (this.cfg.size) ice.setDisplaySize(this.cfg.size[0], this.cfg.size[1]);
+    this.frostShown = false;
+    this.sprite.setTexture(this.cfg.texture);
+    if (this.cfg.size) this.sprite.setDisplaySize(this.cfg.size[0], this.cfg.size[1]);
+    this.baseScale = { x: this.sprite.scaleX, y: this.sprite.scaleY };
+    sc.addFlash?.(this.x, cy, 0xcfe6ff);
+    sc.burst(this.x, cy, 0xcfe6ff, 22);
+    sc.tweens.add({ targets: ice, alpha: 0, scaleX: ice.scaleX * 1.06, scaleY: ice.scaleY * 1.04, duration: 1100, ease: 'Sine.easeIn', onComplete: () => ice.destroy() });
+    sc.time.delayedCall(1100, () => {
+      this.thawing = false;
+      if (this.removed || !this.sprite.active) return;
+      this.lookNow();
+      sc.sparkleShower?.(this.x, cy, COLORS.telekinesis);
+      this.react(COLORS.telekinesis, 1.08);
+      services.bus.emit(MSG.CAT_SAY, PROLOGUE_LINES.book, 'proud');   // «Книга Ясны светится. Сама открылась — значит, пора.»
+      sc.pulseTarget?.(this.id);
+    });
+  }
+
   interact() {
-    if (this.isRead()) {
-      this.react(COLORS.gold, 1.05);
-      services.bus.emit(MSG.OPEN_JOURNAL);
+    const sc = this.scene;
+    if (this.frozen()) {
+      this.react(0xcfe6ff, 1.03);
+      services.audio.play('locked');
+      services.bus.emit(MSG.CAT_SAY, PROLOGUE_LINES.bookFrozen, 'grumpy');
       return;
     }
-    this.scene.dialog({
-      title: 'Старая книга заклинаний',
-      color: COLORS.telekinesis,
-      text: 'Под ладонью страницы теплеют, и по ним бежит бирюзовая спираль — целый год она была просто рисунком. Первый дар проснулся: Телекинез I.\n\n'
-        + 'Лёгкие и средние предметы теперь слушаются вашей воли. Подойдите к предмету с бирюзовым знаком и нажмите Телекинез (или E / Пробел).',
-      buttons: [{
-        label: 'Принять дар', primary: true,
-        onClick: () => {
-          this.react(COLORS.telekinesis, 1.1);
-          this.abilities.unlock('telekinesis', 1);
-          this.persist({ state: 'read' });
-          this.quests.complete(EV.UNLOCK_TELEKINESIS_1);
-          this.scene.burst(this.x, this.sprite.y - 40, COLORS.telekinesis, 24);
-          this.scene.toast('Получен дар: Телекинез I', COLORS.telekinesis);
-          // спираль погасла — над Книгой остаётся тёплый огонёк; дальше касание открывает Книгу
-          for (const g of this.glows || []) this.scene.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
-          this.glows = [];
-          this.scene.tweens.killTweensOf(this.sprite);
-          this.sprite.setY(this.baseY);
-          this.warm();
-        },
-      }],
-    });
+    if (!this.isRead() && sc.prologue?.openRecipe(this)) {
+      this.react(COLORS.telekinesis, 1.1);
+      sc.burst(this.x, this.sprite.y - 40, COLORS.telekinesis, 24);
+      this.dropGlows();
+      sc.tweens.killTweensOf(this.sprite);
+      this.sprite.setY(this.baseY);
+      this.warm();
+      return;
+    }
+    if (!this.isRead()) this.persist({ state: 'read' });
+    this.react(COLORS.gold, 1.05);
+    services.bus.emit(MSG.OPEN_JOURNAL);
   }
 }
 

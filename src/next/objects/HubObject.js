@@ -193,7 +193,11 @@ export class HubObject extends InteractiveObject {
     if (this.role === 'stove') return this.petCat();
     if (this.role === 'map') { this.react(this.markerColor, 1.04); services.audio.play('journal'); services.bus.emit(MSG.OPEN_MAP, {}); return; }
     if (this.role === 'trophies') { this.react(this.markerColor, 1.04); services.bus.emit(MSG.OPEN_BAG, 'trophies'); return; }
-    if (this.role === 'bed') { this.react(this.markerColor, 1.04); sc.heroSay?.('Сон подождёт до ночи. Сначала — дела.'); }
+    if (this.role === 'bed') {
+      this.react(this.markerColor, 1.04);
+      if (this.game?.dreamDue && sc.prologue?.sleep(this)) return;   // этап 8: сон Ясны, утром — капля сна
+      sc.heroSay?.(this.game?.dreamsOpen ? 'Сегодняшний сон уже приснился. Новый — завтра.' : 'Сон подождёт до ночи. Сначала — дела.');
+    }
   }
 
   // ------------------------------------------------------------------ печь и кот
@@ -357,7 +361,9 @@ export class HubObject extends InteractiveObject {
       cam.pan(sc.player.x, sc.player.y - sc.followOffsetY, 420, 'Sine.easeInOut', true, (c, p) => { if (p >= 1) sc.follow(); });
     });
     sc.events.once('shutdown', () => { off(); sc.camHold = null; });
-    services.bus.emit(MSG.OPEN_WELL);
+    // этап 8: в прологе колодец сам выбирает зверя — три огонька, один из трёх (окно well_choice)
+    if (sc.prologue?.wellChoicePending()) sc.prologue.openWellChoice();
+    else services.bus.emit(MSG.OPEN_WELL);
     if (!services.modalOpen) { off(); sc.camHold = null; this.hideSelena(); cam.setZoom(zoom0); sc.follow(); }   // окно не открылось — всё как было
   }
 

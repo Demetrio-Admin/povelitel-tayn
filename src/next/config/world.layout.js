@@ -16,6 +16,20 @@ import { GROVE_ZONES, GROVE_GROUND, GROVE_COLLIDERS, GROVE_KEEP_CLEAR, GROVE_INT
 // Новая версия, этап 7: край главы 1 «Иней» (Заречье) на месте Леса Мирры — двор и Хижина остаются, остальное старого леса уходит
 import { CH1_INTERACTIVES, CH1_ENEMY_SPAWNS, CH1_ZONES } from './chapter1.content.js';
 import { legacyForestPoint } from './chapter1.plan.js';
+import { PROLOGUE_OBJECTS, AFTER_PROLOGUE, MIRRA_AFTER } from './prologue.js';
+
+/**
+ * Этап 8: пока идёт пролог, двор не отвлекает — жители, травы и камни двора ждут Тихона (requiresStory), корни за
+ * двором видны и мешают, но поддаются после него (waitStory). Мирра в главе 1 — только свиток: дома она появляется
+ * после главы (сюжет первой версии дальше).
+ */
+const CH1_PASSED = ['chapter_1_complete', 'ch2_start'];
+function prologueGate(o) {
+  if (AFTER_PROLOGUE.includes(o.id) || o.id === 'exit_forest') return { ...o, requiresStory: 'tikhon_knocked', storyBypass: CH1_PASSED };
+  if (o.id === 'corrupted_roots') return { ...o, waitStory: 'tikhon_knocked', storyBypass: CH1_PASSED, waitText: 'Корни подождут. Сначала разберись дома — я знаю, с чего начать.' };
+  if (o.id === 'npc_mirra') return { ...o, requiresEvent: MIRRA_AFTER };
+  return o;
+}
 export { CLEARINGS } from './world.content.js';
 
 /**
@@ -215,7 +229,7 @@ for (const o of BASE_INTERACTIVES) {
 export const INTERACTIVES = [
   ...[...BASE_INTERACTIVES, ...CONTENT_INTERACTIVES].filter((o) => !legacyForestObject(o)).map(relocate),
   ...CITY_INTERACTIVES, ...CITY_GATHERING, ...EXP_INTERACTIVES, ...CITY_PORTALS, ...GROVE_INTERACTIVES,
-].map(plannedObject).concat(CH1_INTERACTIVES);
+].map(plannedObject).map(prologueGate).concat(CH1_INTERACTIVES, PROLOGUE_OBJECTS);
 
 // Враги-триггеры на карте. Бой начинается при входе в радиус.
 const BASE_ENEMY_SPAWNS = [

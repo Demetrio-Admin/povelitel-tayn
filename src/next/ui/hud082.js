@@ -2,6 +2,7 @@
 // правая колонка и временное уведомление о цели. Новая версия (этап 4): в колонке только «Книга» и «Карта» (дизайн, раздел 6),
 // уведомление «Новая цель» говорит голосом кота.
 // Методы подмешиваются в UIScene (как windows08), поэтому `this` — UIScene. Размеры — UI.hud / UI.side / UI.menu.
+import { mapOpen } from '../config/prologue.js';
 import { showHeroProfile } from './heroProfileUI.js';
 import { VIEW, COLORS } from '../config/game.config.js';
 import { UI } from '../config/ui.config.js';
@@ -140,11 +141,31 @@ export const hud082 = {
   layoutSideColumn() {
     if (!this.bookBtn) return;
     const combat = this.mode === 'combat';
+    // этап 8: «Карта» появляется, когда постучит Тихон (пролог) — до этого в колонке только Книга
+    const mapOk = mapOpen(services.game, services.state);
     for (const b of [this.bookBtn, this.mapBtn]) {
-      b.c.setVisible(!combat);
-      if (combat) b.hit.disableInteractive(); else b.hit.setInteractive({ useHandCursor: true });
+      const on = !combat && (b !== this.mapBtn || mapOk);
+      b.c.setVisible(on);
+      if (!on) b.hit.disableInteractive(); else b.hit.setInteractive({ useHandCursor: true });
     }
+    if (mapOk && this.mapShown === false && !combat) {   // карта открылась на глазах — кружок вспыхивает
+      this.mapBtn.c.setScale(0.3);
+      this.tweens.add({ targets: this.mapBtn.c, scale: 1, duration: 420, ease: 'Back.easeOut' });
+      this.flashSide?.(this.mapBtn);
+    }
+    if (!combat) this.mapShown = mapOk;
     this.refreshSideBadge();
+  },
+
+  /** Этап 8: «Карта» открылась (Тихон постучал) — колонка пересобирается сразу, кружок вспыхивает. */
+  syncSideColumn() {
+    if (this.bookBtn && this.mode !== 'combat' && this.mapShown !== mapOpen(services.game, services.state)) this.layoutSideColumn();
+  },
+
+  /** Кружок колонки вспыхивает (новое в колонке). */
+  flashSide(b) {
+    const r = this.add.image(b.c.x, b.c.y, 'fx_ring').setTint(0xffe08a).setBlendMode('ADD').setDepth(61).setDisplaySize(60, 60);
+    this.tweens.add({ targets: r, displayWidth: 200, displayHeight: 200, alpha: 0, duration: 900, repeat: 2, onComplete: () => r.destroy() });
   },
 
   /** Красная точка на Книге: силу можно поднять, у фамильяра хватает осколков, поручение готово к сдаче. */

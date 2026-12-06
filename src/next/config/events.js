@@ -1,7 +1,8 @@
 // Event keys прототипа (First Location Blueprint v0.1 §16) и цепочка задач для quest panel.
-import { chapterWorld } from '../game/chapterLink.js';
+import { chapterWorld, chapterGame } from '../game/chapterLink.js';
 import { GLADE_IDS } from './chapter1.plan.js';
 import { gladeTitle, guardOf } from './chapter1.content.js';
+import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 
 export const EV = {
   UNLOCK_TELEKINESIS_1: 'unlock_telekinesis_1',
@@ -68,16 +69,34 @@ const LOCKS = ['ch3_lock_wall', 'ch3_lock_bridge', 'ch3_lock_sapling', 'ch3_lock
 const gladeMastered = g => (chapterWorld().masteredGlades || []).includes(g);
 const gladeAwake = g => (chapterWorld().awakenedGlades || []).includes(g);
 const ch1Passed = s => has(s, EV.CHAPTER_1_COMPLETE) || has(s, EV.CH2_START);
+// этап 8: шаги пролога и Поляны 1 до возвращения уголька (дальше — поляны 2–4 этапа 7); «Кем ты будешь?» — выбор в меню
+const STORY_STEPS_CH1 = storyConfig.steps.slice(0, storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1).filter((st) => st.id !== 'p6_hero');
+const storyStepDone = (st) => !!chapterGame()?._stepDone?.(st);
+const storyFlagOn = (f) => !!chapterGame()?.data?.story?.flags?.[f];
+const storyClues = () => chapterGame()?.data?.story?.clues || [];
+/** Цели прототипа, которые в мире звучат иначе (Книга лежит в Хижине, печать — на пороге). */
+const STORY_TEXT = {
+  p5_seal: 'На пороге чужая печать — посмотри Взглядом',
+  p8_book: 'Книга Ясны светится — открой её в Хижине',
+};
+const STORY_PROGRESS = {
+  p8_herbs: () => `${['brew_herb_1', 'brew_herb_2'].filter(storyFlagOn).length}/2`,
+};
+export const STORY_CLUE_IDS = storyConfig.case.clues;
+export const storyCluesFound = () => STORY_CLUE_IDS.filter((c) => storyClues().includes(c)).length;
 export const QUEST_STEPS = [
-  { id: 'book',     text: 'Прочтите книгу первого дара на столе в доме',          done: s => has(s, EV.UNLOCK_TELEKINESIS_1) },
-  { id: 'move',     text: 'Проверьте дар: сдвиньте камень на поляне Телекинезом',done: s => has(s, EV.FIRST_WORLD_INTERACTION) },
-  // Новая версия, этап 7: глава 1 «Иней» — корни у двора, затем на каждой поляне страж и Сердце (хранилище отряда).
-  // Прежний путь леса Мирры (алтарь, фитиль, Древние ворота) ушёл вместе со старым лесом; кто уже прошёл главу — шаги выполнены.
-  { id: 'roots',    text: 'Сожгите Огнём чёрные корни за двором Хижины',  done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) },
-  ...GLADE_IDS.flatMap((g, i) => [
-    { id: `g${i + 1}_guard`, text: `${gladeTitle(g)}: одолейте стража — ${guardOf(g).label}`, glade: g,
+  // Новая версия, этап 8: пролог и Поляна 1 — шаги движка сцен прототипа (config/chapter1/story.json), их закрывают
+  // действия хранилища отряда. Шаг «Кем ты будешь?» закрыт выбором героя в меню. После деревни — корни у двора.
+  ...STORY_STEPS_CH1.flatMap((st) => [
+    { id: st.id, text: STORY_TEXT[st.id] || st.goal, story: true, progress: STORY_PROGRESS[st.id], done: s => storyStepDone(st) || ch1Passed(s) },
+    ...(st.id === 'v1_village' ? [{ id: 'roots', text: 'Сожги Огнём чёрные корни за двором — тропа на Светлячковую опушку',
+      done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) }] : []),
+  ]),
+  // Этап 7: поляны 2–4 — страж и Сердце (сюжет полян 2–4 — этап 11)
+  ...GLADE_IDS.slice(1).flatMap((g, i) => [
+    { id: `g${i + 2}_guard`, text: `${gladeTitle(g)}: одолей стража — ${guardOf(g).label}`, glade: g,
       done: s => gladeMastered(g) || ch1Passed(s) },
-    { id: `g${i + 1}_heart`, text: `${gladeTitle(g)}: пробудите Сердце поляны`, glade: g,
+    { id: `g${i + 2}_heart`, text: `${gladeTitle(g)}: пробуди Сердце поляны`, glade: g,
       done: s => gladeAwake(g) || ch1Passed(s) },
   ]),
   // v0.20.0: финал главы I — пока герой не поговорил с Миррой о городе

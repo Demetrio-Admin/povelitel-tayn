@@ -8,7 +8,7 @@
  *   npm run build && node tests/e2e/next-bag.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 const ui = (page) => page.locator('#v2-ui');
 
@@ -25,6 +25,7 @@ async function fits(page, sel) {
 async function run(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     await open('?reset&skipmenu');
+    await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
     await page.evaluate(() => window.__witch.state.markEvent('prologue_seen'));
     await page.waitForTimeout(800);
     await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); if (u.dlg) u.closeDialogue(true); });

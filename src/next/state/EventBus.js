@@ -68,6 +68,7 @@ export const MSG = {
   OPEN_PAUSE: 'ui:pause',
   // v0.8
   OPEN_JOURNAL: 'ui:journal',
+  OPEN_BOOK_TAB: 'ui:book-tab',      // этап 8: (tab) — Книга на нужной закладке («Дела» после улики)
   OPEN_ALCHEMY: 'ui:alchemy',
   NPC_TALK: 'npc:talk',               // (npcId) — открыть окно диалога
   NPC_TALK_END: 'npc:talk-end',       // (npcId)

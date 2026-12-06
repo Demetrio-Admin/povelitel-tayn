@@ -17,7 +17,8 @@ import { simulateCombat } from '../engine/combatSim.js';
 let passed = 0;
 const test = (name, fn) => { fn(); passed += 1; console.log(`  ✓ ${name}`); };
 function memStorage() { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; }
-const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); return gs; };
+// этап 8: новая игра начинается с пустым отрядом — Барсук встаёт в него у крыльца (rescue_badger), до первого боя
+const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); gs.act('rescue_badger'); return gs; };
 
 console.log('=== Новая версия, этап 1: бой прототипа ===');
 
@@ -39,7 +40,10 @@ test('Все враги, расставленные в мире, известн�
   for (const s of ENEMY_SPAWNS.filter((e) => !/^zone_/.test(e.kind || ''))) assert.ok(ENEMY_GROUPS[s.enemy], `${s.id}: ${s.enemy}`);
 });
 
-test('Барсук рядом с героиней с первого боя', () => {
+test('Барсук рядом с героиней с первого боя: спасён у крыльца до учебного боя', () => {
+  const start = new GameStateStore(); start.init(null, { reset: true });
+  assert.deepEqual(start.data.squadSlots, [], 'новая игра: отряд пуст, Барсук ещё в терне');
+  assert.equal(start.data.units.fam_badger.unlocked, false);
   const gs = fresh();
   assert.deepEqual(gs.data.squadSlots, ['fam_badger']);
   assert.equal(gs.data.units.fam_badger.unlocked, true);

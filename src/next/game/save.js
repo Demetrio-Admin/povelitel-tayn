@@ -8,7 +8,7 @@
  */
 
 export const SAVE_KEY = 'koldovstvo_next_save_v1';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** Вложенные объекты, которые дополняются полями нового сохранения (новые ключи получают значения по умолчанию). */
 const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist', 'story', 'bag', 'chest', 'hub'];
@@ -49,6 +49,21 @@ export const MIGRATIONS = {
       wellSongs: (Number(d.wellSongs) || 0) + songs, signs: (Number(d.signs) || 0) + signs,
       bag: { bought: Math.max(0, Math.round((cap - 100) / 50)) }, chest: d.chest || {}, bagUnified: false,
     };
+  },
+  // 3 → 4 (этап 8): пролог в мире. Новая игра начинается без Барсука — его спасают из терна у крыльца. У сохранения
+  // этапов 1–7 Барсук уже в отряде: крыльцо (Барсук, Куст-воришка, печать) и выбор героя засчитываются, дальше —
+  // колодец, Книга, первая варка и Тихон (их шаги откроются по порядку). Прогресс, сумка и кошелёк не трогаются.
+  4: (d) => {
+    const story = { flags: {}, clues: [], verdict: null, seenLines: {}, ...(d.story || {}) };
+    story.flags = { ...(story.flags || {}), hero_picked: true };
+    story.seenLines = { ...(story.seenLines || {}), night_intro: true };
+    const units = { ...(d.units || {}) };
+    const slots = Array.isArray(d.squadSlots) ? [...d.squadSlots] : [];
+    if (!units.fam_badger?.unlocked) {
+      units.fam_badger = { ...(units.fam_badger || {}), id: 'fam_badger', unlocked: true };
+      if (!slots.includes('fam_badger')) slots.unshift('fam_badger');
+    }
+    return { ...d, story, units, squadSlots: slots, onboardingStep: Math.max(3, Number(d.onboardingStep) || 0), heroChosen: true };
   },
 };
 

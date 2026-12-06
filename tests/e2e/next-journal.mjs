@@ -8,11 +8,12 @@
  *   npm run build && node tests/e2e/next-journal.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 async function run(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     await open('?reset&skipmenu');
+    await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
     // вступление Мирры не проверяем: пусть оно уже было (иначе она заговорит посреди проверки)
     await page.evaluate(() => window.__witch.state.markEvent('prologue_seen'));
     await page.waitForTimeout(800);

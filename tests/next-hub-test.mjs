@@ -90,7 +90,7 @@ test('Арт Хижины грузится: картинки прототипа 
   for (const t of Object.values(TROPHIES)) assert.ok(t.icon, 'у трофея есть значок');
 });
 
-test('Под инеем, пока не нужно: колодец — после первой победы, полка — с первым трофеем, кровать — когда откроются сны', () => {
+test('Под инеем, пока не нужно: колодец — после крыльца пролога (печать на пороге), полка — с первым трофеем, кровать — когда откроются сны', () => {
   const gs = fresh();
   for (const id of Object.keys(HUB_REVEALS)) {
     assert.ok(hubHidden(id, gs), `${id} под инеем в начале`);
@@ -100,11 +100,12 @@ test('Под инеем, пока не нужно: колодец — после
   }
   assert.equal(gs.hubRevealed('stove'), true, 'печь, карта, Книга, котёл и сундук открыты с начала');
   gs.data.victories = 1;
-  assert.ok(HUB_REVEALS.well.when(gs, null));
-  assert.ok(HUB_REVEALS.well.when(fresh(), { data: { defeatedEnemies: ['wolf_01'] } }), 'старое сохранение: победы в мире тоже считаются');
+  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'этап 8: колодец ждёт крыльцо пролога, а не победу');
+  gs.act('rescue_badger'); gs.completeTutorialCombat(); gs.act('inspect_seal');
+  assert.ok(HUB_REVEALS.well.when(gs, null), 'после чужой печати на пороге колодец проступает');
   gs.addItem('trophy_thorn', 1);
   assert.ok(HUB_REVEALS.trophies.when(gs));
-  gs.data.dreamsOpen = true;
+  gs.data.story.flags.session_end_line = true;   // этап 8: кот зовёт спать в конце первой сессии — сны открыты
   assert.ok(HUB_REVEALS.bed.when(gs));
   // иней тает действием и навсегда
   let emitted = 0;
@@ -119,15 +120,19 @@ test('Под инеем, пока не нужно: колодец — после
   off();
 });
 
-test('Победа в бою считается, поражение — нет: колодец проступает после первой победы', () => {
+test('Победа в бою считается, поражение — нет; колодец ждёт печать на пороге, а не победу (этап 8)', () => {
   const gs = fresh();
+  gs.act('rescue_badger');
   assert.equal(gs.data.victories, 0);
   const meta = encounterMeta('forest_scavenger', 'scavenger_01');
   gs.applyCombatOutcome(meta, { victory: false, actionsLog: [] });
   assert.equal(gs.data.victories, 0);
-  assert.equal(HUB_REVEALS.well.when(gs, null), false);
   gs.applyCombatOutcome(meta, { victory: true, enemiesDefeated: 2, actionsLog: [] });
   assert.equal(gs.data.victories, 1);
+  assert.equal(HUB_REVEALS.well.when(gs, null), false);
+  gs.completeTutorialCombat();
+  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'учебный бой у крыльца — ещё не всё');
+  gs.act('inspect_seal');
   assert.ok(HUB_REVEALS.well.when(gs, null));
 });
 

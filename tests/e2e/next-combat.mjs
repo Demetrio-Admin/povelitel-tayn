@@ -6,10 +6,11 @@
  *   npm run build && node tests/e2e/next-combat.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 await withNextBrowser(async ({ page, open, shot }) => {
   await open('?reset&skipmenu');
+  await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
   await page.waitForTimeout(800);
   // этап 7: кошмары первого участка Поляны 1 (бой участка: группа уходит до возвращения)
   await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'g1a_group_1')); });
@@ -18,7 +19,7 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const prep = await page.locator('#v2-ui').innerText();
   assert.match(prep, /Сборы: Ручей у опушки/);
   assert.match(prep, /Колючий куст-воришка/);
-  assert.match(prep, /Отряд \(1\/1\)/);
+  assert.match(prep, /Отряд \(2\/2\)/);   // этап 8: Барсук с крыльца и зверь из Лунного колодца
   assert.equal(await page.evaluate(() => window.__game.scene.isSleeping('UIScene')), true, 'интерфейс мира спит во время боя');
   console.log('  ✓ «Сборы»: враги прототипа, отряд с Барсуком, интерфейс мира спрятан');
   await shot('next-combat-prep');

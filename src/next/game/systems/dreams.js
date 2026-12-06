@@ -36,8 +36,9 @@ export class DreamSystem {
     return s;
   }
 
+  /** Новая версия, этап 8: первый сон приходит в конце первой сессии («Ложись…» кота), а не после Сердца Поляны 1. */
   get dreamsOpen() {
-    return (this.data.worldState.awakenedGlades || []).includes(dreamsConfig.unlockAwake);
+    return !!this.data.story?.flags?.session_end_line || (this.data.worldState.awakenedGlades || []).includes(dreamsConfig.unlockAwake);
   }
 
   /** Сегодняшний сон ещё не смотрели. */

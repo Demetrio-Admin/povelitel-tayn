@@ -134,25 +134,49 @@ test('Поляны: закрыта → спит (серебро) → пробу�
   assert.ok(CH1_ZONES.every((z) => z.id === 'village' || z.glade), 'у каждого участка — своя поляна');
 });
 
-test('Шаги главы: корни → страж и Сердце каждой поляны → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
+test('Шаги главы: пролог → деревня → корни → Поляна 1 (дело пекаря) → страж и Сердце полян 2–4 → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
   const gs = fresh();
   linkChapterGame(gs);
   const world = new GameState(memStorage());
-  world.markEvent('unlock_telekinesis_1');
-  world.markEvent('first_world_interaction');
   const cur = () => QUEST_STEPS.find((s) => !s.done(world)).id;
+  const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
+  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village', 'roots',
+    'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven', 'g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart', 'end']);
+  // пролог (этап 8): крыльцо, колодец, Книга, варка, калитка, печь Тихона
+  assert.equal(cur(), 'p3_badger');
+  gs.act('story_begin', { gender: 'witch' });
+  gs.act('rescue_badger');
+  assert.equal(cur(), 'p4_fight');
+  gs.completeTutorialCombat();
+  gs.act('inspect_seal');
+  assert.equal(cur(), 'p7_well');
+  gs.act('story_reveal_well');
+  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) gs.act('story_brew_step', { step });
+  assert.equal(cur(), 'p9_tikhon');
+  gs.act('story_answer_gate');
+  assert.equal(cur(), 'v1_village');
+  gs.act('collect_clue', { clueId: 'clue_frost_in_oven' });
   assert.equal(cur(), 'roots');
   world.markEvent('fire_gate_open');
+  assert.equal(cur(), 'g1_cocoon');
+  // Поляна 1 закрыта делом пекаря — дальше поляны 2–4: страж и Сердце
+  gs.data.casesCompleted.push('case_hearth_ember');
+  gs.data.units.fam_hedgehog = { ...(gs.data.units.fam_hedgehog || {}), unlocked: true };
+  gs.data.story.clues.push('clue_seal_stone', 'clue_thorns_soot');
+  gs.data.worldState.defeatedGuards = { glade_1: { guard_1: true } };
+  gs.data.story.flags.ritual_done = true;
+  gs.data.story.flags.verdict_done = true;
   const order = [];
-  for (const g of GLADE_IDS) {
+  for (const g of GLADE_IDS.slice(1)) {
     order.push(cur());
     gs.data.worldState.masteredGlades.push(g);
     order.push(cur());
     (gs.data.worldState.awakenedGlades ||= []).push(g);
   }
-  assert.deepEqual(order, ['g1_guard', 'g1_heart', 'g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart']);
+  assert.deepEqual(order, ['g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart']);
   assert.equal(cur(), 'end');
-  for (const id of ['roots', ...order, 'end']) {
+  for (const id of ids) {
     assert.ok(STEP_GUIDE[id]?.targets?.every((t) => byId.has(t)), `${id}: цели наведения есть в мире`);
     assert.ok(STEP_WHY[id], `${id}: «зачем»`);
   }

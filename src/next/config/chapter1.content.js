@@ -254,6 +254,8 @@ const NEAR_KEYS = [
   'icon_res_mill_pollen', 'icon_res_night_bloom', 'icon_res_mandrake', 'prop_alien_seal', 'world_lantern_dark',
   'world_ice_wall', 'fam_badger_idle', 'fam_hedgehog_idle', 'fam_snow_ermine_idle', 'npc_mandrake',
   'bg_world_map',   // карта края (второй уровень карты мира, ui/windows27.js)
+  // этап 8: пролог — Барсук в терне, Куст-воришка, печать, травы для отвара, печь Тихона и уголёк
+  'fam_badger_trapped', 'prop_baker_hearth', 'prop_baker_hearth_lit', 'icon_item_baker_ember', 'icon_det_warmth',
 ];
 /** Остальное (поляны 2–4, деревня, мельница) — подкачивается в фоне после входа (объекты ждут свою картинку). */
 const FAR_KEYS = [
@@ -273,8 +275,10 @@ const FAR_KEYS = [
 const ALIAS = { ch1_npc_tikhon: 'npc_tikhon' };
 
 const packOf = (keys) => Object.fromEntries(keys.filter(has).map((k) => [k, manifest.assets[k].path]));
-export const CH1_PACK = { ...packOf(NEAR_KEYS) };
-export const CH1_FAR_PACK = { ...packOf(FAR_KEYS), ...Object.fromEntries(Object.entries(ALIAS).filter(([, src]) => has(src)).map(([k, src]) => [k, manifest.assets[src].path])) };
+const aliasPack = () => Object.fromEntries(Object.entries(ALIAS).filter(([, src]) => has(src)).map(([k, src]) => [k, manifest.assets[src].path]));
+// этап 8: пекарь Тихон стучит в калитку двора ещё в прологе — его картинка грузится сразу
+export const CH1_PACK = { ...packOf(NEAR_KEYS), ...aliasPack() };
+export const CH1_FAR_PACK = { ...packOf(FAR_KEYS) };
 
 /** Точка в деревне или во дворе (не на участке): для тестов и наведения. */
 export const inKeep = (p) => p.x >= CH1_KEEP.x && p.x < CH1_KEEP.x + CH1_KEEP.w && p.y >= CH1_KEEP.y && p.y <= CH1_KEEP.y + CH1_KEEP.h;

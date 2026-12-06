@@ -8,7 +8,7 @@
  *   npm run build && node tests/e2e/next-chapter1.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 const T = 45000;
 const S = "window.__game.scene.getScene('ExplorationScene')";
@@ -21,6 +21,7 @@ const moveTo = (page, x, y) => page.evaluate(([x, y]) => {
 
 async function boot(page, open) {
   await open('?reset&skipmenu');
+  await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
   await page.evaluate(() => {
     const w = window.__witch;
     w.state.markEvent('prologue_seen');
@@ -46,7 +47,15 @@ async function full(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     await boot(page, open);
     console.log(`  ✓ [${tag}] Заречье: деревня и поляны догрузились в фоне, заглушек нет`);
+    // этап 8: после калитки — печь Тихона в деревне (первая улика), потом корни
+    assert.equal(await step(page), 'v1_village');
+    await moveTo(page, 2236, 4660);
+    await page.waitForTimeout(400);
+    await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').objects.find((o) => o.id === 'village_oven').interact());
+    await page.waitForFunction(() => window.__witch.game.data.story.clues.includes('clue_frost_in_oven'), null, { timeout: T });
+    await settle(page);
     assert.equal(await step(page), 'roots');
+    console.log(`  ✓ [${tag}] Печь Тихона: иней в горячей печи — первая улика, цель: корни`);
 
     // Корни за двором: Огонь
     await moveTo(page, 400, 4300);
@@ -54,8 +63,8 @@ async function full(viewport, tag) {
     await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const o = s.objects.find((x) => x.id === 'corrupted_roots'); s.interaction.setFocus(o); s.interaction.act('fire'); });
     await page.waitForFunction(() => window.__witch.state.hasEvent('fire_gate_open'), null, { timeout: T });
     await settle(page);
-    assert.equal(await step(page), 'g1_guard');
-    console.log(`  ✓ [${tag}] Огонь сжёг корни — цель: страж опушки`);
+    assert.equal(await step(page), 'g1_cocoon');
+    console.log(`  ✓ [${tag}] Огонь сжёг корни — цель: кокон у ручья (сюжет Поляны 1)`);
 
     // Участок опушки: подпись поляны, визит, сбор травы
     await moveTo(page, 625, 3880);
@@ -91,8 +100,8 @@ async function full(viewport, tag) {
       gone: window.__game.scene.getScene('ExplorationScene').enemies.find((e) => e.id === 'guard_1').defeated,
     }));
     assert.deepEqual(g1, { mastered: true, gone: true });
-    assert.equal(await step(page), 'g1_heart');
-    console.log(`  ✓ [${tag}] Терновница повержена — цель: Сердце опушки`);
+    assert.ok(await page.evaluate(() => window.__witch.game.itemQty('baker_ember') > 0), 'уголёк пекаря — у героини');
+    console.log(`  ✓ [${tag}] Терновница повержена, уголёк пекаря в сумке`);
 
     // Ритуал у Старого дуба: поляна просыпается, фонарь горит, иней сходит, стена инея к Грибной тропе тает
     await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.combatBlockedUntil = 1e12; const h = s.objects.find((o) => o.id === 'g1b_heart'); s.player.setPosition(h.x + 60, h.baseY + 160); s.cameras.main.centerOn(h.x, h.baseY - 200); h.ritual(); });
@@ -109,6 +118,15 @@ async function full(viewport, tag) {
     assert.ok(awake.frost > 0 && awake.frostShown === 0, `иней опушки сошёл (${awake.frostShown} из ${awake.frost})`);
     assert.equal(awake.heart, 'prop_heart_oak_awake');
     await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); if (u.modal) u.closeModal(null); });
+    // сюжет Поляны 1 (кокон, улики, дело пекаря) проверяет next-prologue.mjs — здесь он закрыт хранилищем
+    await page.evaluate(() => {
+      const g = window.__witch.game;
+      g.unlockFamiliar('fam_hedgehog');
+      for (const c of ['clue_seal_stone', 'clue_thorns_soot']) if (!g.data.story.clues.includes(c)) g.data.story.clues.push(c);
+      g.data.story.flags.verdict_done = true;
+      g.data.casesCompleted.push('case_hearth_ember');
+      g._emit('story_flag');
+    });
     await settle(page);
     assert.equal(await step(page), 'g2_guard');
     await moveTo(page, 1800, 4420);

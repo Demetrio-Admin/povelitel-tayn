@@ -428,6 +428,13 @@ const SFX = {
     a.noise({ dur: 1.4, vol: 0.05, type: 'bandpass', f: 900, to: 2400, q: 2, a: 0.4 });
     [0, 7, 12, 16, 19].forEach((s, i) => a.tone({ f: midi(64 + s), dur: 1.3, vol: 0.06, type: 'sine', at: i * 0.16, a: 0.08 }));
   },
+  // новая версия, этап 8: пролог — стук в калитку, ночной голос Ясны (низкий тёплый аккорд), утро после сна
+  knock: a => { [0, 0.2, 0.36].forEach((at) => { a.noise({ dur: 0.07, vol: 0.22, type: 'lowpass', f: 420, at }); a.tone({ f: 120, to: 80, dur: 0.08, vol: 0.12, type: 'sine', at }); }); },
+  night: a => {
+    a.noise({ dur: 2.4, vol: 0.04, type: 'lowpass', f: 500, to: 260, a: 0.8 });
+    [0, 7, 12, 15].forEach((s, i) => a.tone({ f: midi(50 + s), dur: 2.6, vol: 0.05, type: 'sine', at: i * 0.35, a: 0.6 }));
+  },
+  morning: a => { [0, 4, 7, 12, 16].forEach((s, i) => a.tone({ f: midi(67 + s), dur: 0.7, vol: 0.05, type: 'triangle', at: i * 0.12, a: 0.05 })); },
 };
 
 export const SFX_NAMES = Object.keys(SFX);

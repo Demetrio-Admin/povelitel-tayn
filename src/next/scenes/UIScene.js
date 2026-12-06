@@ -129,6 +129,7 @@ export class UIScene extends Phaser.Scene {
     bus.on(MSG.OPEN_DAILY, () => this.openDaily(), this);   // v0.23.0: доска поручений
     bus.on(MSG.OPEN_COVENS, () => this.openCovens(), this);   // v0.25.0: Ковены
     bus.on(MSG.OPEN_MAP, (o) => this.openMap(o || {}), this);  // v0.27.0: карта мира
+    bus.on(MSG.OPEN_BOOK_TAB, (t) => this.openBook(t || 'journal'), this);   // этап 8: Книга на закладке
     // Новая версия (этап 3): «Дары» первой версии — теперь страница «Силы» Книги
     bus.on(MSG.OPEN_GIFTS, () => this.openPowers(), this);
     this.input.keyboard?.on('keydown-G', () => { if (!this.modal && this.mode === 'exploration') this.openPowers(); });
@@ -161,7 +162,16 @@ export class UIScene extends Phaser.Scene {
     }
     services.audio.setMusic(services.mode === 'combat' ? 'combat' : 'explore');
     this.moveT = 0;
-    if (services.tutorial.canShow('move')) this.time.delayedCall(1200, () => { if (this.mode === 'exploration') services.tutorial.show('move'); });
+    // этап 8: подсказка «как идти» — когда ночь пролога кончилась и кот договорил (одна плашка за раз)
+    if (services.tutorial.canShow('move')) {
+      let tries = 0;
+      const tryMove = () => {
+        const busy = services.mode !== 'exploration' || this.mode !== 'exploration' || !!this.goalBanner || !!document.querySelector('.v2-story-open');
+        if (!busy) services.tutorial.show('move');
+        else if (++tries < 60) this.time.delayedCall(1000, tryMove);
+      };
+      this.time.delayedCall(1200, tryMove);
+    }
   }
 
   onWorldEvent(key) {
@@ -317,7 +327,10 @@ export class UIScene extends Phaser.Scene {
       b.ring.fillStyle(0x000000, 0.5).slice(0, 0, b.size / 2 - 4, Phaser.Math.DegToRad(-90), Phaser.Math.DegToRad(-90 + 360 * info.cooldownFrac), false).fillPath();
     }
     b.icon.setAlpha(info.cooldownFrac > 0 && !info.active ? 0.6 : 1);
-    b.glow.setAlpha(info.active ? 0.5 + Math.sin(time / 150) * 0.25 : 0.2);
+    // этап 8: шаг «чужая печать» — кнопка Взгляда зовёт сама (свет дышит и растёт), пока печать не осмотрена
+    const call = !info.active && services.game?.storyStep?.id === 'p5_seal';
+    b.glow.setAlpha(info.active ? 0.5 + Math.sin(time / 150) * 0.25 : call ? 0.6 + Math.sin(time / 220) * 0.35 : 0.2);
+    b.glow.setScale(call ? 1.5 + Math.sin(time / 220) * 0.25 : 1.3);
   }
 
   makeButton(x, y, iconKey, label, color, onPress) {
@@ -466,6 +479,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   refreshHud() {
+    this.syncSideColumn?.();
     this.refreshTopHud();
     this.refreshSideBadge();
     this.lastHs = services.state.heroStats();
@@ -487,7 +501,7 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: this.ctx, scale: 1, duration: 160, ease: 'Back.easeOut' });
     const t = services.tutorial;
     if (info.ability === 'telekinesis' && services.abilities.isUnlocked('telekinesis')) t.show('telekinesis');
-    else if (!info.ability) t.show('interact');
+    else if (!info.ability && (services.game?.data?.onboardingStep ?? 3) >= 3) t.show('interact');   // этап 8: на крыльце ведёт кот
   }
 
   flashButton(id) {

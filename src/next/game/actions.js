@@ -19,6 +19,8 @@ export const ACTIONS = {
 
   // Этап 5: сюжет пролога и Поляны 1 (движок сцен, story.js)
   story_pick_hero: { rpc: 'init_profile', op: null, run: (s, p) => s.pickHeroStory(p.gender) },
+  // Новая версия, этап 8: герой выбран в меню — пролог в мире только начинается (шаги крыльца остаются)
+  story_begin: { rpc: 'init_profile', op: null, run: (s, p) => s.beginStory(p.gender) },
   story_reveal_well: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.revealWell() },
   story_well_choose: { rpc: 'altar_summon', op: 'well_prologue', run: (s, p) => s.chooseWellFamiliar(p.familiarId) },
   story_brew_step: { rpc: 'cauldron_craft_and_ascend', op: 'first_brew', run: (s, p) => s.brewStep(p.step) },

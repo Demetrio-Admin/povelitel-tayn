@@ -31,8 +31,8 @@ export function createInitialState(guestUser = null) {
     powers: { fire: 1 },
     activeSpells: ['spell_fire'],
     unlockedSpells: ['spell_fire'],
-    // Новая версия, этап 1: Барсук рядом с героиней с первого боя (пролог с его спасением — этап 8)
-    squadSlots: ['fam_badger'],
+    // Новая версия, этап 8: Барсука спасают из терна у крыльца (пролог) — до этого отряд пуст
+    squadSlots: [],
     squadFamiliarCap: 1,
     combatPotions: ['pot_smoke'],
     archmageXp: 0,
@@ -57,7 +57,6 @@ export function createInitialState(guestUser = null) {
     units: {
       hero: { id: 'hero', unlocked: true, rank: 'white', cauldronSlots: [false, false, false, false, false, false], stars: null, shards: 0, level: 1, xp: 0 },
       ...Object.fromEntries(FAMILIAR_IDS.map((id) => [id, newUnitRecord(id)])),
-      fam_badger: { ...newUnitRecord('fam_badger'), unlocked: true },
     },
     inventory: {
       lunar_herb: 0,

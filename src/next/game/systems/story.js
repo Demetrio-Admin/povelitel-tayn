@@ -95,6 +95,17 @@ export class StorySystem {
     return { ok: true };
   }
 
+  /**
+   * Новая версия, этап 8: героя выбирают в меню (там же создаётся профиль) — пролог в мире только запоминает форму героя
+   * и закрывает шаг «Кем ты будешь?», не трогая шаги крыльца (onboardingStep). Повтор ничего не меняет.
+   */
+  beginStory(gender) {
+    if (gender === 'witch' || gender === 'warlock') this.chooseHero(gender);
+    else this.data.heroChosen = true;
+    if (this.storyFlag('hero_picked')) return { ok: true, already: true };
+    return this.setStoryFlag('hero_picked');
+  }
+
   // --- П7: Лунный колодец, выбор одного из трёх редких ---
 
   revealWell() {

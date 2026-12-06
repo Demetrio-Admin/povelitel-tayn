@@ -38,6 +38,8 @@ import { NpcObject } from '../objects/NpcObject.js';
 import { AlchemyObject } from '../objects/AlchemyObject.js';
 import { InspectObject } from '../objects/InspectObject.js';
 import { HubObject } from '../objects/HubObject.js';   // новая версия, этап 6: Дом-хаб
+import { StoryObject } from '../objects/StoryObjects.js';   // этап 8: предметы пролога
+import { createPrologue } from './prologue.js';             // этап 8: режиссёр пролога и Поляны 1
 import { AMBIENT } from '../config/world.content.js';
 import { LivingWorld } from '../world/life.js';
 import { POTIONS } from '../config/resources.js';
@@ -96,6 +98,7 @@ const OBJECT_CLASSES = {
   inspect: InspectObject,
   hub: HubObject,         // новая версия, этап 6: печь с котом, карта, кровать, полка трофеев, Лунный колодец
   ...CH1_OBJECT_CLASSES,  // этап 7: травы, сундуки, загадки, находки, Сердца, тайники, улики, иней, фонари, жители края
+  ch1_story: StoryObject, // этап 8: Барсук в колючках, Куст-воришка, чужая печать, травы варки, Тихон, печь пекаря
 };
 
 const EXTRA_BOTTOM = 500; // декоративная полоса леса ниже дома, чтобы героиня была на ~62% экрана
@@ -264,21 +267,10 @@ export class ExplorationScene extends Phaser.Scene {
     services.savePosition = () => this.savePosition(); // перед отправкой прогресса при сворачивании вкладки
     this.stepT = 0;
     if (services.edit) { this.editor = new MapEditor(this); return; } // режим ?edit: игра не идёт, карту правят руками
-    this.scheduleStory();
+    // этап 8: пролог и Поляна 1 — сцены ставит режиссёр (scenes/prologue.js), шаги хранит отряд
+    this.prologue = createPrologue(this);
+    this.prologue.start();
     this.migrateV10();
-  }
-
-  // ------------------------------------------------------------------ v0.9: завязка и стартовый набор
-  /** Вступление Мирры — один раз на нового персонажа (старые сохранения с прогрессом его не получают). */
-  needsPrologue() {
-    const s = services.state;
-    return !s.hasEvent(STORY.prologueEvent) && !s.hasEvent('unlock_telekinesis_1') && !s.data.stats.combats.length;
-  }
-
-  /** Стартовые зелья — после первого дара, пока героиня ещё в доме (выдаёт Мирра, сервер — одной операцией). */
-  needsStarterKit() {
-    const s = services.state;
-    return s.hasEvent('unlock_telekinesis_1') && !s.hasEvent(STORY.starterKitEvent) && !s.hasEvent('first_world_interaction');
   }
 
   /**
@@ -413,25 +405,6 @@ export class ExplorationScene extends Phaser.Scene {
         + 'Дальше: роща, поручения, Ковены, вылазки и Магическая Дуэль.',
       buttons: [{ label: 'Отлично', primary: true }],
     });
-  }
-
-  scheduleStory() {
-    let tries = 0;
-    const tick = () => {
-      if (!this.scene.isActive() || this.editor) return;
-      const ready = services.mode === 'exploration' && !services.modalOpen && !services.dialogue.active;
-      if (ready && this.needsPrologue()) { services.dialogue.start('mirra'); return; }
-      if (++tries < 30 && this.needsPrologue()) this.time.delayedCall(400, tick);
-    };
-    this.time.delayedCall(900, tick);
-    // после чтения книги Мирра сама подзывает героиню (только в доме и только пока набор не выдан)
-    this.bus.on(MSG.MODAL_CLOSED, () => this.time.delayedCall(350, () => {
-      // один раз за сессию и не пока выдача ещё идёт на сервере (иначе разговор открылся бы повторно)
-      if (!this.kitPrompted && !services.actions?.busy && this.needsStarterKit() && this.zone?.id === VITALS.houseZone && services.mode === 'exploration' && !services.modalOpen && !services.dialogue.active) {
-        this.kitPrompted = true;
-        services.dialogue.start('mirra');
-      }
-    }), this);
   }
 
   follow() {
@@ -1474,6 +1447,7 @@ export class ExplorationScene extends Phaser.Scene {
       state.save();
       this.watchRetry(trig);
     }
+    if (data.spawnId === 'porch_briar') this.prologue?.onFightEnd(data);   // этап 8: учебный бой у крыльца
     this.refreshAll();
     this.cameras.main.fadeIn(400);
     this.inTransition = false;
@@ -1562,6 +1536,7 @@ export class ExplorationScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000;
     const { state } = services;
     this.companion?.update(dt);
+    this.prologue?.update(dt);
     const active = this.canAct();
     // время игры и восстановление HP/маны по часам (в доме Мирры мана быстрее); во время действия сервера время игры стоит
     if (advanceWorld(state, delta, { frozen: serverActionBusy(services), inHouse: this.zone?.id === VITALS.houseZone })) this.vitalsDirty = true;

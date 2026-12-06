@@ -6,10 +6,11 @@
  *   npm run build && node tests/e2e/next-growth.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 await withNextBrowser(async ({ page, open, shot }) => {
   await open('?reset&skipmenu');
+  await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
   await page.waitForTimeout(800);
   // запас на одну вещь ранга
   await page.evaluate(() => { const g = window.__witch.game; g.data.coins = 500; g.addItem('lunar_herb', 10); g.addItem('rune_dust', 10); g._emit(); });

@@ -106,4 +106,7 @@ export class InteractionSystem {
   }
 
   clearFocus() { this.setFocus(null); }
+
+  /** Этап 8: подпись кнопки цели изменилась без касания (шаг варки дошёл сам). */
+  refreshFocus() { if (this.focus) this.bus.emit(MSG.FOCUS_CHANGED, this.focus.isAvailable() ? this.focusInfo() : null); }
 }

@@ -45,7 +45,12 @@ export class FireObject extends InteractiveObject {
       services.audio.play('locked');
       return;
     }
-    if (this.waiting()) { this.scene.toast(this.lockedText(), COLORS.fire); services.audio.play('locked'); return; }   // v0.21.0
+    if (this.waiting()) {   // v0.21.0; этап 8: сюжет ещё не дошёл — кот говорит, с чего начать
+      if (this.cfg.waitText) services.bus.emit(MSG.CAT_SAY, this.cfg.waitText, 'grumpy');
+      else this.scene.toast(this.lockedText(), COLORS.fire);
+      services.audio.play('locked');
+      return;
+    }
     if (this.busy || this.fireState !== 'normal') return;
     const r = await this.serverAct();   // v0.13.0: ману списывает сервер (операция world)
     if (!r || this.removed || !this.sprite.active || this.fireState !== 'normal') return;

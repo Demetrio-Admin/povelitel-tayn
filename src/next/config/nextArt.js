@@ -9,7 +9,9 @@ export const NEXT_HUD_ART = ['ui_tab_familiars', 'ui_tab_story', 'ui_tab_hero', 
   // этап 6: Дом-хаб — кот на печи и его настроения, Лунный колодец под инеем и без, Книга на пюпитре, трофеи на полке
   'portrait_cat_keeper_laugh', 'portrait_cat_keeper_grumpy', 'portrait_cat_keeper_sleepy', 'npc_cat_keeper',
   'prop_baker_hearth_lit', 'prop_moon_well', 'prop_moon_well_frost', 'prop_book_lectern', 'icon_elem_moon',
-  'icon_trophy_thorn', 'icon_trophy_moth_dust', 'icon_path_hunter', 'icon_path_enchanter'];
+  'icon_trophy_thorn', 'icon_trophy_moth_dust', 'icon_path_hunter', 'icon_path_enchanter',
+  // этап 8: пролог — Книга и котёл под инеем, кот встревожен (чужая печать)
+  'prop_book_lectern_frost', 'prop_cauldron_frost', 'portrait_cat_keeper_alarm', 'portrait_cat_keeper_scared'];
 
 /**
  * Свои картинки новой версии, которых нет в манифесте основной игры (значок Вихря уже в нём — config/assets.manifest.js).

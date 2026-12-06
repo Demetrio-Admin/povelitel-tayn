@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
  * tests/e2e/next-hub.mjs — новая версия, этап 6: Дом-хаб.
- * В Хижине: печь с котом Варфоломеем (касание — одна строка кота), стол с картой (открывает карту), Книга на пюпитре
- * (после первого чтения открывает Книгу). Под инеем — колодец, полка трофеев и кровать: их не коснуться. После первой
- * победы колодец во дворе тает на глазах, кот говорит строку. У колодца проступает Селена, камера поднимает колодец
- * над окном призыва: первый отклик — новый друг (свой показ, потом снова колодец), раз в день даром, сапфиры — со
- * второго касания. Первый трофей — полка оттаивает, касание открывает «Трофеи» Сумки. Вдали от дома кот зовёт домой.
+ * В Хижине после пролога (этап 8): печь с котом Варфоломеем (касание — одна строка кота), стол с картой (открывает
+ * карту), Книга на пюпитре (открывает Книгу). Под инеем — полка трофеев и кровать: их не коснуться. Колодец во дворе
+ * оттаял после крыльца. У колодца проступает Селена, камера поднимает колодец над окном призыва: раз в день даром
+ * (новый друг — свой показ, потом снова колодец), потом песня, сапфиры — со второго касания. Первый трофей — полка оттаивает, касание открывает «Трофеи» Сумки. Вдали от дома кот зовёт домой.
  * Проверяется на 390×844 и 360×640.
  *   npm run build && node tests/e2e/next-hub.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 const T = 45000;   // часы игры в безголовом браузере идут медленнее — ждём по условию, а не по времени
 
@@ -31,6 +30,7 @@ const moveTo = (page, x, y) => page.evaluate(([x, y]) => window.__game.scene.get
 async function run(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     await open('?reset&skipmenu');
+    await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
     await page.evaluate(() => {
       window.__witch.state.markEvent('prologue_seen');
       window.__witch.settings.set('hints', false);
@@ -40,28 +40,28 @@ async function run(viewport, tag) {
     await moveTo(page, 960, 5150);
     await page.waitForTimeout(800);
 
-    // Хижина: что нужно — доступно; колодец, полка и кровать — под инеем, их не коснуться
+    // Хижина после пролога (этап 8): Книга прочитана, котёл варит; полка и кровать — под инеем, их не коснуться
     const st = await page.evaluate(() => {
       const s = window.__game.scene.getScene('ExplorationScene');
       const o = (id) => s.objects.find((x) => x.id === id);
       return {
-        avail: Object.fromEntries(['magic_book', 'house_cauldron', 'hub_stove', 'hub_map', 'house_trunk', 'hub_well', 'hub_trophies', 'hub_bed'].map((id) => [id, !!o(id)?.isAvailable()])),
-        frozen: ['hub_well', 'hub_trophies', 'hub_bed'].map((id) => o(id).frozen()),
-        well: o('hub_well').sprite.texture.key, bedTint: o('hub_bed').sprite.isTinted, cat: !!o('hub_stove').cat?.visible,
-        book: [o('magic_book').sprite.texture.key, o('magic_book').label],
+        avail: Object.fromEntries(['magic_book', 'house_cauldron', 'hub_stove', 'hub_map', 'house_trunk', 'hub_trophies', 'hub_bed'].map((id) => [id, !!o(id)?.isAvailable()])),
+        frozen: ['hub_trophies', 'hub_bed'].map((id) => o(id).frozen()),
+        bedTint: o('hub_bed').sprite.isTinted, cat: !!o('hub_stove').cat?.visible,
+        book: [o('magic_book').sprite.texture.key, o('magic_book').label], cauldron: o('house_cauldron').label,
       };
     });
-    assert.deepEqual(st.avail, { magic_book: true, house_cauldron: true, hub_stove: true, hub_map: true, house_trunk: true, hub_well: false, hub_trophies: false, hub_bed: false });
-    assert.deepEqual(st.frozen, [true, true, true]);
-    assert.equal(st.well, 'prop_moon_well_frost', 'колодец под инеем');
+    assert.deepEqual(st.avail, { magic_book: true, house_cauldron: true, hub_stove: true, hub_map: true, house_trunk: true, hub_trophies: false, hub_bed: false });
+    assert.deepEqual(st.frozen, [true, true]);
     assert.ok(st.bedTint, 'кровать под инеем');
     assert.ok(st.cat, 'кот на печи');
-    assert.deepEqual(st.book, ['prop_book_lectern', 'Читать']);
+    assert.deepEqual(st.book, ['prop_book_lectern', 'Книга']);
+    assert.equal(st.cauldron, 'Варить', 'первая варка позади — котёл открывает рецепты');
     await moveTo(page, 735, 5150);   // рядом с кроватью
     await page.waitForTimeout(600);
     assert.notEqual(await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').interaction.focus?.id), 'hub_bed', 'кровать под инеем не в фокусе');
     await shot(`next-hub-house-${tag}`);
-    console.log(`  ✓ [${tag}] Хижина: Книга на пюпитре, печь с котом, карта, котёл, сундук; колодец, полка и кровать — под инеем`);
+    console.log(`  ✓ [${tag}] Хижина: Книга на пюпитре, печь с котом, карта, котёл, сундук; полка и кровать — под инеем`);
 
     // кот на печи: одна строка с портретом настроения
     await page.evaluate(`${hubObj('hub_stove')}.interact()`);
@@ -80,25 +80,21 @@ async function run(viewport, tag) {
     await page.waitForFunction(() => window.__witch.modalOpen === false, null, { timeout: T });
     console.log(`  ✓ [${tag}] Стол с картой открывает карту`);
 
-    // Книга после первого чтения открывает Книгу
-    await page.evaluate(`(() => { const b = ${hubObj('magic_book')}; b.persist({ state: 'read' }); b.warm(); })()`);
-    assert.equal(await page.evaluate(`${hubObj('magic_book')}.label`), 'Книга');
+    // Книга после рецепта первой варки открывает Книгу
     await page.evaluate(`${hubObj('magic_book')}.interact()`);
     await page.locator('.v2-book').waitFor({ timeout: T });
     await page.evaluate(() => window.__nextUi.closeModal());
     await page.waitForFunction(() => window.__witch.modalOpen === false, null, { timeout: T });
     console.log(`  ✓ [${tag}] Книга на пюпитре открывает Книгу`);
 
-    // первая победа — колодец во дворе тает на глазах, кот говорит строку
-    await page.evaluate(() => { const g = window.__witch.game; g.data.victories = 1; g._emit('test_victory'); });
+    // колодец во дворе оттаял после крыльца пролога (сам иней на глазах — next-prologue.mjs)
     await moveTo(page, 1010, 4800);
-    await page.waitForFunction(`${hubObj('hub_well')}.melting === true`, null, { timeout: T });
-    await shot(`next-hub-melt-${tag}`);
     await page.waitForFunction(() => window.__witch.game.data.hub.revealed.well === true, null, { timeout: T });
-    await page.waitForFunction(() => /колодец/i.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null, { timeout: T });
+    await page.waitForFunction(`${hubObj('hub_well')}.melting !== true`, null, { timeout: T });
     assert.equal(await page.evaluate(`${hubObj('hub_well')}.sprite.texture.key`), 'prop_moon_well');
+    await page.waitForTimeout(400);
     await dropBanner(page);
-    console.log(`  ✓ [${tag}] Первая победа: иней сходит с колодца, кот: «Глянь-ка…»`);
+    console.log(`  ✓ [${tag}] Колодец во дворе оттаял после крыльца`);
 
     // у колодца: Селена, камера над окном, окно призыва
     await page.evaluate(`${hubObj('hub_well')}.interact()`);
@@ -110,8 +106,8 @@ async function run(viewport, tag) {
     });
     assert.deepEqual(well, { selena: true, follow: false, modal: true });
     assert.match(await page.locator('.nx-well-title').innerText(), /Лунный колодец/);
-    assert.match(await page.locator('[data-well-line]').innerText(), /новый друг/, 'Селена: первый отклик — новый друг');
-    assert.match(await page.locator('[data-well-summon="1"]').innerText(), /1 песня/);
+    assert.ok((await page.locator('[data-well-line]').innerText()).length > 10, 'Селена говорит строку');
+    assert.match(await page.locator('[data-well-summon="1"]').innerText(), /Даром/, 'зверь из трёх выбран в прологе — дальше раз в день даром');
     let fit = await fits(page, '.nx-well');
     assert.ok(fit.ok, `окно колодца в экране: ${fit.why}`);
     // колодец виден над окном: его верх на экране выше шторки
@@ -130,22 +126,19 @@ async function run(viewport, tag) {
     await shot(`next-hub-well-${tag}`);
     console.log(`  ✓ [${tag}] У колодца: Селена, колодец над шторкой призыва, песни и сапфиры`);
 
+    // раз в день — даром; новый друг получает свой показ, потом снова колодец
     await page.locator('[data-well-summon="1"]').click();
-    await page.locator('.v2-summon-reveal').waitFor({ timeout: T });
-    await shot(`next-hub-reveal-${tag}`);
-    await page.locator('[data-act="reveal-take"]').click();
-    await page.locator('.nx-well').waitFor({ timeout: T });
-    assert.equal(await page.locator('.nx-well-drop.is-new').count(), 1, 'новый друг в отклике');
-    assert.equal(await page.evaluate(() => window.__witch.modalOpen), true, 'после показа — снова колодец');
-    assert.equal(await page.evaluate(() => window.__witch.game.data.wellSongs), 0);
-    console.log(`  ✓ [${tag}] Первый отклик: новый друг, свой показ — и снова колодец`);
-
-    // раз в день — даром
-    assert.match(await page.locator('[data-well-summon="1"]').innerText(), /Даром/);
+    if (await page.locator('.v2-summon-reveal').count()) { await shot(`next-hub-reveal-${tag}`); await page.locator('[data-act="reveal-take"]').click(); }
+    await page.locator('.nx-well-drop').first().waitFor({ timeout: T });
+    assert.equal(await page.evaluate(() => window.__witch.modalOpen), true, 'после отклика — снова колодец');
+    assert.equal(await page.evaluate(() => window.__witch.game.data.altars.lunarPulls), 2, 'выбор в прологе + отклик');
+    // песня колодца — второй отклик
+    assert.match(await page.locator('[data-well-summon="1"]').innerText(), /1 песня/);
     await page.locator('[data-well-summon="1"]').click();
     if (await page.locator('[data-act="reveal-take"]').count()) await page.locator('[data-act="reveal-take"]').click();
-    await page.locator('.nx-well-drop').first().waitFor({ timeout: T });
-    assert.equal(await page.evaluate(() => window.__witch.game.data.altars.lunarPulls), 2);
+    await page.waitForFunction(() => window.__witch.game.data.wellSongs === 0, null, { timeout: T });
+    await page.locator('.nx-well').waitFor({ timeout: T });
+    console.log(`  ✓ [${tag}] Раз в день даром, потом песня; новый друг — свой показ и снова колодец`);
     // без песен — сапфиры, со второго касания
     await page.evaluate(() => { const g = window.__witch.game; g.data.sapphires = 200; g._emit('t'); window.__nextUi.render(); });
     const one = page.locator('[data-well-summon="1"]');
@@ -161,7 +154,7 @@ async function run(viewport, tag) {
     assert.equal(await page.locator('[data-well-summon="1"]').isDisabled(), true, 'нечем платить — кнопка спит');
     fit = await fits(page, '.nx-well');
     assert.ok(fit.ok, `окно колодца в экране: ${fit.why}`);
-    console.log(`  ✓ [${tag}] Раз в день даром; сапфиры — со второго касания; нечем — кнопка спит`);
+    console.log(`  ✓ [${tag}] Без песен — сапфиры, со второго касания; нечем — кнопка спит`);
 
     // отойти: касание мира над шторкой — камера возвращается к героине, Селена тает
     await page.locator('[data-well-close]').click();
@@ -188,7 +181,7 @@ async function run(viewport, tag) {
     // вдали от дома кот зовёт: «Дома оттаяла кровать»
     await moveTo(page, 900, 4450);   // поляна над Хижиной: далеко от кровати, врагов рядом нет
     await page.waitForTimeout(500);
-    await page.evaluate(() => { const g = window.__witch.game; g.data.dreamsOpen = true; g._emit('t'); });
+    await page.evaluate(() => { const g = window.__witch.game; g.data.story.flags.session_end_line = true; g._emit('t'); });   // этап 8: сны — с конца первой сессии
     await page.waitForFunction(() => window.__witch.game.data.hub.told?.bed === true, null, { timeout: T });
     assert.match(await banner(page), /кровать/i);
     assert.equal(await page.evaluate(() => window.__witch.game.data.hub.revealed.bed), undefined, 'без героини иней не тает');

@@ -1,5 +1,6 @@
 // v0.27.0 — карта мира: нарисованная карта с точками локаций (главы и вылазки). Открыта у выхода (указатель «Карта мира») —
 // можно отправиться в открытую локацию; с кнопки «Карта» — посмотреть и одним касанием вернуться «Домой» (новая версия, этап 4).
+import { mapOpen } from '../config/prologue.js';
 import Phaser from 'phaser';
 import { WORLD_MAP } from '../config/worldMap.js';
 import { COLORS } from '../config/game.config.js';
@@ -20,6 +21,8 @@ export const windows27 = {
   /** opts.exit — id выхода, у которого открыта карта (тогда можно отправиться); без него — только посмотреть. */
   openMap(opts = {}) {
     if (this.mode === 'combat') { this.toast('Карта мира — после боя.'); return; }
+    // этап 8: в прологе карты ещё нет — Ясна отмечала на ней поляны, а иней их стёр; откроется, когда постучит Тихон
+    if (!mapOpen(services.game, services.state)) { this.catSay?.('Карта края пустая — иней стёр все отметки Ясны. Сначала разберись дома.', 'sleepy'); return; }
     if (opts.region) { this.openRegion(opts); return; }   // этап 7: карта края главы 1 (фонарь, стол в Хижине)
     if (this.modal) this.closeModal(null);
     const st = services.state;

@@ -15,7 +15,7 @@ import { getRankDef } from '../engine/combatSim.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed += 1; console.log(`  ✓ ${name}`); };
-const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); return gs; };
+const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); gs.act('rescue_badger'); return gs; };   // этап 8: Барсук — с крыльца
 
 console.log('=== Новая версия, этап 2: рост ===');
 

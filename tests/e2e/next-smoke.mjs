@@ -4,10 +4,11 @@
  *   npm run build && node tests/e2e/next-smoke.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 await withNextBrowser(async ({ page, open, shot }) => {
   await open('?reset&skipmenu');
+  await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
   console.log('  ✓ next.html → мир (ExplorationScene)');
   await page.waitForTimeout(800);
   await page.evaluate(() => window.__witch.state.save());

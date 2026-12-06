@@ -232,10 +232,7 @@ export const EDITS = {
       "x": 161,
       "y": 4739
     },
-    "s063": {
-      "x": 1184,
-      "y": 4784
-    },
+    "s063": null,
     "s067": {
       "x": 160,
       "y": 4352
@@ -610,7 +607,9 @@ export const EDITS = {
     "t0381": null,
     "t0421": null,
     "city_room_14": null,
-    "city_room_15": null
+    "city_room_15": null,
+    "d01": null,
+    "s274": null
   },
   "add": [
     {
@@ -1016,13 +1015,9 @@ export const EDITS = {
       "x": 580,
       "y": 4698
     },
-    "house_cat": {
-      "x": 980,
-      "y": 5154
-    },
     "house_trunk": {
-      "x": 1036,
-      "y": 5219
+      "x": 1080,
+      "y": 5252
     },
     "npc_goran": {
       "x": 1404,
@@ -1046,10 +1041,6 @@ export const EDITS = {
     "crystal_a1": {
       "x": 1463,
       "y": 2427
-    },
-    "house_bed": {
-      "x": 733,
-      "y": 5131
     },
     "hollow_cache": {
       "x": 157,
@@ -1801,6 +1792,9 @@ export const EDITS = {
       "id": "c135"
     },
     "c23": null,
-    "c133": null
+    "c133": null,
+    "c10": null,
+    "c11": null,
+    "c13": null
   }
 };

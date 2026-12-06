@@ -166,13 +166,14 @@ export const hud082 = {
    * Уведомление «Новая цель» на UI.banner.ms (3–5 с; дизайн, раздел 11) — голосом кота Варфоломея: его портрет и строка.
    * Цель на экране не висит: полный текст — в Книге → «Журнал».
    */
-  showGoalBanner(text, title = 'Новая цель') {
+  showGoalBanner(text, title = 'Новая цель', mood = 'proud') {
     if (!text || this.mode === 'combat') return;
     services.guidance?.hush();
     this.goalBanner?.destroy();
     const w = UI.side.x - UI.side.hitW / 2 - 8 - 20;      // слева от колонки Книга/Карта
     const cx = 20 + w / 2;
-    const catKey = this.textures.exists('portrait_cat_keeper_proud') ? 'portrait_cat_keeper_proud' : null;
+    // этап 6: кот говорит с разным настроением (portrait_cat_keeper_<mood>), по умолчанию — гордый
+    const catKey = [`portrait_cat_keeper_${mood}`, 'portrait_cat_keeper_proud'].find((k) => this.textures.exists(k)) || null;
     const textX = catKey ? 36 : -30, wrap = w - (catKey ? 196 : 104);
     const head = this.add.text(textX, 0, '✦ ' + title, { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold }).setOrigin(0.5, 0);
     const body = this.add.text(textX, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, align: 'center', wordWrap: { width: wrap }, lineSpacing: 2 }).setOrigin(0.5, 0);

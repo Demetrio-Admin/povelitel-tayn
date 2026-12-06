@@ -8,6 +8,7 @@
 import { gameState } from '../../game/GameState.js';
 import { BAG_GROUPS, CHEST_RULES, TROPHIES, itemInfo } from '../../config/items.js';
 import { POTIONS } from '../../config/resources.js';
+import { TROPHY_TIERS, trophyTier } from '../../config/hub.js';
 import { assetUrl, esc } from '../uiKit.js';
 
 const TABS = [['bag', 'Сумка'], ['chest', 'Сундук'], ['trophies', 'Трофеи']];
@@ -126,10 +127,14 @@ function chestPage(ui) {
 function trophiesPage() {
   const list = gameState.trophyList();
   const bonus = list.reduce((n, t) => n + (TROPHIES[t.id]?.chest || 0), 0);
+  // этап 6: трофеи стоят на полке в Хижине — полочка над печью, потом стеллаж, потом стена трофеев
+  const tier = trophyTier(list.length);
+  const next = TROPHY_TIERS.find((t) => t.min > list.length);
   return `
     <div class="v2-card nx-cat-line">${icon(list.length ? 'portrait_cat_keeper_proud' : 'portrait_cat_keeper')}<p><b>Варфоломей:</b> ${list.length
       ? `Полка растёт, мур. И сундук с ней: уже +${bonus} мест.`
       : 'Полка пустая. Победи стража — его трофей встанет сюда, а сундук станет больше.'}</p></div>
+    ${list.length ? `<div class="v2-muted nx-shelf-line">Дома: <span class="nx-shelf-tier">${esc(tier.name)}</span>${next ? ` · с ${next.min}-м трофеем — ${esc(next.name.toLowerCase())}` : ''}</div>` : ''}
     ${list.map((t) => `
       <div class="v2-card nx-trophy">${icon(t.icon)}<div><b>${esc(t.name)}</b><span>${esc(t.from)}</span></div><em>+${t.chest} мест</em></div>`).join('')}`;
 }

@@ -37,6 +37,7 @@ import { GatherObject } from '../objects/GatherObject.js';
 import { NpcObject } from '../objects/NpcObject.js';
 import { AlchemyObject } from '../objects/AlchemyObject.js';
 import { InspectObject } from '../objects/InspectObject.js';
+import { HubObject } from '../objects/HubObject.js';   // новая версия, этап 6: Дом-хаб
 import { AMBIENT } from '../config/world.content.js';
 import { LivingWorld } from '../world/life.js';
 import { POTIONS } from '../config/resources.js';
@@ -86,6 +87,7 @@ const OBJECT_CLASSES = {
   npc: NpcObject,
   alchemy: AlchemyObject,
   inspect: InspectObject,
+  hub: HubObject,         // новая версия, этап 6: печь с котом, карта, кровать, полка трофеев, Лунный колодец
 };
 
 const EXTRA_BOTTOM = 500; // декоративная полоса леса ниже дома, чтобы героиня была на ~62% экрана
@@ -124,11 +126,13 @@ export class ExplorationScene extends Phaser.Scene {
         showPath: (goalId) => this.showPath(goalId),
         // этап 5: сундук — только дома
         atHome: () => this.zone?.id === VITALS.houseZone,
+        // этап 6: колодец спел — в мире он вспыхивает лунным светом (новый друг — золотом)
+        wellFlash: (isNew) => this.objects?.find((o) => o.role === 'well')?.summonFlash(isNew),
       };
     }
     this.random = rng(1337);
     // v0.27.0: сцена перезапускается при переходе между локациями — временное состояние прошлого запуска сбрасывается
-    this.speech = null; this.traveling = false; this.navCache = null; this.terrainImages = []; this.terrainTiles = new Map(); this.waterZones = []; this.colliderObjects = [];
+    this.speech = null; this.camHold = null; this.traveling = false; this.navCache = null; this.terrainImages = []; this.terrainTiles = new Map(); this.waterZones = []; this.colliderObjects = [];
     // v0.27.0: строится только текущая локация (глава или вылазка) — по положению героя; редактор карты (?edit) видит весь холст
     // v0.37.0: one-time move to the walkable town plan (player, safe point and pushed objects travel with the marker).
     migrateCitySave(state);
@@ -182,8 +186,11 @@ export class ExplorationScene extends Phaser.Scene {
     const followSize = () => {
       // Cover painted locations at every aspect ratio; large outdoor maps retain
       // the normal hero scale and scroll instead of shrinking to a whole-map view.
-      cam.setZoom(this.loc?.painted ? Math.max(1, cam.width / R.w, cam.height / R.h) : 1);
-      this.followOffsetY = (CAMERA.heroScreenY - 0.5) * cam.height / cam.zoom + PLAYER.displayHeight * 0.4;
+      this.baseZoom = this.loc?.painted ? Math.max(1, cam.width / R.w, cam.height / R.h) : 1;
+      this.followOffsetY = (CAMERA.heroScreenY - 0.5) * cam.height / this.baseZoom + PLAYER.displayHeight * 0.4;
+      // этап 6: у Лунного колодца камера смотрит на колодец и Селену — размер окна меняется, а взгляд остаётся там
+      if (this.camHold) { this.camHold(); return; }
+      cam.setZoom(this.baseZoom);
       this.follow();
     };
     this.scale.on?.('resize', followSize);

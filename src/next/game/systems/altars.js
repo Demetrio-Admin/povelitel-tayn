@@ -26,7 +26,6 @@ export class AltarsSystem {
     else this.data.sapphires -= gemPrice;
 
     const baseIds = (isLunar && cfgAltar.familiarPool) || ['fam_badger', 'fam_fox', 'fam_owl', 'fam_raven', 'fam_hedgehog'];
-    const amuIds = Object.keys(this.cfg.amulets.catalog);
     const bannerUnit = this.cfg.altars.star.rotation[this.data.altars.starBannerIdx % this.cfg.altars.star.rotation.length];
     const drops = [];
     let totalDust = 0;
@@ -39,18 +38,25 @@ export class AltarsSystem {
         this.data.altars.lunarPity += 1;
 
         if (this.data.altars.lunarPulls === 1) {
-          const fid = cfgAltar.firstSummonUnit;
-          this.unlockFamiliar(fid);
+          // Новая версия, этап 6: первый отклик колодца — всегда новый друг (Ёж мог прийти раньше — от стража леса)
+          const owned = (id) => !!this.data.units[id]?.unlocked;
+          const fid = !owned(cfgAltar.firstSummonUnit) ? cfgAltar.firstSummonUnit : (baseIds.find((id) => !owned(id)) || cfgAltar.firstSummonUnit);
+          const isNew = !owned(fid);
+          if (isNew) this.unlockFamiliar(fid);
+          else totalDust += this.addFamiliarShards(fid, 20).dustGained;
           // Первый призыв открывает второе место в отряде (этап 2)
           if (this.data.squadFamiliarCap < 2) this.data.squadFamiliarCap = 2;
           if (!this.data.squadSlots.includes(fid) && this.data.squadSlots.length < this.data.squadFamiliarCap) this.data.squadSlots.push(fid);
           this.data.habitChecklist.firstSummon = true;
           this.data.altars.lunarPity = 0;
           this.activateTriggerOffer('boost');
-          drops.push({ kind: 'familiar', unitId: fid, shards: 20, isNew: true });
+          drops.push({ kind: 'familiar', unitId: fid, shards: 20, isNew });
         } else if (this.data.altars.lunarPity >= cfgAltar.pityInterval) {
           this.data.altars.lunarPity = 0;
-          const fid = baseIds[this.data.altars.lunarPulls % baseIds.length];
+          // этап 6: верный отклик — целый зверь, по возможности тот, кого ещё нет
+          const fresh = baseIds.filter((id) => !this.data.units[id]?.unlocked);
+          const pool = fresh.length ? fresh : baseIds;
+          const fid = pool[this.data.altars.lunarPulls % pool.length];
           const wasUnlocked = this.data.units[fid].unlocked;
           if (!wasUnlocked) {
             this.unlockFamiliar(fid);
@@ -75,11 +81,6 @@ export class AltarsSystem {
           } else if (kind === 'treat') {
             this.addItem('treat_honey_cake', 1);
             drops.push({ kind: 'resource', itemId: 'treat_honey_cake', qty: 1 });
-          } else if (kind === 'amulet_common_or_rare') {
-            const aid = amuIds[Math.floor(Math.random() * amuIds.length)];
-            const rarity = Math.random() < 0.35 ? 'rare' : 'common';
-            this.grantAmulet(aid, rarity);
-            drops.push({ kind: 'amulet', amuletId: aid, rarity });
           } else if (kind === 'resource_bundle') {
             this.addItem('rune_dust', 5);
             drops.push({ kind: 'resource', itemId: 'rune_dust', qty: 5 });
@@ -121,10 +122,9 @@ export class AltarsSystem {
             totalDust += this.addFamiliarShards(fid, sh).dustGained;
             drops.push({ kind: 'shards', unitId: fid, shards: sh });
           } else if (r < 68.5) {
-            const aid = amuIds[Math.floor(Math.random() * amuIds.length)];
-            const rarity = Math.random() < 0.35 ? 'epic' : 'rare';
-            this.grantAmulet(aid, rarity);
-            drops.push({ kind: 'amulet', amuletId: aid, rarity });
+            // новая версия: амулетов нет (этап 3) — вместо них знаки для Лавки знаков
+            this.data.signs = (this.data.signs || 0) + 5;
+            drops.push({ kind: 'resource', itemId: 'signs', qty: 5 });
           } else if (r < 88.5) {
             this.addItem('mill_pollen', 8);
             drops.push({ kind: 'resource', itemId: 'mill_pollen', qty: 8 });

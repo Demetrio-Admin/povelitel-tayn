@@ -26,6 +26,7 @@ import { audioAnchors } from './audio/AudioAnchors.js';
 import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
 import { bindBook, bookHtml } from './book/bookOfYasna.js';
 import { bagWindowHtml, bindBagWindow } from './bag/bagWindow.js';
+import { bindWellWindow, wellRevealTake, wellWindowHtml } from './hub/wellWindow.js';
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, contextBtnHtml, groupOfTab, menuHtml, nextGoalHtml, sightBtnHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
@@ -235,6 +236,15 @@ export class UIController {
     this.bagWallet = null;
     this.bagConfirm = null;
     this.openModal('bag');
+  }
+
+  /** Лунный колодец (этап 6): лунная шторка снизу у колодца во дворе — над ней в мире видны колодец и Селена. */
+  openWell() {
+    this.wellDrops = null;
+    this.wellLine = null;
+    this.wellConfirm = null;
+    this.wellSeed = (this.wellSeed || 0) + 1;   // Селена говорит разное
+    this.openModal('well');
   }
 
   /** «Меню» как в основной игре: окно с круглыми кнопками; повторное касание закрывает. */
@@ -700,6 +710,7 @@ export class UIController {
     const { name, opts } = this.modal;
     if (name === 'book') return bookHtml(this);
     if (name === 'bag') return bagWindowHtml(this);
+    if (name === 'well') return wellWindowHtml(this);
     if (name === 'menu') return menuHtml(this);
     if (name === 'prep') return prepHtml(this);
     if (name === 'pause_card') return pauseCardHtml(this);
@@ -1664,6 +1675,7 @@ export class UIController {
     if (!this.modal) return;
     if (this.modal.name === 'book') bindBook(this);
     if (this.modal.name === 'bag') bindBagWindow(this);
+    if (this.modal.name === 'well') bindWellWindow(this);
     if (this.modal.name === 'menu') {
       const bg = this.root.querySelector('[data-menu-backdrop]');
       bg?.addEventListener('click', (e) => { if (e.target === bg) this.closeModal(); });
@@ -1770,6 +1782,7 @@ export class UIController {
     this.root.querySelector('[data-act="reveal-take"]')?.addEventListener('click', () => {
       audioAnchors.playUiClick();
       this.lastSummonDrops = null;
+      if (wellRevealTake(this)) return;   // этап 6: показ из Лунного колодца — следующий новый друг или снова колодец
       this.closeModal();
     });
     this.root.querySelectorAll('[data-pick-hero]').forEach((el) => {

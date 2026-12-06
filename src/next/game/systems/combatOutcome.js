@@ -64,6 +64,7 @@ export class CombatOutcomeSystem {
     }
 
     let rewards = {};
+    this.data.victories = (this.data.victories || 0) + 1;   // этап 6: колодец у Хижины проступает после первой победы
     // этап 5: что занимало место до боя — награды сверх места пропадают («Сумка полна»)
     const bagBefore = this.bagSnapshot();
     const trophiesBefore = (this.data.trophies || []).length;

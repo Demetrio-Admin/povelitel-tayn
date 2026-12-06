@@ -68,6 +68,9 @@ export const ACTIONS = {
   chest_put: { rpc: null, op: null, run: (s, p) => s.chestPut(p.itemId, p.qty) },
   chest_take: { rpc: null, op: null, run: (s, p) => s.chestTake(p.itemId, p.qty) },
   chest_put_all: { rpc: null, op: null, run: (s) => s.chestPutAll() },
+  // Новая версия, этап 6: Дом-хаб — иней растаял на глазах у игрока; кот сказал «дома что-то оттаяло»
+  hub_reveal: { rpc: null, op: null, run: (s, p) => s.revealHub(p.id) },
+  hub_told: { rpc: null, op: null, run: (s, p) => s.markHubTold(p.id) },
 
   // Призыв
   summon: { rpc: 'altar_summon', op: null, run: (s, p) => s.summonAltar(p.altar || 'lunar', p.count || 1) },

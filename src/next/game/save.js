@@ -11,7 +11,7 @@ export const SAVE_KEY = 'koldovstvo_next_save_v1';
 export const SAVE_VERSION = 3;
 
 /** Вложенные объекты, которые дополняются полями нового сохранения (новые ключи получают значения по умолчанию). */
-const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist', 'story', 'bag', 'chest'];
+const MERGED_OBJECTS = ['units', 'inventory', 'worldState', 'altars', 'arena', 'shop', 'habitChecklist', 'story', 'bag', 'chest', 'hub'];
 
 /** Сохранение этапа 0 — данные мира основной игры без отряда (есть completedEvents, нет units). */
 const isWorldOnlySave = (d) => !!d && Array.isArray(d.completedEvents) && !d.units;

@@ -37,6 +37,8 @@ export const MSG = {
   OPEN_UPGRADE: 'ui:upgrade',
   OPEN_BAG: 'ui:bag',
   OPEN_CHEST: 'ui:chest',            // новая версия, этап 5: сундук дома (Сумка → «Сундук»)
+  OPEN_WELL: 'ui:well',              // новая версия, этап 6: Лунный колодец во дворе — призыв фамильяров, дух Селена
+  CAT_SAY: 'ui:cat-say',             // новая версия, этап 6: (text, mood) — кот Варфоломей говорит одну строку
   OPEN_GIFTS: 'ui:gifts',
   SIGHT: 'world:sight',              // новая версия (этап 3): «Взгляд» — подсветить рядом травы, тайники, следы
   REWARD: 'ui:reward',             // ({ title, granted, levelUps })

@@ -78,6 +78,9 @@ export function createInitialState(guestUser = null) {
     chest: {},
     trophies: [],
     bagUnified: true,
+    // Новая версия, этап 6: Дом-хаб — что оттаяло (config/hub.js), сколько побед (колодец проступает после первой)
+    hub: { revealed: {}, told: {} },
+    victories: 0,
     // 6 амулетов билда: [{ id, rarity, level, equipped }]
     amulets: [],
     // Очередь варки боевых зелий с таймерами (1–3 слота по Подписке и VIP 5)

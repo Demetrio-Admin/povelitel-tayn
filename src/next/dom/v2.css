@@ -2138,3 +2138,78 @@ html, body {
   .nx-coin { grid-template-columns: 26px minmax(0, 1fr); padding: 4px 5px; }
   .nx-coin img { width: 26px; height: 26px; }
 }
+
+/* --- Новая версия, этап 6: Лунный колодец во дворе — лунная шторка снизу; сверху в мире видны колодец и Селена --- */
+.nx-well-backdrop {
+  position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end;
+  background: linear-gradient(180deg, rgba(6, 10, 28, 0) 0%, rgba(6, 10, 28, 0.06) 38%, rgba(6, 10, 28, 0.6) 66%, rgba(6, 10, 28, 0.86) 100%);
+}
+.nx-well-sky { flex: 1 1 auto; min-height: 120px; border: 0; padding: 0; background: transparent; box-shadow: none; cursor: pointer; }
+.nx-well {
+  position: relative; display: flex; flex-direction: column; gap: 8px; max-height: 66%; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 8px 8px; padding: 10px 12px 12px; border-radius: 20px 20px 14px 14px;
+  border: 2px solid #9fc8ff; color: #e9f1ff;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(120, 160, 255, 0.3), transparent 60%), linear-gradient(180deg, #1c2448f4, #0e1230f8);
+  box-shadow: 0 0 0 1px rgba(216, 236, 255, 0.25) inset, 0 -6px 30px rgba(120, 170, 255, 0.35), 0 14px 30px rgba(0, 0, 0, 0.7);
+  animation: nx-well-rise 0.38s cubic-bezier(.2, 1.1, .4, 1) both;
+}
+@keyframes nx-well-rise { from { transform: translateY(40px); opacity: 0; } }
+.nx-well-head { display: flex; align-items: center; gap: 10px; }
+.nx-well-portrait { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #cfe3ff; box-shadow: 0 0 14px rgba(159, 200, 255, 0.7); }
+.nx-well-title { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.nx-well-title b { font: 700 20px var(--font-head); color: #f2f6ff; text-shadow: 0 0 10px rgba(159, 200, 255, 0.6); }
+.nx-well-title span { font-size: 12px; color: #c4d3f2; }
+.nx-well .v2-close-btn { background: rgba(14, 20, 50, 0.85); border: 1.5px solid #9fc8ff; color: #e9f1ff; box-shadow: none; }
+.nx-well-line {
+  margin: 0; padding: 8px 10px; border-radius: 12px; font-style: italic; font-size: 14px; line-height: 1.35; color: #eef3ff;
+  background: rgba(159, 200, 255, 0.12); border: 1px solid rgba(159, 200, 255, 0.35);
+}
+.nx-well-purse { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.nx-well-coin {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 4px; border-radius: 999px;
+  background: rgba(8, 12, 32, 0.6); border: 1px solid rgba(159, 200, 255, 0.4);
+}
+.nx-well-coin img { width: 26px; height: 26px; object-fit: contain; }
+.nx-well-coin b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.nx-well-coin i { font-style: normal; font-size: 11px; color: #c4d3f2; }
+.nx-well-pity {
+  position: relative; flex: 1 1 150px; min-height: 28px; border-radius: 999px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 12, 32, 0.6); border: 1px solid rgba(159, 200, 255, 0.4);
+}
+.nx-well-pity i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #5b7fd6, #bfe0ff); opacity: 0.55; }
+.nx-well-pity em { position: relative; padding: 0 8px; font-style: normal; font-size: 12px; font-weight: 700; color: #f2f6ff; text-shadow: 0 1px 2px #000; text-align: center; }
+.nx-well-drops { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 6px; }
+.nx-well-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; text-align: center; min-width: 0;
+  background: rgba(8, 12, 32, 0.55); border: 1px solid rgba(159, 200, 255, 0.35);
+  animation: nx-well-drop 0.45s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.nx-well-drop:nth-child(2) { animation-delay: 0.06s; } .nx-well-drop:nth-child(3) { animation-delay: 0.12s; }
+.nx-well-drop:nth-child(4) { animation-delay: 0.18s; } .nx-well-drop:nth-child(5) { animation-delay: 0.24s; }
+.nx-well-drop:nth-child(6) { animation-delay: 0.3s; } .nx-well-drop:nth-child(7) { animation-delay: 0.36s; }
+.nx-well-drop:nth-child(8) { animation-delay: 0.42s; } .nx-well-drop:nth-child(9) { animation-delay: 0.48s; }
+.nx-well-drop:nth-child(10) { animation-delay: 0.54s; }
+.nx-well-drop img { width: 44px; height: 44px; object-fit: contain; }
+.nx-well-drop b { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
+.nx-well-drop span { font-size: 11px; line-height: 1.15; color: #c4d3f2; }
+.nx-well-drop.is-new { border-color: #ffe6a8; background: radial-gradient(circle at 50% 30%, rgba(255, 214, 120, 0.35), rgba(8, 12, 32, 0.6)); box-shadow: 0 0 16px rgba(255, 214, 120, 0.55); }
+.nx-well-drop.is-new span { color: #ffe6a8; font-weight: 700; }
+.nx-well-drop.is-full { border-color: #cfe3ff; box-shadow: 0 0 10px rgba(159, 200, 255, 0.45); }
+@keyframes nx-well-drop { from { transform: scale(0.6) translateY(10px); opacity: 0; } }
+.nx-well-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nx-well .nx-well-sing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 8px; border-radius: 14px; }
+.nx-well-sing b { font: 700 16px var(--font-head); }
+.nx-well-sing small { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--font-body); }
+.nx-well-sing small img { width: 16px; height: 16px; object-fit: contain; }
+.nx-well .v2-btn.gold { background: linear-gradient(180deg, #e4efff, #94b6f2); border: 2px solid #f2f8ff; color: #10183a; }
+.nx-well .v2-btn.emerald { background: linear-gradient(180deg, #6576dc, #313d98); border: 2px solid #b9c9ff; color: #f2f6ff; }
+.nx-well .v2-btn.is-free { box-shadow: 0 0 0 2px #ffe6a8 inset, 0 0 18px rgba(255, 214, 120, 0.6); }
+.nx-well .v2-btn.is-confirm { background: linear-gradient(180deg, #ffd38a, #d49a45); color: #2a1a10; border-color: #fff0c2; }
+.nx-well .v2-btn:disabled { opacity: 0.5; }
+.nx-well-foot { font-size: 12px; line-height: 1.3; color: #c4d3f2; text-align: center; }
+.nx-well-odds { border-radius: 12px; padding: 4px 10px; background: rgba(8, 12, 32, 0.45); border: 1px solid rgba(159, 200, 255, 0.25); font-size: 13px; }
+.nx-well-odds summary { cursor: pointer; font-weight: 700; color: #cfe3ff; min-height: 36px; display: flex; align-items: center; }
+.nx-well-odds .v2-row { display: flex; justify-content: space-between; padding: 2px 0; }
+.nx-well-odds-note { margin: 4px 0 4px; font-size: 12px; line-height: 1.3; color: #c4d3f2; }
+.nx-shelf-tier { display: inline-block; margin-left: 4px; font-weight: 700; color: #8a5a2e; }
+@media (prefers-reduced-motion: reduce) { .nx-well, .nx-well-drop { animation: none; } }

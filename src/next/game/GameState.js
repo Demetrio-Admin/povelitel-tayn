@@ -34,6 +34,7 @@ import { CircleSystem } from './systems/circle.js';
 import { DreamSystem } from './systems/dreams.js';
 import { PowersSystem } from './systems/powers.js';
 import { BagSystem } from './systems/bag.js';
+import { HubSystem } from './systems/hub.js';
 
 export { SAVE_KEY, SAVE_VERSION };
 
@@ -143,6 +144,7 @@ export const SYSTEMS = [
   DreamSystem,
   PowersSystem,
   BagSystem,
+  HubSystem,
 ];
 
 mixinSystems(GameStateStore, SYSTEMS);

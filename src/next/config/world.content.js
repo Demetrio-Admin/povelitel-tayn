@@ -19,22 +19,27 @@ export const CONTENT_INTERACTIVES = [
   { id: 'sapphire_oldwood_cache', kind: 'chest', x: 520, y: 1750, texture: 'chest_01', radius: 100,
     collide: { w: 50, h: 24 }, requiresEvent: 'guardian_defeated', reward: { sapphires: 10 }, hint: 'Тайник Старого леса' },
   // ================================================================== ДОМ ВЕДЬМЫ (зона A)
-  { id: 'house_cauldron', kind: 'alchemy', x: 1075, y: 5135, texture: 'cauldron_01', collide: { w: 66, h: 26 }, radius: 120,
-    hint: 'Котёл Мирры' },
+  // Новая версия, этап 6 — Дом-хаб (config/hub.js, objects/HubObject.js; дизайн, раздел 6). Хижина: Книга Ясны на
+  // пюпитре у стола (world.layout.js), котёл у печи, печь с котом Варфоломеем (подсказки), карта края на столе, кровать,
+  // сундук, полка трофеев над печью. Двор: Лунный колодец и дух Селена (призыв). reveal — предмет под инеем, пока не нужен.
+  { id: 'house_cauldron', kind: 'alchemy', x: 990, y: 5135, texture: 'cauldron_01', collide: { w: 66, h: 26 }, radius: 110,
+    hint: 'Котёл у печи' },
+  { id: 'hub_stove', kind: 'hub', role: 'stove', x: 1078, y: 5092, texture: 'prop_baker_hearth_lit', size: [104, 135],
+    collide: { w: 92, h: 26 }, radius: 105, hint: 'Печь, на ней кот Варфоломей', cat: { texture: 'npc_cat_keeper', size: [34, 63], dx: -14, dy: -98 } },
+  { id: 'hub_map', kind: 'hub', role: 'map', x: 737, y: 5012, texture: 'hub_map_table', size: [132, 74], collide: { w: 120, h: 22 },
+    radius: 105, hint: 'Карта края' },
+  { id: 'hub_bed', kind: 'hub', role: 'bed', reveal: 'bed', x: 735, y: 5250, texture: 'bed_01', collide: { w: 92, h: 70 }, radius: 100,
+    hint: 'Кровать' },
+  { id: 'hub_trophies', kind: 'hub', role: 'trophies', reveal: 'trophies', x: 1030, y: 4946, ghost: { w: 136, h: 60 }, shelf: { w: 136 },
+    radius: 110, hint: 'Полка трофеев' },
+  { id: 'hub_well', kind: 'hub', role: 'well', reveal: 'well', x: 1150, y: 4840, texture: 'prop_moon_well', frost: 'prop_moon_well_frost',
+    size: [120, 158], collide: { w: 96, h: 30 }, radius: 120, hint: 'Лунный колодец', selena: { dx: 92, dy: -4 } },
   // v0.38.0: в конце квеста 12 главы III Мирра уходит в Безымянную рощу и возвращается домой после финала главы
   { id: 'npc_mirra', kind: 'npc', npc: 'mirra', x: 825, y: 5110, texture: 'npc_mirra', collide: { w: 30, h: 14 }, radius: 115, hideEvent: 'ch3_needle_3', returnEvent: 'chapter_3_complete' },
-  { id: 'house_wardrobe', kind: 'inspect', x: 722, y: 5085, texture: 'wardrobe_01', collide: { w: 70, h: 24 }, radius: 100, markerDist: 150,
-    lines: ['Платья, плащи, одна шляпа с заплатой. Всё пахнет сушёной лавандой.', fm('В шкафу висит старая мантия. Рукава коротковаты — видно, носила другая ведьма.', 'В шкафу висит старая мантия. Рукава коротковаты — видно, её носила какая-то ведьма.'), 'Шкаф скрипнул. Кажется, ему тоже хочется поговорить, но он пока воздерживается.'] },
   // этап 5 новой версии: сундук дома — хранилище (Сумка → «Сундук»); первая находка — как раньше
   { id: 'house_trunk', kind: 'inspect', storage: 'chest', x: 985, y: 5255, texture: 'trunk_01', collide: { w: 76, h: 22 }, radius: 100, markerDist: 150,
     first: { items: { forest_mushroom: 1, tree_resin: 1 }, text: 'В сундуке — запасы Мирры: гриб и кусочек смолы. «Бери, не жалко», — шепчет записка.' },
     lines: ['Сундук с припасами. Сушёные травы, свечные огарки, мотки верёвки.', 'Здесь лежит всё, что Мирра «на всякий случай» не выбрасывает.'] },
-  { id: 'house_cat', kind: 'inspect', x: 975, y: 5170, texture: 'cat_01', radius: 95, markerDist: 140, living: 'cat',
-    lines: ['Кот Уголёк мурлычет и жмурится. Спать — его главное ремесло.', 'Уголёк приоткрыл один глаз, оценил вас и снова уснул.', 'Мурр. Тёплый и пушистый, как маленький камин.'] },
-  { id: 'house_bed', kind: 'inspect', ghost: { w: 110, h: 50 }, x: 735, y: 5128, radius: 100, markerDist: 130,
-    lines: ['Кровать застелена лоскутным одеялом. Подушка ещё хранит тепло.', 'Выспаться можно и потом — лес не будет ждать вечно.'] },
-  { id: 'house_shelf', kind: 'inspect', ghost: { w: 140, h: 40 }, x: 765, y: 4992, radius: 100, markerDist: 130,
-    lines: ['«Травник», «Лунные календари», «О нраве каменных зверей». Закладки торчат отовсюду.', 'На полке стоят склянки с подписями: «корень», «осколок», «не пробовать».'] },
 
   // ================================================================== ПОЛЯНА (зона B)
   { id: 'npc_veda', kind: 'npc', npc: 'veda', x: 600, y: 4440, texture: 'npc_veda', collide: { w: 30, h: 14 }, radius: 110 },
@@ -123,7 +128,6 @@ export const CONTENT_DECOR = [
   { id: 'dc_rug', k: 'rug_01', x: 905, y: 5222, floor: true },
   { id: 'dc_herbs_l', k: 'herb_bundle_01', x: 866, y: 4918 },
   { id: 'dc_herbs_r', k: 'herb_bundle_01', x: 936, y: 4918, flip: true },
-  { id: 'dc_plant', k: 'plant_pot_01', x: 1108, y: 5250 },
   { id: 'dc_campfire', k: 'campfire_01', x: 1462, y: 3978, fire: true },
   ...CITY_DECOR,   // v0.20.0: город
   ...EXP_DECOR,    // v0.24.0: вылазки

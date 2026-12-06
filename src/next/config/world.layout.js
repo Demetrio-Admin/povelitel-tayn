@@ -153,7 +153,8 @@ export const DECOR = [
 // kind: book | telekinesis | fire | seal | altar | fire_circle | chest | pickup
 const BASE_INTERACTIVES = [
   // A
-  { id: 'magic_book', kind: 'book', x: 900, y: 5050, texture: 'magic_book_01', collide: { w: 44, h: 22 } },
+  // новая версия, этап 6: Книга Ясны на пюпитре у стола (после первого чтения касание открывает Книгу)
+  { id: 'magic_book', kind: 'book', x: 900, y: 5040, texture: 'prop_book_lectern', size: [74, 95], collide: { w: 44, h: 22 }, hint: 'Книга Ясны' },
   // B
   { id: 'glade_rock', kind: 'telekinesis', mode: 'push', x: 1150, y: 4520, texture: 'rock_medium_01',
     weight: 'medium', target: { x: 1300, y: 4590 }, collide: { w: 96, h: 40 },

@@ -418,6 +418,16 @@ const SFX = {
   potion: a => { a.tone({ f: 260, to: 520, dur: 0.18, vol: 0.12, type: 'sine' }); a.tone({ f: 523, to: 784, dur: 0.22, vol: 0.09, type: 'triangle', at: 0.12 }); a.noise({ dur: 0.18, vol: 0.06, f: 1800, q: 2 }); },
   purr: a => { for (let i = 0; i < 6; i++) a.tone({ f: 70 + (i % 2) * 8, dur: 0.1, vol: 0.06, type: 'sawtooth', at: i * 0.11 }); },
   hint: a => { a.tone({ f: 1047, dur: 0.15, vol: 0.06 }); a.tone({ f: 1568, dur: 0.25, vol: 0.05, at: 0.08 }); },
+  // новая версия, этап 6: иней тает на предмете Дома-хаба; песня Лунного колодца
+  thaw: a => {
+    a.noise({ dur: 0.9, vol: 0.07, type: 'highpass', f: 5200, to: 2600, a: 0.05 });
+    [0, 3, 7, 10, 14].forEach((s, i) => a.tone({ f: midi(84 + s), dur: 0.5, vol: 0.045, type: 'sine', at: 0.1 + i * 0.09 }));
+    a.tone({ f: midi(72), to: midi(79), dur: 0.9, vol: 0.05, type: 'triangle', at: 0.2, a: 0.2 });
+  },
+  well_song: a => {
+    a.noise({ dur: 1.4, vol: 0.05, type: 'bandpass', f: 900, to: 2400, q: 2, a: 0.4 });
+    [0, 7, 12, 16, 19].forEach((s, i) => a.tone({ f: midi(64 + s), dur: 1.3, vol: 0.06, type: 'sine', at: i * 0.16, a: 0.08 }));
+  },
 };
 
 export const SFX_NAMES = Object.keys(SFX);

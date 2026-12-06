@@ -120,8 +120,10 @@ export class UIScene extends Phaser.Scene {
     bus.on(MSG.FOCUS_CHANGED, this.onFocus, this);
     bus.on(MSG.UI_MODE, this.setMode, this);
     bus.on(MSG.OPEN_UPGRADE, this.openUpgrade, this);
-    bus.on(MSG.OPEN_BAG, () => this.openBag('bag'), this);
+    bus.on(MSG.OPEN_BAG, (tab) => this.openBag(typeof tab === 'string' ? tab : 'bag'), this);   // этап 6: полка трофеев открывает «Трофеи»
     bus.on(MSG.OPEN_CHEST, () => this.openBag('chest'), this);   // этап 5: сундук дома
+    bus.on(MSG.OPEN_WELL, () => this.openWell(), this);          // этап 6: Лунный колодец во дворе
+    bus.on(MSG.CAT_SAY, (text, mood) => this.catSay(text, mood), this);   // этап 6: кот Варфоломей — одна строка
     bus.on(MSG.OPEN_SHOP, () => this.openShop('Лавка Бориса'), this);   // v0.20.0
     bus.on(MSG.OPEN_WALLET, () => this.openWallet(), this);
     bus.on(MSG.OPEN_DAILY, () => this.openDaily(), this);   // v0.23.0: доска поручений
@@ -795,6 +797,21 @@ export class UIScene extends Phaser.Scene {
     this.pointer?.setVisible(false);
     if (this.goalBanner) { this.goalBanner.destroy(); this.goalBanner = null; }
     this.registry.get('ui')?.openBag(typeof tab === 'string' ? tab : 'bag');
+  }
+
+  /** Лунный колодец (DOM, этап 6): призыв фамильяров за песни колодца или сапфиры. Открывается только у колодца. */
+  openWell() {
+    if (this.modal || services.modalOpen || this.mode !== 'exploration') return;
+    this.pointer?.setVisible(false);
+    if (this.goalBanner) { this.goalBanner.destroy(); this.goalBanner = null; }
+    this.registry.get('ui')?.openWell();
+  }
+
+  /** Кот Варфоломей говорит одну строку (иней растаял, подсказка у печи): уведомление с его портретом по настроению. */
+  catSay(text, mood = 'proud') {
+    if (!text || this.mode !== 'exploration') return;
+    services.audio.play('hint', { minGap: 600 });
+    this.showGoalBanner(text, 'Варфоломей', mood);
   }
 
   /** Выпить зелье маны мира из Сумки: проверку и расход делает действие мира. Возвращает { ok, text }. */

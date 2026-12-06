@@ -41,6 +41,8 @@ export class InteractiveObject {
     } else {
       this.sprite = scene.add.image(cfg.x, cfg.y - (cfg.elevated || 0), cfg.texture).setOrigin(0.5, 1);
       applyDisplaySize(this.sprite, cfg.texture);
+      // новая версия (этап 6): арт прототипа без размера в манифесте основной игры — размер задаёт сам объект
+      if (cfg.size) this.sprite.setDisplaySize(cfg.size[0], cfg.size[1]);
     }
     this.baseScale = { x: this.sprite.scaleX, y: this.sprite.scaleY };
     this.sprite.setDepth(DEPTH.mainBase + cfg.y);
@@ -187,22 +189,34 @@ export class InteractiveObject {
 }
 
 // ---------------------------------------------------------------------------
-// Магическая книга (зона A) — выдаёт Телекинез I.
+// Магическая книга (зона A) — выдаёт Телекинез I. Новая версия (этап 6): Книга Ясны лежит на пюпитре у стола и
+// после первого чтения остаётся на месте — касание открывает Книгу (журнал, силы, фамильяры, травник, бестиарий).
 export class BookObject extends InteractiveObject {
   constructor(scene, cfg) {
     super(scene, cfg);
-    if (!this.isDone()) {
-      // книга «дышит»: чуть парит и подсвечивается
-      scene.tweens.add({ targets: this.sprite, y: this.sprite.y - 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      scene.addGlow(cfg.x, cfg.y - 40, COLORS.telekinesis, 0.4, this, 1.1);
-    }
+    if (!this.isRead()) {
+      // книга «дышит»: маленькая — чуть парит; на пюпитре — только подсвечивается
+      if (!cfg.size) scene.tweens.add({ targets: this.sprite, y: this.sprite.y - 5, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      scene.addGlow(cfg.x, cfg.y - (cfg.size ? cfg.size[1] * 0.62 : 40), COLORS.telekinesis, 0.4, this, 1.1);
+    } else this.warm();
   }
-  get markerIcon() { return 'icon_telekinesis'; }
-  get markerColor() { return COLORS.telekinesis; }
-  get label() { return 'Читать'; }
-  isDone() { return this.saved.state === 'read'; }
+  /** Тёплый огонёк над раскрытой Книгой — её видно из любого угла Хижины. */
+  warm() {
+    if (this.warmGlow) return;
+    this.warmGlow = this.scene.addGlow(this.x, this.baseY - (this.cfg.size ? this.cfg.size[1] * 0.62 : 40), 0xffd38a, 0.26, this, 0.8);
+  }
+  isRead() { return this.saved.state === 'read'; }
+  get markerIcon() { return this.isRead() ? (this.scene.textures.exists('icon_journal') ? 'icon_journal' : 'icon_hand') : 'icon_telekinesis'; }
+  get markerColor() { return this.isRead() ? COLORS.gold : COLORS.telekinesis; }
+  get label() { return this.isRead() ? 'Книга' : 'Читать'; }
+  get title() { return this.isRead() ? 'Книга Ясны' : ''; }
 
   interact() {
+    if (this.isRead()) {
+      this.react(COLORS.gold, 1.05);
+      services.bus.emit(MSG.OPEN_JOURNAL);
+      return;
+    }
     this.scene.dialog({
       title: 'Старая книга заклинаний',
       color: COLORS.telekinesis,
@@ -217,6 +231,12 @@ export class BookObject extends InteractiveObject {
           this.quests.complete(EV.UNLOCK_TELEKINESIS_1);
           this.scene.burst(this.x, this.sprite.y - 40, COLORS.telekinesis, 24);
           this.scene.toast('Получен дар: Телекинез I', COLORS.telekinesis);
+          // спираль погасла — над Книгой остаётся тёплый огонёк; дальше касание открывает Книгу
+          for (const g of this.glows || []) this.scene.tweens.add({ targets: g, alpha: 0, duration: 600, onComplete: () => g.destroy() });
+          this.glows = [];
+          this.scene.tweens.killTweensOf(this.sprite);
+          this.sprite.setY(this.baseY);
+          this.warm();
         },
       }],
     });

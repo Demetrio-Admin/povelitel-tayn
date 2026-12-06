@@ -148,7 +148,6 @@ const ODDS_LABEL = {
   base_familiar_full: 'Фамильяр целиком (20 осколков)',
   base_familiar_shards: '5 осколков фамильяра',
   treat: 'Лакомство',
-  amulet_common_or_rare: 'Амулет',
   resource_bundle: 'Рунная пыль ×5',
   combat_potion: 'Боевое зелье',
 };

@@ -23,7 +23,13 @@
     "verdict_case_invisible_thief",
     "verdict_case_lying_miller_hand",
     "verdict_case_poisoned_well",
-    "chapter_done"
+    "chapter_done",
+    "case_2_opened",
+    "case_3_opened",
+    "case_4_opened",
+    "g2_stone_lifted",
+    "slab_glade_1",
+    "yasna_letter"
   ],
   "resetLine": "Я тут прибрался. Всё, что было, — приснилось. Начнём заново, и в этот раз без глупостей.",
   "sessionEndLine": "Хватит на сегодня. Ложись. Сегодня ночью тебе приснится что-то важное.",
@@ -142,6 +148,13 @@
       "done": { "case": "case_hearth_ember" }
     },
     {
+      "id": "g2_open",
+      "scene": "village",
+      "focus": "agafya",
+      "goal": "Агафья машет у огорода: у неё беда",
+      "done": { "flag": "case_2_opened" }
+    },
+    {
       "id": "g2_enter",
       "scene": "glade_2_a",
       "focus": "clue",
@@ -177,11 +190,25 @@
       "done": { "guard": "guard_2" }
     },
     {
+      "id": "g2_lift",
+      "scene": "glade_2_c",
+      "focus": "stone",
+      "goal": "Подними Телекинезом камень у гриба-великана",
+      "done": { "flag": "g2_stone_lifted" }
+    },
+    {
       "id": "g2_ritual",
       "scene": "glade_2_c",
       "focus": "heart",
       "goal": "Пробуди гриб-великан — Сердце тропы",
       "done": { "flag": "ritual_glade_2" }
+    },
+    {
+      "id": "g2_slab",
+      "scene": "glade_1_a",
+      "focus": "slab",
+      "goal": "Вернись на опушку: подними Телекинезом тяжёлую плиту",
+      "done": { "flag": "slab_glade_1" }
     },
     {
       "id": "g2_verdict",
@@ -196,6 +223,13 @@
       "focus": "agafya",
       "goal": "Отнеси Агафье Настой прозрения",
       "done": { "case": "case_invisible_thief" }
+    },
+    {
+      "id": "g3_open",
+      "scene": "village",
+      "focus": "savva",
+      "goal": "Паромщик Савва что-то скрывает: расспроси его",
+      "done": { "flag": "case_3_opened" }
     },
     {
       "id": "g3_enter",
@@ -261,6 +295,13 @@
       "done": { "case": "case_lying_miller_hand" }
     },
     {
+      "id": "g4_open",
+      "scene": "village",
+      "focus": "gordey",
+      "goal": "Мельник Гордей у колодца: вода горчит",
+      "done": { "flag": "case_4_opened" }
+    },
+    {
       "id": "g4_enter",
       "scene": "glade_4_a",
       "focus": "clue",
@@ -310,6 +351,13 @@
       "done": { "flag": "ritual_glade_4" }
     },
     {
+      "id": "g4_letter",
+      "scene": "glade_4_c",
+      "focus": "letter",
+      "goal": "У колеса что-то белеет: прочти",
+      "done": { "flag": "yasna_letter" }
+    },
+    {
       "id": "g4_verdict",
       "scene": "book",
       "focus": "cases",
@@ -322,6 +370,13 @@
       "focus": "village_well",
       "goal": "Очищающий отвар — в деревенский колодец",
       "done": { "case": "case_poisoned_well" }
+    },
+    {
+      "id": "ch1_scroll",
+      "scene": "village",
+      "focus": "scroll",
+      "goal": "Бумажная птица из Ведьмина Града: прочти свиток",
+      "done": { "flag": "chapter_done" }
     }
   ],
   "speakers": {
@@ -336,7 +391,7 @@
     "owl": { "name": "Лунная Сова", "portrait": "fam_owl_icon" },
     "raven": { "name": "Инеевый Ворон", "portrait": "fam_raven_icon" },
     "weaver": { "name": "Тень Ткача", "portrait": "suspect_shadow" },
-    "matryona": { "name": "Матрёна Ярая", "portrait": "portrait_matryona" }
+    "mirra": { "name": "Мирра", "portrait": "portrait_mirra" }
   },
   "well": {
     "title": "Лунный колодец",
@@ -626,7 +681,7 @@
         "who": "cat",
         "text": "Медведь из смолы. Хорошо, что не из сметаны: я бы не смог драться."
       },
-      "ritual": { "who": "weaver", "text": "Ты собираешь мои нити, маленькая ведьма. Зачем?" },
+      "ritual": { "who": "weaver", "text": "Ты собираешь мои нити, {маленькая ведьма|маленький колдун}. Зачем?" },
       "freeHint": "Лиса застыла в янтаре. Янтарь — смола. Смола боится Огня."
     },
     "glade_3": {
@@ -641,14 +696,15 @@
       "enter": { "who": "cat", "text": "Мука падает как снег. Не ешь. Я пробовал — горько." },
       "free": { "who": "raven", "text": "Кар! Лёд разбил лёд. Красиво. Ветер теперь мой — и твой." },
       "guardDown": { "who": "gordey", "text": "Я молол сны людей… Простите." },
-      "ritual": { "who": "cat", "text": "Видишь? Береги кота. Это прямой приказ." },
+      "ritual": { "who": "weaver", "text": "Не спишь? Хорошо. Я люблю тех, кто не спит." },
       "letter": "Не ищи меня. Ткач идёт за тем, кто не спит. Береги кота.",
-      "matryona": { "who": "matryona", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
+      "letterAfter": { "who": "cat", "text": "Видишь? Береги кота. Это прямой приказ." },
+      "mirra": { "who": "mirra", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
       "freeHint": "Ворон в ледяной клетке. Лёд ломается льдом — странно, но так."
     }
   },
   "chapterEnd": {
-    "line": { "who": "matryona", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
+    "line": { "who": "mirra", "text": "Кто одолел Мельника — тому место в Круге ведьм." },
     "fair": true
   }
 }

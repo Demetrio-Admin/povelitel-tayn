@@ -1,0 +1,133 @@
+/**
+ * src/v2/state/systems/combatPrep.js — этап 3 «Бой с решениями» (дизайн v3.3, разделы 10.4 и 11).
+ * Уровень кошмаров боя, «Сборы» (враги, свойства, рекомендуемая сила и цвет, совет кота),
+ * зелье в дорогу и быстрая победа. Методы подмешиваются в GameStateStore; `this` — хранилище.
+ */
+
+import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
+import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
+import { buildGladeWaves, buildRiftWaves, buildTowerWaves, calcTowerTargetPower, simulateCombat } from '../../../../engine/combatSim.js';
+
+/** Режимы, где бой идёт с решениями (карты паузы, «Чары», зелье в дорогу). */
+const DECISION_MODES = new Set(['glade', 'tower', 'hunt', 'rift', 'echo', 'leader', 'world']);
+
+export class CombatPrepSystem {
+  /** Уровни кошмаров для движка: { enemyLevel, guardLevel } или {} для старых режимов. */
+  combatSpecFor(meta) {
+    if (meta.enemyLevel != null) return { enemyLevel: meta.enemyLevel, guardLevel: meta.guardLevel ?? null };
+    if (meta.mode !== 'glade') return {};
+    const g = chapter1.glades.find((x) => x.id === meta.gladeId);
+    if (!g) return {};
+    if (meta.guardId) return { enemyLevel: g.levels[1], guardLevel: g.guard.level };
+    return { enemyLevel: g.levels[0] };
+  }
+
+  usesDecisions(meta) {
+    return DECISION_MODES.has(meta.mode) && !meta.tutorial;
+  }
+
+  /** Уровень на кривой Башни, по которому считается рекомендуемая сила. */
+  _curveLevel(meta) {
+    const lc = this.cfg.monsters?.levelCurve || {};
+    if (meta.enemies) return Math.max(1, (meta.enemyLevel || 1) - (lc.towerFloorOffset || 0));
+    if (meta.mode === 'tower') return (meta.floor || 1) + (this.cfg.tower.floorLevelBonus || 0);
+    const sp = this.combatSpecFor(meta);
+    const lvl = sp.guardLevel || sp.enemyLevel || 1;
+    return Math.max(1, lvl - (lc.towerFloorOffset || 0));
+  }
+
+  /** «Сборы»: всё, что игрок видит перед боем. */
+  prepInfo(meta) {
+    const sp = this.combatSpecFor(meta);
+    let waves;
+    if (meta.enemies) waves = this.zoneGroupWaves(meta);
+    else if (meta.mode === 'tower') waves = buildTowerWaves(this.cfg, meta.floor || 1);
+    else if (meta.mode === 'rift') waves = buildRiftWaves(this.cfg, meta.riftLevel || 1, meta.riftTraits || []);
+    else waves = buildGladeWaves(this.cfg, meta.gladeId || 'glade_1', { level: sp.enemyLevel ?? null, guardLevel: sp.guardLevel ?? null });
+    const rules = contentConfig.combatView.enemyRules || {};
+    const T = this.cfg.monsters?.traits || {};
+    const tiers = this.cfg.monsters?.tiers || {};
+    const enemies = [];
+    const seen = new Set();
+    for (const w of waves) {
+      for (const e of w) {
+        const key = `${e.id}:${e.tier}:${e.level}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        enemies.push({
+          id: e.id,
+          name: e.name,
+          level: e.level ?? meta.floor ?? null,
+          tier: e.tier || 'common',
+          tierName: tiers[e.tier]?.name || 'обычный',
+          boss: !!e.isBoss,
+          rule: rules[e.id] || '',
+          traits: (e.traits || []).map((t) => ({ id: t, name: T[t]?.name || t, text: T[t]?.text || '', counter: T[t]?.counter || '' })),
+        });
+      }
+    }
+    const R = this.cfg.monsters?.recommend || { greenAt: 1.2, yellowAt: 0.85, quickWinAt: 1.5 };
+    const recommended = calcTowerTargetPower(this.cfg, this._curveLevel(meta));
+    const power = this.squadPower;
+    const ratio = power / Math.max(1, recommended);
+    const color = ratio >= R.greenAt ? 'green' : ratio >= R.yellowAt ? 'yellow' : 'red';
+    return {
+      waves: waves.length,
+      enemies,
+      recommended,
+      power,
+      ratio: +ratio.toFixed(2),
+      color,
+      quickWin: ratio >= R.quickWinAt && this.usesDecisions(meta),
+      advice: this.catAdvice(enemies, color),
+      travelPotion: this.data.travelPotion || null,
+    };
+  }
+
+  /** Совет кота перед боем: одна строка по самому важному врагу. */
+  catAdvice(enemies, color) {
+    const C = contentConfig.catLines?.prep || {};
+    if (color === 'red') return C.red || 'Рано. Подрасти и приходи.';
+    const withTrait = enemies.find((e) => e.traits.length);
+    if (withTrait) return (C.trait || 'У {name} — {trait}. {counter}.').replace('{name}', withTrait.name).replace('{trait}', withTrait.traits[0].name.toLowerCase()).replace('{counter}', withTrait.traits[0].counter);
+    const ruled = enemies.find((e) => e.rule);
+    if (ruled) return ruled.rule;
+    return C.default || 'Обычные кошмары. Не зевай.';
+  }
+
+  /** Зелье в дорогу: одно, срабатывает само (11.2). null — без зелья. */
+  setTravelPotion(potionId) {
+    if (potionId && (this.cfg.potions[potionId]?.type !== 'combat' || this.bagQty(potionId) < 1)) return { ok: false, reason: 'no_potion' };
+    this.data.travelPotion = potionId || null;
+    this._emit('travel_potion', { potionId });
+    return { ok: true };
+  }
+
+  /** Спецификация движка для боя игрока. */
+  engineSpecFor(meta, extra = {}) {
+    const squad = this.squadSpec;
+    // этап 5: в бой идёт только то, что в сумке (сундук стоит дома)
+    const travel = this.data.travelPotion && this.bagQty(this.data.travelPotion) > 0 ? this.data.travelPotion : null;
+    return {
+      mode: meta.mode,
+      gladeId: meta.gladeId,
+      floor: meta.floor,
+      ...this.combatSpecFor(meta),
+      ...(meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
+      ...(meta.mode === 'rift' ? { riftLevel: meta.riftLevel || 1, riftTraits: meta.riftTraits || [] } : {}),
+      decisions: this.usesDecisions(meta),
+      playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.bagQty(travel) } : squad.potions },
+      ...extra,
+    };
+  }
+
+  /** Быстрая победа: отряд в полтора раза сильнее рекомендуемого — сразу итог и добыча. */
+  quickWin(meta) {
+    const info = this.prepInfo(meta);
+    if (!info.quickWin) return { ok: false, reason: 'too_weak' };
+    const spec = this.engineSpecFor(meta, { seed: (Date.now() & 0x7fffffff) || 7, controlMode: 'auto' });
+    const result = simulateCombat(this.combatCfg(), spec);   // этап 3: силы на своих уровнях
+    const rewards = this.applyCombatOutcome(meta, result);
+    return { ok: true, result, rewards, spec };
+  }
+}

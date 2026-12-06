@@ -146,9 +146,15 @@ export function calcUnitStats(cfg, unitSpec, { amuletBonuses, squadAuras } = {})
   const lvlPct = isHero ? cfg.levels?.heroStatPerLevelPct || 0 : cfg.levels?.familiarStatPerLevelPct || 0;
   const levelMult = 1 + lvlPct * (lvl - 1);
 
-  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult);
-  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult);
-  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult);
+  // Новая версия, этап 10: постоянная прибавка (Оранжерея Ясны) — доли к здоровью, урону и защите. Без поля — ×1.
+  const bonus = unitSpec.bonus || {};
+  const bonusHp = 1 + Math.max(0, bonus.hpPct || 0);
+  const bonusAtk = 1 + Math.max(0, bonus.atkPct || 0);
+  const bonusDef = 1 + Math.max(0, bonus.defPct || 0);
+
+  const hp = Math.round((def.hp * rankMult * starMult * levelMult + slotHp) * auraStatMult * tankHpMult * bonusHp);
+  const atk = Math.round((baseAtk * rankMult * starMult * levelMult + slotAtk) * auraStatMult * auraAtkMult * bonusAtk);
+  const armor = Math.round((def.def * rankMult * starMult * levelMult + slotDef) * auraStatMult * bonusDef);
   const spd = +(def.spd * (1 + slotSpdPct) * (evo ? evo.spdMult : 1)).toFixed(3);
   const crit = Math.min(0.85, +(def.crit + slotCrit + (isHero ? amuletBonuses?.heroCritPct || 0 : 0)).toFixed(4));
 
@@ -427,7 +433,8 @@ export class CombatEngine {
     const pSquad = spec.playerSquad;
     this.playerAmulets = calcAmuletBonuses(cfg, pSquad.amulets);
     this.playerAuras = calcSquadAuras(cfg, pSquad);
-    this.playerSpells = (pSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, 2);
+    // Сколько заклинаний героя в бою: в прототипе 2 (слоты), в новой версии — все открытые силы (cfg.combat.maxHeroSpells)
+    this.playerSpells = (pSquad.spells || ['spell_fire']).filter((id) => cfg.spells[id]).slice(0, cfg.combat.maxHeroSpells || 2);
     this.playerPotions = this.mode === 'arena_defense' ? {} : { ...(pSquad.potions || {}) };
     this.potionsUsedCount = {};
 
@@ -942,15 +949,20 @@ export class CombatEngine {
 
     // Определение списка целей заклинания/реакции
     let hitTargets = [primary];
-    if (rx?.aoe) {
-      hitTargets = foes;
+    if (rx?.aoe || spell.target === 'all') {
+      hitTargets = foes;   // порядок прежний: от него зависит, кому достаются броски крита (повтор боя)
     } else if (spell.target === 'frontline') {
       const front = foes.filter((u) => u.row === 'front' && !u.knockedBack);
       hitTargets = front.length ? front : [primary];
+    } else if (spell.extraTargets > 0) {
+      // Приём силы (новая версия): ещё N целей после основной — по порядку мест
+      hitTargets = [primary, ...foes.filter((u) => u !== primary).slice(0, spell.extraTargets)];
     }
 
     const baseSpellDmg = hero.atk * spell.skillMult * rxMult * dmgBoost;
     for (const t of hitTargets) {
+      // Приём силы: по соседям основной цели — доля урона (splashMult); без него — полный урон, как в прототипе
+      const splash = t !== primary && spell.splashMult != null && !rx?.aoe ? spell.splashMult : 1;
       // «Сорвать покров»: снимает щиты и баффы до урона
       if (rx?.stripBuffsAndShields) {
         t.shield = 0;
@@ -959,7 +971,12 @@ export class CombatEngine {
         if (t.side === 'enemy') this.enemyMirrorWard = 0;
         else this.playerMirrorWard = 0;
       }
-      this._applyDamage(hero, t, baseSpellDmg, {
+      if (spell.stripShields) {   // приём силы (новая версия): срывает щиты со всех задетых
+        t.shield = 0;
+        t.spdBonusSec = 0;
+        t.spdBonusPct = 0;
+      }
+      this._applyDamage(hero, t, baseSpellDmg * splash, {
         isSpell: true,
         rx: rx?.id || null,
         isFireOrBurn: spellId === 'spell_fire',
@@ -971,6 +988,17 @@ export class CombatEngine {
       // Эффекты базового заклинания
       if (spell.freezeSec) {
         t.freezeSec = Math.max(t.freezeSec, spell.freezeSec);
+      }
+      // Приёмы сил (новая версия; у заклинаний прототипа этих полей нет): сбить с ног, поджечь, иней, брешь в защите
+      if (spell.stunSec) t.stunSec = Math.max(t.stunSec, spell.stunSec);
+      if (spell.burnSec) {
+        t.debuffs.burnDps = Math.max(t.debuffs.burnDps, hero.atk * this.cfg.combat.burnAtkPctPerSec);
+        t.debuffs.burnSec = Math.max(t.debuffs.burnSec, spell.burnSec);
+      }
+      if (spell.applyTag && !rx) this._applyTag(t, spell.applyTag.tag, spell.applyTag.sec || 4);
+      if (spell.defReduce) {
+        t.debuffs.defReducePct = Math.max(t.debuffs.defReducePct, spell.defReduce.pct);
+        t.debuffs.defReduceSec = Math.max(t.debuffs.defReduceSec, spell.defReduce.sec);
       }
       if (spell.interruptsTelegraph && t.telegraphRemaining > 0) {
         t.telegraphRemaining = 0;
@@ -1001,6 +1029,16 @@ export class CombatEngine {
 
     // Реакция за миг до хода врага срывает этот ход
     if (rx && primary.alive) this._cancelImminentMove(primary, side);
+
+    // Приёмы сил: отброс в задний ряд, ледяной щит отряду, искра за реакцию
+    if (spell.knockbackToBackline && primary.alive) primary.knockedBack = true;
+    if (spell.teamShieldPct) {
+      for (const a of allies) if (a.alive) a.shield += Math.round(a.maxHp * spell.teamShieldPct);
+    }
+    if (rx && spell.sparkOnReaction) {
+      if (isPlayer) this.playerSparks = Math.min(this.cfg.combat.maxSparks, this.playerSparks + spell.sparkOnReaction);
+      else this.enemySparks = Math.min(this.cfg.combat.maxSparks, this.enemySparks + spell.sparkOnReaction);
+    }
 
     // «Добивание»: отброс в задний ряд + оглушение заднего ряда на 2 с
     if (rx?.knockbackToBackline) {
@@ -1241,6 +1279,10 @@ export class CombatEngine {
     }
     if (eff.applyTagAll) {
       for (const f of foes) this._applyTag(f, eff.applyTagAll, eff.durationSec || 5.0);
+    }
+    // новая версия (этап 5): зелья здоровья мира первой версии лечат весь отряд (поле есть только у них)
+    if (eff.healTeamPct) {
+      for (const u of this._alive('player')) this._applyHeal(null, u, u.maxHp * eff.healTeamPct);
     }
     if (eff.immortalHeroSec) {
       hero.immortalSec = Math.max(hero.immortalSec, eff.immortalHeroSec);

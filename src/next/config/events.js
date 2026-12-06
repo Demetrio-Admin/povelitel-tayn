@@ -1,4 +1,7 @@
 // Event keys прототипа (First Location Blueprint v0.1 §16) и цепочка задач для quest panel.
+import { chapterWorld } from '../game/chapterLink.js';
+import { GLADE_IDS } from './chapter1.plan.js';
+import { gladeTitle, guardOf } from './chapter1.content.js';
 
 export const EV = {
   UNLOCK_TELEKINESIS_1: 'unlock_telekinesis_1',
@@ -47,7 +50,7 @@ export const EV = {
 };
 
 // Финальная запись главы (журнал, HUD, финальное окно)
-export const CHAPTER_1_FINAL = 'Защита рощи восстановлена. След беды ведёт в город';
+export const CHAPTER_1_FINAL = 'Край пробуждён: все четыре Сердца бьются. След беды ведёт в город';
 
 // Шаги маршрута. Текущая цель = первый невыполненный шаг.
 // done(state) — чистая функция от GameState, без ссылок на сцены.
@@ -61,33 +64,22 @@ const RAVINE = ['ch3_ravine_1', 'ch3_ravine_2'];                                
 const JARS = ['ch3_jar_bird', 'ch3_jar_fox'];
 const NEEDLES = ['ch3_needle_1', 'ch3_needle_2', 'ch3_needle_3'];
 const LOCKS = ['ch3_lock_wall', 'ch3_lock_bridge', 'ch3_lock_sapling', 'ch3_lock_ward'];
-const altarLit = s => has(s, EV.LUNAR_QUEST_COMPLETE);
+// этап 7: глава 1 — стражи и Сердца полян живут в хранилище отряда (game/chapterLink.js)
+const gladeMastered = g => (chapterWorld().masteredGlades || []).includes(g);
+const gladeAwake = g => (chapterWorld().awakenedGlades || []).includes(g);
+const ch1Passed = s => has(s, EV.CHAPTER_1_COMPLETE) || has(s, EV.CH2_START);
 export const QUEST_STEPS = [
   { id: 'book',     text: 'Прочтите книгу первого дара на столе в доме',          done: s => has(s, EV.UNLOCK_TELEKINESIS_1) },
   { id: 'move',     text: 'Проверьте дар: сдвиньте камень на поляне Телекинезом',done: s => has(s, EV.FIRST_WORLD_INTERACTION) },
-  { id: 'fight',    text: 'Идите по лесной тропе на север, к алтарю',                done: s => s.isEnemyDefeated('scavenger_01') },
-  { id: 'altar',    text: 'Узнайте, почему гаснет Лунный алтарь',                     done: s => has(s, EV.LUNAR_QUEST_START) },
-  // v0.10.0: огоньки уходят в фитиль, поэтому шаг сбора выполнен и тогда, когда их в сумке уже нет
-  { id: 'flames',   text: 'Соберите три лунных огонька для алтаря',                    progress: s => `${Math.min(3, s.flamesCollected())}/3`,
-    done: s => s.flamesCollected() >= 3 || s.item('lunar_wick') > 0 || has(s, EV.LUNAR_WICK_CRAFTED) || altarLit(s) },
-  { id: 'wick',     text: 'Сварите Лунный фитиль у котла Мирры', craft: 'lunar_wick', done: s => has(s, EV.LUNAR_WICK_CRAFTED) || altarLit(s) },
-  { id: 'return',   text: 'Вставьте Лунный фитиль в алтарь', use: 'lunar_wick', done: altarLit },
-  { id: 'research', text: 'Начните изучение Телекинеза II у алтаря',     done: s => has(s, EV.TELEKINESIS_2_START) },
-  { id: 'wait',     text: 'Дождитесь завершения изучения',               done: s => has(s, EV.TELEKINESIS_2_COMPLETE) },
-  { id: 'heavy',    text: 'Сдвиньте тяжёлую глыбу за алтарём',            done: s => has(s, EV.HEAVY_PATH_OPEN) },
-  { id: 'fire',     text: 'Исследуйте древний круг Огня',                done: s => has(s, EV.UNLOCK_FIRE_1) },
-  { id: 'roots',    text: 'Вернитесь к чёрным корням у дома и сожгите их',  done: s => has(s, EV.FIRE_GATE_OPEN) },
-  { id: 'compound', text: 'Сварите Состав ясного взгляда — он нужен у Древних ворот', craft: 'revealing_compound',
-    done: s => has(s, EV.REVEALING_COMPOUND_CRAFTED) || has(s, EV.GATE_MARKS_REVEALED) },
-  { id: 'guardian', text: 'Пройдите старый лес и одолейте Стража ворот',done: s => has(s, EV.GUARDIAN_DEFEATED) },
-  { id: 'reveal',   text: 'Примените Состав ясного взгляда у Древних ворот', use: 'revealing_compound', done: s => has(s, EV.GATE_MARKS_REVEALED) },
-  { id: 'seal',     text: 'Расскажите Селене, что вы увидели на воротах',         done: s => has(s, EV.UNLOCK_SEAL_1) },
-  { id: 'training', text: 'Опробуйте Астрал на учебном камне у алтаря',   done: s => has(s, EV.SEAL_TRAINING_COMPLETE) },
-  { id: 'gate',     text: 'Откройте Древние ворота Астралом',             done: s => has(s, EV.ANCIENT_GATE_OPEN) },
-  { id: 'bundle',   text: 'Сварите Целебный сбор у котла Мирры', craft: 'restoration_bundle',
-    done: s => has(s, EV.RESTORATION_BUNDLE_CRAFTED) || has(s, EV.CHAPTER_1_COMPLETE) },
-  { id: 'trial',    text: 'Одолейте Хранителя сердца за воротами',             done: s => has(s, EV.CHAPTER_TRIAL_DEFEATED) },
-  { id: 'repair',   text: 'Оживите сердце рощи: Целебный сбор и Астрал',  use: 'restoration_bundle', done: s => has(s, EV.CHAPTER_1_COMPLETE) },
+  // Новая версия, этап 7: глава 1 «Иней» — корни у двора, затем на каждой поляне страж и Сердце (хранилище отряда).
+  // Прежний путь леса Мирры (алтарь, фитиль, Древние ворота) ушёл вместе со старым лесом; кто уже прошёл главу — шаги выполнены.
+  { id: 'roots',    text: 'Сожгите Огнём чёрные корни за двором Хижины',  done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) },
+  ...GLADE_IDS.flatMap((g, i) => [
+    { id: `g${i + 1}_guard`, text: `${gladeTitle(g)}: одолейте стража — ${guardOf(g).label}`, glade: g,
+      done: s => gladeMastered(g) || ch1Passed(s) },
+    { id: `g${i + 1}_heart`, text: `${gladeTitle(g)}: пробудите Сердце поляны`, glade: g,
+      done: s => gladeAwake(g) || ch1Passed(s) },
+  ]),
   // v0.20.0: финал главы I — пока герой не поговорил с Миррой о городе
   { id: 'end',      text: CHAPTER_1_FINAL, done: s => has(s, EV.CH2_START) },
   // ---- глава II «Город под инеем», квесты 1–5

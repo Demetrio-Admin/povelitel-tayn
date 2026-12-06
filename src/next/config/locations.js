@@ -11,14 +11,16 @@ import { FROSTWOOD_START, GRAVEYARD_START } from './world.expeditions.js';
 import { GROVE_RECT, GROVE_START } from './world.grove.js';
 import { GRAVEYARD_RECT } from './graveyard.plan.js';
 import { FROSTWOOD_RECT } from './frostwood.plan.js';
+import { CH1_RECT } from './chapter1.plan.js';
 
 export const LOCATIONS = [
   {
-    id: 'forest', name: 'Лес Мирры', subtitle: 'Глава I', exit: 'exit_forest',
-    rect: { x: 0, y: 0, w: 1800, h: 5400 }, extraTop: 340, extraBottom: 500,   // тёмный лес за краями (только картинка)
+    // Новая версия, этап 7: край главы 1 «Иней» (chapter1.plan.js) — Хижина, Светлый Брод, четыре поляны и Старая мельница
+    id: 'forest', name: 'Заречье', subtitle: 'Глава I «Иней»', exit: 'exit_forest',
+    rect: CH1_RECT, extraTop: 340, extraBottom: 300,   // тёмный лес за краями (только картинка)
     arrival: FOREST_RETURN,
     map: WORLD_MAP_POINTS.forest,
-    text: 'Дом Мирры, Лунный алтарь, древний круг Огня и старый лес за Древними воротами.',
+    text: 'Хижина Ясны, деревня Светлый Брод, четыре поляны под инеем и Старая мельница.',
   },
   {
     id: 'city', name: 'Город', subtitle: 'Глава II', exit: 'exit_city',

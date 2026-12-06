@@ -60,6 +60,13 @@ import { SIGHT } from '../config/powers.js';
 import { sightKind, sightLine } from '../systems/sight.js';
 import { manaMaxFor } from '../config/balance.hero.js';
 import { journalView, sideTargets } from '../game/journal.js';
+// Новая версия, этап 7: край главы 1 «Иней» — предметы участков, кошмары, дальний пакет, пробуждение полян
+import {
+  CH1_OBJECT_CLASSES, isZoneEnemy, zoneEnemy, waitsForArt, loadChapterFar, tempPropBlocker, enterArea, zoneEventSpot,
+  noteBeforeCombat, zoneWake, gladeAwakeWave, lockSolved, pulseTarget, migrateChapter1Save,
+} from './chapter1World.js';
+import { ch1Flag, isCh1Flag, CH1_ZONES, gladeStatus } from '../config/chapter1.content.js';
+import { gladeEntry, prevGlade } from '../config/chapter1.plan.js';
 
 /** Сколько держится «Показать путь», если героиня так и не дошла (мс). */
 const PATH_MS = 120_000;
@@ -88,6 +95,7 @@ const OBJECT_CLASSES = {
   alchemy: AlchemyObject,
   inspect: InspectObject,
   hub: HubObject,         // новая версия, этап 6: печь с котом, карта, кровать, полка трофеев, Лунный колодец
+  ...CH1_OBJECT_CLASSES,  // этап 7: травы, сундуки, загадки, находки, Сердца, тайники, улики, иней, фонари, жители края
 };
 
 const EXTRA_BOTTOM = 500; // декоративная полоса леса ниже дома, чтобы героиня была на ~62% экрана
@@ -138,6 +146,7 @@ export class ExplorationScene extends Phaser.Scene {
     migrateCitySave(state);
     migrateGraveyardSave(state);
     migrateFrostwoodSave(state);
+    migrateChapter1Save(state, new Set(ENEMY_SPAWNS.map((e) => e.id)));   // этап 7: героиня из исчезнувшего леса Мирры — во двор Хижины
     let p = this.fixStartPosition(state.data.player);
     state.data.player={...p};
     this.loc = services.edit ? null : locationAt(p.x, p.y);
@@ -168,9 +177,20 @@ export class ExplorationScene extends Phaser.Scene {
     this.physics.add.collider(this.player.sprite, this.solids);
 
     this.objects = [];
-    for (const cfg of this.interactiveCfgs) this.addObject(this.createObject(cfg));
-    this.enemies = this.enemyCfgs.map(cfg => new EnemyTrigger(this, cfg));
+    // этап 7: предметы и кошмары дальних мест края (деревня, поляны 2–4) ждут картинку из фонового пакета
+    this.lazyObjects = []; this.lazyEnemies = [];
+    for (const cfg of this.interactiveCfgs) {
+      if (waitsForArt(this, cfg.texture)) this.lazyObjects.push(cfg);
+      else this.addObject(this.createObject(cfg));
+    }
+    this.enemies = [];
+    for (const cfg of this.enemyCfgs) {
+      if (isZoneEnemy(cfg) && waitsForArt(this, cfg.texture)) this.lazyEnemies.push(cfg);
+      else this.addEnemy(cfg);
+    }
     this.resumeEncounters();
+    loadChapterFar(this);
+    this.events.once('shutdown', () => { this.ch1Token = null; });
     this.buildContentDecor();
     this.cityPresentation = this.loc?.id === 'city' ? new CityPresentation(this) : null;
     this.groveAwake = state.hasEvent(GROVE_AWAKE);   // v0.38.0: роща уже ожила — без вспышки при загрузке
@@ -281,20 +301,13 @@ export class ExplorationScene extends Phaser.Scene {
    * за воротами, которые ещё не открыты Печатью, — тогда ставим её рядом, перед воротами (не к дому).
    */
   fixStartPosition(p) {
-    const st = services.state;
-    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || services.edit) return p;
-    const inWall = p.x < 1800 && p.y >= 330 && p.y <= 440 && ((p.x >= 100 && p.x <= 640) || (p.x >= 1160 && p.x <= 1700) || (p.x > 640 && p.x < 1160 && !st.hasEvent('ancient_gate_open')));
-    const behind = p.y < 330 && p.x < 1800 && !st.hasEvent('ancient_gate_open');
-    if (!inWall && !behind) return p;
-    const fixed = { x: 900, y: 540 };
-    st.data.player = fixed;
-    console.info('[v0.10] позиция из старого сохранения в новой стене / за закрытыми воротами → перед воротами', p, fixed);
-    return fixed;
+    // этап 7: Древних ворот и старого леса больше нет — героиню из него переносит migrateChapter1Save (chapter1World.js)
+    return p;
   }
 
-  /** A saved city position may now intersect a relocated wall or furnishing. Move only blocked feet locally. */
+  /** A saved position may now intersect a relocated wall or furnishing (город, комнаты, край главы 1). Move only blocked feet locally. */
   recoverCityPosition() {
-    if (services.edit || (this.loc?.id !== 'city' && !this.loc?.interior)) return;
+    if (services.edit || !this.loc) return;
     const p = { x: this.player.x, y: this.player.y }, { w, h } = PLAYER.hitbox;
     const blocked = this.colliderObjects.some(o => {
       const b = o.body;
@@ -690,7 +703,13 @@ export class ExplorationScene extends Phaser.Scene {
 
   /** Деревья, кусты, камни, грибы, цветы, фонари — всё из world.props.js (+ правки редактора). */
   buildProps() {
-    for (const p of this.map.props) if (inLocation(p, this.loc ? { rect: this.view } : null)) this.addProp(p);
+    this.lazyProps = [];
+    for (const p of this.map.props) {
+      if (!inLocation(p, this.loc ? { rect: this.view } : null)) continue;
+      // этап 7: дома деревни и мельница — из фонового пакета; пока картинки нет, стоит только их блок
+      if (p.lazy && waitsForArt(this, p.k)) { this.lazyProps.push({ p, blocker: this.propShown(p) ? tempPropBlocker(this, p, propSolid(p)) : null }); continue; }
+      this.addProp(p);
+    }
   }
 
   /** Один объект расстановки: картинка, свечение, физический блок. Запись в propViews нужна редактору. */
@@ -721,7 +740,8 @@ export class ExplorationScene extends Phaser.Scene {
 
   /** Декор с requires появляется после события, с until (v0.38.0) — исчезает после него. Редактор видит всё. */
   propShown(p) {
-    const has = (k) => services.state.hasEvent(k);
+    // этап 7: флаги края (ch1_<поляна>_awake — Сердце пробуждено) живут в хранилище отряда
+    const has = (k) => (isCh1Flag(k) ? ch1Flag(services.game, k) : services.state.hasEvent(k));
     return services.edit || ((!p.requires || has(p.requires)) && !(p.until && has(p.until)));
   }
 
@@ -980,6 +1000,7 @@ export class ExplorationScene extends Phaser.Scene {
 
   /** Цель выполнена или недоступна: пропускаем её и берём следующую из списка шага. */
   targetDone(id) {
+    if (this.lazyCfg(id)) return false;   // этап 7: ещё грузится — цель на месте
     const o = this.objects.find(x => x.id === id);
     if (o) return o.removed || !o.requirementsMet() || o.isDone();
     const e = this.enemies.find(x => x.id === id);
@@ -992,6 +1013,8 @@ export class ExplorationScene extends Phaser.Scene {
     if (o) return { x: o.x, y: o.baseY, h: o.sprite.displayHeight, w: o.sprite.displayWidth };
     const e = this.enemies.find(x => x.id === id);
     if (e) return { x: e.cfg.x, y: e.cfg.y, h: e.sprite.displayHeight, w: e.sprite.displayWidth };
+    const c = this.lazyCfg(id);
+    if (c) return { x: c.x, y: c.y, h: c.size?.[1] || 120, w: c.size?.[0] || 100 };
     return null;
   }
 
@@ -1144,6 +1167,25 @@ export class ExplorationScene extends Phaser.Scene {
     return obj;
   }
 
+  /** Враг мира: кошмары и стражи края (ZoneEnemy) или враг первой версии (EnemyTrigger). */
+  addEnemy(cfg) {
+    const e = isZoneEnemy(cfg) ? zoneEnemy(this, cfg) : new EnemyTrigger(this, cfg);
+    this.enemies.push(e);
+    if (e.manual && !e.defeated) this.interaction.add(e);   // матёрый — только по кнопке «Сразиться»
+    return e;
+  }
+
+  /** Предмет или враг, который ещё ждёт картинку (наведение не должно считать его сделанным). */
+  lazyCfg(id) {
+    return this.lazyObjects?.find((c) => c.id === id) || this.lazyEnemies?.find((c) => c.id === id) || null;
+  }
+
+  // этап 7: крючки предметов края (objects/ZoneObjects.js)
+  zoneEventSpot(zoneId, seed) { return zoneEventSpot(this, zoneId, seed); }
+  onGladeAwake(glade, heart) { gladeAwakeWave(this, glade, heart); }
+  onZoneLockSolved(id) { lockSolved(this, id); }
+  pulseTarget(id) { pulseTarget(this, id); }
+
   spawnPickup(cfg) {
     if (this.objects?.some(o => o.id === cfg.id)) return null;
     const obj = new PickupObject(this, { kind: 'pickup', ...cfg });
@@ -1258,8 +1300,10 @@ export class ExplorationScene extends Phaser.Scene {
     this.cameras.main.flash(260, 120, 90, 200);
     const kinds = { herb: 0, cache: 0, clue: 0, magic: 0 };
     for (const o of this.objects) {
+      if (Phaser.Math.Distance.Between(p.x, p.y, o.x, o.baseY ?? o.y) > SIGHT.radius) continue;
+      o.sightReveal?.();   // этап 7: скрытые травы, улики и тайники края проявляются, мандрагора замирает
       const kind = sightKind(o);
-      if (!kind || Phaser.Math.Distance.Between(p.x, p.y, o.x, o.baseY ?? o.y) > SIGHT.radius) continue;
+      if (!kind) continue;
       kinds[kind] += 1;
       this.sightMark(o, kind);
     }
@@ -1326,10 +1370,37 @@ export class ExplorationScene extends Phaser.Scene {
     }
   }
 
-  /** «Идти» из окна прототипа. Лес первой версии: травы для рангов и лакомств растут здесь же (одна сумка — game/bagBridge.js). */
-  onDomTravel(_loc) {
+  /**
+   * «Идти» из окна прототипа (цель, карта края, дело, фамильяр): поляна, участок, деревня или Хижина края главы 1.
+   * Закрытая поляна (корни, иней) — объяснение, куда сначала.
+   */
+  onDomTravel(loc) {
     this.registry.get('ui')?.closeModal();
-    this.toast('Лунная трава, грибы и смола растут здесь, в лесу: собирайте их у тропы.', COLORS.gold);
+    const target = this.domTravelTarget(String(loc || ''));
+    if (target?.locked) { this.toast(target.locked, COLORS.danger); return; }
+    if (!target) { this.toast('Травы и тайники ищите на полянах края: «Карта края» — в Книге и у печи в Хижине.', COLORS.gold); return; }
+    if (target.home) { this.goHome(); return; }
+    this.travelTo(target, target.text);
+  }
+
+  /** Куда ведёт «Идти»: { x, y, text } | { home } | { locked } | null. */
+  domTravelTarget(loc) {
+    const game = services.game, world = services.state;
+    if (['home', 'hub', 'yard', 'hut', 'house'].includes(loc)) return { home: true };
+    if (loc === 'village') return { ...CH1_ZONES.find((z) => z.id === 'village').safePoint, text: 'Светлый Брод' };
+    const zoneId = loc.startsWith('zone:') ? loc.slice(5) : null;
+    const glade = zoneId ? zoneId.replace(/_[a-c]$/, '') : /^glade_\d$/.test(loc) ? loc : null;
+    if (!glade) return null;
+    const status = gladeStatus(game, world, glade);
+    if (status === 'locked') {
+      const prev = prevGlade(glade);
+      return { locked: glade === 'glade_1' ? 'Путь на поляну закрывают чёрные корни у двора Хижины — их сожжёт Огонь.'
+        : `Тропу держит иней. Сначала пробудите Сердце: ${CH1_ZONES.find((z) => z.glade === prev)?.sub || 'прежняя поляна'}.` };
+    }
+    const z = zoneId && CH1_ZONES.find((x) => x.id === zoneId);
+    if (z) return { ...z.safePoint, text: `${z.name} · ${z.sub}` };
+    const e = gladeEntry(glade);
+    return { ...e, text: CH1_ZONES.find((x) => x.glade === glade)?.sub || '' };
   }
 
   // ------------------------------------------------------------------ бой
@@ -1346,12 +1417,14 @@ export class ExplorationScene extends Phaser.Scene {
     this.savePosition();
     if (trigger.cfg.startEvent) services.quests.complete(trigger.cfg.startEvent, { spawnId: trigger.id }, { mirror: false });
     const cam = this.cameras.main;
-    this.toast(`${trigger.def.name} преграждает путь!`, COLORS.danger);
+    this.toast(trigger.combatToast || `${trigger.def.name} преграждает путь!`, COLORS.danger);
     cam.shake(250, 0.006);
     services.audio.play('combat_start');
     services.audio.vibrate(60);
     // Новая версия, этап 1: бой прототипа — отряд, «Сборы», карты паузы, «Чары», реакции (src/next/combat)
-    const meta = encounterMeta(trigger.cfg.enemy, trigger.id);
+    // этап 7: кошмары и стражи края — бой участка или стража поляны (итог записывает хранилище отряда)
+    if (trigger.combatMeta) noteBeforeCombat(this);
+    const meta = trigger.combatMeta ? trigger.combatMeta() : encounterMeta(trigger.cfg.enemy, trigger.id);
     cam.fadeOut(450, 0, 0, 0);
     cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.sleep();
@@ -1378,7 +1451,8 @@ export class ExplorationScene extends Phaser.Scene {
     services.input.joy.x = 0; services.input.joy.y = 0;
     const trig = this.enemies.find(e => e.id === data.spawnId);
     const enc = state.getObject(encKey(data.spawnId));
-    if (data.result === 'victory' && trig) {
+    if (trig?.combatMeta) zoneWake(this, trig, data);   // этап 7: кошмар или страж края
+    else if (data.result === 'victory' && trig) {
       // Новая версия: итог боя записывается здесь (раньше — сервер по записи боя), см. combat/worldCombat.js
       for (const ev of applyWorldVictory(state, trig.cfg)) this.bus.emit(MSG.WORLD_EVENT, ev);
       const card = grantSpawnFamiliar(services.game, trig.id);   // лес первой версии: стражи освобождают фамильяров
@@ -1430,7 +1504,7 @@ export class ExplorationScene extends Phaser.Scene {
         st.setObject(encKey(e.id), { state: 'lost' });
         const floor = Math.max(1, Math.ceil(vitals.maxHp(st) * 0.2));
         if (vitals.hp(st) < floor) vitals.setHp(st, floor);
-        if (Number.isFinite(enc.x)) { const p=enc.x>=1800 && enc.x<3600 ? {x:e.cfg.x,y:e.cfg.y+60} : {x:enc.x,y:enc.y}; this.player.setPosition(p.x,p.y); st.data.player={...p}; }
+        if (Number.isFinite(enc.x)) { const p=!inLocation(enc, this.loc) ? {x:e.cfg.x,y:e.cfg.y+60} : {x:enc.x,y:enc.y}; this.player.setPosition(p.x,p.y); st.data.player={...p}; }
         st.save();
       }
       this.watchRetry(e);
@@ -1452,6 +1526,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.zone = z;
     services.state.data.safePoint = { ...z.safePoint };
     this.bus.emit(MSG.ZONE_CHANGED, z);
+    if (z.area) enterArea(this, z);   // этап 7: визит на участок края (события визита, первая реплика поляны)
     // v0.20.0: события «пришёл в место» (например, первый вход в город); условия и награду проверяет сервер
     const ze = ZONE_EVENTS[z.id] || GROVE_ZONE_EVENTS[z.id];   // v0.38.0: первый вход в Безымянную рощу
     if (ze && !services.state.hasEvent(ze.event) && (ze.requires || []).every(e => services.state.hasEvent(e))) services.quests.complete(ze.event);

@@ -7,6 +7,7 @@
 export function sightKind(o) {
   if (!o || o.removed || !o.sprite?.active || !o.sprite.visible || o.isDone?.()) return null;
   if (o.isAvailable && !o.isAvailable() && !o.ability) return null;
+  if ('sightKind' in o) return o.sightKind || null;   // этап 7: предметы края сами говорят, что они (objects/ZoneObjects.js)
   const k = o.cfg?.kind;
   if (k === 'gather') return 'herb';
   if (k === 'chest' || k === 'pickup' || k === 'stash' || k === 'dust_stash') return 'cache';

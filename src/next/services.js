@@ -24,6 +24,7 @@ import { ABILITIES } from './config/balance.abilities.js';
 import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
 import { gameState } from './game/GameState.js';
+import { linkChapterGame } from './game/chapterLink.js';   // этап 7: шаги главы 1 читают стражей и Сердца полян отряда
 import { bindBag } from './game/bagBridge.js';
 import { bindPowers } from './game/powersBridge.js';
 
@@ -78,6 +79,7 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   // Онлайн-прогресс приходит с сервера. В локальном режиме он хранится в браузере.
   // Новая версия: одно сохранение (koldovstvo_next_save_v1) у хранилища отряда; мир основной игры — его поле world.
   if (!services.edit) gameState.init(null, { reset: params.has('reset') && !services.edit });
+  linkChapterGame(gameState);
   services.state = new GameState(online || services.edit ? null : worldStorage(gameState));
   if (online) {
     services.session = new PlayerSession({ api, state: services.state, storage, saveDelayMs: CLOUD.saveDelayMs, minorDelayMs: CLOUD.minorDelayMs });

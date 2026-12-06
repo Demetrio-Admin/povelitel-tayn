@@ -9,6 +9,8 @@ import { MSG } from '../state/EventBus.js';
 import { addButton } from './widgets.js';
 import { LOCATIONS, locationAt, locationById, locationOpen } from '../config/locations.js';
 import { inHouse } from '../cloud/playerModel.js';
+import { GLADE_IDS, prevGlade } from '../config/chapter1.plan.js';
+import { gladeTitle, guardOf, gladeStatus, awakeCount } from '../config/chapter1.content.js';
 
 const FONT = UI.font;
 const SH = UI.shadow;
@@ -18,6 +20,7 @@ export const windows27 = {
   /** opts.exit — id выхода, у которого открыта карта (тогда можно отправиться); без него — только посмотреть. */
   openMap(opts = {}) {
     if (this.mode === 'combat') { this.toast('Карта мира — после боя.'); return; }
+    if (opts.region) { this.openRegion(opts); return; }   // этап 7: карта края главы 1 (фонарь, стол в Хижине)
     if (this.modal) this.closeModal(null);
     const st = services.state;
     // где героиня сейчас (сохранённая позиция пишется раз в несколько секунд)
@@ -56,7 +59,12 @@ export const windows27 = {
           const bx = Math.max(mx + bw / 2 + 4, Math.min(mx + mw - bw / 2 - 4, px));   // кнопка не вылезает за края карты
           const b = addButton(this, bx, py + 48 * k, bw, 40, label, {
             primary: selected, radius: 20, accent: open ? COLORS.gold : null, fontSize: UI.type.small,
-            onPress: () => { if (this.modal?.scroll?.canTap?.() === false || this.mapSel === loc.id) return; this.mapSel = loc.id; services.audio.play('ui_click'); this.startSwap(true); this.openMap(opts); },
+            onPress: () => {
+              if (this.modal?.scroll?.canTap?.() === false) return;
+              // этап 7: касание выбранной главы открывает её поляны (дизайн, раздел 3: одна карта на два уровня)
+              if (this.mapSel === loc.id) { if (loc.id === 'forest' && open) { services.audio.play('ui_click'); this.startSwap(true); this.openRegion(opts); } return; }
+              this.mapSel = loc.id; services.audio.play('ui_click'); this.startSwap(true); this.openMap(opts);
+            },
           });
           const hitLeft = Math.min(px - 48 * k, bx - bw / 2);
           const hitRight = Math.max(px + 48 * k, bx + bw / 2);
@@ -82,19 +90,147 @@ export const windows27 = {
         };
         text(`${sel.name} · ${sel.subtitle}`, { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
         text(sel.text);
+        if (sel.id === 'forest') text(`Край пробуждён: ${awakeCount(services.game)} из 4. Касание по главе ещё раз — её поляны.`, { color: COLORS.textGold });
         if (!locationOpen(sel, has)) text(sel.lockedText || 'Пока закрыто.', { color: '#ffb0a0' });
         else if (sel.id !== here.id && !canGo) text('Отправиться можно у выхода из локации — указатель «Карта мира».', { color: COLORS.textDim });
         return cy - y;
       },
     };
     const go = canGo && sel.id !== here.id && locationOpen(sel, has);
+    const region = sel.id === 'forest' && locationOpen(sel, has) ? [{ label: 'Поляны края', onClick: () => { this.time.delayedCall(0, () => this.openRegion(opts)); } }] : [];
     // Новая версия (этап 4): карта переносит героиню домой одним касанием (дизайн, раздел 6)
     const home = inHouse(p) ? [] : [{ label: 'Домой', onClick: () => { this.mapSel = null; this.bus.emit(MSG.GO_HOME); } }];
     this.openModal({
       title: 'Карта мира', color: COLORS.gold, text: '', content, worldMap: true,
       buttons: go
         ? [{ label: `Отправиться: ${sel.name}`, primary: true, onClick: () => { this.mapSel = null; this.bus.emit(MSG.MAP_TRAVEL, sel.id); } }, { label: 'Остаться', onClick: () => { this.mapSel = null; } }, ...home]
-        : [{ label: 'Закрыть', primary: true, onClick: () => { this.mapSel = null; } }, ...home],
+        : [{ label: 'Закрыть', primary: true, onClick: () => { this.mapSel = null; } }, ...region, ...home],
+    });
+  },
+
+  /**
+   * Этап 7: карта края главы 1 «Иней» — второй уровень карты мира. Поляны серебряные (спят), золотые (пробуждены) или
+   * закрытые (корни, иней); «Край пробуждён: N из 4»; находки поляны. Из края можно перенестись на открытую поляну
+   * (пробуждённая — к её фонарю, спящая — к началу тропы), в деревню и домой.
+   */
+  openRegion(opts = {}) {
+    if (this.modal) this.closeModal(null);
+    const game = services.game, st = services.state;
+    const ex = this.scene.get('ExplorationScene');
+    const live = ex?.player;
+    const p = live?.active ? { x: live.x, y: live.y } : (st.data.player || { x: 0, y: 0 });
+    const inChapter = locationAt(p.x, p.y)?.id === 'forest';
+    const zone = inChapter ? ex?.zone : null;
+    const hereId = !inChapter ? null : zone?.glade || (zone?.id === 'village' ? 'village' : 'home');
+    const PINS = [
+      { id: 'home', name: 'Хижина', fx: 0.47, fy: 0.87, icon: 'map_marker_forest' },
+      { id: 'village', name: 'Светлый Брод', fx: 0.76, fy: 0.77, icon: 'world_house_bakery', alt: 'map_marker_city' },
+      { id: 'glade_1', name: gladeTitle('glade_1'), fx: 0.27, fy: 0.72, icon: 'prop_heart_oak' },
+      { id: 'glade_2', name: gladeTitle('glade_2'), fx: 0.17, fy: 0.55, icon: 'prop_heart_mushroom' },
+      { id: 'glade_3', name: gladeTitle('glade_3'), fx: 0.79, fy: 0.53, icon: 'prop_heart_willow' },
+      { id: 'glade_4', name: gladeTitle('glade_4'), fx: 0.33, fy: 0.40, icon: 'prop_heart_wheel' },
+    ];
+    const statusOf = (id) => (GLADE_IDS.includes(id) ? gladeStatus(game, st, id) : 'open');
+    if (!this.regionSel || !PINS.some((x) => x.id === this.regionSel)) this.regionSel = hereId && hereId !== 'home' ? hereId : (GLADE_IDS.find((g) => statusOf(g) === 'sleep') || 'home');
+    const sel = PINS.find((x) => x.id === this.regionSel);
+    const RING = { awake: 0xffcf5a, sleep: 0xc9d6ea, locked: 0x6b6878, open: 0xe9c98a };
+    const content = {
+      height: 0,
+      build: (c, x, y, w) => {
+        // картина края (прототип: bg_world_map), только расписанная часть (paintedY)
+        const SRC_W = 720, CROP_Y = 100, CROP_H = 1080;
+        const dh = Math.min(w * CROP_H / SRC_W, H_MAX), dw = dh * SRC_W / CROP_H, k = dw / SRC_W, mx = x + (w - dw) / 2;
+        const cap = this.add.text(x + w / 2, y, `Край пробуждён: ${awakeCount(game)} из 4`, {
+          fontFamily: FONT, fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold, shadow: SH,
+        }).setOrigin(0.5, 0).setName('region-awake');
+        c.add(cap);
+        const my = y + cap.height + 10;
+        if (this.textures.exists('bg_world_map')) {
+          const img = this.add.image(mx, my - CROP_Y * k, 'bg_world_map').setOrigin(0).setScale(k).setCrop(0, CROP_Y, SRC_W, CROP_H);
+          c.add(img);
+        } else c.add(this.add.rectangle(mx, my, dw, dh, 0x2a2440).setOrigin(0));
+        c.add(this.add.rectangle(mx + dw / 2, my + dh / 2, dw, dh, 0, 0).setStrokeStyle(1.5, COLORS.gold, 0.8));
+        const R = Math.max(30, Math.round(dw * 0.068));
+        for (const pin of PINS) {
+          const status = statusOf(pin.id), selected = pin.id === sel.id;
+          const px = mx + pin.fx * dw, py = my + (pin.fy * 1280 - CROP_Y) / CROP_H * dh;
+          if (selected) {
+            const halo = this.add.image(px, py, 'fx_glow').setTint(RING[status]).setBlendMode('ADD').setScale(R / 40).setAlpha(0.8);
+            this.tweens.add({ targets: halo, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+            c.add(halo);
+          }
+          c.add(this.add.circle(px, py, R, 0x1c1830, 0.88).setStrokeStyle(selected ? 5 : 3, RING[status], 1));
+          const keys = pin.id.startsWith('glade_') ? [`${pin.icon}_${status === 'awake' ? 'awake' : 'sleep'}`, 'map_marker_forest'] : [pin.icon, pin.alt, 'map_marker_forest'];
+          const key = keys.find((kk) => kk && this.textures.exists(kk));
+          if (key) {
+            const im = this.add.image(px, py + 2, key);
+            const side = Math.max(im.width, im.height) || 1;
+            im.setScale((R * 1.55) / side);
+            if (status === 'locked') im.setTint(0x55526a);
+            else if (status === 'sleep') im.setTint(0xd9e4f6);
+            c.add(im);
+          }
+          if (status === 'locked') c.add(this.add.image(px + R * 0.62, py + R * 0.58, 'icon_lock').setDisplaySize(20, 24));
+          if (status === 'awake') c.add(this.add.text(px + R * 0.66, py - R * 0.82, '★', { fontFamily: FONT, fontSize: '22px', color: '#ffd76a', stroke: '#2b1a08', strokeThickness: 4 }).setOrigin(0.5));
+          const label = this.add.text(px, py + R + 4, pin.name, {
+            fontFamily: FONT, fontSize: '19px', color: status === 'locked' ? '#b8b2c8' : '#fff3d4', fontStyle: selected ? 'bold' : 'normal',
+            stroke: '#1a1222', strokeThickness: 5, align: 'center', wordWrap: { width: R * 3.6 },
+          }).setOrigin(0.5, 0);
+          c.add(label);
+          if (pin.id === hereId) {
+            const ry = py - R - 18;
+            c.add(this.add.image(px, ry, 'map_current_ribbon').setDisplaySize(118, 38));
+            c.add(this.add.text(px, ry - 2, 'вы здесь', { fontFamily: FONT, fontSize: '19px', color: '#654315', fontStyle: 'bold' }).setOrigin(0.5));
+          }
+          const hit = this.add.zone(px, py + R * 0.4, R * 3.2, R * 2.8).setInteractive({ useHandCursor: true }).setName(`region-pin-${pin.id}`);
+          hit.on('pointerup', () => {
+            if (this.modal?.scroll?.canTap?.() === false || this.regionSel === pin.id) return;
+            this.regionSel = pin.id; services.audio.play('ui_click'); this.startSwap(true); this.openRegion(opts);
+          });
+          c.add(hit);
+        }
+        let cy = my + dh + 14;
+        const text = (str, style = {}) => {
+          const t = this.add.text(x, cy, str, { fontFamily: FONT, fontSize: UI.type.small, color: COLORS.text, shadow: SH, wordWrap: { width: w }, lineSpacing: 2, ...style });
+          c.add(t); cy += t.height + 8; return t;
+        };
+        const st0 = statusOf(sel.id);
+        if (sel.id.startsWith('glade_')) {
+          const n = GLADE_IDS.indexOf(sel.id) + 1, guard = guardOf(sel.id);
+          text(`Поляна ${n} · ${sel.name}`, { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
+          if (st0 === 'awake') text('Пробуждена: Сердце бьётся, фонарь горит. Травы растут сами, кошмары возвращаются.', { color: '#ffe1a0' });
+          else if (st0 === 'locked') text(sel.id === 'glade_1' ? 'Тропу держат чёрные корни за двором Хижины — их сожжёт Огонь.' : `Тропу держит иней: он сойдёт, когда проснётся ${gladeTitle(prevGlade(sel.id))}.`, { color: '#ffb0a0' });
+          else text(`Спит под инеем. ${(game.data.worldState.masteredGlades || []).includes(sel.id) ? 'Страж ушёл — Сердце ждёт пробуждения.' : `Страж: ${guard.label}, ур. ${guard.level}.`}`, { color: '#dbe6f7' });
+          if (st0 !== 'locked') {
+            const f = game.gladeFinds?.(sel.id);
+            if (f) text(`Найдено ${f.found} из ${f.total}${f.closed.length ? `. Ещё откроют: ${f.closed.map((pw) => pw.name).join(', ')}` : ''}.`);
+          }
+        } else if (sel.id === 'village') {
+          text('Светлый Брод · деревня у брода', { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
+          text('Печь Тихона, Лавка Фрола, жители и их просьбы. Отсюда тропы ведут на поляны 2–4.');
+        } else {
+          text('Хижина Ясны', { fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold });
+          text('Книга, котёл, печь с котом, кровать и сундук; во дворе — Лунный колодец.');
+        }
+        if (!inChapter && sel.id !== 'home') text('Перенестись на поляну можно, когда вы в Заречье.', { color: COLORS.textDim });
+        return cy - y;
+      },
+    };
+    const H_MAX = 600;
+    const canTravel = inChapter && sel.id !== hereId && statusOf(sel.id) !== 'locked';
+    const travel = () => {
+      this.regionSel = null;
+      if (sel.id === 'home') { this.bus.emit(MSG.GO_HOME); return; }
+      ex?.onDomTravel?.(sel.id === 'village' ? 'village' : sel.id);
+    };
+    const home = inHouse(p) || sel.id === 'home' ? [] : [{ label: 'Домой', onClick: () => { this.regionSel = null; this.bus.emit(MSG.GO_HOME); } }];
+    this.openModal({
+      title: 'Заречье · глава 1 «Иней»', color: COLORS.gold, text: '', content, worldMap: true,
+      buttons: [
+        ...(canTravel || (sel.id === 'home' && !inHouse(p)) ? [{ label: sel.id === 'home' ? 'Домой' : `Идти: ${sel.name}`, primary: true, onClick: travel }] : []),
+        { label: 'Карта мира', primary: !canTravel, onClick: () => { this.regionSel = null; this.time.delayedCall(0, () => this.openMap({ ...opts, region: false })); } },
+        ...home,
+      ],
     });
   },
 };

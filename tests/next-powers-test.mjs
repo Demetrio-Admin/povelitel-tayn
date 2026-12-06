@@ -263,8 +263,10 @@ test('Сюжетные преграды бесплатны и поддаются
     assert.equal(worldRuleMana(o.id), 0, `${o.id}: мана`);
     assert.equal(worldRuleMinLevel(o.id), 1, `${o.id}: уровень`);
   }
+  // этап 7: необязательные преграды старого леса ушли вместе с ним; в крае главы 1 их место заняли загадки стихий участков
   const optional = magic.filter((o) => o.kind === 'fire' && !storyOnes.includes(o) && worldRuleMana(o.id) > 0);
-  assert.ok(optional.length >= 1, 'есть необязательные преграды за ману');
+  const zoneLocks = INTERACTIVES.filter((o) => o.kind === 'zone_lock');
+  assert.ok(optional.length + zoneLocks.length >= 12, 'есть необязательные преграды: за ману или загадки участков');
   // тяжёлое необязательное — Телекинез 5 («Двойной бросок» поднимает тяжёлые глыбы)
   assert.equal(statsFor('telekinesis', 4).maxWeight, 'medium');
   assert.equal(statsFor('telekinesis', 5).maxWeight, 'heavy');

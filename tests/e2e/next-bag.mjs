@@ -147,7 +147,7 @@ async function run(viewport, tag) {
     // Полная сумка: бой, «Победа!» и «Сумка полна — не влезло»
     await page.evaluate(() => { const g = window.__witch.game; g.addItem('glow_mushroom', g.bagFree()); g._emit('test_fill'); });
     assert.equal(await page.evaluate(() => window.__witch.game.bagFree()), 0);
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'scavenger_01')); });
+    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'g1a_group_1')); });   // этап 7: кошмары первого участка Поляны 1
     await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: 20000 });
     await ui(page).locator('text=В бой!').waitFor({ timeout: 15000 });
     await ui(page).locator('text=В бой!').click();

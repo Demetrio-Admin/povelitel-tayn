@@ -35,8 +35,8 @@ test('Каждый вид врага первой версии ведёт в б�
   }
 });
 
-test('Все враги, расставленные в мире, известны таблице', () => {
-  for (const s of ENEMY_SPAWNS) assert.ok(ENEMY_GROUPS[s.enemy], `${s.id}: ${s.enemy}`);
+test('Все враги, расставленные в мире, известны таблице (кошмары края главы 1 идут боем участка — этап 7)', () => {
+  for (const s of ENEMY_SPAWNS.filter((e) => !/^zone_/.test(e.kind || ''))) assert.ok(ENEMY_GROUPS[s.enemy], `${s.id}: ${s.enemy}`);
 });
 
 test('Барсук рядом с героиней с первого боя', () => {

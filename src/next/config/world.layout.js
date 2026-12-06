@@ -13,7 +13,22 @@ import { CONTENT_INTERACTIVES, CONTENT_ENEMIES, CACHE_RESOURCE_REWARDS } from '.
 import { CITY_GROUND, CITY_COLLIDERS, CITY_EXTRA_COLLIDERS, CITY_KEEP_CLEAR, CITY_INTERACTIVES, CITY_ENEMIES } from './world.city.js';
 import { EXP_ZONES, EXP_GROUND, EXP_COLLIDERS, EXP_KEEP_CLEAR, EXP_INTERACTIVES, EXP_ENEMIES } from './world.expeditions.js';
 import { GROVE_ZONES, GROVE_GROUND, GROVE_COLLIDERS, GROVE_KEEP_CLEAR, GROVE_INTERACTIVES, GROVE_ENEMIES } from './world.grove.js';
+// Новая версия, этап 7: край главы 1 «Иней» (Заречье) на месте Леса Мирры — двор и Хижина остаются, остальное старого леса уходит
+import { CH1_INTERACTIVES, CH1_ENEMY_SPAWNS, CH1_ZONES } from './chapter1.content.js';
+import { legacyForestPoint } from './chapter1.plan.js';
 export { CLEARINGS } from './world.content.js';
+
+/**
+ * Этап 7: что из старого леса переезжает, а не уходит: Горан — во двор (тропа Охоты, этап 9), падальщик его
+ * поручения — на тропу Поляны 1 за корнями. Правки позиций редактора для них не применяются (mapData.resolveMap).
+ */
+export const CH1_RELOCATED = {
+  npc_goran: { x: 1430, y: 4700 },
+  scavenger_02: { x: 600, y: 3740 },
+};
+const relocate = (o) => (CH1_RELOCATED[o.id] ? { ...o, ...CH1_RELOCATED[o.id] } : o);
+/** Объект старого леса, которого больше нет (кроме переехавших). */
+const legacyForestObject = (o) => !CH1_RELOCATED[o.id] && legacyForestPoint(o);
 
 export const WORLD = {
   width: 14560,   // Separate coordinate islands: forest, expeditions, spacious city and its rooms.
@@ -23,15 +38,10 @@ export const WORLD = {
 };
 
 export const ZONES = [
-  { id: 'A', name: 'Дом ведьмы',           x: 640, y: 4880, w: 520,  h: 420,  safePoint: { x: 900, y: 5150 }, interior: true },
-  { id: 'B', name: 'Стартовая поляна',     x: 0,   y: 4100, w: 1800, h: 780,  safePoint: { x: 900, y: 4820 } },
-  { id: 'C', name: 'Лесная тропа',         x: 820, y: 3300, w: 880,  h: 800,  safePoint: { x: 1250, y: 3850 } },
-  { id: 'D', name: 'Первая боевая поляна', x: 820, y: 2700, w: 880,  h: 600,  safePoint: { x: 1250, y: 3850 } },
-  { id: 'E', name: 'Лунный алтарь',       x: 820, y: 1880, w: 880,  h: 820,  safePoint: { x: 1250, y: 2330 } },
-  { id: 'H', name: 'Древний круг Огня',    x: 820, y: 1100, w: 880,  h: 780,  safePoint: { x: 1250, y: 1760 } },
-  { id: 'J', name: 'Новая часть леса',     x: 100, y: 1640, w: 600,  h: 2460, safePoint: { x: 400, y: 3900 } },
-  { id: 'K', name: 'Поляна Лесного Стража', x: 100, y: 1100, w: 600, h: 540, safePoint: { x: 400, y: 1760 } },
-  { id: 'L', name: 'Древние ворота',        x: 0,   y: 0,    w: 1800, h: 1100, safePoint: { x: 900, y: 820 } },
+  // этап 6–7: Хижина и её двор; зоны старого леса (C–L) ушли вместе с ним — на их месте участки полян (CH1_ZONES)
+  { id: 'A', name: 'Хижина',               x: 640, y: 4880, w: 520,  h: 420,  safePoint: { x: 900, y: 5150 }, interior: true },
+  { id: 'B', name: 'Двор Хижины',          sub: 'Заречье', x: 0, y: 4100, w: 1800, h: 780, safePoint: { x: 900, y: 4820 } },
+  ...CH1_ZONES,        // этап 7: деревня Светлый Брод и двенадцать участков полян
   ...cityZoneData(),   // v0.20.0: глава II
   ...EXP_ZONES,    // v0.24.0: вылазки
   ...GROVE_ZONES,  // v0.38.0: глава III «Безымянная роща»
@@ -202,7 +212,10 @@ for (const o of BASE_INTERACTIVES) {
   const extra = CACHE_RESOURCE_REWARDS[o.id];
   if (extra) o.reward = { ...o.reward, items: { ...(o.reward.items || {}), ...extra } };
 }
-export const INTERACTIVES = [...BASE_INTERACTIVES, ...CONTENT_INTERACTIVES, ...CITY_INTERACTIVES, ...CITY_GATHERING, ...EXP_INTERACTIVES, ...CITY_PORTALS, ...GROVE_INTERACTIVES].map(plannedObject);
+export const INTERACTIVES = [
+  ...[...BASE_INTERACTIVES, ...CONTENT_INTERACTIVES].filter((o) => !legacyForestObject(o)).map(relocate),
+  ...CITY_INTERACTIVES, ...CITY_GATHERING, ...EXP_INTERACTIVES, ...CITY_PORTALS, ...GROVE_INTERACTIVES,
+].map(plannedObject).concat(CH1_INTERACTIVES);
 
 // Враги-триггеры на карте. Бой начинается при входе в радиус.
 const BASE_ENEMY_SPAWNS = [
@@ -212,4 +225,7 @@ const BASE_ENEMY_SPAWNS = [
   { id: 'forest_guardian_01', enemy: 'forest_guardian', x: 400, y: 1400, radius: 230, collide: { w: 240, h: 80 },
     startEvent: 'forest_guardian_01', defeatEvent: 'guardian_defeated', opensPath: 'gate_path', scale: 1.5 },
 ];
-export const ENEMY_SPAWNS = [...BASE_ENEMY_SPAWNS, ...CONTENT_ENEMIES, ...CITY_ENEMIES, ...EXP_ENEMIES, ...GROVE_ENEMIES].map(plannedObject);
+export const ENEMY_SPAWNS = [
+  ...[...BASE_ENEMY_SPAWNS, ...CONTENT_ENEMIES].filter((o) => !legacyForestObject(o)).map(relocate),
+  ...CITY_ENEMIES, ...EXP_ENEMIES, ...GROVE_ENEMIES,
+].map(plannedObject).concat(CH1_ENEMY_SPAWNS);

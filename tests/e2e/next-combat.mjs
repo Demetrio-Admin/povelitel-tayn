@@ -11,11 +11,12 @@ import { withNextBrowser } from './next-harness.mjs';
 await withNextBrowser(async ({ page, open, shot }) => {
   await open('?reset&skipmenu');
   await page.waitForTimeout(800);
-  await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'scavenger_01')); });
+  // этап 7: кошмары первого участка Поляны 1 (бой участка: группа уходит до возвращения)
+  await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'g1a_group_1')); });
   await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: 20000 });
   await page.locator('#v2-ui >> text=В бой!').waitFor({ timeout: 15000 });
   const prep = await page.locator('#v2-ui').innerText();
-  assert.match(prep, /Сборы: Лесной Падальщик/);
+  assert.match(prep, /Сборы: Ручей у опушки/);
   assert.match(prep, /Колючий куст-воришка/);
   assert.match(prep, /Отряд \(1\/1\)/);
   assert.equal(await page.evaluate(() => window.__game.scene.isSleeping('UIScene')), true, 'интерфейс мира спит во время боя');
@@ -43,8 +44,12 @@ await withNextBrowser(async ({ page, open, shot }) => {
   await shot('next-combat-victory');
   await page.locator('#v2-ui button', { hasText: 'Продолжить' }).click();
   await page.waitForFunction(() => window.__game.scene.isActive('ExplorationScene') && window.__game.scene.isActive('UIScene'), null, { timeout: 10000 });
-  const st = await page.evaluate(() => ({ defeated: window.__witch.state.data.defeatedEnemies, coins: window.__witch.game.data.coins, ui: document.querySelector('#v2-ui').innerText.trim() }));
-  assert.ok(st.defeated.includes('scavenger_01'), 'враг побеждён в мире');
+  const st = await page.evaluate(() => ({
+    gone: !window.__witch.game.groupReady('glade_1_a', 'g1a_group_1'),
+    hidden: window.__game.scene.getScene('ExplorationScene').enemies.find((e) => e.id === 'g1a_group_1').defeated,
+    coins: window.__witch.game.data.coins, ui: document.querySelector('#v2-ui').innerText.trim(),
+  }));
+  assert.ok(st.gone && st.hidden, 'группа участка побеждена и ушла до возвращения');
   assert.ok(st.coins > 0, 'монеты пришли');
   assert.equal(st.ui, '', 'слой боя убран');
   console.log('  ✓ снова мир: враг побеждён, монеты у героини, слой боя убран');

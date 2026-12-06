@@ -437,7 +437,10 @@ export class UIScene extends Phaser.Scene {
     this.zoneName = zone.name;
     this.refreshQuest();
     if (this.zoneBanner) { this.tweens.killTweensOf(this.zoneBanner); this.zoneBanner.destroy(); }
-    const t = this.add.text(W / 2, 420, zone.name, { fontFamily: FONT, fontSize: UI.type.title, color: COLORS.textGold, stroke: '#000', strokeThickness: 7 }).setOrigin(0.5).setAlpha(0);
+    const t = this.add.container(W / 2, 420).setAlpha(0);
+    t.add(this.add.text(0, 0, zone.name, { fontFamily: FONT, fontSize: UI.type.title, color: COLORS.textGold, stroke: '#000', strokeThickness: 7 }).setOrigin(0.5));
+    // этап 7: у участков края вторая строка — поляна («Ручей у опушки» / «Светлячковая опушка»)
+    if (zone.sub) t.add(this.add.text(0, 40, zone.sub, { fontFamily: FONT, fontSize: UI.type.body, color: '#e8dcc0', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5));
     this.zoneBanner = t;
     this.tweens.add({ targets: t, alpha: 1, duration: 300, yoyo: true, hold: 1200, onComplete: () => {
       t.destroy(); if (this.zoneBanner === t) this.zoneBanner = null;

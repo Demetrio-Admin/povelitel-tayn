@@ -23,6 +23,8 @@ async function run(viewport, tag) {
   await withNextBrowser(async ({ page, open, shot }) => {
     const W = viewport.width;
     await open('?reset&skipmenu');
+    // вступление Мирры не открывается посреди проверки (его проверяют свои тесты)
+    await page.evaluate(() => { window.__witch.state.markEvent('prologue_seen'); const u = window.__game.scene.getScene('UIScene'); if (u.dlg) u.closeDialogue(true); });
     await page.waitForTimeout(800);
 
     // Начало: только Огонь 1-го уровня, HUD без полосы здоровья
@@ -84,7 +86,7 @@ async function run(viewport, tag) {
     await page.waitForFunction(() => !window.__nextUi.modal && !window.__witch.modalOpen, null, { timeout: 5000 });
 
     // Бой: все пять сил и «Чары» в одном ряду, уровень на кнопке
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'scavenger_01')); });
+    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'g1a_group_1')); });   // этап 7: кошмары первого участка Поляны 1
     await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: 20000 });
     await page.locator('#v2-ui >> text=В бой!').waitFor({ timeout: 15000 });
     await page.locator('#v2-ui >> text=В бой!').click();

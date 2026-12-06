@@ -8,6 +8,15 @@ import { PROP_DEFS } from './propDefs.js';
 import { WORLD_DECOR } from './decorData.js';
 import { graveyardMapData, legacyGraveyardPoint, withoutLegacyGraveyard } from '../config/graveyard.plan.js';
 import { frostwoodMapData, legacyFrostwoodPoint, withoutLegacyFrostwood } from '../config/frostwood.plan.js';
+import { chapter1MapData, LEGACY_FOREST_COLS, LEGACY_FOREST_TERRAIN, legacyForestProp } from '../config/chapter1.plan.js';
+import { CH1_RELOCATED } from '../config/world.layout.js';
+
+/** Этап 7: фигуры и рисунки главы 1 (ch1_…) не трогают фильтры старого города (x 1800–3600) и старого леса. */
+const isCh1 = (o) => String(o?.id || '').startsWith('ch1_');
+/** Деревья-заполнители старой восточной границы леса, которые теперь стояли бы в калитке двора и на тропе к Поляне 2. */
+const oldEastFill = (p) => p.x >= 1720 && p.x < 1800 && p.y >= 4000 && p.y < 4900;
+/** Правка редактора старого леса (дорога, вода, стена), которой больше нет. */
+const legacyForestPatch = (id) => LEGACY_FOREST_COLS.has(id) || LEGACY_FOREST_TERRAIN.has(id);
 
 /**
  * v0.10.0: базовая расстановка без твёрдых объектов на полянах CLEARINGS (поляна узла за воротами).
@@ -16,7 +25,11 @@ import { frostwoodMapData, legacyFrostwoodPoint, withoutLegacyFrostwood } from '
 const inClearing = (p) => CLEARINGS.some(r => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
 const LEGACY_PROPS = [...RAW_PROPS.filter(p => !(inClearing(p) && !p.fill && PROP_DEFS[p.k]?.solid)), ...WORLD_DECOR];
 const oldCityRect = r => r.x >= 1800 && r.x < 3600 && r.y + (r.h || 0) >= 1300;
-export const PROPS = [...LEGACY_PROPS.filter(p => !legacyCityPoint(p) && !legacyGraveyardPoint(p) && !legacyFrostwoodPoint(p)), ...cityMapData().props];
+export const PROPS = [
+  ...LEGACY_PROPS.filter(p => !legacyCityPoint(p) && !legacyGraveyardPoint(p) && !legacyFrostwoodPoint(p) && !legacyForestProp(p) && !oldEastFill(p)),
+  ...cityMapData().props,
+  ...chapter1MapData().props,   // этап 7: край главы 1
+];
 
 export const DRAFT_KEY = 'koldovstvo_next_map_draft_v1';
 
@@ -123,12 +136,13 @@ function buildBaseTerrain() {
   const city=cityMapData();
   const graveyard=graveyardMapData();
   const frostwood=frostwoodMapData();
+  const ch1=chapter1MapData();   // этап 7: край главы 1 на месте старого леса
   return {
-    roads: [...ROADS.map((r,i)=>({...clone(r),n:i})).filter(r => !r.pts?.some(p => p[0]>=1800 && p[0]<3600)),
-      ...city.roads.map((r,i)=>({...clone(r),n:100+i}))],
-    waters: [...WATERS.map((w,i)=>({...clone(w),n:i})),...(city.waters||[]).map((w,i)=>({...clone(w),n:200+i}))],
-    cols: [...COLLIDERS.map((c,i)=>({...clone(c),id:`c${i}`})).filter(c=>!oldCityRect(c)).map(withoutLegacyGraveyard).filter(Boolean).map(withoutLegacyFrostwood).filter(Boolean),...city.colliders,...graveyard.colliders,...frostwood.colliders],
-    grounds: [...GROUND.map((g,i)=>({...clone(g),id:`g${i}`})).filter(g=>!oldCityRect(g) && !legacyGraveyardPoint(g) && !legacyFrostwoodPoint(g)),...city.grounds,...graveyard.grounds,...frostwood.grounds],
+    roads: [...ROADS.map((r,i)=>({...clone(r),n:i})).filter(r => !r.pts?.some(p => p[0]>=1800 && p[0]<3600) && !LEGACY_FOREST_TERRAIN.has(r.id)),
+      ...city.roads.map((r,i)=>({...clone(r),n:100+i})),...ch1.roads.map((r,i)=>({...clone(r),n:300+i}))],
+    waters: [...WATERS.map((w,i)=>({...clone(w),n:i})).filter(w=>!LEGACY_FOREST_TERRAIN.has(w.id)),...(city.waters||[]).map((w,i)=>({...clone(w),n:200+i})),...ch1.waters.map((w,i)=>({...clone(w),n:400+i}))],
+    cols: [...COLLIDERS.map((c,i)=>({...clone(c),id:`c${i}`})).filter(c=>!oldCityRect(c) && !LEGACY_FOREST_COLS.has(c.id)).map(withoutLegacyGraveyard).filter(Boolean).map(withoutLegacyFrostwood).filter(Boolean),...city.colliders,...graveyard.colliders,...frostwood.colliders,...clone(ch1.colliders)],
+    grounds: [...GROUND.map((g,i)=>({...clone(g),id:`g${i}`})).filter(g=>!oldCityRect(g) && !legacyGraveyardPoint(g) && !legacyFrostwoodPoint(g)),...city.grounds,...graveyard.grounds,...frostwood.grounds,...ch1.grounds],
   };
 }
 
@@ -148,8 +162,10 @@ export function applyListEdits(base, patches = {}) {
 
 export function applyTerrainEdits(edits) {
   const b = baseTerrain(), e = { ...(edits || {}) };
-  if(e.layout!==2)for(const k of ['cols','grounds'])e[k]=Object.fromEntries(Object.entries(e[k]||{}).filter(([,v])=>!v || !oldCityRect(v)));
-  if(e.layout!==2)for(const k of ['roads','waters'])e[k]=Object.fromEntries(Object.entries(e[k]||{}).filter(([,v])=>!v || !v.pts?.some(p=>p[0]>=1800 && p[0]<3600)));
+  if(e.layout!==2)for(const k of ['cols','grounds'])e[k]=Object.fromEntries(Object.entries(e[k]||{}).filter(([,v])=>!v || isCh1(v) || !oldCityRect(v)));
+  if(e.layout!==2)for(const k of ['roads','waters'])e[k]=Object.fromEntries(Object.entries(e[k]||{}).filter(([,v])=>!v || isCh1(v) || !v.pts?.some(p=>p[0]>=1800 && p[0]<3600)));
+  // этап 7: правки дорог, воды и стен старого леса не возвращают их (иначе applyListEdits добавил бы их как новые)
+  for(const k of ['roads','waters','cols'])e[k]=Object.fromEntries(Object.entries(e[k]||{}).filter(([id])=>!legacyForestPatch(id)));
   return {
     roads: applyListEdits(b.roads, e.roads),
     waters: applyListEdits(b.waters, e.waters),
@@ -243,5 +259,6 @@ export function resolveMap({ storage = null, useDraft = false } = {}) {
   const edits = draft || EDITS;
   const pos={...CITY_POSITIONS};
   for(const [id,p] of Object.entries(edits.pos||{})){if(p===null){pos[id]=null;continue;}const patch={...p};if(CITY_POSITIONS[id] && edits.layout!==2){delete patch.x;delete patch.y;}pos[id]={...pos[id],...patch};}
-  return { base: PROPS, edits, props: applyEdits(PROPS, edits).filter(p=>edits.layout===2 || !legacyCityPoint(p)), pos, ...applyTerrainEdits(edits), fromDraft: !!draft };
+  for(const id of Object.keys(CH1_RELOCATED))if(pos[id]){delete pos[id].x;delete pos[id].y;}   // этап 7: переехавшие из старого леса
+  return { base: PROPS, edits, props: applyEdits(PROPS, edits).filter(p=>edits.layout===2 || isCh1(p) || !legacyCityPoint(p)), pos, ...applyTerrainEdits(edits), fromDraft: !!draft };
 }

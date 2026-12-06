@@ -7,9 +7,10 @@ import { GROVE_GATE_IDS, GROVE_BEHIND_GATES } from '../config/world.grove.js';
 import { buildWalkGrid, floodFrom, reachableNear } from './walk.js';
 import { collectSolids } from './solids.js';
 
-export const GATE_IDS = ['corrupted_roots', 'heavy_boulder', 'forest_guardian_01', 'ancient_gate', 'node_trial', ...CITY_GATE_IDS, ...GROVE_GATE_IDS];
-// Что должно оставаться недостижимым, пока проходы закрыты: за ними — следующие зоны маршрута.
-export const BEHIND_GATES = ['moonstone', 'west_chest', 'forest_guardian_01', 'fire_circle', 'dry_bush', 'ancient_gate', 'node_trial', 'forest_node'];
+// Новая версия, этап 7: в крае главы 1 проходы — чёрные корни у двора (Поляна 1) и стены инея на тропах к полянам 2–4.
+export const GATE_IDS = ['corrupted_roots', 'frost_glade_2', 'frost_glade_3', 'frost_glade_4', ...CITY_GATE_IDS, ...GROVE_GATE_IDS];
+// Что должно оставаться недостижимым, пока проходы закрыты: стражи и Сердца полян за корнями и инеем.
+export const BEHIND_GATES = ['guard_1', 'g1b_heart', 'guard_2', 'g2c_heart', 'guard_3', 'g3c_heart', 'guard_4', 'g4c_heart'];
 
 export function checkWalkability({ colliders, props, interactives, enemies, terrain, start = WORLD.playerStart }) {
   const all = [...interactives, ...enemies];

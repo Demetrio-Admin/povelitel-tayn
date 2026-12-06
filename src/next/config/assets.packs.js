@@ -8,8 +8,11 @@
 //   * ключи из CORE_KEYS используются сценами сразу нескольких пакетов (нашла проверка tests/asset-packs-test.mjs).
 import { ASSET_FILES } from './assets.manifest.js';
 import { CITY_WITCH_ATLASES, CITY_WITCH_SPRITES } from './city.witch.art.js';
+import { CH1_PACK, CH1_FAR_PACK } from './chapter1.content.js';
 
-export const PACK_IDS = ['core', 'city', 'chapter2', 'chapter3', 'frostwood', 'graveyard'];
+// Новая версия, этап 7: «chapter1» — картинки прототипа для Поляны 1 и общего (грузятся до входа в Заречье),
+// «chapter1_far» — деревня, поляны 2–4 и мельница (подкачиваются в фоне уже в игре; объекты ждут свою картинку).
+export const PACK_IDS = ['core', 'chapter1', 'chapter1_far', 'city', 'chapter2', 'chapter3', 'frostwood', 'graveyard'];
 
 const FOLDER_PACK = {
   'city-final': 'city', 'city-rooms': 'city', 'city-life': 'city', 'city-archive': 'city', 'city-cozy': 'city',
@@ -22,6 +25,9 @@ const FOLDER_PACK = {
 
 /** Ключи, которые нужны сценам нескольких пакетов сразу (брусчатка-подложка и жетон из главы 3 в Архиве). */
 export const CORE_KEYS = new Set(['city_final_paving', 'city_walk_paving', 'city_archive_worn_paving', 'glass_leaf_token']);
+
+/** Картинки первой версии из других пакетов, которые нужны и краю главы 1 (этап 7). */
+const CH1_SHARED_KEYS = ['frost_patch_01', 'water_patch_01', 'market_stall_01', 'notice_board_01'];
 
 const ALWAYS_CORE = /^(icon_|portrait_|npc_|companion_|enemy_|ui_)/;
 
@@ -49,6 +55,10 @@ export const PACK_IMAGES = (() => {
   // ключи домов-вырезок из атласа города грузятся не файлами, а нарезаются из атласа (world/cityWitchArt.js)
   for (const [key, path] of Object.entries(ASSET_FILES)) if (path && !CITY_WITCH_SPRITES[key]) out[packOfKey(key, path)][key] = path;
   for (const [key, path] of Object.entries(CITY_WITCH_ATLASES)) out.city[key] = path;
+  Object.assign(out.chapter1, CH1_PACK);
+  // иней, вода, прилавок и доска в деревне — те же картинки, что в городе главы 2 (грузятся тем пакетом, который понадобится первым)
+  for (const key of CH1_SHARED_KEYS) if (ASSET_FILES[key]) out.chapter1[key] = ASSET_FILES[key];
+  Object.assign(out.chapter1_far, CH1_FAR_PACK);
   return out;
 })();
 
@@ -67,7 +77,7 @@ const CHAPTER2_TOO = ['core', 'chapter2'];
 export function packsForLocation(loc) {
   const id = loc?.parent || loc?.id;
   switch (id) {
-    case 'forest': return ['core'];
+    case 'forest': return ['core', 'chapter1'];   // chapter1_far догружает сцена мира в фоне
     case 'city': return [...CHAPTER2_TOO, 'city'];
     case 'grove': return [...CHAPTER2_TOO, 'chapter3'];
     case 'frostwood': return [...CHAPTER2_TOO, 'frostwood'];

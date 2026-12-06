@@ -7,6 +7,8 @@
  * Поля, которые игра перестала использовать, не удаляем: их читает старая логика и сервер.
  */
 
+import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
+
 export const SAVE_KEY = 'koldovstvo_next_save_v1';
 export const SAVE_VERSION = 4;
 
@@ -82,8 +84,27 @@ export function migrateSave(parsed, base) {
   for (const key of MERGED_OBJECTS) {
     out[key] = { ...(base[key] || {}), ...(d[key] || {}) };
   }
+  settleChapterOne(out);
   out.saveVersion = SAVE_VERSION;
   return out;
+}
+
+/**
+ * Этап 11 (без смены версии): шаги глав 2–4, которых не было раньше. У сохранения этапов 7–10 пробуждённая Грибная
+ * тропа засчитывает камень у её Сердца, найденная улика или закрытое дело — открытое дело. Прогресс не трогается.
+ */
+function settleChapterOne(out) {
+  const story = out.story;
+  if (!story || typeof story !== 'object') return;
+  const flags = { ...(story.flags || {}) };
+  const ws = out.worldState || {};
+  if ((ws.awakenedGlades || []).includes('glade_2')) flags.g2_stone_lifted = true;
+  const clues = Array.isArray(story.clues) ? story.clues : [];
+  const done = Array.isArray(out.casesCompleted) ? out.casesCompleted : [];
+  for (const c of storyConfig.moreCases || []) {
+    if (done.includes(c.id) || c.clues.some((x) => clues.includes(x))) flags[`case_${c.no}_opened`] = true;
+  }
+  out.story = { ...story, flags };
 }
 
 /** Сохранение записано более новой сборкой игры (его нельзя перезаписывать старой). */

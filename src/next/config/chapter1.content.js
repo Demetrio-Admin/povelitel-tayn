@@ -259,6 +259,8 @@ const NEAR_KEYS = [
   'fam_badger_trapped', 'prop_baker_hearth', 'prop_baker_hearth_lit', 'icon_item_baker_ember', 'icon_det_warmth',
   // этап 9: места каждого дня — тропа Охоты, огород, доска просьб, каравай, сонный тайник
   ...DAILY_ART,
+  // этап 11: колодец деревни (дело №4) и склянки дел 2–4 над жителями
+  'prop_village_well', 'icon_det_insight', 'icon_det_truth', 'icon_det_cleanse',
 ];
 /** Остальное (поляны 2–4, деревня, мельница) — подкачивается в фоне после входа (объекты ждут свою картинку). */
 const FAR_KEYS = [

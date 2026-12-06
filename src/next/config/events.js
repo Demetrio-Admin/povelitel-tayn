@@ -1,7 +1,5 @@
 // Event keys прототипа (First Location Blueprint v0.1 §16) и цепочка задач для quest panel.
-import { chapterWorld, chapterGame } from '../game/chapterLink.js';
-import { GLADE_IDS } from './chapter1.plan.js';
-import { gladeTitle, guardOf } from './chapter1.content.js';
+import { chapterGame } from '../game/chapterLink.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 import { LADDER } from './ladder.js';
 
@@ -52,7 +50,7 @@ export const EV = {
 };
 
 // Финальная запись главы (журнал, HUD, финальное окно)
-export const CHAPTER_1_FINAL = 'Край пробуждён: все четыре Сердца бьются. След беды ведёт в город';
+export const CHAPTER_1_FINAL = 'Глава I пройдена. Ведьмин Град ждёт — глава II скоро';
 
 // Шаги маршрута. Текущая цель = первый невыполненный шаг.
 // done(state) — чистая функция от GameState, без ссылок на сцены.
@@ -66,12 +64,13 @@ const RAVINE = ['ch3_ravine_1', 'ch3_ravine_2'];                                
 const JARS = ['ch3_jar_bird', 'ch3_jar_fox'];
 const NEEDLES = ['ch3_needle_1', 'ch3_needle_2', 'ch3_needle_3'];
 const LOCKS = ['ch3_lock_wall', 'ch3_lock_bridge', 'ch3_lock_sapling', 'ch3_lock_ward'];
-// этап 7: глава 1 — стражи и Сердца полян живут в хранилище отряда (game/chapterLink.js)
-const gladeMastered = g => (chapterWorld().masteredGlades || []).includes(g);
-const gladeAwake = g => (chapterWorld().awakenedGlades || []).includes(g);
+// этап 7: глава 1 — стражи и Сердца полян живут в хранилище отряда (game/chapterLink.js); с этапа 11 — шагами сюжета
 const ch1Passed = s => has(s, EV.CHAPTER_1_COMPLETE) || has(s, EV.CH2_START);
 // этап 8: шаги пролога и Поляны 1 до возвращения уголька (дальше — поляны 2–4 этапа 7); «Кем ты будешь?» — выбор в меню
-const STORY_STEPS_CH1 = storyConfig.steps.slice(0, storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1).filter((st) => st.id !== 'p6_hero');
+const G1_END = storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1;
+const STORY_STEPS_CH1 = storyConfig.steps.slice(0, G1_END).filter((st) => st.id !== 'p6_hero');
+// этап 11: поляны 2–4 и финал главы — те же шаги движка сцен (дела у жителей, Телекинез, письмо Ясны, свиток Мирры)
+const STORY_STEPS_GLADES = storyConfig.steps.slice(G1_END);
 const storyStepDone = (st) => !!chapterGame()?._stepDone?.(st);
 const storyFlagOn = (f) => !!chapterGame()?.data?.story?.flags?.[f];
 const storyClues = () => chapterGame()?.data?.story?.clues || [];
@@ -98,14 +97,9 @@ export const QUEST_STEPS = [
   // Этап 9: лестница открытий после Поляны 1 (раздел 10.3) — одно новое за раз: «Силы», Охота, огород, Лавка Фрола, просьбы
   ...LADDER.map((r) => ({ id: ladderStepId(r), text: r.goal, ladder: r.id,
     done: s => !!chapterGame()?.ladderDone?.(r.id) || !!chapterGame()?.ladder?.legacy || ch1Passed(s) })),
-  // Этап 7: поляны 2–4 — страж и Сердце (сюжет полян 2–4 — этап 11)
-  ...GLADE_IDS.slice(1).flatMap((g, i) => [
-    { id: `g${i + 2}_guard`, text: `${gladeTitle(g)}: одолей стража — ${guardOf(g).label}`, glade: g,
-      done: s => gladeMastered(g) || ch1Passed(s) },
-    { id: `g${i + 2}_heart`, text: `${gladeTitle(g)}: пробуди Сердце поляны`, glade: g,
-      done: s => gladeAwake(g) || ch1Passed(s) },
-  ]),
-  // v0.20.0: финал главы I — пока герой не поговорил с Миррой о городе
+  // Этап 11: поляны 2–4 и финал главы 1 — шаги движка сцен (дела 2–4 у жителей, стражи, Телекинез, письмо, свиток)
+  ...STORY_STEPS_GLADES.map((st) => ({ id: st.id, text: STORY_TEXT[st.id] || st.goal, story: true, done: s => storyStepDone(st) || ch1Passed(s) })),
+  // Финал главы I: Ведьмин Град — глава II (этап 14); до неё — свободная игра в Заречье
   { id: 'end',      text: CHAPTER_1_FINAL, done: s => has(s, EV.CH2_START) },
   // ---- глава II «Город под инеем», квесты 1–5
   { id: 'ch2_road',    text: 'Дорога в большой мир: идите по восточной тропе в город', done: s => has(s, EV.CH2_CITY_ARRIVED) },

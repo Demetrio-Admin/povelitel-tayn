@@ -1,5 +1,5 @@
 /**
- * src/v2/state/actions.js — слой действий игрока.
+ * src/next/game/actions.js — слой действий игрока (схема прототипа v2; прототип удалён на этапе 11).
  *
  * Каждое действие, которое меняет прогресс, описано здесь под постоянным именем вместе с будущим RPC
  * сервера (`rpc` — функция в supabase/v2/schema.sql, `op` — её p_op). Пока сервер v2 не подключён,
@@ -28,6 +28,11 @@ export const ACTIONS = {
   // Свободно ставятся только отметки «был там / слышал строку»; шаги сюжета — своими действиями
   story_flag: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s, p) => (['village_visited', 'glade_entered', 'session_end_line'].includes(p.flag) ? s.setStoryFlag(p.flag) : { ok: false, reason: 'unknown_flag' }) },
   collect_clue: { rpc: 'claim_world_and_case', op: 'collect_clue', run: (s, p) => s.collectClue(p.clueId) },
+  // Этап 11: поляны 2–4 и финал главы 1 — житель открывает дело, Телекинез поднимает камень, письмо Ясны, свиток Мирры
+  open_story_case: { rpc: 'claim_world_and_case', op: 'open_case', run: (s, p) => s.openStoryCase(p.caseId) },
+  lift_story_slab: { rpc: 'claim_world_and_case', op: 'lift_slab', run: (s, p) => s.liftStorySlab(p.slabId) },
+  read_yasna_letter: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.readYasnaLetter() },
+  read_mirra_scroll: { rpc: 'claim_world_and_case', op: 'chapter_done', run: (s) => s.readMirraScroll() },
   choose_suspect: { rpc: 'claim_world_and_case', op: 'choose_suspect', run: (s, p) => s.chooseSuspect(p.suspectId, p.caseId) },
   // Этап 8: дела 2–4 закрываются у жителя деревни; фамильяры полян 2–4 освобождаются в зоне
   close_story_case: { rpc: 'claim_world_and_case', op: 'complete_case', run: (s, p) => s.closeStoryCase(p.caseId) },

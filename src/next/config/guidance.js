@@ -6,6 +6,7 @@
 // Шаг 'research' дополнительно получает строку о нехватке ресурсов (GuidanceSystem.shortageText).
 import { fm } from '../state/hero.js';
 import { LADDER } from './ladder.js';
+import { GLADE_STORY_TARGETS, GLADE_STEP_HINTS } from './chapter1.finale.js';
 
 export const IDLE = {
   firstHintSec: 75,     // столько секунд без прогресса — героиня «думает вслух» первой подсказкой
@@ -49,19 +50,9 @@ export const STEP_GUIDE = {
   g1_oven:   { targets: ['village_oven'], hints: ['Уголёк Терновницы — в сумке. Печь Тихона — у пекарни в Светлом Броде.'] },
   // Этап 9: лестница открытий (config/ladder.js)
   ...Object.fromEntries(LADDER.map((r) => [`l${r.no}_${r.id}`, { targets: [r.target], hints: [r.hint] }])),
-  g2_guard: { targets: ['frost_glade_2', 'guard_2'],
-    hints: ['Иней сошёл с тропы у деревни. Грибная тропа — к северу от Светлого Брода.', 'Смоляной Медведь ждёт на третьем участке тропы.'] },
-  g2_heart: { targets: ['g2c_heart'],
-    hints: ['Гриб-великан — Сердце тропы — растёт рядом с логовом Медведя.'] },
-  g3_guard: { targets: ['frost_glade_3', 'guard_3'],
-    hints: ['Зеркальный пруд — к северо-востоку от деревни, за переправой Саввы.', 'Хозяйка пруда — на третьем участке. Огонь против её воды хорош.'] },
-  g3_heart: { targets: ['g3c_heart'],
-    hints: ['Старая ива — Сердце пруда — у самой воды, рядом с логовом Хозяйки.'] },
-  g4_guard: { targets: ['frost_glade_4', 'guard_4'],
-    hints: ['Старая мельница — вниз по реке, к югу от деревни.', 'Жадный Мельник ждёт у плотины. Перед боем проверьте отряд в Книге.'] },
-  g4_heart: { targets: ['g4c_heart'],
-    hints: ['Мельничное колесо — Сердце мельницы. Подойдите к нему и пробудите.'] },
-  end:      { targets: ['npc_mirra'], hints: ['Все четыре Сердца бьются. Мирра в доме ждёт рассказа. Поговорите с ней.'] },
+  // Этап 11: поляны 2–4 и финал главы 1 (цели и советы — config/chapter1.finale.js)
+  ...Object.fromEntries(Object.entries(GLADE_STORY_TARGETS).map(([id, targets]) => [id, { targets, hints: [GLADE_STEP_HINTS[id]].filter(Boolean) }])),
+  end:      { targets: [], hints: ['Свиток Мирры зовёт в Ведьмин Град — дорога откроется во второй главе. А пока Заречье твоё: Башня снов, Охота, Разломы и Оранжерея.'] },
   // v0.20.0: глава II
   ch2_road:    { targets: ['exit_forest'], hints: ['Указатель «Карта мира» стоит у перекрёстка, к северу от дома Мирры.', 'На карте выберите «Город» и отправляйтесь.'] },
   ch2_plaza:   { targets: ['plaza_critter'], hints: ['Зверь бьёт холодом — перезарядки идут медленнее. Огонь против него особенно хорош.', 'Ледяной рывок прерывается Телекинезом.'] },

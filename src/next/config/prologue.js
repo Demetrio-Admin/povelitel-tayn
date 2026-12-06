@@ -11,6 +11,7 @@
 // Без Phaser и DOM: читают сцена мира, журнал, наведение и тесты.
 
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
+import { GLADE_STORY_TARGETS } from './chapter1.finale.js';
 
 /** Порог, у которого стоит Хижина: дверь в северной стене дома (стены — world.layout.js, дом x 640–1160, y 4880–5300). */
 export const PORCH = { x: 900, y: 4878 };
@@ -43,8 +44,11 @@ export const PROLOGUE_OBJECTS = [
 
 /** Предметы, которых не видно до конца пролога (не мешают «одному новому за раз»): жители двора, травы, камни, тайник. */
 export const AFTER_PROLOGUE = ['npc_veda', 'npc_goran', 'herb_g1', 'herb_g2', 'herb_g3', 'moon_plant', 'glade_rock', 'glade_cache'];
-/** Мирра в главе 1 — только свиток (раздел 3): в доме она появляется, когда глава 1 пройдена (сюжет первой версии дальше). */
-export const MIRRA_AFTER = 'chapter_1_complete';
+/**
+ * Мирра в главе 1 — только свиток (раздел 3): лично она — во второй главе, в Ведьмином Граде (этап 14). Этап 11: в Хижине
+ * она не появляется и после свитка — её событие ch2_start ставит глава 2.
+ */
+export const MIRRA_AFTER = 'ch2_start';
 
 const flag = (g, f) => !!g?.data?.story?.flags?.[f];
 const step = (g) => g?.data?.onboardingStep || 0;
@@ -158,4 +162,6 @@ export const STORY_TARGETS = {
   g1_guard: ['guard_1'],
   g1_ritual: ['g1b_heart'],
   g1_oven: ['village_oven'],
+  // этап 11: поляны 2–4 и финал (дело №2 зовёт кот после лестницы открытий — его кольцо ставит режиссёр полян)
+  ...Object.fromEntries(Object.entries(GLADE_STORY_TARGETS).filter(([id]) => id !== 'g2_open')),
 };

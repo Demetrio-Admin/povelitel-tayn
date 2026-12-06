@@ -190,7 +190,9 @@ function guardDown(scene, trig) {
   const glade = trig.cfg.glade;
   const line = glade === 'glade_1' ? { who: 'cat', text: storyConfig.glade1Lines?.guardDown } : storyConfig.gladeLines?.[glade]?.guardDown;
   scene.time.delayedCall(700, () => storyLine(scene, line));
-  const heart = scene.objects.find((o) => o instanceof ZoneHeart && o.glade === glade);
+  // этап 11: на Грибной тропе к Сердцу ведёт камень, который поднимет Телекинез Медведя — камера показывает его
+  const stone = glade === 'glade_2' && !services.game?.storyFlag?.('g2_stone_lifted') ? scene.objects.find((o) => o.id === 'g2c_stone' && !o.removed) : null;
+  const heart = stone || scene.objects.find((o) => o instanceof ZoneHeart && o.glade === glade);
   if (heart) {
     scene.time.delayedCall(1500, () => {
       if (services.mode !== 'exploration' || services.modalOpen) return;

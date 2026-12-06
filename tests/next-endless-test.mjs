@@ -87,7 +87,7 @@ test('Ступень 7 — глубина сна: у Сердца только �
 test('Журнал: ступени 6–7 после пятой и до Поляны 2; цели ведут к отражению Башни и к Сердцу', () => {
   const ids = QUEST_STEPS.map((s) => s.id);
   const i = ids.indexOf('l5_requests');
-  assert.deepEqual(ids.slice(i + 1, i + 4), ['l6_tower', 'l7_depth', 'g2_guard']);
+  assert.deepEqual(ids.slice(i + 1, i + 4), ['l6_tower', 'l7_depth', 'g2_open']);
   assert.deepEqual(STEP_GUIDE[ladderStepId(rungById('tower'))].targets, ['well_tower']);
   assert.deepEqual(STEP_GUIDE[ladderStepId(rungById('depth'))].targets, ['g1b_heart']);
   for (const id of ['well_tower', 'yard_greenhouse']) assert.ok(byId.get(id), `${id} есть в мире`);

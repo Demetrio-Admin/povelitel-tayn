@@ -1,10 +1,11 @@
 /**
  * src/next/game/config.js — числа новой версии: config/balance.config.json прототипа и правки объединённой игры поверх.
  *
- * Прототип (src/v2) и сервер combat-v2 читают общий JSON как есть; новая версия — только этот модуль, чтобы её правки
- * не меняли прототип до его удаления (этап 11). Правки:
+ * Сервер combat-v2 читает общий JSON как есть (прототип src/v2 удалён на этапе 11); новая версия — только этот модуль,
+ * чтобы её правки не меняли числа сервера до этапа 13. Правки:
  *   - этап 3: пять сил в бою без слотов — Телекинез стал заклинанием, Вихрь сбивает с ног, камень по инею — «Треск брони»;
- *   - этап 5: зелья мира первой версии (Настой жизни, зелья здоровья, Смоляная склянка) — в бой отряда.
+ *   - этап 5: зелья мира первой версии (Настой жизни, зелья здоровья, Смоляная склянка) — в бой отряда;
+ *   - этап 11: Смоляной Медведь (Поляна 2) даёт Телекинез.
  */
 import base from '../../../config/balance.config.json' with { type: 'json' };
 import { SPELL_TELEKINESIS } from '../config/powers.js';
@@ -21,6 +22,9 @@ function build() {
     spell_whirlwind: { ...cfg.spells.spell_whirlwind, stunSec: 0.8 },
     spell_astral: cfg.spells.spell_astral,
   };
+  // этап 11: Телекинез даёт сюжет Поляны 2 — Смоляной Медведь сторожит украденную силу (дизайн, раздел 5)
+  const bear = cfg.worldAndEnergy.glades.find((g) => g.id === 'glade_2');
+  if (bear) bear.unlocksSpell = 'spell_telekinesis';
   const shatter = cfg.reactions.find((r) => r.id === 'armor_shatter');
   if (shatter && !shatter.spell.includes('spell_telekinesis')) shatter.spell.push('spell_telekinesis');
   // этап 5: зелья мира первой версии годятся в бой отряда — найденные, в Котле не варятся (found)

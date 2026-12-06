@@ -47,7 +47,9 @@ export function createDaily(scene) {
       const game = g();
       if (!game || services.edit) return;
       const w = services.state;
-      if (!game.ladder.legacy && (w?.hasEvent?.('chapter_1_complete') || w?.hasEvent?.('ch2_start'))) game.act('ladder_legacy');
+      // прошедшим главу 1 в старом лесу лестница открыта сразу (этап 11: кто прошёл новую главу 1 — шёл по лестнице сам)
+      const oldForest = (w?.hasEvent?.('chapter_1_complete') || w?.hasEvent?.('ch2_start')) && !game.storyFlag('chapter_done');
+      if (!game.ladder.legacy && oldForest) game.act('ladder_legacy');
       const off = game.subscribe((_, ev, p) => dir.onEvent(ev, p));
       scene.events.once('shutdown', off);
     },

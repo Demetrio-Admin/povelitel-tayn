@@ -95,14 +95,14 @@ test('Колодец, Книга и котёл: Книга в инее до вы
   assert.deepEqual(prologueView(gs, 'yard_tikhon'), { show: true, active: true }, 'Тихон стучит в калитку');
 });
 
-test('Двор открывается после Тихона: жители, травы, тайники, выход и карта ждут, корни — горят только потом; Мирра — после главы', () => {
+test('Двор открывается после Тихона: жители, травы, тайники, выход и карта ждут, корни — горят только потом; Мирра — во второй главе', () => {
   const gs = fresh();
   linkChapterGame(gs);
   const world = new GameState(memStorage());
   for (const id of AFTER_PROLOGUE) assert.equal(byId.get(id)?.requiresStory, 'tikhon_knocked', `${id} ждёт пролог`);
   assert.equal(byId.get('exit_forest').requiresStory, 'tikhon_knocked');
   assert.equal(byId.get('corrupted_roots').waitStory, 'tikhon_knocked', 'корни видны, но горят только после пролога');
-  assert.equal(byId.get('npc_mirra').requiresEvent, 'chapter_1_complete', 'Мирра в главе 1 не встречается');
+  assert.equal(byId.get('npc_mirra').requiresEvent, 'ch2_start', 'Мирра в главе 1 не встречается — только свиток (этап 11: лично — в главе 2)');
   assert.equal(mapOpen(gs, world), false);
   toGate(gs);
   assert.equal(prologueDone(gs), false);

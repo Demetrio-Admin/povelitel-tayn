@@ -41,7 +41,9 @@ import { HubObject } from '../objects/HubObject.js';   // новая верси�
 import { StoryObject } from '../objects/StoryObjects.js';   // этап 8: предметы пролога
 import { createPrologue } from './prologue.js';
 import { createDaily } from './daily.js';                     // этап 9: режиссёр лестницы открытий и каждого дня
-import { DailyObject } from '../objects/DailyObjects.js';             // этап 8: режиссёр пролога и Поляны 1
+import { DailyObject } from '../objects/DailyObjects.js';             // этап 9: места каждого дня
+import { GladeStoryObject } from '../objects/GladeStoryObjects.js';    // этап 11: сюжет полян 2–4 и финал главы 1
+import { createGlades } from './glades.js';                           // этап 11: режиссёр полян 2–4 и финала
 import { AMBIENT } from '../config/world.content.js';
 import { LivingWorld } from '../world/life.js';
 import { POTIONS } from '../config/resources.js';
@@ -102,6 +104,7 @@ const OBJECT_CLASSES = {
   ...CH1_OBJECT_CLASSES,  // этап 7: травы, сундуки, загадки, находки, Сердца, тайники, улики, иней, фонари, жители края
   ch1_story: StoryObject, // этап 8: Барсук в колючках, Куст-воришка, чужая печать, травы варки, Тихон, печь пекаря
   ch1_daily: DailyObject, // этап 9: тропа Охоты, огород, доска просьб, каравай на крыльце, сонный тайник дня
+  ch1_glade: GladeStoryObject, // этап 11: камень и плита (Телекинез), письмо Ясны, колодец деревни, птица Мирры
 };
 
 const EXTRA_BOTTOM = 500; // декоративная полоса леса ниже дома, чтобы героиня была на ~62% экрана
@@ -278,6 +281,8 @@ export class ExplorationScene extends Phaser.Scene {
     // этап 9: лестница открытий после Поляны 1 и каждый день (Охота, огород, Лавка Фрола, просьбы, каравай, тайник)
     this.daily = createDaily(this);
     this.daily.start();
+    this.glades = createGlades(this);
+    this.glades.start();
     this.migrateV10();
   }
 
@@ -1577,6 +1582,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.companion?.update(dt);
     this.prologue?.update(dt);
     this.daily?.update(dt);
+    this.glades?.update(dt);
     const active = this.canAct();
     // время игры и восстановление HP/маны по часам (в доме Мирры мана быстрее); во время действия сервера время игры стоит
     if (advanceWorld(state, delta, { frozen: serverActionBusy(services), inHouse: this.zone?.id === VITALS.houseZone })) this.vitalsDirty = true;

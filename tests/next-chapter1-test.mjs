@@ -134,7 +134,7 @@ test('Поляны: закрыта → спит (серебро) → пробу�
   assert.ok(CH1_ZONES.every((z) => z.id === 'village' || z.glade), 'у каждого участка — своя поляна');
 });
 
-test('Шаги главы: пролог → деревня → корни → Поляна 1 (дело пекаря) → страж и Сердце полян 2–4 → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
+test('Шаги главы: пролог → деревня → корни → Поляна 1 (дело пекаря) → лестница → поляны 2–4 (этап 11) → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
   const gs = fresh();
   linkChapterGame(gs);
   const world = new GameState(memStorage());
@@ -144,7 +144,11 @@ test('Шаги главы: пролог → деревня → корни → П
     'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
     'l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests',   // этап 9: лестница открытий
     'l6_tower', 'l7_depth',   // этап 10: Башня снов и глубина сна
-    'g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart', 'end']);
+    // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
+    'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_slab', 'g2_verdict', 'g2_close',
+    'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_ice', 'g3_verdict', 'g3_close',
+    'g4_open', 'g4_enter', 'g4_free', 'g4_ledger', 'g4_seal', 'g4_guard', 'g4_choice', 'g4_ritual', 'g4_letter', 'g4_verdict', 'g4_close',
+    'ch1_scroll', 'end']);
   // пролог (этап 8): крыльцо, колодец, Книга, варка, калитка, печь Тихона
   assert.equal(cur(), 'p3_badger');
   gs.act('story_begin', { gender: 'witch' });
@@ -174,14 +178,9 @@ test('Шаги главы: пролог → деревня → корни → П
   const ladder = [];
   for (const id of ['powers', 'hunt', 'garden', 'frol', 'requests', 'tower', 'depth']) { ladder.push(cur()); gs.data.ladder.first[id] = true; }
   assert.deepEqual(ladder, ['l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests', 'l6_tower', 'l7_depth']);
-  const order = [];
-  for (const g of GLADE_IDS.slice(1)) {
-    order.push(cur());
-    gs.data.worldState.masteredGlades.push(g);
-    order.push(cur());
-    (gs.data.worldState.awakenedGlades ||= []).push(g);
-  }
-  assert.deepEqual(order, ['g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart']);
+  // этап 11: дальше — дело №2 у Агафьи; глава пройдена (свиток Мирры → событие мира) — остаётся финальная цель
+  assert.equal(cur(), 'g2_open');
+  world.markEvent('chapter_1_complete');
   assert.equal(cur(), 'end');
   for (const id of ids) {
     assert.ok(STEP_GUIDE[id]?.targets?.every((t) => byId.has(t)), `${id}: цели наведения есть в мире`);

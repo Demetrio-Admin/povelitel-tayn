@@ -1,10 +1,12 @@
 /**
- * src/v2/state/systems/story.js — этап 5 «Пролог и Поляна 1 по сюжету» (дизайн v3.3, 8.0–8.1, 14.1, 18.1).
+ * src/next/game/systems/story.js — сюжет главы 1 «Иней»: пролог и Поляна 1 (этап 8), поляны 2–4 и финал (этап 11).
  *
  * Движок сцен: шаги главы из config/chapter1/story.json, у каждого — условие done, цель для «Что дальше»,
  * место (scene/focus) для кольца обучения и реплики в двух формах героя. Флаги ставятся только действиями
  * игрока (список разрешённых — story.flags). Сюда же — Лунный колодец пролога (выбор из трёх),
  * первая варка по шагам, улики дела пекаря и выбор виновника, ритуал у Сердца поляны.
+ * Этап 11: дела 2–4 открывают жители деревни (или первая найденная улика), камень у гриба-великана и плита на опушке
+ * поднимаются Телекинезом, у колеса мельницы — письмо Ясны, после дела №4 — свиток Мирры (глава 1 пройдена).
  * Методы подмешиваются в GameStateStore.
  */
 
@@ -17,6 +19,14 @@ export const STORY_CASES = [{ ...storyConfig.case, no: 1, title: 'Погасши
 export const caseById = (id) => STORY_CASES.find((c) => c.id === id) || null;
 export const caseOfClue = (clueId) => STORY_CASES.find((c) => c.clues.includes(clueId)) || null;
 export const verdictFlagOf = (c) => c.verdictFlag || `verdict_${c.id}`;
+/** Этап 11: дело 2–4 открыто — житель рассказал о беде (или найдена первая улика). */
+export const caseOpenFlag = (c) => `case_${c.no}_opened`;
+
+/** Этап 11: камни, которые поднимает Телекинез: камень у Сердца Грибной тропы и плита на опушке (с тайником). */
+export const STORY_SLABS = {
+  g2c_stone: { flag: 'g2_stone_lifted', after: 'guard_2' },
+  g1_slab: { flag: 'slab_glade_1', reward: { rune_dust: 8, sapphires: 15, amber_resin: 2 } },
+};
 
 /** Строка реплики для героя: { witch, warlock } или «{ведьма|колдун}» внутри строки. */
 export function lineFor(text, gender = 'witch') {
@@ -165,6 +175,9 @@ export class StorySystem {
     if (this.story.clues.includes(clueId)) return { ok: false, reason: 'already' };
     if (!this.prologueDone) return { ok: false, reason: 'order' };
     this.story.clues.push(clueId);
+    // этап 11: улика сама открывает своё дело (игрок мог дойти до поляны раньше, чем зашёл к жителю)
+    const opener = caseOfClue(clueId);
+    if (opener?.no > 1 && !this.storyFlag(caseOpenFlag(opener))) this.setStoryFlag(caseOpenFlag(opener));
     const seal = storyConfig.clues[clueId].seal;
     if (seal && !this.data.worldState.alienSealsFound.includes(seal)) this.data.worldState.alienSealsFound.push(seal);
     this._emit('story_clue', { clueId });
@@ -227,6 +240,63 @@ export class StorySystem {
     return r;
   }
 
+  // --- Этап 11: дела 2–4, Телекинез, письмо Ясны, свиток Мирры ---
+
+  /** Дело открыто (у дела пекаря — всегда, его открывает пролог). */
+  caseOpened(caseId) {
+    const c = caseById(caseId);
+    if (!c) return false;
+    return c.no === 1 || this.storyFlag(caseOpenFlag(c)) || this.data.casesCompleted.includes(c.id);
+  }
+
+  /** Житель рассказал о беде: дело 2–4 открыто. Дело открывается по порядку — после прошлого. */
+  openStoryCase(caseId) {
+    const c = caseById(caseId);
+    if (!c || c.no < 2) return { ok: false, reason: 'unknown' };
+    const prev = STORY_CASES.find((x) => x.no === c.no - 1);
+    if (prev && !this.data.casesCompleted.includes(prev.id)) return { ok: false, reason: 'order' };
+    const r = this.setStoryFlag(caseOpenFlag(c));
+    return r.ok ? { ok: true, caseId: c.id } : r;
+  }
+
+  /** Камень поднимается Телекинезом: у Сердца тропы — после Медведя, плита на опушке — с тайником под ней. */
+  liftStorySlab(slabId) {
+    const sl = STORY_SLABS[slabId];
+    if (!sl) return { ok: false, reason: 'unknown' };
+    if (this.storyFlag(sl.flag)) return { ok: false, reason: 'already' };
+    if (!this.powerLevel?.('telekinesis')) return { ok: false, reason: 'power', power: 'telekinesis' };
+    if (sl.after && !Object.values(this.data.worldState.defeatedGuards || {}).some((g) => g?.[sl.after])) return { ok: false, reason: 'guard' };
+    const rewards = { ...(sl.reward || {}) };
+    for (const [k, v] of Object.entries(rewards)) {
+      if (k === 'coins') this.data.coins += v;
+      else if (k === 'sapphires') this.data.sapphires += v;
+      else this.addItem(k, v);
+    }
+    this.setStoryFlag(sl.flag);
+    return { ok: true, slabId, rewards };
+  }
+
+  /** Письмо Ясны у колеса мельницы: лежит там, когда колесо повернули назад (ритуал Поляны 4). */
+  readYasnaLetter() {
+    if (!this.storyFlag('ritual_glade_4')) return { ok: false, reason: 'order' };
+    const r = this.setStoryFlag('yasna_letter');
+    return r.ok ? { ok: true, text: storyConfig.gladeLines?.glade_4?.letter || '' } : r;
+  }
+
+  /** Свиток Мирры: прилетает, когда закрыто последнее дело главы. Глава 1 пройдена. */
+  readMirraScroll() {
+    const last = STORY_CASES[STORY_CASES.length - 1];
+    if (!this.data.casesCompleted.includes(last.id) || !this.storyFlag('yasna_letter')) return { ok: false, reason: 'order' };
+    const r = this.setStoryFlag('chapter_done');
+    if (r.ok) this._emit('chapter_done', { chapter: 'chapter_1' });
+    return r;
+  }
+
+  /** Глава 1 «Иней» пройдена (свиток Мирры прочитан). */
+  get chapterOneDone() {
+    return this.storyFlag('chapter_done');
+  }
+
   // --- Поляны 2–4: фамильяр в янтаре, в отражении, в ледяной клетке (этап 8) ---
 
   /** Освободить фамильяра сюжетного объекта зоны (story.kind === 'free'). */
@@ -268,6 +338,8 @@ export class StorySystem {
     if (!ws.masteredGlades.includes(gladeId)) return { ok: false, reason: 'guard' };
     ws.awakenedGlades ||= [];
     if (ws.awakenedGlades.includes(gladeId)) return { ok: false, reason: 'already' };
+    // этап 11: к Сердцу Грибной тропы путь открывает камень, поднятый Телекинезом
+    if (gladeId === 'glade_2' && !this.storyFlag(STORY_SLABS.g2c_stone.flag)) return { ok: false, reason: 'stone' };
     ws.awakenedGlades.push(gladeId);
     if (gladeId === 'glade_1') this.setStoryFlag('ritual_done');
     else this.setStoryFlag(`ritual_${gladeId}`);

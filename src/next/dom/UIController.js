@@ -30,6 +30,7 @@ import { bindWellWindow, wellRevealTake, wellWindowHtml } from './hub/wellWindow
 import { bindPauseCard, bindPrep, pauseCardHtml, prepHtml, whatWorkedHtml } from './combat/decisions.js';
 import { CAT_IDLE_MS, catPeekHtml, contextBtnHtml, groupOfTab, menuHtml, nextGoalHtml, sightBtnHtml, topBarHtml } from './hud.js';
 import { bindStoryUi, brewRecipeHtml, caseStoryHtml, wellChoiceHtml } from './story/storyUi.js';
+import { bindFinaleUi, chapterEndHtml, mirraScrollHtml, yasnaLetterHtml } from './story/finaleUi.js';
 import { caseById } from '../game/systems/story.js';
 import { DAILY } from '../game/systems/daily.js';
 import { bindGrowthUi, depthRowHtml, diaryHtml, profileHtml, ratingHtml, riftHtml, towerHtml } from './growth/growthUi.js';
@@ -729,6 +730,10 @@ export class UIController {
     if (name === 'greenhouse') return greenhouseHtml();
     if (name === 'diary') return diaryHtml(opts.floor);
     if (name === 'circle_letter') return circleLetterHtml(opts.letterId);
+    // этап 11: финал главы 1 — письмо Ясны, свиток Мирры, итог главы
+    if (name === 'yasna_letter') return yasnaLetterHtml();
+    if (name === 'mirra_scroll') return mirraScrollHtml();
+    if (name === 'chapter_end') return chapterEndHtml();
     let title = '';
     let tabsHtml = '';
     let bodyHtml = '';
@@ -1407,7 +1412,7 @@ export class UIController {
           <ul class="v2-clue-list">
             ${clues.map(([id, name]) => `<li class="${found.has(id) ? 'is-found' : ''}"><span aria-hidden="true">${found.has(id) ? '✦' : '◇'}</span>${name}<small>${found.has(id) ? 'Найдена' : 'Не найдена'}</small></li>`).join('')}
           </ul>
-          ${count === clues.length ? '<p class="v2-seal-result"><b>Светящаяся нить сошлась.</b> Все печати указывают на Ведьмин городок.</p>' : ''}
+          ${count === clues.length ? '<p class="v2-seal-result"><b>Светящаяся нить сошлась.</b> Все печати указывают на Ведьмин Град.</p>' : ''}
         </section>
       `;
     }
@@ -1696,6 +1701,7 @@ export class UIController {
     bindGrowthUi(this);
     bindGrowthWindows(this);
     bindCircleUi(this);
+    bindFinaleUi(this);
 
     this.root.querySelector('[data-act="close-modal"]')?.addEventListener('click', () => this.closeModal());
 

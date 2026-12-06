@@ -129,7 +129,7 @@ async function full(viewport, tag) {
       g._emit('story_flag');
     });
     await settle(page);
-    assert.equal(await step(page), 'g2_guard');
+    assert.equal(await step(page), 'g2_open');   // этап 11: дело №2 у Агафьи
     await moveTo(page, 1800, 4420);
     await page.waitForFunction(() => window.__game.scene.getScene('ExplorationScene').objects.find((o) => o.id === 'frost_glade_2').removed, null, { timeout: T });
     const path = await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.navCache = null; const r = s.planPath(1800, 3900); return !!r?.complete; });

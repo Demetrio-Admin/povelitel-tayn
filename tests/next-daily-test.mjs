@@ -199,7 +199,7 @@ test('Журнал: после печи Тихона — ступени l1–l5,
   const world = new GameState(memStorage());
   const ids = QUEST_STEPS.map((s) => s.id);
   const i = ids.indexOf('g1_oven');
-  assert.deepEqual(ids.slice(i + 1, i + 2 + LADDER.length), [...LADDER.map(ladderStepId), 'g2_guard']);
+  assert.deepEqual(ids.slice(i + 1, i + 2 + LADDER.length), [...LADDER.map(ladderStepId), 'g2_open']);
   for (const r of LADDER) {
     const id = ladderStepId(r);
     assert.deepEqual(STEP_GUIDE[id].targets, [r.target]);

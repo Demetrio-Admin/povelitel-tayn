@@ -23,10 +23,10 @@ export const LOCATIONS = [
     text: 'Хижина Ясны, деревня Светлый Брод, четыре поляны под инеем и Старая мельница.',
   },
   {
-    id: 'city', name: 'Город', subtitle: 'Глава II', exit: 'exit_city',
+    id: 'city', name: 'Ведьмин Град', subtitle: 'Глава II', exit: 'exit_city',
     rect: CITY_RECT, extraTop: 140, extraBottom: 240,
     arrival: CITY_START,
-    requires: 'ch2_start', lockedText: 'Дорогу в город покажет Мирра после главы I.',
+    requires: 'ch2_start', lockedText: 'Свиток Мирры зовёт сюда. Дорога в Ведьмин Град откроется во второй главе — скоро.',
     map: WORLD_MAP_POINTS.city,
     text: 'Город под инеем: площадь, Архив, Общество Преображения, Замёрзший квартал, Дуэльный зал и Дом Ковенов.',
   },

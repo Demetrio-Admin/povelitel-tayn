@@ -30,6 +30,7 @@ import { InteractiveObject } from './InteractiveObject.js';
 import { itemInfo, takesSpace } from '../config/items.js';
 import { protoView } from '../config/chapter1.plan.js';
 import { CH1_LOCK_VERB, frostOpen, gladeTitle, guardOf } from '../config/chapter1.content.js';
+import { SLAB_LINES, caseTalk } from '../config/chapter1.finale.js';
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 
@@ -683,6 +684,13 @@ export class ZoneHeart extends ZoneObject {
     }
     if (this.awake()) { catSay('Сердце бьётся. Слышишь? Это светлячки так храпят.', 'laugh'); this.react(HEART_GOLD, 1.03); return; }
     if (!this.guardDown()) { catSay(`Сердце спит. Его держит страж этой поляны — ${guardOf(this.glade)?.label || 'страж'}.`, 'grumpy'); this.react(0x9fc8ff, 1.03); return; }
+    // этап 11: к Сердцу Грибной тропы — только когда Телекинез поднял камень с корней
+    if (this.glade === 'glade_2' && !this.game.storyFlag('g2_stone_lifted')) {
+      catSay(SLAB_LINES.heartStone, 'grumpy');
+      this.react(0x9fc8ff, 1.03);
+      sc.time.delayedCall(500, () => sc.pulseTarget?.('g2c_stone'));
+      return;
+    }
     if (this.glade === 'glade_4' && !this.game.data.worldState.chapterChoice) { this.millChoice(); return; }
     sc.dialog({
       title: this.cfg.label, color: HEART_GOLD,
@@ -691,21 +699,26 @@ export class ZoneHeart extends ZoneObject {
     });
   }
 
-  /** Финал Мельницы: решение о Мельнике перед ритуалом (подробная сцена — этап 11). */
+  /**
+   * Финал Мельницы (этап 11): Жадный Мельник — это Гордей, в котором сидел кошмар жадности. После боя Гордей приходит
+   * в себя, а кошмар сжимается у колеса серой мучной тенью. Развеять его — монеты и рунная пыль сразу; взять слово —
+   * ночной цвет в сборе мельницы каждый день.
+   */
   millChoice() {
     const choose = (choice) => {
       const r = this.game.act('mill_moral_choice', { choice });
       if (!r?.ok) return;
-      this.scene.toast(choice === 'exile' ? 'Мельник ушёл вниз по реке. Мельница — твоя забота.' : 'Мельник дал слово: ночной цвет у мельницы — для тебя.', COLORS.gold);
+      this.scene.toast(choice === 'exile' ? 'Тень развеялась. В золе у колеса — монеты и рунная пыль.' : 'Тень дала слово: ночной цвет у мельницы — для тебя, каждый день.', COLORS.gold);
       this.scene.time.delayedCall(400, () => this.ritual());
     };
     this.scene.dialog({
-      title: 'Мельник у колеса', color: HEART_GOLD,
-      text: '«Я молол сны людей… Простите». Мельник сидит у остановленного колеса. Что с ним делать?',
+      title: 'Дух мельницы', color: HEART_GOLD,
+      text: 'Гордей трёт глаза: «Я молол сны людей… Простите». А у колеса сжалась серая мучная тень — кошмар жадности, '
+        + 'что сидел в нём. Тень дрожит и шепчет: «Отпусти — буду служить». Что с ней делать?',
       vertical: true,
       buttons: [
-        { label: 'Прогнать Мельника', primary: true, onClick: () => choose('exile') },
-        { label: 'Взять с него слово', onClick: () => choose('pact') },
+        { label: 'Развеять тень', primary: true, onClick: () => choose('exile') },
+        { label: 'Взять с неё слово', onClick: () => choose('pact') },
         { label: 'Подумать', cancel: true },
       ],
     });
@@ -1078,15 +1091,23 @@ export class Villager extends InteractiveObject {
 
   /** Этап 9: лодка Фрола доплыла (лестница открытий) — касание открывает Лавку. */
   get shopOpen() { return this.cfg.who === 'frol' && !!services.game?.ladderOpen?.('frol'); }
-  get label() { return this.shopOpen ? (services.game.ladderFree('frol') ? 'Лавка · даром' : 'Лавка') : 'Поговорить'; }
+  /** Этап 11: дело жителя (Агафья, Савва, Гордей): open — расскажет о беде, close — можно отдать зелье дела. */
+  get caseState() { return caseTalk(services.game, this.cfg.who); }
+  get label() {
+    const cs = this.caseState;
+    if (cs === 'open') return 'Выслушать';
+    if (cs === 'close') return 'Отдать зелье';
+    return this.shopOpen ? (services.game.ladderFree('frol') ? 'Лавка · даром' : 'Лавка') : 'Поговорить';
+  }
   get title() { return this.shopOpen ? 'Лавка Фрола' : this.cfg.name; }
   get markerIcon() { return 'icon_talk'; }
-  get markerColor() { return 0xe8c56a; }
+  get markerColor() { const cs = this.caseState; return cs === 'open' || cs === 'close' ? 0xffd36e : 0xe8c56a; }
   get x() { return this.sprite.x; }
   get y() { return this.sprite.y; }
   get markerY() { return this.sprite.y - this.sprite.displayHeight - 40; }
 
   interact() {
+    if (this.caseState && this.scene.glades?.villagerTalk(this)) return;   // этап 11: дела 2–4 у жителей
     if (this.shopOpen) {
       if (services.modalOpen) return;
       this.sprite.setFlipX(this.scene.player.x < this.sprite.x);
@@ -1133,6 +1154,20 @@ export class Villager extends InteractiveObject {
     if (this.cfg.walk && !this.bubble && player && Math.hypot(player.x - this.sprite.x, player.y - this.sprite.y) > 140) this.walk(dt);
     this.nameText.setPosition(this.sprite.x, this.sprite.y - this.sprite.displayHeight - 6);
     this.placeBubble();
+    this.syncBang(dt);
+  }
+
+  /** Этап 11: золотой «!» над жителем, у которого дело (рассказать о беде или принять зелье) — видно издалека. */
+  syncBang(dt) {
+    this.bangT = (this.bangT ?? 0) - dt;
+    if (this.bangT <= 0) { this.bangT = 0.5; this.bangOn = ['open', 'close'].includes(this.caseState); }
+    if (this.bangOn && !this.bang) {
+      this.bang = this.scene.add.text(0, 0, '!', { fontFamily: UI.font, fontSize: '58px', color: '#ffd36e', fontStyle: 'bold', stroke: '#3a2410', strokeThickness: 9 })
+        .setOrigin(0.5, 1).setDepth(DEPTH.markers + 2);
+    } else if (!this.bangOn && this.bang) { this.bang.destroy(); this.bang = null; }
+    // над круглой кнопкой «Выслушать» (markerY), чтобы не прятаться за ней
+    if (this.bang) this.bang.setPosition(this.sprite.x, this.markerY - 34 - Math.abs(Math.sin(this.scene.time.now / 260)) * 12)
+      .setVisible(this.sprite.visible && !this.bubble);
   }
 
   /** Митя бегает по площади. */
@@ -1153,6 +1188,7 @@ export class Villager extends InteractiveObject {
   remove(animate = true) {
     this.nameText?.destroy();
     this.bubble?.destroy();
+    this.bang?.destroy();
     super.remove(animate);
   }
 }

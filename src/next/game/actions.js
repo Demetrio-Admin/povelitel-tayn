@@ -46,6 +46,9 @@ export const ACTIONS = {
   garden_plant: { rpc: 'claim_world_and_case', op: 'garden_plant', run: (s, p) => s.plantSeed(p.bed, p.herb) },
   garden_harvest: { rpc: 'claim_world_and_case', op: 'garden_harvest', run: (s, p) => s.harvestBed(p.bed) },
   claim_karavai: { rpc: 'claim_world_and_case', op: 'karavai', run: (s) => s.claimKaravai() },
+  // Новая версия, этап 9: лестница открытий — строка ступени сказана; прошедшим главу 1 в старом лесу открыто всё
+  ladder_seen: { rpc: 'claim_world_and_case', op: 'ladder_seen', run: (s, p) => s.markLadderSeen(p.id) },
+  ladder_legacy: { rpc: 'claim_world_and_case', op: 'ladder_legacy', run: (s) => s.openLadderLegacy() },
 
   // Этап 7: рост без сюжета (growth.js) — Башня, глубина сна, Разломы
   read_diary_page: { rpc: 'claim_world_and_case', op: 'diary_page', run: (s, p) => s.readDiaryPage(p.floor) },

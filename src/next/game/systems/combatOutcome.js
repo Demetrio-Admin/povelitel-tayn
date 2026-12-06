@@ -6,6 +6,7 @@
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import { lootFor, TROPHY_BY_WORLD_ENEMY, TROPHIES } from '../../config/items.js';
+import { THORN_DUST } from '../../config/ladder.js';
 
 export class CombatOutcomeSystem {
   /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
@@ -86,6 +87,8 @@ export class CombatOutcomeSystem {
       rewards = { ...(glade?.raid || { coins: 60, lunar_herb: 3, rune_dust: 2 }) };
       if (meta.guardId) {
         const gMap = (this.data.worldState.defeatedGuards[meta.gladeId] ||= {});
+        // Новая версия, этап 9: из Терновницы высыпается рунная пыль — хватает поднять Огонь до 2-го (лестница, ступень 1)
+        if (meta.gladeId === 'glade_1' && !gMap[meta.guardId]) rewards.rune_dust = Math.max(rewards.rune_dust || 0, THORN_DUST);
         gMap[meta.guardId] = true;
         // Этап 7: страж сюжета идёт в «Лучшую победу»
         const cg = chapter1.glades.find((x) => x.id === meta.gladeId);

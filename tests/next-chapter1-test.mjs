@@ -141,7 +141,9 @@ test('Шаги главы: пролог → деревня → корни → П
   const cur = () => QUEST_STEPS.find((s) => !s.done(world)).id;
   const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
   assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village', 'roots',
-    'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven', 'g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart', 'end']);
+    'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
+    'l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests',   // этап 9: лестница открытий
+    'g2_guard', 'g2_heart', 'g3_guard', 'g3_heart', 'g4_guard', 'g4_heart', 'end']);
   // пролог (этап 8): крыльцо, колодец, Книга, варка, калитка, печь Тихона
   assert.equal(cur(), 'p3_badger');
   gs.act('story_begin', { gender: 'witch' });
@@ -167,6 +169,10 @@ test('Шаги главы: пролог → деревня → корни → П
   gs.data.worldState.defeatedGuards = { glade_1: { guard_1: true } };
   gs.data.story.flags.ritual_done = true;
   gs.data.story.flags.verdict_done = true;
+  // этап 9: дело пекаря закрыто — лестница открытий по одной ступени, дальше поляны 2–4
+  const ladder = [];
+  for (const id of ['powers', 'hunt', 'garden', 'frol', 'requests']) { ladder.push(cur()); gs.data.ladder.first[id] = true; }
+  assert.deepEqual(ladder, ['l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests']);
   const order = [];
   for (const g of GLADE_IDS.slice(1)) {
     order.push(cur());

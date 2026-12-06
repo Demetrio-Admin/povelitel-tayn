@@ -2,13 +2,15 @@
  * src/v2/state/systems/daily.js — этап 6 «Каждый день» (дизайн v3.3: 10.6, 12.4, 13.5, 16.3, 17.1).
  *
  * Лавка Фрола (полка дня), Охота за энергию вместо рейдов, задания дня с сундуком, просьбы жителей,
- * огород (семена — с первой собранной травы), каравай пекаря по утрам. Всё открывается после стража
- * Поляны 1; сутки — по МСК. Данные — config/daily.json. Методы подмешиваются в GameStateStore.
+ * огород (семена — с первой собранной травы), каравай пекаря по утрам. Сутки — по МСК. Данные — config/daily.json.
+ * Новая версия, этап 9: занятия открываются по лестнице открытий (systems/ladder.js) — Охота, огород, Лавка Фрола,
+ * просьбы и задания дня по одному; первая охота и первая покупка у Фрола — даром. Методы подмешиваются в GameStateStore.
  */
 
 import dailyConfig from '../../../../config/daily.json' with { type: 'json' };
 import { mskDateInfo } from '../time.js';
 import { calcTowerTargetPower } from '../../../../engine/combatSim.js';
+import { STARTER_REQUEST } from '../../config/ladder.js';
 
 export const DAILY = dailyConfig;
 const H = 3600 * 1000;
@@ -100,7 +102,7 @@ export class DailySystem {
   }
 
   claimDailyTask(taskId) {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('requests')) return { ok: false, reason: 'locked' };
     const t = this.dailyTasks.find((x) => x.id === taskId);
     if (!t) return { ok: false, reason: 'unknown' };
     if (t.claimed) return { ok: false, reason: 'claimed' };
@@ -113,7 +115,7 @@ export class DailySystem {
 
   /** Сундук «все задания дня»: песня колодца, сапфиры и энергия. */
   claimDailyChest() {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('requests')) return { ok: false, reason: 'locked' };
     const dd = this.daily;
     if (dd.chestClaimed) return { ok: false, reason: 'claimed' };
     if (!this.dailyTasks.every((t) => t.claimed)) return { ok: false, reason: 'not_done' };
@@ -132,6 +134,8 @@ export class DailySystem {
     const list = [];
     for (let i = 0; i < n; i++) list.push(pool[(start + i * 2) % pool.length]);
     const uniq = [...new Map(list.map((r) => [r.id, r])).values()];
+    // этап 9: пока ступень «Просьбы» не пройдена, первой на доске висит просьба, которая всем по силам
+    if (!this.ladder.first.requests && !this.ladder.legacy) uniq.unshift(STARTER_REQUEST);
     return uniq.map((r) => ({
       ...r,
       done: !!this.daily.requestsDone[r.id],
@@ -140,7 +144,7 @@ export class DailySystem {
   }
 
   fulfillRequest(requestId) {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('requests')) return { ok: false, reason: 'locked' };
     const r = this.dailyRequests.find((x) => x.id === requestId);
     if (!r) return { ok: false, reason: 'unknown' };
     if (r.done) return { ok: false, reason: 'done' };
@@ -149,6 +153,7 @@ export class DailySystem {
     this.daily.requestsDone[r.id] = true;
     this.bumpDaily('requests', 1);
     this._grantDaily(r.reward);
+    this._ladderFirst('requests');
     this._emit('request_done', { requestId });
     return { ok: true, reward: r.reward };
   }
@@ -176,28 +181,31 @@ export class DailySystem {
       }
       const id = `${poolId}_${i}`;
       const bought = dd.frolBought[id] || 0;
-      return { id, poolId, kind: p.kind, itemId, unitId, qty, price: p.price, limit: p.limit, bought, soldOut: bought >= p.limit };
+      return { id, poolId, kind: p.kind, itemId, unitId, qty, price: p.price, limit: p.limit, bought, soldOut: bought >= p.limit, free: this.ladderFree('frol') };
     });
   }
 
   buyFrolOffer(offerId) {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('frol')) return { ok: false, reason: 'locked' };
     const o = this.frolShelf.find((x) => x.id === offerId);
     if (!o) return { ok: false, reason: 'unknown' };
     if (o.soldOut) return { ok: false, reason: 'sold_out' };
-    if (o.price.coins && this.data.coins < o.price.coins) return { ok: false, reason: 'coins' };
-    if (o.price.sapphires && this.data.sapphires < o.price.sapphires) return { ok: false, reason: 'sapphires' };
-    this.data.coins -= o.price.coins || 0;
-    this.data.sapphires -= o.price.sapphires || 0;
+    // этап 9: первая покупка у Фрола — даром, «за знакомство»
+    const price = o.free ? {} : o.price;
+    if (price.coins && this.data.coins < price.coins) return { ok: false, reason: 'coins' };
+    if (price.sapphires && this.data.sapphires < price.sapphires) return { ok: false, reason: 'sapphires' };
+    this.data.coins -= price.coins || 0;
+    this.data.sapphires -= price.sapphires || 0;
     this.daily.frolBought[o.id] = o.bought + 1;
     this._grantDaily({ [o.itemId]: o.qty });
-    this._emit('frol_buy', { offerId });
-    return { ok: true, itemId: o.itemId, qty: o.qty };
+    this._ladderFirst('frol');
+    this._emit('frol_buy', { offerId, free: !!o.free });
+    return { ok: true, itemId: o.itemId, qty: o.qty, free: !!o.free };
   }
 
   /** Новая полка за сапфиры (цена растёт за день). */
   refreshFrolShelf() {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('frol')) return { ok: false, reason: 'locked' };
     const ladder = dailyConfig.frol.refreshSapphires;
     const dd = this.daily;
     const price = ladder[Math.min(ladder.length - 1, dd.frolRefresh)];
@@ -222,7 +230,8 @@ export class DailySystem {
     if (!g) return null;
     const level = g.level + (this.depthLevelBonus?.(gladeId) || 0);
     const recommended = Math.round(this.huntRecommendedPower(level));
-    return { gladeId, level, cost: dailyConfig.hunt.energyCost, recommended, quick: this.squadPower >= recommended * dailyConfig.hunt.quickPowerRatio };
+    const free = this.ladderFree('hunt');   // этап 9: первая охота — за счёт Горана
+    return { gladeId, level, cost: free ? 0 : dailyConfig.hunt.energyCost, free, recommended, quick: this.squadPower >= recommended * dailyConfig.hunt.quickPowerRatio };
   }
 
   /** Добыча Охоты по выбранной цели. */
@@ -246,25 +255,27 @@ export class DailySystem {
     const glade = this.cfg.worldAndEnergy.glades.find((x) => x.id === gladeId);
     return {
       mode: 'hunt', gladeId, huntTarget: target, enemies: glade.waves[0], tier: 'common', enemyLevel: g.level + (this.depthLevelBonus?.(gladeId) || 0),
-      title: `Охота: ${dailyConfig.hunt.targets[target]?.label || ''}`, returnScene: 'HubScene',
+      title: `Охота: ${dailyConfig.hunt.targets[target]?.label || ''}`, returnScene: 'ExplorationScene', spawnId: 'daily_hunt',
     };
   }
 
   canHunt(gladeId, target) {
     this.tickClock();
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('hunt')) return { ok: false, reason: 'locked' };
     if (!dailyConfig.hunt.glades[gladeId]) return { ok: false, reason: 'unknown_glade' };
     if (!this.data.worldState.masteredGlades.includes(gladeId)) return { ok: false, reason: 'not_mastered' };
     if (!dailyConfig.hunt.targets[target]) return { ok: false, reason: 'target' };
+    if (this.ladderFree('hunt')) return { ok: true, free: true };
     if (this.data.moonEnergy < dailyConfig.hunt.energyCost) return { ok: false, reason: 'moon_energy', cost: dailyConfig.hunt.energyCost };
     return { ok: true };
   }
 
-  /** Победа на Охоте (или быстрая охота): энергия, добыча, счётчик заданий. */
+  /** Победа на Охоте (или быстрая охота): энергия (первая охота — даром), добыча, счётчик заданий. */
   resolveHunt(gladeId, target) {
     const c = this.canHunt(gladeId, target);
     if (!c.ok) return c;
-    this.data.moonEnergy -= dailyConfig.hunt.energyCost;
+    if (!c.free) this.data.moonEnergy -= dailyConfig.hunt.energyCost;
+    this._ladderFirst('hunt');
     const loot = this.huntLoot(gladeId, target);
     // Этап 7: глубина сна множит добычу Охоты
     const mult = this.depthLootMult?.(gladeId) || 1;
@@ -316,11 +327,12 @@ export class DailySystem {
   }
 
   plantSeed(bedIdx, herb, now = Date.now()) {
-    if (!this.dailyOpen) return { ok: false, reason: 'locked' };
+    if (!this.ladderOpen('garden')) return { ok: false, reason: 'locked' };
     if (bedIdx < 0 || bedIdx >= this.gardenBedCount) return { ok: false, reason: 'bed' };
     if (this.garden.beds[bedIdx]) return { ok: false, reason: 'busy' };
     if (!dailyConfig.garden.seeds[herb] || !this.garden.seeds.includes(herb)) return { ok: false, reason: 'no_seed' };
     this.garden.beds[bedIdx] = { herb, plantedAt: now };
+    this._ladderFirst('garden');
     this._emit('garden_plant', { bedIdx, herb });
     return { ok: true };
   }
@@ -338,8 +350,10 @@ export class DailySystem {
 
   // --- Каравай пекаря ---
 
+  /** Каравай на крыльце: дело пекаря закрыто, сегодня ещё не забран; новая версия — с первой ступени лестницы (одно новое за раз). */
   get karavaiReady() {
-    return this.data.casesCompleted.includes(dailyConfig.karavai.case) && this.daily.karavai !== this.daily.date;
+    if (!this.data.casesCompleted.includes(dailyConfig.karavai.case) || this.daily.karavai === this.daily.date) return false;
+    return this.ladder.legacy || this.ladderDone('powers');
   }
 
   claimKaravai() {

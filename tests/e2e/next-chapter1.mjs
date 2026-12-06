@@ -125,6 +125,7 @@ async function full(viewport, tag) {
       for (const c of ['clue_seal_stone', 'clue_thorns_soot']) if (!g.data.story.clues.includes(c)) g.data.story.clues.push(c);
       g.data.story.flags.verdict_done = true;
       g.data.casesCompleted.push('case_hearth_ember');
+      g.openLadderLegacy();   // лестницу открытий (этап 9) проверяет next-daily.mjs
       g._emit('story_flag');
     });
     await settle(page);

@@ -17,6 +17,7 @@ import { GROVE_ZONES, GROVE_GROUND, GROVE_COLLIDERS, GROVE_KEEP_CLEAR, GROVE_INT
 import { CH1_INTERACTIVES, CH1_ENEMY_SPAWNS, CH1_ZONES } from './chapter1.content.js';
 import { legacyForestPoint } from './chapter1.plan.js';
 import { PROLOGUE_OBJECTS, AFTER_PROLOGUE, MIRRA_AFTER } from './prologue.js';
+import { DAILY_OBJECTS } from './ladder.js';
 
 /**
  * Этап 8: пока идёт пролог, двор не отвлекает — жители, травы и камни двора ждут Тихона (requiresStory), корни за
@@ -229,7 +230,7 @@ for (const o of BASE_INTERACTIVES) {
 export const INTERACTIVES = [
   ...[...BASE_INTERACTIVES, ...CONTENT_INTERACTIVES].filter((o) => !legacyForestObject(o)).map(relocate),
   ...CITY_INTERACTIVES, ...CITY_GATHERING, ...EXP_INTERACTIVES, ...CITY_PORTALS, ...GROVE_INTERACTIVES,
-].map(plannedObject).map(prologueGate).concat(CH1_INTERACTIVES, PROLOGUE_OBJECTS);
+].map(plannedObject).map(prologueGate).concat(CH1_INTERACTIVES, PROLOGUE_OBJECTS, DAILY_OBJECTS);   // этап 9: места каждого дня
 
 // Враги-триггеры на карте. Бой начинается при входе в радиус.
 const BASE_ENEMY_SPAWNS = [

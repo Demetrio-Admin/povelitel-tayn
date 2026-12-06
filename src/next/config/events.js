@@ -3,6 +3,7 @@ import { chapterWorld, chapterGame } from '../game/chapterLink.js';
 import { GLADE_IDS } from './chapter1.plan.js';
 import { gladeTitle, guardOf } from './chapter1.content.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
+import { LADDER } from './ladder.js';
 
 export const EV = {
   UNLOCK_TELEKINESIS_1: 'unlock_telekinesis_1',
@@ -82,6 +83,8 @@ const STORY_TEXT = {
 const STORY_PROGRESS = {
   p8_herbs: () => `${['brew_herb_1', 'brew_herb_2'].filter(storyFlagOn).length}/2`,
 };
+/** Шаг журнала ступени лестницы: l1_powers, l2_hunt… */
+export const ladderStepId = (r) => `l${r.no}_${r.id}`;
 export const STORY_CLUE_IDS = storyConfig.case.clues;
 export const storyCluesFound = () => STORY_CLUE_IDS.filter((c) => storyClues().includes(c)).length;
 export const QUEST_STEPS = [
@@ -92,6 +95,9 @@ export const QUEST_STEPS = [
     ...(st.id === 'v1_village' ? [{ id: 'roots', text: 'Сожги Огнём чёрные корни за двором — тропа на Светлячковую опушку',
       done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) }] : []),
   ]),
+  // Этап 9: лестница открытий после Поляны 1 (раздел 10.3) — одно новое за раз: «Силы», Охота, огород, Лавка Фрола, просьбы
+  ...LADDER.map((r) => ({ id: ladderStepId(r), text: r.goal, ladder: r.id,
+    done: s => !!chapterGame()?.ladderDone?.(r.id) || !!chapterGame()?.ladder?.legacy || ch1Passed(s) })),
   // Этап 7: поляны 2–4 — страж и Сердце (сюжет полян 2–4 — этап 11)
   ...GLADE_IDS.slice(1).flatMap((g, i) => [
     { id: `g${i + 2}_guard`, text: `${gladeTitle(g)}: одолей стража — ${guardOf(g).label}`, glade: g,

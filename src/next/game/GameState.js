@@ -35,6 +35,7 @@ import { DreamSystem } from './systems/dreams.js';
 import { PowersSystem } from './systems/powers.js';
 import { BagSystem } from './systems/bag.js';
 import { HubSystem } from './systems/hub.js';
+import { LadderSystem } from './systems/ladder.js';
 
 export { SAVE_KEY, SAVE_VERSION };
 
@@ -145,6 +146,7 @@ export const SYSTEMS = [
   PowersSystem,
   BagSystem,
   HubSystem,
+  LadderSystem,
 ];
 
 mixinSystems(GameStateStore, SYSTEMS);

@@ -47,7 +47,7 @@ export class GuideSystem {
     const d = this.data;
     const tabs = ['journal', 'story', 'familiars'];   // новая версия (этап 4): журнал целей — первая закладка Книги
     if (this.prologueDone && contentConfig.noticeBoardCases.some((c) => d.worldState.gladesUnlocked.includes(c.glade))) tabs.push('cases');
-    if (this.dailyOpen) tabs.push('tasks');
+    if (this.ladderOpen('requests')) tabs.push('tasks');   // этап 9: задания дня и просьбы — пятая ступень лестницы
     if (this.dreams?.seen?.length || this.dreamCache) tabs.push('dreams');
     tabs.push('herbal');
     if (d.onboardingStep >= 2) tabs.push('bestiary');

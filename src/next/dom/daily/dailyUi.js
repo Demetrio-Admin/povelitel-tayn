@@ -46,9 +46,10 @@ export function frolHtml() {
   const s = gameState.data;
   const shelf = gameState.frolShelf;
   const refreshPrice = DAILY.frol.refreshSapphires[Math.min(DAILY.frol.refreshSapphires.length - 1, gameState.daily.frolRefresh)];
+  const free = gameState.ladderFree('frol');   // этап 9: первая покупка — даром, за знакомство
   const cards = shelf.map((o) => {
-    const price = o.price.coins ? `${o.price.coins} <img src="${assetUrl('icon_cur_coins')}" alt="монет" />` : `${o.price.sapphires} <img src="${assetUrl('icon_cur_sapphires')}" alt="сапфиров" />`;
-    const afford = (o.price.coins || 0) <= s.coins && (o.price.sapphires || 0) <= s.sapphires;
+    const price = free ? 'Даром' : o.price.coins ? `${o.price.coins} <img src="${assetUrl('icon_cur_coins')}" alt="монет" />` : `${o.price.sapphires} <img src="${assetUrl('icon_cur_sapphires')}" alt="сапфиров" />`;
+    const afford = free || ((o.price.coins || 0) <= s.coins && (o.price.sapphires || 0) <= s.sapphires);
     return `
       <div class="v2-frol-item ${o.soldOut ? 'is-sold' : ''}" data-frol-item="${o.id}">
         <img class="v2-frol-icon" src="${itemIcon(o.itemId)}" alt="" />
@@ -58,7 +59,9 @@ export function frolHtml() {
       </div>`;
   }).join('');
   return modal(DAILY.frol.title, `
-    <div class="v2-prep-cat"><img src="${assetUrl('portrait_frol')}" alt="" /><span>Фрол: «Лодка пришла! Что на полке — то и бери. Завтра будет другое».</span></div>
+    <div class="v2-prep-cat"><img src="${assetUrl('portrait_frol')}" alt="" /><span>${free
+      ? 'Фрол: «Первое — даром, за знакомство. Выбирай что душе угодно!»'
+      : 'Фрол: «Лодка пришла! Что на полке — то и бери. Завтра будет другое».'}</span></div>
     <div class="v2-frol-shelf">${cards}</div>
     <button class="v2-mini-btn" data-act="frol-refresh" ${s.sapphires >= refreshPrice ? '' : 'disabled'}>Новая полка — ${refreshPrice} сапфиров</button>
     <div class="v2-muted">Лесных фамильяров дают Охота и просьбы бесплатно; лавочных и мифических — только Лавка и Колодец.</div>`, 'v2-frol');
@@ -70,14 +73,16 @@ export function huntHtml() {
   const s = gameState.data;
   gameState.tickClock();
   const glades = Object.keys(DAILY.hunt.glades).filter((g) => s.worldState.masteredGlades.includes(g));
+  const free = gameState.ladderFree('hunt');   // этап 9: первая охота — за счёт Горана
   const rows = glades.map((gid) => {
     const info = gameState.huntInfo(gid);
+    const can = free || s.moonEnergy >= info.cost;
     const name = balanceConfig.worldAndEnergy.glades.find((x) => x.id === gid)?.name || gid;
     const targets = Object.entries(DAILY.hunt.targets).map(([t, d]) => `
       <div class="v2-hunt-target">
         <img src="${assetUrl(d.icon)}" alt="" /><span>${esc(d.label)}</span>
-        <button class="v2-mini-btn accent" data-hunt="${gid}:${t}" ${s.moonEnergy >= info.cost ? '' : 'disabled'}>Бой</button>
-        ${info.quick ? `<button class="v2-mini-btn emerald" data-hunt-quick="${gid}:${t}" ${s.moonEnergy >= info.cost ? '' : 'disabled'}>Быстро</button>` : ''}
+        <button class="v2-mini-btn accent" data-hunt="${gid}:${t}" ${can ? '' : 'disabled'}>${free ? 'Бой даром' : 'Бой'}</button>
+        ${info.quick ? `<button class="v2-mini-btn emerald" data-hunt-quick="${gid}:${t}" ${can ? '' : 'disabled'}>Быстро</button>` : ''}
       </div>`).join('');
     return `
       <div class="v2-card" data-hunt-glade="${gid}">
@@ -85,8 +90,12 @@ export function huntHtml() {
         ${targets}
       </div>`;
   }).join('');
+  const goran = free ? 'Первая охота — за мой счёт. Выбирай, за чем идём: травы, друзья или пыль для рангов.'
+    : s.moonEnergy >= DAILY.hunt.energyCost ? 'Кошмары снова на опушке. За чем пойдём сегодня?'
+      : 'Энергии маловато. Поспи — сон подольёт, и задания дня тоже.';
   return modal('Охота', `
-    <div class="v2-row"><span>Лунная энергия: <b>${s.moonEnergy}</b> / ${gameState.maxMoonEnergy}</span><span class="v2-muted">бой — ${DAILY.hunt.energyCost} ⚡</span></div>
+    <div class="v2-prep-cat" data-hunt-goran><img src="${assetUrl('portrait_goran')}" alt="" /><span>Горан: «${esc(goran)}»</span></div>
+    <div class="v2-row"><span>Лунная энергия: <b>${s.moonEnergy}</b> / ${gameState.maxMoonEnergy}</span><span class="v2-muted">${free ? 'первая — даром' : `бой — ${DAILY.hunt.energyCost} ⚡`}</span></div>
     ${rows || '<div class="v2-muted">Охота открывается на пробуждённых полянах.</div>'}
     <div class="v2-muted">Энергия тратится только на Охоту. Сюжет, обход полян и Башня — без энергии.</div>`, 'v2-hunt');
 }
@@ -134,12 +143,13 @@ export function tasksHtml() {
         <div class="v2-task-reward">${Object.entries(r.need).map(([k, q]) => `<span class="v2-reward-chip ${gameState.itemQty(k) >= q ? '' : 'is-short'}"><img src="${itemIcon(k)}" alt="" />${gameState.itemQty(k)}/${q}</span>`).join('')} → ${rewardChips(r.reward)}</div></div>
       ${r.done ? '<span class="v2-muted">✓</span>' : `<button class="v2-mini-btn ${r.can ? 'emerald' : ''}" data-fulfill="${r.id}" ${r.can ? '' : 'disabled'}>Отдать</button>`}
     </div>`).join('');
+  // этап 9: доска во дворе — это доска просьб: просьбы жителей сверху, задания дня под ними
   return `
+    <div class="v2-card"><b>Просьбы жителей</b>${reqs}</div>
     <div class="v2-card"><b>Задания дня</b>${rows}
       <div class="v2-row"><span>Сундук за все задания: ${rewardChips(DAILY.tasks.chest)}</span>
         <button class="v2-mini-btn ${allClaimed && !dd.chestClaimed ? 'accent' : ''}" data-act="claim-daily-chest" ${allClaimed && !dd.chestClaimed ? '' : 'disabled'}>${dd.chestClaimed ? 'Открыт' : 'Открыть'}</button></div>
-    </div>
-    <div class="v2-card"><b>Просьбы жителей</b>${reqs}</div>`;
+    </div>`;
 }
 
 // --- Шансы Колодца на экране призыва (16.9) ---
@@ -166,7 +176,7 @@ export function bindDailyUi(ui) {
   const r = (fn) => (el) => el.addEventListener('click', () => { fn(el); ui.playClick?.(); ui.render(); });
   ui.root.querySelectorAll('[data-frol-buy]').forEach(r((el) => {
     const res = gameState.act('frol_buy', { offerId: el.dataset.frolBuy });
-    if (res.ok) ui.showToast(`${itemName(res.itemId)} ×${res.qty}`);
+    if (res.ok) ui.showToast(`${res.free ? 'Подарок Фрола: ' : ''}${itemName(res.itemId)} ×${res.qty}`);
   }));
   ui.root.querySelector('[data-act="frol-refresh"]') && r(() => gameState.act('frol_refresh'))(ui.root.querySelector('[data-act="frol-refresh"]'));
   ui.root.querySelectorAll('[data-hunt]').forEach((el) => el.addEventListener('click', () => {

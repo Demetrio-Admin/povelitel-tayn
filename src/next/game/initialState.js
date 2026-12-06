@@ -79,6 +79,8 @@ export function createInitialState(guestUser = null) {
     bagUnified: true,
     // Новая версия, этап 6: Дом-хаб — что оттаяло (config/hub.js), сколько побед (колодец проступает после первой)
     hub: { revealed: {}, told: {} },
+    // Новая версия, этап 9: лестница открытий после Поляны 1 (config/ladder.js) — сказанные строки и первые действия
+    ladder: { seen: {}, first: {}, legacy: false },
     victories: 0,
     // 6 амулетов билда: [{ id, rarity, level, equipped }]
     amulets: [],

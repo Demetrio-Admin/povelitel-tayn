@@ -6,6 +6,7 @@
 // Действия игрока — через gameState.act (сбор, сундук, замок, находка, кокон, ритуал, тайник): сервер появится на этапе 13.
 // Без Phaser и DOM: список читают сцена мира, редактор карты, наведение и тесты.
 
+import { DAILY_ART } from './ladder.js';
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import chapterConfig from '../../../config/chapter1/chapter.json' with { type: 'json' };
 import manifest from '../../../config/assets.manifest.json' with { type: 'json' };
@@ -256,6 +257,8 @@ const NEAR_KEYS = [
   'bg_world_map',   // карта края (второй уровень карты мира, ui/windows27.js)
   // этап 8: пролог — Барсук в терне, Куст-воришка, печать, травы для отвара, печь Тихона и уголёк
   'fam_badger_trapped', 'prop_baker_hearth', 'prop_baker_hearth_lit', 'icon_item_baker_ember', 'icon_det_warmth',
+  // этап 9: места каждого дня — тропа Охоты, огород, доска просьб, каравай, сонный тайник
+  ...DAILY_ART,
 ];
 /** Остальное (поляны 2–4, деревня, мельница) — подкачивается в фоне после входа (объекты ждут свою картинку). */
 const FAR_KEYS = [

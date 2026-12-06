@@ -312,6 +312,9 @@ export class BookObject extends InteractiveObject {
     }
     if (!this.isRead()) this.persist({ state: 'read' });
     this.react(COLORS.gold, 1.05);
+    // этап 9: первая ступень лестницы — Книга открывается на «Силах» (поднять Огонь до 2-го)
+    const g = chapterGame();
+    if (g?.ladderOpen?.('powers') && !g.ladderDone('powers')) { services.bus.emit(MSG.OPEN_BOOK_TAB, 'powers'); return; }
     services.bus.emit(MSG.OPEN_JOURNAL);
   }
 }

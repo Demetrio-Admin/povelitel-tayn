@@ -1051,6 +1051,9 @@ export class GladeLantern extends InteractiveObject {
 }
 
 /** Житель Светлого Брода: короткие строки над головой (дела и Лавка — этапы 8, 9 и 11). */
+/** Фрол у лавки (этап 9): одна строка на касание, окно Лавки — сразу. */
+const FROL_HELLO = ['Лодка пришла! Смотри полку.', 'Что на полке — то и бери. Завтра будет другое.', 'Ясна у меня всегда брала мёд. Тебе — тоже лучшее с лодки.'];
+
 export class Villager extends InteractiveObject {
   constructor(scene, cfg) {
     super(scene, cfg);
@@ -1065,8 +1068,10 @@ export class Villager extends InteractiveObject {
     this.target = null;
   }
 
-  get label() { return 'Поговорить'; }
-  get title() { return this.cfg.name; }
+  /** Этап 9: лодка Фрола доплыла (лестница открытий) — касание открывает Лавку. */
+  get shopOpen() { return this.cfg.who === 'frol' && !!services.game?.ladderOpen?.('frol'); }
+  get label() { return this.shopOpen ? (services.game.ladderFree('frol') ? 'Лавка · даром' : 'Лавка') : 'Поговорить'; }
+  get title() { return this.shopOpen ? 'Лавка Фрола' : this.cfg.name; }
   get markerIcon() { return 'icon_talk'; }
   get markerColor() { return 0xe8c56a; }
   get x() { return this.sprite.x; }
@@ -1074,6 +1079,14 @@ export class Villager extends InteractiveObject {
   get markerY() { return this.sprite.y - this.sprite.displayHeight - 40; }
 
   interact() {
+    if (this.shopOpen) {
+      if (services.modalOpen) return;
+      this.sprite.setFlipX(this.scene.player.x < this.sprite.x);
+      services.audio.play('talk_blip');
+      this.say(FROL_HELLO[this.line++ % FROL_HELLO.length]);
+      this.scene.registry.get('ui')?.openModal('frol');
+      return;
+    }
     const lines = this.cfg.lines || [];
     if (!lines.length) return;
     const text = lines[this.line++ % lines.length];

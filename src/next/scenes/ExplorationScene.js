@@ -39,7 +39,9 @@ import { AlchemyObject } from '../objects/AlchemyObject.js';
 import { InspectObject } from '../objects/InspectObject.js';
 import { HubObject } from '../objects/HubObject.js';   // новая версия, этап 6: Дом-хаб
 import { StoryObject } from '../objects/StoryObjects.js';   // этап 8: предметы пролога
-import { createPrologue } from './prologue.js';             // этап 8: режиссёр пролога и Поляны 1
+import { createPrologue } from './prologue.js';
+import { createDaily } from './daily.js';                     // этап 9: режиссёр лестницы открытий и каждого дня
+import { DailyObject } from '../objects/DailyObjects.js';             // этап 8: режиссёр пролога и Поляны 1
 import { AMBIENT } from '../config/world.content.js';
 import { LivingWorld } from '../world/life.js';
 import { POTIONS } from '../config/resources.js';
@@ -99,6 +101,7 @@ const OBJECT_CLASSES = {
   hub: HubObject,         // новая версия, этап 6: печь с котом, карта, кровать, полка трофеев, Лунный колодец
   ...CH1_OBJECT_CLASSES,  // этап 7: травы, сундуки, загадки, находки, Сердца, тайники, улики, иней, фонари, жители края
   ch1_story: StoryObject, // этап 8: Барсук в колючках, Куст-воришка, чужая печать, травы варки, Тихон, печь пекаря
+  ch1_daily: DailyObject, // этап 9: тропа Охоты, огород, доска просьб, каравай на крыльце, сонный тайник дня
 };
 
 const EXTRA_BOTTOM = 500; // декоративная полоса леса ниже дома, чтобы героиня была на ~62% экрана
@@ -139,6 +142,8 @@ export class ExplorationScene extends Phaser.Scene {
         atHome: () => this.zone?.id === VITALS.houseZone,
         // этап 6: колодец спел — в мире он вспыхивает лунным светом (новый друг — золотом)
         wellFlash: (isNew) => this.objects?.find((o) => o.role === 'well')?.summonFlash(isNew),
+        // этап 9: бой из окна (Охота; этап 10 — Башня и Разломы) — героиня возвращается на то же место
+        onStartCombat: (meta) => this.startDomCombat(meta),
       };
     }
     this.random = rng(1337);
@@ -270,6 +275,9 @@ export class ExplorationScene extends Phaser.Scene {
     // этап 8: пролог и Поляна 1 — сцены ставит режиссёр (scenes/prologue.js), шаги хранит отряд
     this.prologue = createPrologue(this);
     this.prologue.start();
+    // этап 9: лестница открытий после Поляны 1 и каждый день (Охота, огород, Лавка Фрола, просьбы, каравай, тайник)
+    this.daily = createDaily(this);
+    this.daily.start();
     this.migrateV10();
   }
 
@@ -1405,6 +1413,32 @@ export class ExplorationScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Бой из окна (этап 9: Охота у Горана): мир засыпает на месте, CombatScene возвращает героиню сюда же. Итог пишет
+   * хранилище отряда (applyCombatOutcome: Охота — добыча и энергия), мир после боя только показывает его.
+   */
+  startDomCombat(meta) {
+    if (!meta || this.inTransition || !['exploration', 'transition'].includes(services.mode)) return false;
+    this.registry.get('ui')?.closeModal?.();
+    this.inTransition = true;
+    services.mode = 'transition';
+    this.player.stop();
+    this.interaction.clearFocus();
+    this.savePosition();
+    const spawnId = meta.spawnId || 'dom_combat';
+    this.domCombat = { spawnId, mode: meta.mode, before: { coins: services.game.data.coins } };
+    if (meta.mode === 'hunt') this.toast('Горан свистнул — кошмары вышли на тропу!', COLORS.gold);
+    services.audio.play('combat_start');
+    services.audio.vibrate(60);
+    const cam = this.cameras.main;
+    cam.fadeOut(450, 0, 0, 0);
+    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.sleep();
+      this.scene.run('CombatScene', { ...meta, returnScene: 'ExplorationScene', spawnId });
+    });
+    return true;
+  }
+
   /** Сервер не принял начало боя (нет связи, занят): бой не начинается, враг остаётся как был. */
   cancelCombat(trigger, prevEnc, r) {
     const st = services.state;
@@ -1448,6 +1482,7 @@ export class ExplorationScene extends Phaser.Scene {
       this.watchRetry(trig);
     }
     if (data.spawnId === 'porch_briar') this.prologue?.onFightEnd(data);   // этап 8: учебный бой у крыльца
+    if (this.domCombat && data.spawnId === this.domCombat.spawnId) { this.daily?.onCombatEnd(this.domCombat, data); this.domCombat = null; }   // этап 9
     this.refreshAll();
     this.cameras.main.fadeIn(400);
     this.inTransition = false;
@@ -1537,6 +1572,7 @@ export class ExplorationScene extends Phaser.Scene {
     const { state } = services;
     this.companion?.update(dt);
     this.prologue?.update(dt);
+    this.daily?.update(dt);
     const active = this.canAct();
     // время игры и восстановление HP/маны по часам (в доме Мирры мана быстрее); во время действия сервера время игры стоит
     if (advanceWorld(state, delta, { frozen: serverActionBusy(services), inHouse: this.zone?.id === VITALS.houseZone })) this.vitalsDirty = true;

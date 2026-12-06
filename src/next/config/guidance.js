@@ -5,6 +5,7 @@
 //   hints   — подсказки «если застряли»: уровни 1, 2, 3… показываются по очереди через IDLE.hintEverySec
 // Шаг 'research' дополнительно получает строку о нехватке ресурсов (GuidanceSystem.shortageText).
 import { fm } from '../state/hero.js';
+import { LADDER } from './ladder.js';
 
 export const IDLE = {
   firstHintSec: 75,     // столько секунд без прогресса — героиня «думает вслух» первой подсказкой
@@ -46,6 +47,8 @@ export const STEP_GUIDE = {
   g1_ritual: { targets: ['g1b_heart'], hints: ['Старый дуб — Сердце опушки — на втором участке. Подойди и пробуди его.'] },
   g1_verdict:{ targets: [], hints: ['Открой Книгу → «Дела»: три улики собраны — выбери, кто украл огонь.'] },
   g1_oven:   { targets: ['village_oven'], hints: ['Уголёк Терновницы — в сумке. Печь Тихона — у пекарни в Светлом Броде.'] },
+  // Этап 9: лестница открытий (config/ladder.js)
+  ...Object.fromEntries(LADDER.map((r) => [`l${r.no}_${r.id}`, { targets: [r.target], hints: [r.hint] }])),
   g2_guard: { targets: ['frost_glade_2', 'guard_2'],
     hints: ['Иней сошёл с тропы у деревни. Грибная тропа — к северу от Светлого Брода.', 'Смоляной Медведь ждёт на третьем участке тропы.'] },
   g2_heart: { targets: ['g2c_heart'],

@@ -8,6 +8,11 @@ on:
   pull_request:
     paths: ['src/next/**', 'config/**', 'engine/**', 'tests/next-*', 'tests/e2e/next-*', 'next.html']
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'Только эти проверки (часть имени, например prologue)'
+        required: false
+        default: ''
 
 jobs:
   next:
@@ -26,12 +31,14 @@ jobs:
       - name: Браузерные проверки next
         env:
           NEXT_SHOT_DIR: ${{ github.workspace }}/next-shots
+          ONLY: ${{ github.event.inputs.only }}
         run: |
           set -o pipefail
           mkdir -p next-shots
           failed=""
           for t in tests/e2e/next-*.mjs; do
             case "$t" in *next-harness.mjs) continue;; esac
+            if [ -n "$ONLY" ] && ! echo "$t" | grep -q -- "$ONLY"; then continue; fi
             echo "::group::$t"
             if ! node "$t" 2>&1 | tee -a next-shots/log.txt; then failed="$failed $t"; fi
             echo "::endgroup::"

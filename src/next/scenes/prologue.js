@@ -130,9 +130,15 @@ export function createPrologue(scene) {
       });
     },
 
-    /** Первый бой — учебный бой отряда прототипа (Барсук сбивает, героиня бьёт Огнём по метке). */
-    startPorchFight() {
-      if (scene.inTransition || (g().data.onboardingStep || 0) !== 1) return;
+    /**
+     * Первый бой — учебный бой отряда прототипа (Барсук сбивает, героиня бьёт Огнём по метке).
+     * Начинается, как только мир свободен (окно, разговор или другой переход — ждём до 20 с); бой запускается по концу
+     * затемнения, а если затемнение не началось или не закончилось (камера занята) — всё равно через 0,7 с.
+     */
+    startPorchFight(tries = 0) {
+      if ((g().data.onboardingStep || 0) !== 1 || scene.scene.isActive('CombatScene')) return;
+      const busy = scene.inTransition || services.mode !== 'exploration' || services.modalOpen || services.dialogue?.active || coldOpenActive();
+      if (busy) { if (tries < 40) scene.time.delayedCall(500, () => dir.startPorchFight(tries + 1)); return; }
       scene.inTransition = true;
       services.mode = 'transition';
       scene.player.stop();
@@ -141,11 +147,16 @@ export function createPrologue(scene) {
       const cam = scene.cameras.main;
       services.audio.play('combat_start');
       cam.shake(250, 0.006);
-      cam.fadeOut(450, 0, 0, 0);
-      cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      let started = false;
+      const run = () => {
+        if (started) return;
+        started = true;
         scene.scene.sleep();
         scene.scene.run('CombatScene', { mode: 'tutorial', gladeId: 'glade_1', title: 'Нападение у крыльца', returnScene: 'ExplorationScene', spawnId: 'porch_briar' });
-      });
+      };
+      cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, run);
+      cam.fadeOut(450, 0, 0, 0);
+      scene.time.delayedCall(700, run);
     },
 
     /** Бой кончился: победа — куст рассыпается, кот ведёт к печати; иначе — ещё раз. */

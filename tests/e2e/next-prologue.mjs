@@ -27,7 +27,11 @@ async function until(page, what, fn, arg) {
     await page.waitForFunction(fn, arg, { timeout: T });
   } catch {
     const st = await page.evaluate(() => ({ step: window.__witch.game.storyStep?.id, mode: window.__witch.mode, modal: window.__witch.modalOpen,
-      banner: window.__game.scene.getScene('UIScene').goalBanner?.bannerText, flags: Object.keys(window.__witch.game.data.story.flags) })).catch(() => ({}));
+      banner: window.__game.scene.getScene('UIScene').goalBanner?.bannerText, flags: Object.keys(window.__witch.game.data.story.flags), dbg: (() => { const s = window.__game.scene.getScene('ExplorationScene'), cam = s?.cameras?.main; return {
+        scenes: window.__game.scene.getScenes(true).map((x) => x.scene.key), inTransition: !!s?.inTransition,
+        fade: cam ? { running: !!cam.fadeEffect?.isRunning, complete: !!cam.fadeEffect?.isComplete, alpha: cam.fadeEffect?.alpha } : null,
+        dialogue: !!window.__witch.dialogue?.active, storyOpen: !!document.querySelector('.v2-story-open'), dom: !!document.querySelector('#v2-ui .v2-modal'),
+        fresh: window.__witch.game.ladderFresh?.id || null, powersOpen: window.__witch.game.ladderOpen?.('powers'), onb: window.__witch.game.data.onboardingStep }; })() })).catch(() => ({}));
     throw new Error(`не дождались: ${what}\n${JSON.stringify(st)}`);
   }
 }

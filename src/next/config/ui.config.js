@@ -1,4 +1,5 @@
-// Дизайн-токены интерфейса (Visual Style Guide §10): тёмное дерево, пергамент, тонкое золото, лунные символы.
+// Дизайн-токены интерфейса: тема «Лунный край» — тёмный бархат, тонкая бронзовая рамка, лунные символы.
+// Те же цвета, что у HTML-окон (src/next/dom/v2.css, блок «Лунный край»): окна на холсте и окна HTML выглядят одинаково.
 // Размеры — в логических пикселях игры (720×1280). Текстуры UI рисуются в texScale раз крупнее ради чёткости.
 export const UI = {
   texScale: 2,
@@ -8,17 +9,20 @@ export const UI = {
   icon: { journal: 56, resource: 64, ingredient: 48, potion: 76, combatPotion: 62 },
   touch: { button: 88, potion: 100, potionRadius: 46 },
   pad: 14,                 // запас под тень вокруг панелей (логических px)
-  radius: 16,              // скругление панелей
+  radius: 20,              // скругление панелей (как у HTML-окон: 12 CSS px ≈ 24 логических)
   radiusButton: 14,
   font: "'Philosopher', Georgia, 'Times New Roman', serif",   // Cyrillic; при недоступности — Georgia
   fontUrl: 'https://fonts.googleapis.com/css2?family=Philosopher:wght@400;700&display=swap',
-  wood: {                  // градиент дерева сверху вниз
-    dark: ['#33241a', '#26180f', '#1b110b'],
-    mid: ['#4a3324', '#38271b', '#271a11'],
+  wood: {                  // бархат панели, сверху вниз (имя осталось от темы «дерево»): --panel в v2.css
+    dark: ['#2a1f1c', '#1d1719', '#141117'],
+    mid: ['#362720', '#211a1b', '#18151a'],
   },
-  gold: { hi: '#f6e3a1', mid: '#d9b45a', lo: '#8a6a2a', dim: '#8a7a5a' },
-  frame: 3,                // толщина золотой рамки
+  plum: ['#5a3046', '#3a2232', '#241822'],   // главная кнопка: сливовый бархат (.v2-mini-btn.accent, активная вкладка)
+  gold: { hi: '#ecd09a', mid: '#d3ae70', lo: '#8d683c', dim: '#7a6448' },   // --frame-light / --frame-border
+  frame: 2,                // толщина рамки (1 CSS px у HTML-окон)
   hairline: 6,             // отступ тонкой внутренней линии
+  text: '#f7ead3',         // текст на кнопках и панелях
+  textAccent: '#ffe2a6',   // текст главной кнопки
   barGradient: {           // [светлый верх, тёмный низ]
     hp: ['#e8665a', '#9e2c25'],
     mana: ['#8fd8f2', '#3f8fb3'],

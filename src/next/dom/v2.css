@@ -989,7 +989,7 @@ html, body {
 
 
 
-/* Лунный край: оформление только /v2.html. Арт и HUD остаются разными слоями. */
+/* Лунный край: единая тема окон новой версии. Те же цвета у окон на холсте: src/next/config/ui.config.js (UI.wood, UI.gold, UI.plum). */
 #v2-viewport {
   --frame-border: #8d683c;
   --frame-light: #d3ae70;

@@ -572,7 +572,7 @@ export class UIScene extends Phaser.Scene {
     }
     const height = Math.max(72, label.height + 24), width = Math.min(660, label.width + 112);
     const y = (this.mode === 'combat' && !this.modal ? 440 : this.toastBaseY()) + height / 2 + this.toasts.reduce((sum, t) => sum + t.toastHeight + 12, 0);
-    const bg = drawPlate(this.add.graphics(), width, height, { accent: color, fill: 0x120d0b, alpha: 0.9 });
+    const bg = drawPlate(this.add.graphics(), width, height, { accent: color, fill: 0x141118, alpha: 0.9 });
     const c = this.add.container(W / 2, y, [bg, label]).setDepth(TOAST_DEPTH).setAlpha(0);
     c.toastHeight = height;
     addNoticeClose(this, c, () => this.dropToast(c), { x: width / 2 - 36 });
@@ -616,7 +616,7 @@ export class UIScene extends Phaser.Scene {
     const left = (W - pw) / 2;
     // c — окно целиком; затемнение лежит в c отдельно от body (всё остальное), чтобы при смене вкладки оно не мигало
     const c = this.add.container(0, 0).setDepth(10000);
-    const overlay = swap?.overlay ?? this.add.rectangle(0, 0, W, H, 0x000000, 0.66).setOrigin(0).setInteractive();
+    const overlay = swap?.overlay ?? this.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive();
     const body = this.add.container(0, 0);
     const title = this.add.text(W / 2, 0, opts.title || '', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: hex(color), align: 'center', wordWrap: { width: pw - 64 }, shadow: SH }).setOrigin(0.5, 0);
     const content = this.add.container(0, 0);

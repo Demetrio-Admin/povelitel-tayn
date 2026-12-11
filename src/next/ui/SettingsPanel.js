@@ -22,7 +22,7 @@ export function buildSettingsPanel(scene, { onDone, depth = 10000, extra = [] } 
   const pw = 648, ph = 800 + extraH + (fullscreen ? 100 : 0);
   const left = (W - pw) / 2, top = (H - ph) / 2 - 40;
   const c = scene.add.container(0, 0).setDepth(depth);
-  const overlay = scene.add.rectangle(0, 0, W, H, 0x000000, 0.66).setOrigin(0).setInteractive();
+  const overlay = scene.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive();
   const panel = addPanel(scene, left, top, pw, ph, { seed: 5 });
   const title = scene.add.text(W / 2, top + 46, 'Настройки', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: COLORS.textGold, shadow: SH }).setOrigin(0.5);
   const rule = addDivider(scene, W / 2, top + 84, pw - 140);

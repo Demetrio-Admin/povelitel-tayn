@@ -50,7 +50,7 @@ export const windows23 = {
             c.add(b.parts);
           }
           const h = Math.max(UI.touch.button + 30, t6.y + t6.height + 10 - top);
-          drawPlate(plate, w, h, { accent: r.status === 'done' ? 0xc9a24a : 0x8a6a48, fill: 0x20160f, alpha: 0.85, radius: 10 });
+          drawPlate(plate, w, h, { accent: r.status === 'done' ? 0xc9a24a : 0x8a6a48, fill: 0x1d1720, alpha: 0.85, radius: 10 });
           plate.setPosition(x + w / 2, top + h / 2);
           c.sendToBack(plate);
           cy = top + h + 10;

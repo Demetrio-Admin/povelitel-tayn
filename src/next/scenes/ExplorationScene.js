@@ -900,7 +900,7 @@ export class ExplorationScene extends Phaser.Scene {
     if (this.speech) { this.speech.c.destroy(); this.speech = null; }
     const t = this.add.text(0, 0, text, { fontFamily: UI.font, fontSize: UI.type.body, color: '#fff7e0', align: 'center', wordWrap: { width: 360 }, lineSpacing: 3 }).setOrigin(0.5);
     const w = Math.max(120, t.width + 40), h = t.height + 24;
-    const bg = drawPlate(this.add.graphics(), w, h, { accent: 0xe8c56a, fill: 0x1a120d, alpha: 0.93 });
+    const bg = drawPlate(this.add.graphics(), w, h, { accent: 0xe8c56a, fill: 0x18141c, alpha: 0.93 });
     const tail = this.add.graphics().fillStyle(0x1a120d, 0.93).fillTriangle(-9, h / 2 - 2, 9, h / 2 - 2, 0, h / 2 + 12);
     const c = this.add.container(0, 0, [bg, tail, t]).setDepth(DEPTH.markers + 5).setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 160 });

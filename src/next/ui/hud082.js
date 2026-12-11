@@ -200,7 +200,7 @@ export const hud082 = {
     const body = this.add.text(textX, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, align: 'center', wordWrap: { width: wrap }, lineSpacing: 2 }).setOrigin(0.5, 0);
     const h = Math.max(catKey ? 128 : 0, head.height + body.height + 30);
     head.setY(-(head.height + body.height + 4) / 2); body.setY(head.y + head.height + 4);
-    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x120d0b, alpha: 0.88, radius: 14 });
+    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x141118, alpha: 0.88, radius: 14 });
     const parts = [bg, head, body];
     if (catKey) {
       const cat = fit(this.add.image(-w / 2 + 66, 0, catKey), 104);

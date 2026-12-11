@@ -223,7 +223,7 @@ export class MenuScene extends Phaser.Scene {
   /** «Как продолжить?» (онлайн). */
   showChoice() {
     const c = this.add.container(0, 0).setDepth(10000);
-    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.66).setOrigin(0).setInteractive());
+    c.add(this.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive());
     c.add(addPanel(this, 60, 346, 600, 600, { accent: COLORS.gold, variant: 'dark', seed: 21 }));
     c.add(this.add.text(W / 2, 418, 'Начать приключение', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: '#f6e3a1', shadow: SH }).setOrigin(0.5));
     c.add(addDivider(this, W / 2, 458, 440));
@@ -281,7 +281,7 @@ export class MenuScene extends Phaser.Scene {
   /** Без сервера, есть сохранение: «Начать заново?» → выбор героя (сохранение заменится только при «Начать игру»). */
   confirmNew() {
     const c = this.add.container(0, 0).setDepth(10000);
-    c.add(this.add.rectangle(0, 0, W, H, 0x000000, 0.66).setOrigin(0).setInteractive());
+    c.add(this.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive());
     c.add(addPanel(this, 60, 460, 600, 340, { accent: COLORS.danger, seed: 4 }));
     c.add(this.add.text(W / 2, 520, 'Начать заново?', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: '#ff6a5a', shadow: SH }).setOrigin(0.5));
     c.add(addDivider(this, W / 2, 558, 440, COLORS.danger));

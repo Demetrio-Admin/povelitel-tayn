@@ -5,11 +5,6 @@ import { UI } from '../config/ui.config.js';
 
 export const css = (n, a = 1) => `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 
-function rng(seed) {                       // mulberry32 — воспроизводимое «дерево»
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 export function rrPath(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
@@ -27,26 +22,18 @@ function goldGrad(ctx, x0, y0, x1, y1, dim = false) {
   return g;
 }
 
-function woodFill(ctx, w, h, stops, seed, strength = 1) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, stops[0]); g.addColorStop(0.5, stops[1]); g.addColorStop(1, stops[2]);
+/** Бархат «Лунного края»: диагональный градиент (160°) и едва заметные нити. strength — сила нитей. */
+function velvetFill(ctx, w, h, stops, strength = 1) {
+  const a = (160 - 90) * Math.PI / 180, cx = w / 2, cy = h / 2, L = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a));
+  const dx = Math.cos(a) * L / 2, dy = Math.sin(a) * L / 2;
+  const g = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+  g.addColorStop(0, stops[0]); g.addColorStop(0.62, stops[1]); g.addColorStop(1, stops[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  const rnd = rng(seed);                   // волокна: тонкие волнистые линии
-  for (let y = 2; y < h; y += 3 + rnd() * 4) {
-    const dark = rnd() < 0.62;
-    ctx.strokeStyle = dark ? `rgba(0,0,0,${(0.10 + rnd() * 0.12) * strength})` : `rgba(255,214,150,${(0.035 + rnd() * 0.04) * strength})`;
-    ctx.lineWidth = 0.6 + rnd() * 0.9;
-    ctx.beginPath(); ctx.moveTo(-4, y);
-    const wob = 1 + rnd() * 2.2, ph = rnd() * 6;
-    for (let x = 0; x <= w + 8; x += 22) ctx.lineTo(x, y + Math.sin(x / 38 + ph) * wob);
-    ctx.stroke();
-  }
-  for (let i = 0; i < Math.max(1, (w * h) / 22000); i++) {   // тёмные «сучки»
-    const x = rnd() * w, y = rnd() * h, r = 4 + rnd() * 7;
-    const k = ctx.createRadialGradient(x, y, 0, x, y, r);
-    k.addColorStop(0, `rgba(0,0,0,${0.22 * strength})`); k.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = k; ctx.save(); ctx.scale(1, 0.55); ctx.beginPath(); ctx.arc(x, y / 0.55, r, 0, 7); ctx.fill(); ctx.restore();
-  }
+  ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(3 * Math.PI / 180);
+  ctx.fillStyle = `rgba(248,208,138,${0.035 * strength})`;
+  const R = Math.hypot(w, h) / 2;
+  for (let y = -R; y < R; y += 5) ctx.fillRect(-R, y, 2 * R, 1);
+  ctx.restore();
 }
 
 function vignette(ctx, w, h, a = 0.38) {
@@ -70,83 +57,73 @@ function corner(ctx, x, y, sx, sy, k, color, accent) {
   ctx.restore();
 }
 
-/** Панель: тёмное дерево, золотая рамка, уголки. variant: 'wood' | 'dark' | 'inset'. */
+/** Панель «Лунного края»: бархат, тонкая бронзовая рамка, ромб по центру верхней кромки. variant: 'wood' | 'dark' | 'inset'. */
 export function paintPanel(ctx, w, h, o = {}) {
-  const { accent = null, radius = UI.radius, variant = 'wood', seed = 7, alpha = 0.95, ornaments = true } = o;
+  const { accent = null, radius = UI.radius, variant = 'wood', alpha = 0.97, ornaments = true } = o;
   if (variant === 'inset') return paintInset(ctx, w, h, o);
   const stops = variant === 'dark' ? UI.wood.dark : UI.wood.mid;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-  rrPath(ctx, 0, 0, w, h, radius); ctx.fillStyle = '#150d08'; ctx.fill();
+  ctx.shadowColor = 'rgba(12,8,24,0.66)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 5;
+  rrPath(ctx, 0, 0, w, h, radius); ctx.fillStyle = '#141117'; ctx.fill();
   ctx.restore();
 
   ctx.save(); rrPath(ctx, 0, 0, w, h, radius); ctx.clip();
-  ctx.globalAlpha = alpha; woodFill(ctx, w, h, stops, seed); ctx.globalAlpha = 1;
-  vignette(ctx, w, h, 0.42);
-  const hl = ctx.createLinearGradient(0, 0, 0, 22);
-  hl.addColorStop(0, 'rgba(255,225,170,0.16)'); hl.addColorStop(1, 'rgba(255,225,170,0)');
-  ctx.fillStyle = hl; ctx.fillRect(0, 0, w, 22);
+  ctx.globalAlpha = alpha; velvetFill(ctx, w, h, stops); ctx.globalAlpha = 1;
+  vignette(ctx, w, h, 0.3);
   ctx.restore();
 
+  // рамка как у HTML-окна: border 1px --frame-border, внутри тёмная полоска и тонкая бронзовая линия
   const F = UI.frame;
   rrPath(ctx, F / 2, F / 2, w - F, h - F, radius - 1);
-  ctx.lineWidth = F; ctx.strokeStyle = goldGrad(ctx, 0, 0, w * 0.6, h); ctx.stroke();
-  rrPath(ctx, F / 2 + 1, F / 2 + 1, w - F - 2, h - F - 2, radius - 2);
-  ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+  ctx.lineWidth = F; ctx.strokeStyle = UI.gold.lo; ctx.stroke();
+  rrPath(ctx, F + 2, F + 2, w - 2 * F - 4, h - 2 * F - 4, Math.max(2, radius - 3));
+  ctx.lineWidth = 4; ctx.strokeStyle = '#1c1517'; ctx.stroke();
   const m = UI.hairline;
   rrPath(ctx, m, m, w - 2 * m, h - 2 * m, Math.max(2, radius - 6));
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(217,180,90,0.34)'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(214,169,87,0.24)'; ctx.stroke();
 
-  if (ornaments && w > 90 && h > 60) {
-    const c = 'rgba(232,197,106,0.9)', a = accent != null ? css(accent, 1) : null;
-    corner(ctx, m - 1, m - 1, 1, 1, 1.12, c, a);
-    corner(ctx, w - m + 1, h - m + 1, -1, -1, 1.12, c, a);
-    corner(ctx, w - m + 1, m - 1, -1, 1, 0.9, c, a);
-    corner(ctx, m - 1, h - m + 1, 1, -1, 0.9, c, a);
+  if (ornaments && w > 90 && h > 60) {     // ◆ по центру верхней кромки, как у диалога
+    diamond(ctx, w / 2, F, 7, 8, accent != null ? css(accent, 1) : UI.gold.mid, 'rgba(11,9,17,0.8)');
   }
   if (accent != null) {                    // цветная метка школы магии вдоль верхней кромки
     const g = ctx.createLinearGradient(w * 0.3, 0, w * 0.7, 0);
-    g.addColorStop(0, css(accent, 0)); g.addColorStop(0.5, css(accent, 0.95)); g.addColorStop(1, css(accent, 0));
-    ctx.fillStyle = g; ctx.fillRect(w * 0.3, F + 1, w * 0.4, 2);
+    g.addColorStop(0, css(accent, 0)); g.addColorStop(0.5, css(accent, 0.85)); g.addColorStop(1, css(accent, 0));
+    ctx.fillStyle = g; ctx.fillRect(w * 0.3, m + 2, w * 0.4, 2);
   }
 }
 
 function paintInset(ctx, w, h, o = {}) {
   const r = o.radius ?? 10;
   ctx.save(); rrPath(ctx, 0, 0, w, h, r); ctx.clip();
-  ctx.fillStyle = 'rgba(8,5,3,0.5)'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(12,9,16,0.5)'; ctx.fillRect(0, 0, w, h);
   const sh = ctx.createLinearGradient(0, 0, 0, 14);
   sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = sh; ctx.fillRect(0, 0, w, 14);
   ctx.restore();
   rrPath(ctx, 0.5, 0.5, w - 1, h - 1, r);
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(217,180,90,0.28)'; ctx.stroke();
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(211,174,112,0.28)'; ctx.stroke();
 }
 
-/** Кнопка: деревянная плашка с золотой кромкой. primary — светлее и с ромбиками по бокам. */
+/** Кнопка «Лунного края»: бархатная плашка с тонкой бронзовой кромкой. primary — сливовая, светлая кромка и ромбики по бокам. */
 export function paintButton(ctx, w, h, o = {}) {
-  const { primary = false, accent = null, pressed = false, radius = UI.radiusButton, seed = 11 } = o;
+  const { primary = false, accent = null, pressed = false, radius = UI.radiusButton } = o;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = pressed ? 1 : 3;
-  rrPath(ctx, 0, 0, w, h, radius); ctx.fillStyle = '#120a06'; ctx.fill();
+  ctx.shadowColor = 'rgba(12,8,24,0.62)'; ctx.shadowBlur = 9; ctx.shadowOffsetY = pressed ? 1 : 3;
+  rrPath(ctx, 0, 0, w, h, radius); ctx.fillStyle = '#141117'; ctx.fill();
   ctx.restore();
   ctx.save(); rrPath(ctx, 0, 0, w, h, radius); ctx.clip();
-  const stops = primary ? ['#6a4a2b', '#4b3320', '#33220f'] : ['#3d2c1f', '#2c1f15', '#1f150e'];
-  woodFill(ctx, w, h, stops, seed, 0.8);
+  velvetFill(ctx, w, h, primary ? UI.plum : UI.wood.mid, 0.8);
   if (pressed) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, w, h); }
   const hl = ctx.createLinearGradient(0, 0, 0, h * 0.5);
-  hl.addColorStop(0, `rgba(255,225,170,${primary ? 0.26 : 0.14})`); hl.addColorStop(1, 'rgba(255,225,170,0)');
+  hl.addColorStop(0, `rgba(255,226,166,${primary ? 0.14 : 0.07})`); hl.addColorStop(1, 'rgba(255,226,166,0)');
   ctx.fillStyle = hl; ctx.fillRect(0, 0, w, h * 0.5);
-  const lo = ctx.createLinearGradient(0, h * 0.7, 0, h);
-  lo.addColorStop(0, 'rgba(0,0,0,0)'); lo.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = lo; ctx.fillRect(0, h * 0.7, w, h * 0.3);
   ctx.restore();
-  rrPath(ctx, 1.25, 1.25, w - 2.5, h - 2.5, radius - 1);
-  ctx.lineWidth = 2.5; ctx.strokeStyle = goldGrad(ctx, 0, 0, w * 0.5, h, !primary); ctx.stroke();
-  rrPath(ctx, 4.5, 4.5, w - 9, h - 9, Math.max(2, radius - 4));
-  ctx.lineWidth = 0.8; ctx.strokeStyle = primary ? 'rgba(246,227,161,0.38)' : 'rgba(217,180,90,0.2)'; ctx.stroke();
+  rrPath(ctx, 1, 1, w - 2, h - 2, radius - 1);
+  ctx.lineWidth = 2; ctx.strokeStyle = primary ? UI.gold.mid : UI.gold.lo; ctx.stroke();
+  rrPath(ctx, 4, 4, w - 8, h - 8, Math.max(2, radius - 4));
+  ctx.lineWidth = 2; ctx.strokeStyle = primary ? 'rgba(236,208,154,0.30)' : 'rgba(214,169,87,0.17)'; ctx.stroke();
   if (primary && w > 120) {
-    const c = accent != null ? css(accent, 1) : '#e8c56a';
+    const c = accent != null ? css(accent, 1) : UI.gold.hi;
     diamond(ctx, 15, h / 2, 4, 5, c, 'rgba(0,0,0,0.4)');
     diamond(ctx, w - 15, h / 2, 4, 5, c, 'rgba(0,0,0,0.4)');
   }
@@ -223,27 +200,27 @@ export function paintBottomBar(ctx, w, h, marks = [], lift = 22) {
   ctx.fillStyle = fog; ctx.fillRect(0, 0, w, lift);
   ctx.save(); ctx.translate(0, lift); const bh = h - lift;
   ctx.beginPath(); ctx.rect(0, 0, w, bh); ctx.clip();
-  woodFill(ctx, w, bh, UI.wood.mid, 21);
+  velvetFill(ctx, w, bh, UI.wood.mid);
   vignette(ctx, w, bh, 0.4);
   const hl = ctx.createLinearGradient(0, 0, 0, 24);
   hl.addColorStop(0, 'rgba(255,225,170,0.2)'); hl.addColorStop(1, 'rgba(255,225,170,0)');
   ctx.fillStyle = hl; ctx.fillRect(0, 0, w, 24);
   ctx.fillStyle = goldGrad(ctx, 0, 0, w, 0); ctx.fillRect(0, 0, w, 3.5);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 3.5, w, 1.2);
-  ctx.fillStyle = 'rgba(217,180,90,0.45)'; ctx.fillRect(0, 9, w, 1);
-  for (const x of marks) diamond(ctx, x, 9.5, 5, 6, '#e8c56a', 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = 'rgba(211,174,112,0.45)'; ctx.fillRect(0, 9, w, 1);
+  for (const x of marks) diamond(ctx, x, 9.5, 5, 6, UI.gold.hi, 'rgba(0,0,0,0.45)');
   ctx.restore();
 }
 
 /** Орнаментальный разделитель: линии с ромбом (под заголовками). Высота полотна 14. */
-export function paintDivider(ctx, w, accent = 0xd9b45a) {
+export function paintDivider(ctx, w, accent = 0xd3ae70) {
   const cy = 7;
   for (const s of [-1, 1]) {
     const x0 = w / 2 + s * 14, x1 = s < 0 ? 0 : w;
     const g = ctx.createLinearGradient(x0, 0, x1, 0);
-    g.addColorStop(0, 'rgba(217,180,90,0.95)'); g.addColorStop(1, 'rgba(217,180,90,0)');
+    g.addColorStop(0, 'rgba(211,174,112,0.95)'); g.addColorStop(1, 'rgba(211,174,112,0)');
     ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), cy - 0.75, Math.abs(x1 - x0), 1.5);
-    diamond(ctx, w / 2 + s * 22, cy, 2.2, 2.2, 'rgba(232,197,106,0.9)');
+    diamond(ctx, w / 2 + s * 22, cy, 2.2, 2.2, 'rgba(236,208,154,0.9)');
   }
   diamond(ctx, w / 2, cy, 6, 7, css(accent, 1), 'rgba(0,0,0,0.5)');
   diamond(ctx, w / 2 - 1, cy - 1.5, 1.8, 2.6, 'rgba(255,255,255,0.65)');

@@ -99,7 +99,7 @@ export const windows08 = {
     }
     this.hintText.setText('✦ ' + text);
     const w = 692, h = Math.max(72, this.hintText.height + 24);
-    drawPlate(this.hintBg, w, h, { accent: 0xe8c56a, fill: 0x1a120d, alpha: 0.88, radius: 10 });
+    drawPlate(this.hintBg, w, h, { accent: 0xe8c56a, fill: 0x18141c, alpha: 0.88, radius: 10 });
     this.hintPlate.setVisible(true).setAlpha(0);
     this.layoutHint();
     this.tweens.add({ targets: this.hintPlate, alpha: 1, duration: 240 });
@@ -189,7 +189,7 @@ export const windows08 = {
     } else ingY = desc.y + desc.height - 20;
     const ch = ingY - top + (st.state === 'locked' ? 40 : 142);
     const g = this.add.graphics().setPosition(x + w / 2, top + ch / 2);
-    drawPlate(g, w, ch, { accent: canCraft ? p.color : 0x6a5a48, fill: 0x20160f, alpha: 0.9, radius: 12 });
+    drawPlate(g, w, ch, { accent: canCraft ? p.color : 0x6a5a48, fill: 0x1d1720, alpha: 0.9, radius: 12 });
     c.add(g); c.sendToBack(g);   // фон позади уже размещённых подписей
     if (st.state !== 'locked') {
       const amulet = r.kind === 'amulet';

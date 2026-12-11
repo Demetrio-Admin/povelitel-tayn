@@ -149,7 +149,7 @@ export function addButton(scene, x, y, w, h, label, o = {}) {
   const pad = UI.pad - 6;
   const bg = scene.add.image(x, y, make(primary, false)).setDisplaySize(w + pad * 2, h + pad * 2);
   const text = scene.add.text(x, y - 1, label, {
-    fontFamily: UI.font, fontSize: `${fontSize}px`, color: primary ? '#f6e3a1' : '#f1e3c2', align: 'center',
+    fontFamily: UI.font, fontSize: `${fontSize}px`, color: primary ? UI.textAccent : UI.text, align: 'center',
     wordWrap: { width: Math.max(40, w - 28) }, shadow: UI.shadow,
   }).setOrigin(0.5);
   const hit = scene.add.zone(x, y, w, h).setInteractive({ useHandCursor: true });
@@ -162,7 +162,7 @@ export function addButton(scene, x, y, w, h, label, o = {}) {
   return {
     parts: [bg, text, hit], bg, text, hit,
     setLabel: (t) => text.setText(t),
-    setPrimary: (v) => { isPrimary = v; text.setColor(v ? '#f6e3a1' : '#f1e3c2'); set(false); },
+    setPrimary: (v) => { isPrimary = v; text.setColor(v ? UI.textAccent : UI.text); set(false); },
     destroy: () => { bg.destroy(); text.destroy(); hit.destroy(); },
   };
 }
@@ -171,15 +171,15 @@ export function addButton(scene, x, y, w, h, label, o = {}) {
  * Лёгкая плашка на Graphics для тостов, подсказок и предупреждений (текстуры разного размера не копим).
  * g — Graphics, рисует прямоугольник с центром в (0,0), размер w×h.
  */
-export function drawPlate(g, w, h, { accent = 0xd9b45a, fill = 0x1a120d, alpha = 0.92, radius = 12 } = {}) {
+export function drawPlate(g, w, h, { accent = 0xd3ae70, fill = 0x18141c, alpha = 0.92, radius = 12 } = {}) {
   g.clear();
   const x = -w / 2, y = -h / 2;
   g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 4, w, h, radius);
   g.fillStyle(fill, alpha).fillRoundedRect(x, y, w, h, radius);
-  g.fillStyle(0xffe1aa, 0.07).fillRoundedRect(x + 2, y + 2, w - 4, h * 0.45, { tl: radius - 2, tr: radius - 2, bl: 2, br: 2 });
-  g.lineStyle(2.5, accent, 0.9).strokeRoundedRect(x, y, w, h, radius);
-  g.lineStyle(1, 0xd9b45a, 0.35).strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, Math.max(2, radius - 4));
-  const d = (cx, cy) => g.fillStyle(0xe8c56a, 0.95).fillTriangle(cx, cy - 4, cx + 4, cy, cx, cy + 4).fillTriangle(cx, cy - 4, cx - 4, cy, cx, cy + 4);
-  d(x + 2, y + 2); d(x + w - 2, y + 2); d(x + 2, y + h - 2); d(x + w - 2, y + h - 2);
+  g.fillStyle(0xffe2a6, 0.05).fillRoundedRect(x + 2, y + 2, w - 4, h * 0.45, { tl: radius - 2, tr: radius - 2, bl: 2, br: 2 });
+  g.lineStyle(2, accent, 0.85).strokeRoundedRect(x, y, w, h, radius);
+  g.lineStyle(1, 0xd6a957, 0.3).strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, Math.max(2, radius - 4));
+  // «Лунный край»: один ромб по центру верхней кромки вместо четырёх по углам
+  g.fillStyle(0xd3ae70, 0.95).fillTriangle(0, y - 6, 6, y, 0, y + 6).fillTriangle(0, y - 6, -6, y, 0, y + 6);
   return g;
 }

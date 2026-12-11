@@ -57,15 +57,15 @@ export const COLORS = {
   whirlwind: 0xa8ecd2,   // новая версия: Вихрь — светлый мятный
   ice: 0x9fe6ff,    // v0.18.0: Лёд — светлый ледяной голубой   // v0.10.1: Астрал — холодный бирюзово-фиолетовый
   neutral: 0xe8c56a,
-  gold: 0xd9b45a,
-  wood: 0x2b1d15,
-  woodLight: 0x4a3324,
+  gold: 0xd3ae70,      // «Лунный край»: --frame-light
+  wood: 0x211a1b,      // бархат панели
+  woodLight: 0x362720,
   parchment: 0xf1e3c2,
   hp: 0xc8443a,
   mana: 0x5fb8d9,
   danger: 0xff3b2f,
   text: '#f1e3c2',
-  textGold: '#e8c56a',
+  textGold: '#f1d4a0',  // заголовки окон, как .v2-modal-title
   textDim: '#a8977a',
 };
 

@@ -1,0 +1,45 @@
+name: next — проверки в браузере
+
+# Новая версия (/next.html): Node-тесты и браузерные проверки tests/e2e/next-*.mjs на телефоне 390×844.
+# Снимки экрана каждой проверки сохраняются артефактом «next-shots» — по ним видно, как игра выглядит.
+on:
+  push:
+    branches: ['next/**']
+  pull_request:
+    paths: ['src/next/**', 'config/**', 'engine/**', 'tests/next-*', 'tests/e2e/next-*', 'next.html']
+  workflow_dispatch:
+
+jobs:
+  next:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:next
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Браузерные проверки next
+        env:
+          NEXT_SHOT_DIR: ${{ github.workspace }}/next-shots
+        run: |
+          set -o pipefail
+          mkdir -p next-shots
+          failed=""
+          for t in tests/e2e/next-*.mjs; do
+            case "$t" in *next-harness.mjs) continue;; esac
+            echo "::group::$t"
+            if ! node "$t" 2>&1 | tee -a next-shots/log.txt; then failed="$failed $t"; fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Не прошли:$failed" | tee -a next-shots/log.txt; exit 1; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-shots
+          path: next-shots
+          retention-days: 7

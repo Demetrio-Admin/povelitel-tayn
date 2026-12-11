@@ -47,7 +47,7 @@ export async function withNextBrowser(fn, { shotDir = process.env.NEXT_SHOT_DIR 
   try {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     const page = await context.newPage();
-    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}\n${(e.stack || '').split('\n').slice(1, 6).join('\n')}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`); });
     /** Открывает next.html с параметрами и ждёт активную сцену. */
@@ -56,7 +56,12 @@ export async function withNextBrowser(fn, { shotDir = process.env.NEXT_SHOT_DIR 
       await page.waitForFunction((k) => window.__game?.scene?.isActive(k), scene, { timeout });
     };
     const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.join(shotDir, `${name}.png`) }); };
-    await fn({ page, open, errors, shot, port });
+    try {
+      await fn({ page, open, errors, shot, port });
+    } catch (e) {
+      if (errors.length) console.error(`Ошибки страницы до падения:\n  ${errors.join('\n  ')}`);
+      throw e;
+    }
     const real = errors.filter((e) => !allowErrors.some((re) => re.test(e)));
     assert.deepEqual(real, [], 'на странице не должно быть ошибок');
   } finally {

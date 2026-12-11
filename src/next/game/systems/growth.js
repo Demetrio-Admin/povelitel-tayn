@@ -223,10 +223,10 @@ export class GrowthSystem {
 
   // --- Разломы сна ---
 
-  /** Разломы — после всей лестницы открытий (этап 10), по Поляне 2 или «Лучшей победе» 15. */
+  /** Разломы — по Поляне 2 или «Лучшей победе» 15 (после дела пекаря; объявляет режиссёр после ступеней лестницы). */
   get riftOpen() {
     const U = growthConfig.rift.unlock;
-    return this.ladderComplete && (this.data.worldState.masteredGlades.includes(U.glade) || this.bestVictoryLevel >= U.bestVictory);
+    return this.ladderOpen('powers') && (this.data.worldState.masteredGlades.includes(U.glade) || this.bestVictoryLevel >= U.bestVictory);
   }
 
   /** Свойства недели: меняются раз в неделю по МСК. */

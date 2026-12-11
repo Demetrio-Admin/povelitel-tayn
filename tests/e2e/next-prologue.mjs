@@ -315,7 +315,7 @@ async function session2(page, shot, tag) {
   await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons[0]); });
   await free(page);
   assert.equal(await page.evaluate(`${obj('village_oven')}.label`), 'Печь');
-  assert.equal(await quest(page), 'l1_powers', 'дальше — лестница открытий (этап 9)');
+  assert.equal(await quest(page), 'g2_open', 'сюжет идёт дальше сразу, «Силы» — в стороне, в журнале');
   console.log(`  ✓ [${tag}] Ритуал у Сердца, виновник в «Делах», уголёк в печь — дело №1 закрыто, Тень Ткача, дальше — «Силы»`);
 }
 

@@ -27,11 +27,11 @@ export class GreenhouseSystem {
     return d.greenhouse;
   }
 
-  /** Открыта: вся лестница пройдена, и Поляна 2 пробуждена или «Лучшая победа» не ниже 15. */
+  /** Открыта: Поляна 2 пробуждена или «Лучшая победа» не ниже 15 (объявляет режиссёр после ступеней лестницы). */
   get greenhouseOpen() {
     const ws = this.data.worldState;
     const g2 = (ws.awakenedGlades || []).includes(GREENHOUSE_UNLOCK.glade) || (ws.masteredGlades || []).includes(GREENHOUSE_UNLOCK.glade);
-    return this.ladderComplete && (g2 || this.bestVictoryLevel >= GREENHOUSE_UNLOCK.bestVictory);
+    return this.ladderOpen('powers') && (g2 || this.bestVictoryLevel >= GREENHOUSE_UNLOCK.bestVictory);
   }
 
   /** Мест: 2, и по одному за пробуждённые Поляны 3 и 4. */

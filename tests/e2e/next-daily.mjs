@@ -15,6 +15,13 @@ const T = 45000;
 const dropBanner = (page) => page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.goalBanner?.destroy(); u.goalBanner = null; });
 const banner = (page) => page.evaluate(() => window.__game.scene.getScene('UIScene').goalBanner?.bannerText || '');
 const ladder = (page) => page.evaluate(() => JSON.parse(JSON.stringify(window.__witch.game.ladder)));
+/** Сюжет идёт дальше (дела здесь не предмет проверки): открыть дело `open`, закрыть дело `close`, отметить Башню пройденной. */
+const story = (page, step) => page.evaluate(({ open, close, tower }) => {
+  const g = window.__witch.game;
+  if (close) { g.data.casesCompleted.push(close); g._emit('case_completed', { caseId: close }); }
+  if (tower) { g.ladder.seen.tower = true; g.ladder.first.tower = true; }
+  if (open) g.setStoryFlag(`case_${open}_opened`);
+}, step);
 
 async function until(page, what, fn, arg) {
   try {
@@ -160,8 +167,10 @@ async function fullPath(page, shot) {
   assert.match(goranAfter, /лунной энергии/);
   console.log('  ✓ Ступень 2: Горан у тропы, первая охота даром, бой из окна, после боя — на том же месте и слово про энергию');
 
-  // 3. Огород: кот про Спорика, грядки на глазах, семя в грядку
+  // 3. Огород: кот про Спорика, грядки на глазах, семя в грядку (ступень ждёт, пока открыто дело №2)
   await free(page);
+  assert.equal(await page.evaluate(() => !!window.__witch.game.ladder.seen.garden), false, 'огород не раньше дела №2');
+  await story(page, { open: 2 });
   await until(page, 'ступень «Огород» объявлена', () => !!window.__witch.game.ladder.seen.garden, null);
   await page.waitForTimeout(300);
   assert.match(await banner(page), /Спорик/);
@@ -180,7 +189,9 @@ async function fullPath(page, shot) {
   console.log('  ✓ Ступень 3: огород появился, семя Спорика в грядке, росток виден');
 
   // 4. Лавка Фрола: далеко — кот передаёт весть; у лавки первая покупка даром
+  // (между ними — дело №2 и Башня снов, их проверяют next-finale.mjs и next-endless.mjs; Лавка ждёт дела №3)
   await free(page);
+  await story(page, { close: 'case_invisible_thief', tower: true, open: 3 });
   await until(page, 'ступень «Лавка» объявлена', () => !!window.__witch.game.ladder.seen.frol, null);
   await page.waitForTimeout(300);
   assert.match(await banner(page), /Фрол/);
@@ -202,6 +213,7 @@ async function fullPath(page, shot) {
   // 5. Просьбы: доска во дворе → Книга «Задания», первая просьба по силам
   await go(page, 1560, 4520);
   await free(page);
+  await story(page, { close: 'case_lying_miller_hand' });
   await until(page, 'ступень «Просьбы» объявлена', () => !!window.__witch.game.ladder.seen.requests, null);
   await dropBanner(page);
   assert.ok(await visible(page, 'yard_board'));
@@ -214,11 +226,8 @@ async function fullPath(page, shot) {
   assert.ok(await page.evaluate(() => window.__witch.game.ladderDone('requests')));
   await page.evaluate(() => window.__nextUi.closeModal());
   console.log('  ✓ Ступень 5: доска просьб открыла «Задания», первая просьба выполнена');
-  // этап 10: следом открывается шестая ступень — Селена у колодца (её проверяет next-endless.mjs)
-  await until(page, 'ступень «Башня снов» объявлена', () => !!window.__witch.game.ladder.seen.tower, null);
-  await page.waitForTimeout(300);
-  await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); if (u.modal?.opts?.title === 'Селена') u.closeModal(u.modal.buttons[0]); });
-  await dropBanner(page);
+  // последняя ступень, Глубина сна, ждёт дела №4 (её проверяет next-endless.mjs)
+  assert.equal(await page.evaluate(() => window.__witch.game.ladderOpen('depth')), false, 'Глубина — не раньше дела №4');
 
   // Каравай на крыльце: взять раз в день
   await go(page, 820, 4900);
@@ -245,7 +254,7 @@ async function fullPath(page, shot) {
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => window.__witch.game.dreamCache), null);
   console.log(`  ✓ Сонный тайник дня — на участке ${cache.zone}, кот подсказал, тайник открыт`);
-  assert.deepEqual(Object.keys((await ladder(page)).first).sort(), ['frol', 'garden', 'hunt', 'requests']);
+  assert.deepEqual(Object.keys((await ladder(page)).first).sort(), ['frol', 'garden', 'hunt', 'requests', 'tower']);
 }
 
 /** 360×640: окна каждого дня влезают в экран. */

@@ -134,7 +134,7 @@ test('Поляны: закрыта → спит (серебро) → пробу�
   assert.ok(CH1_ZONES.every((z) => z.id === 'village' || z.glade), 'у каждого участка — своя поляна');
 });
 
-test('Шаги главы: пролог → деревня → корни → Поляна 1 (дело пекаря) → лестница → поляны 2–4 (этап 11) → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
+test('Шаги главы: пролог → деревня → корни → Поляна 1 (дело пекаря) → сразу поляны 2–4 (лестница — сбоку) → финал; у каждого шага есть цель, подсказка и «зачем»', () => {
   const gs = fresh();
   linkChapterGame(gs);
   const world = new GameState(memStorage());
@@ -142,8 +142,6 @@ test('Шаги главы: пролог → деревня → корни → П
   const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
   assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village', 'roots',
     'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
-    'l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests',   // этап 9: лестница открытий
-    'l6_tower', 'l7_depth',   // этап 10: Башня снов и глубина сна
     // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
     'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_slab', 'g2_verdict', 'g2_close',
     'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_ice', 'g3_verdict', 'g3_close',
@@ -174,12 +172,10 @@ test('Шаги главы: пролог → деревня → корни → П
   gs.data.worldState.defeatedGuards = { glade_1: { guard_1: true } };
   gs.data.story.flags.ritual_done = true;
   gs.data.story.flags.verdict_done = true;
-  // этап 9: дело пекаря закрыто — лестница открытий по одной ступени, дальше поляны 2–4
-  const ladder = [];
-  for (const id of ['powers', 'hunt', 'garden', 'frol', 'requests', 'tower', 'depth']) { ladder.push(cur()); gs.data.ladder.first[id] = true; }
-  assert.deepEqual(ladder, ['l1_powers', 'l2_hunt', 'l3_garden', 'l4_frol', 'l5_requests', 'l6_tower', 'l7_depth']);
-  // этап 11: дальше — дело №2 у Агафьи; глава пройдена (свиток Мирры → событие мира) — остаётся финальная цель
+  // дело пекаря закрыто — главная цель сразу дело №2 у Агафьи: лестница открытий не останавливает сюжет
   assert.equal(cur(), 'g2_open');
+  assert.equal(gs.ladderOpen('powers'), true, 'а «Силы» открылись сбоку');
+  // глава пройдена (свиток Мирры → событие мира) — остаётся финальная цель
   world.markEvent('chapter_1_complete');
   assert.equal(cur(), 'end');
   for (const id of ids) {

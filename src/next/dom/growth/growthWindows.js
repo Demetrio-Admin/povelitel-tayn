@@ -157,21 +157,32 @@ export function bindGrowthWindows(ui) {
   }));
 }
 
-// --- Журнал: свободное плавание после седьмой ступени (дизайн, раздел 10.3) ---
+// --- Журнал: «Рост и дела дня» — открытое помимо сюжета (дизайн, раздел 10.3) ---
 
 /** Сердце каждой поляны — туда ведёт «Путь» глубины сна. */
 const HEART_OF = { glade_1: 'g1b_heart', glade_2: 'g2c_heart', glade_3: 'g3c_heart', glade_4: 'g4c_heart' };
 
-/** Строки «Рост и дела дня»: что можно делать сейчас помимо сюжета. Пусто, пока лестница открытий не пройдена. */
+/** Значок новой ступени лестницы в журнале. */
+const RUNG_ICON = { powers: 'prop_book_lectern', hunt: 'prop_hunt_trail', garden: 'prop_garden_bed', tower: 'prop_tower_portal',
+  frol: 'portrait_frol', requests: 'prop_notice_board', depth: 'prop_heart_oak_awake' };
+
+/**
+ * Строки «Рост и дела дня»: что можно делать сейчас помимо сюжета. Сверху — новая ступень лестницы (объявлена, первое
+ * действие не сделано), ниже — то, что уже открыто. Сюжет эти строки не ждёт.
+ */
 export function growthGoals() {
-  if (!gameState.ladderComplete) return [];
   const s = gameState.data;
   const out = [];
-  const floor = Math.min(gameState.towerMaxFloor, s.maxTowerFloor + 1);
-  out.push({ id: 'tower', icon: 'prop_tower_portal', title: 'Башня снов', line: s.maxTowerFloor >= gameState.towerMaxFloor ? 'Все сто этажей пройдены' : `Следующий — этаж ${floor}${floor % 5 === 0 ? ' (босс и веха)' : ''}`, target: 'well_tower' });
+  const fresh = gameState.ladderCurrent;
+  if (fresh?.seen) out.push({ id: `rung_${fresh.id}`, icon: RUNG_ICON[fresh.id] || 'prop_book_lectern', title: `Новое: ${fresh.title}`, line: fresh.goal, target: fresh.target, ready: true });
+  const opened = (id) => gameState.ladder.legacy || (gameState.ladder.seen[id] && gameState.ladderDone(id));
+  if (opened('tower')) {
+    const floor = Math.min(gameState.towerMaxFloor, s.maxTowerFloor + 1);
+    out.push({ id: 'tower', icon: 'prop_tower_portal', title: 'Башня снов', line: s.maxTowerFloor >= gameState.towerMaxFloor ? 'Все сто этажей пройдены' : `Следующий — этаж ${floor}${floor % 5 === 0 ? ' (босс и веха)' : ''}`, target: 'well_tower' });
+  }
   const D = GROWTH.depth;
   for (const g of Object.keys(HEART_OF)) {
-    if (!gameState.depthOpen(g)) continue;
+    if (!opened('depth') || !gameState.depthOpen(g)) continue;
     const st = gameState.depthState(g);
     out.push({ id: `depth_${g}`, icon: 'prop_heart_oak_awake', title: `Глубина сна · ${gladeTitle(g)}`, line: `Глубина ${D.names[st.current - 1]}, вожак ур. ${gameState.leaderLevel(g)}${st.unlocked >= D.steps ? '' : ` · открыто до ${D.names[st.unlocked - 1]}`}`, target: HEART_OF[g] });
   }
@@ -182,7 +193,7 @@ export function growthGoals() {
     out.push({ id: 'greenhouse', icon: 'glass_jar_flower', title: 'Оранжерея Ясны', ready: gameState.greenhouseHarvestReady || empty,
       line: gameState.greenhouseHarvestReady ? 'Созрели травы дня — собери' : empty ? 'Есть семя и пустой колпак' : slots.some((x) => x.growing) ? 'Растения растут' : 'Можно растить уровень', target: 'yard_greenhouse' });
   }
-  if (gameState.ladderOpen('requests')) {
+  if (opened('requests')) {
     const t = gameState.dailyTasks;
     const done = t.filter((x) => x.claimed).length;
     out.push({ id: 'tasks', icon: 'prop_notice_board', title: 'Дела дня', ready: t.some((x) => x.done && !x.claimed), line: `Задания дня: ${done} из ${t.length}. Просьбы — на доске во дворе`, target: 'yard_board' });

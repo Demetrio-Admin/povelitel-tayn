@@ -24,7 +24,7 @@ const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: tr
 const H = 3600 * 1000;
 const byId = new Map(INTERACTIVES.map((o) => [o.id, o]));
 
-/** Поляна 1 пробуждена, дело пекаря закрыто, ступени 1–5 пройдены. Барсук в отряде. */
+/** Поляна 1 пробуждена, дело пекаря закрыто, ступени до Башни пройдены и дело №2 взято. Барсук в отряде. */
 function afterRequests(gs) {
   gs.act('rescue_badger');
   gs.data.worldState.masteredGlades.push('glade_1');
@@ -33,14 +33,17 @@ function afterRequests(gs) {
   gs.data.heroLevel = 10;
   gs.data.coins = 20000;
   gs.data.sapphires = 500;
-  for (const id of ['powers', 'hunt', 'garden', 'frol', 'requests']) { gs.ladder.seen[id] = true; gs.ladder.first[id] = true; }
+  for (const id of ['powers', 'hunt', 'garden']) { gs.ladder.seen[id] = true; gs.ladder.first[id] = true; }
+  gs.data.story.flags.case_2_opened = true;
   return gs;
 }
 /** Вся лестница: первый этаж Башни и глубина II. */
 function afterLadder(gs) {
   afterRequests(gs);
-  gs.ladder.seen.tower = true;
+  gs.data.casesCompleted.push('case_invisible_thief', 'case_lying_miller_hand');
+  for (const id of ['tower', 'frol', 'requests']) { gs.ladder.seen[id] = true; gs.ladder.first[id] = true; }
   gs.claimTowerFloor(1);
+  gs.data.story.flags.case_4_opened = true;
   gs.ladder.seen.depth = true;
   gs.resolveLeader({ gladeId: 'glade_1', depth: 1 });
   assert.ok(gs.act('set_depth', { gladeId: 'glade_1', depth: 2 }).ok);
@@ -50,26 +53,29 @@ const events = (gs) => { const list = []; gs.subscribe((_, ev, p) => list.push([
 
 console.log('=== Новая версия, этап 10: рост без сюжета ===');
 
-test('Ступень 6 — Башня снов: Селена у колодца, открывается после просьб, закрывается первым этажом', () => {
+test('Ступень 4 — Башня снов: Селена у колодца, открывается после дела №2, закрывается первым этажом', () => {
   const gs = afterRequests(fresh());
   const r = rungById('tower');
-  assert.equal(r.no, 6);
+  assert.equal(r.no, 4);
   assert.equal(r.who, 'selena');
+  assert.equal(gs.ladderOpen('tower'), false, 'до дела №2 Башни нет');
+  gs.data.casesCompleted.push('case_invisible_thief');
   assert.equal(gs.ladderOpen('tower'), true);
   assert.equal(gs.ladderFresh?.id, 'tower');
-  assert.ok(gs.features.tower, 'Башня в профиле — с шестой ступенью');
-  assert.equal(gs.ladderOpen('depth'), false, 'глубина — после первого этажа');
+  assert.ok(gs.features.tower, 'Башня в профиле — со ступенью Башни');
   assert.ok(gs.act('ladder_seen', { id: 'tower' }).ok);
   gs.claimTowerFloor(1);
   assert.equal(gs.ladderDone('tower'), true);
-  assert.equal(gs.ladderOpen('depth'), true);
+  assert.equal(gs.ladderOpen('depth'), false, 'глубина — с делом №4, после Лавки и просьб');
 });
 
 test('Ступень 7 — глубина сна: у Сердца только с седьмой ступени; вожак I открывает II, «зайти на II» закрывает лестницу', () => {
   const gs = afterRequests(fresh());
   assert.equal(gs.depthOpen('glade_1'), false, 'до седьмой ступени глубины нет');
-  gs.ladder.seen.tower = true;
+  gs.data.casesCompleted.push('case_invisible_thief', 'case_lying_miller_hand');
+  for (const id of ['tower', 'frol', 'requests']) { gs.ladder.seen[id] = true; gs.ladder.first[id] = true; }
   gs.claimTowerFloor(1);
+  gs.data.story.flags.case_4_opened = true;
   assert.equal(gs.depthOpen('glade_1'), true);
   assert.equal(gs.ladderFresh?.id, 'depth');
   assert.equal(gs.ladderFresh.target, 'g1b_heart');
@@ -81,13 +87,12 @@ test('Ступень 7 — глубина сна: у Сердца только �
   assert.ok(gs.act('set_depth', { gladeId: 'glade_1', depth: 2 }).ok);
   assert.equal(gs.ladderDone('depth'), true);
   assert.equal(gs.ladderComplete, true, 'свободное плавание');
-  assert.deepEqual(LADDER_IDS.slice(5), ['tower', 'depth']);
+  assert.deepEqual(LADDER_IDS, ['powers', 'hunt', 'garden', 'tower', 'frol', 'requests', 'depth']);
 });
 
-test('Журнал: ступени 6–7 после пятой и до Поляны 2; цели ведут к отражению Башни и к Сердцу', () => {
+test('Журнал: Башня и глубина — не главная цель; их места — отражение Башни и Сердце', () => {
   const ids = QUEST_STEPS.map((s) => s.id);
-  const i = ids.indexOf('l5_requests');
-  assert.deepEqual(ids.slice(i + 1, i + 4), ['l6_tower', 'l7_depth', 'g2_open']);
+  assert.ok(!ids.includes(ladderStepId(rungById('tower'))) && !ids.includes(ladderStepId(rungById('depth'))));
   assert.deepEqual(STEP_GUIDE[ladderStepId(rungById('tower'))].targets, ['well_tower']);
   assert.deepEqual(STEP_GUIDE[ladderStepId(rungById('depth'))].targets, ['g1b_heart']);
   for (const id of ['well_tower', 'yard_greenhouse']) assert.ok(byId.get(id), `${id} есть в мире`);
@@ -97,11 +102,11 @@ test('Журнал: ступени 6–7 после пятой и до Поля�
   for (const a of ['greenhouse_plant', 'greenhouse_upgrade', 'greenhouse_speedup', 'greenhouse_harvest']) assert.ok(ACTIONS[a], a);
 });
 
-test('Разломы и Оранжерея: только после всей лестницы и по «Лучшей победе» 15; объявляются по одному — сначала Разломы', () => {
-  const gs = afterRequests(fresh());
-  gs.recordVictory(20, 'проверка', null);
-  assert.equal(gs.riftOpen, false, 'лестница не пройдена — Разломов нет');
-  assert.equal(gs.greenhouseOpen, false);
+test('Разломы и Оранжерея: после дела пекаря по «Лучшей победе» 15; объявляются по одному после ступеней — сначала Разломы', () => {
+  const gs0 = fresh();
+  gs0.recordVictory(20, 'проверка', null);
+  assert.equal(gs0.riftOpen, false, 'до дела пекаря Разломов нет');
+  assert.equal(gs0.greenhouseOpen, false);
   const gs2 = afterLadder(fresh());
   assert.ok(gs2.bestVictoryLevel < 15, `после вожака I «Лучшая победа» ${gs2.bestVictoryLevel}`);
   assert.equal(gs2.riftOpen, false);

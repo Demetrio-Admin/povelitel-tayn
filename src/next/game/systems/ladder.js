@@ -2,14 +2,18 @@
  * src/next/game/systems/ladder.js — лестница открытий после Поляны 1 (новая версия, этап 9; дизайн, раздел 10.3).
  *
  * data.ladder: { seen: { [id]: true } — строка открытия сказана, first: { [id]: true } — первое действие сделано,
- * legacy — прошедшим главу 1 в старом лесу открыто всё }. Ступень открыта, когда сделано первое действие прошлой
- * (у «Сил» — когда закрыто дело пекаря: Терновница пала, уголёк в печи). Первое действие ступени ставят методы
+ * legacy — прошедшим главу 1 в старом лесу открыто всё }. Ступень открыта, когда прошлая объявлена и случилось её
+ * событие сюжета (config/ladder.js, поле after): ступени идут вперемешку с делами главы, сюжет их не ждёт. Объявленная
+ * ступень остаётся открытой навсегда (старые сохранения с прежним порядком ничего не теряют). Первое действие ступени ставят методы
  * ежедневных занятий (daily.js), сил (powers.js) и роста (growth.js: этаж Башни, глубина II). Этап 10: после седьмой
  * ступени — свободное плавание (ladderComplete); открытия роста (Разломы, Оранжерея) объявляются так же, по одному.
  * Методы подмешиваются в GameStateStore; `this` — хранилище.
  */
 
-import { LADDER, LADDER_IDS, GARDEN_STARTER_SEED, LADDER_CASE, GROWTH_OPENS, GROWTH_OPEN_IDS } from '../../config/ladder.js';
+import { LADDER, LADDER_IDS, GARDEN_STARTER_SEED, GROWTH_OPENS, GROWTH_OPEN_IDS } from '../../config/ladder.js';
+
+/** Дела главы 1 по номерам (1 — дело пекаря). */
+const LADDER_CASES = ['case_hearth_ember', 'case_invisible_thief', 'case_lying_miller_hand', 'case_poisoned_well'];
 
 export class LadderSystem {
   get ladder() {
@@ -33,15 +37,36 @@ export class LadderSystem {
     return this.ladder.legacy || (this.ladderOpen('depth') && this.ladderDone('depth'));
   }
 
-  /** Ступень открыта: прошлая сделана (у первой — закрыто дело пекаря). Открытия роста — по своим условиям. */
+  /** Ступень открыта: прошлая объявлена и случилось событие ступени (after). Открытия роста — по своим условиям. */
   ladderOpen(id) {
     if (id === 'rift') return this.riftOpen;
     if (id === 'greenhouse') return this.greenhouseOpen;
     if (this.ladder.legacy) return true;
     const i = LADDER_IDS.indexOf(id);
     if (i < 0) return false;
-    if (i === 0) return (this.data.casesCompleted || []).includes(LADDER_CASE);
-    return this.ladderOpen(LADDER_IDS[i - 1]) && this.ladderDone(LADDER_IDS[i - 1]);
+    if (this.ladder.seen[id]) return true;
+    if (i > 0 && !this.ladder.seen[LADDER_IDS[i - 1]]) return false;
+    return this._ladderGate(LADDER[i].after);
+  }
+
+  /** Событие сюжета ступени: дело закрыто, дело взято у жителя или первое действие другой ступени сделано. */
+  _ladderGate(after) {
+    if (!after) return true;
+    if (after.case) return (this.data.casesCompleted || []).includes(after.case);
+    if (after.caseOpen) return this.storyFlag(`case_${after.caseOpen}_opened`) || this._laterCaseStarted(after.caseOpen);
+    if (after.done) return this.ladderDone(after.done);
+    return false;
+  }
+
+  /** Дело с этим номером или позже уже взято либо закрыто (флаг открытия мог не стоять у старых сохранений). */
+  _laterCaseStarted(no) {
+    const done = this.data.casesCompleted || [];
+    return LADDER_CASES.slice(no - 1).some((id, k) => done.includes(id) || this.storyFlag(`case_${no + k}_opened`));
+  }
+
+  /** Есть ли открытая, но ещё не сделанная ступень (журнал: «Рост и дела дня»). */
+  get ladderCurrent() {
+    return this.ladderRungs.find((r) => r.open && !r.done) || null;
   }
 
   /** Ступени для журнала и режиссёра. */

@@ -74,12 +74,13 @@ function brew(gs, potionId) {
 
 console.log('=== Новая версия, этап 11: поляны 2–4 и финал главы ===');
 
-test('Шаги полян 2–4: после дела пекаря и лестницы, у каждого — цель в мире, совет, «зачем» и строка журнала', () => {
+test('Шаги полян 2–4: сразу после дела пекаря, у каждого — цель в мире, совет, «зачем» и строка журнала', () => {
   assert.deepEqual(GLADE_STEPS, ['g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_slab', 'g2_verdict', 'g2_close',
     'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_ice', 'g3_verdict', 'g3_close',
     'g4_open', 'g4_enter', 'g4_free', 'g4_ledger', 'g4_seal', 'g4_guard', 'g4_choice', 'g4_ritual', 'g4_letter', 'g4_verdict', 'g4_close', 'ch1_scroll']);
   const ids = QUEST_STEPS.map((s) => s.id);
-  assert.deepEqual(ids.slice(ids.indexOf('l7_depth') + 1, ids.indexOf('end') + 1), [...GLADE_STEPS, 'end'], 'журнал: после лестницы — поляны и финал');
+  assert.deepEqual(ids.slice(ids.indexOf('g1_oven') + 1, ids.indexOf('end') + 1), [...GLADE_STEPS, 'end'], 'журнал: после дела пекаря — поляны и финал');
+  assert.ok(!ids.some((id) => /^l\d_/.test(id)), 'ступеней лестницы в главной цели нет');
   for (const id of GLADE_STEPS) {
     assert.ok(GLADE_STORY_TARGETS[id], `${id}: цели`);
     for (const t of GLADE_STORY_TARGETS[id]) assert.ok(byId.has(t), `${id}: ${t} есть в мире`);

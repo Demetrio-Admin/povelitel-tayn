@@ -1,7 +1,6 @@
 // Event keys прототипа (First Location Blueprint v0.1 §16) и цепочка задач для quest panel.
 import { chapterGame } from '../game/chapterLink.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
-import { LADDER } from './ladder.js';
 
 export const EV = {
   UNLOCK_TELEKINESIS_1: 'unlock_telekinesis_1',
@@ -94,9 +93,8 @@ export const QUEST_STEPS = [
     ...(st.id === 'v1_village' ? [{ id: 'roots', text: 'Сожги Огнём чёрные корни за двором — тропа на Светлячковую опушку',
       done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) }] : []),
   ]),
-  // Этап 9: лестница открытий после Поляны 1 (раздел 10.3) — одно новое за раз: «Силы», Охота, огород, Лавка Фрола, просьбы
-  ...LADDER.map((r) => ({ id: ladderStepId(r), text: r.goal, ladder: r.id,
-    done: s => !!chapterGame()?.ladderDone?.(r.id) || !!chapterGame()?.ladder?.legacy || ch1Passed(s) })),
+  // Лестница открытий (этап 9) — не главная цель: её ступени идут вперемешку с делами главы и живут в журнале
+  // в разделе «Рост и дела дня» (dom/growth/growthWindows.js growthGoals). Сюжет после дела пекаря сразу ведёт к Агафье.
   // Этап 11: поляны 2–4 и финал главы 1 — шаги движка сцен (дела 2–4 у жителей, стражи, Телекинез, письмо, свиток)
   ...STORY_STEPS_GLADES.map((st) => ({ id: st.id, text: STORY_TEXT[st.id] || st.goal, story: true, done: s => storyStepDone(st) || ch1Passed(s) })),
   // Финал главы I: Ведьмин Град — глава II (этап 14); до неё — свободная игра в Заречье

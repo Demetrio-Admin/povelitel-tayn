@@ -89,11 +89,11 @@ export function createGlades(scene) {
         pulse(next.pulse);
         return;
       }
-      // Строка шага — один раз за игру. Дело №2 ждёт конца лестницы открытий (кот сначала скажет про свободу)
+      // Строка шага — один раз за игру. Сначала скажется строка новой ступени лестницы (режиссёр каждого дня), потом — дела
       const st = game.storyStep;
       const line = st && GLADE_STEP_LINES[st.id];
       if (!line?.text) return;
-      if (st.id === 'g2_open' && !(game.data.story?.seenLines?.free_roam || game.ladder?.legacy)) return;
+      if (game.ladderFresh) return;
       if (game.data.story?.seenLines?.[`glade_${st.id}`]) return;
       if (!game.takeStoryLine(`glade_${st.id}`)) return;
       calm = -4;

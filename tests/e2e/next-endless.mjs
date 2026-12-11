@@ -96,13 +96,16 @@ async function finishFight(page) {
 }
 const closeUi = (page) => UI(page, () => window.__nextUi.closeModal());
 
-/** Поляна 1 пробуждена, дело пекаря закрыто, ступени 1–5 пройдены; отряд крепкий (бои — не предмет проверки). */
+/** Поляна 1 пробуждена, дела 1–3 закрыты, дело №4 открыто, ступени кроме Башни и Глубины пройдены; отряд крепкий (бои — не предмет проверки). */
 async function afterRequests(page) {
   await UI(page, () => {
     const g = window.__witch.game;
     g.data.worldState.masteredGlades.push('glade_1');
     (g.data.worldState.awakenedGlades ||= []).push('glade_1');
-    g.data.casesCompleted.push('case_hearth_ember');
+    g.data.casesCompleted.push('case_hearth_ember', 'case_invisible_thief', 'case_lying_miller_hand');
+    g.data.story.flags.case_2_opened = true;
+    g.data.story.flags.case_3_opened = true;
+    g.data.story.flags.case_4_opened = true;
     g.data.heroLevel = 14;
     g.data.units.fam_badger.level = 14;
     g.data.coins = 5000;

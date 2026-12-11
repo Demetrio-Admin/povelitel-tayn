@@ -69,42 +69,63 @@ test('Пыль Терновницы: первая победа над страж
   assert.ok(THORN_DUST >= 4, 'хватает на Огонь 2 (4 пыли)');
 });
 
-test('Одно новое за раз: «Силы» (Огонь 2) → Охота (одна охота) → огород (семя) → Лавка (покупка) → просьбы (одна просьба)', () => {
+test('Одно новое за раз, но сюжет не ждёт: «Силы» → Охота сразу, огород — с делом №2, Башня — после него, Лавка — с делом №3, просьбы — после него, глубина — с делом №4', () => {
   const gs = afterGlade1(fresh());
   assert.deepEqual(rungs(gs), ['powers']);
   assert.equal(gs.ladderFresh.id, 'powers', 'строка «Сил» ещё не сказана');
+  assert.equal(gs.act('ladder_seen', { id: 'hunt' }).reason, 'locked', 'закрытую ступень не объявить');
   assert.ok(gs.act('ladder_seen', { id: 'powers' }).ok);
   assert.equal(gs.act('ladder_seen', { id: 'powers' }).reason, 'already', 'строка — один раз');
-  assert.equal(gs.act('ladder_seen', { id: 'hunt' }).reason, 'locked', 'закрытую ступень не объявить');
   assert.equal(gs.ladderFresh, null);
-  // 1 → 2: Огонь до 2-го уровня
+  assert.equal(gs.ladderCurrent.id, 'powers', 'в журнале — новая ступень');
+  // Охота — сразу после Огня 2: ею растят отряд к Смоляному Медведю
   assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok);
   assert.deepEqual(rungs(gs), ['powers', 'hunt']);
-  assert.equal(gs.ladderFresh.id, 'hunt');
   assert.equal(gs.ladderFresh.who, 'goran');
-  // 2 → 3: одна охота
-  assert.ok(gs.resolveHunt('glade_1', 'herbs').ok, 'победа на Охоте');
-  assert.deepEqual(rungs(gs), ['powers', 'hunt', 'garden']);
-  // 3 → 4: Спорик нашёл семя — первое семя в грядку
+  gs.act('ladder_seen', { id: 'hunt' });
+  // огород не ждёт охоты — ждёт дела №2 (Агафья с огорода)
+  assert.ok(!gs.ladderOpen('garden'), 'до дела №2 огорода нет');
+  gs.data.story.flags.case_2_opened = true;
+  assert.ok(gs.ladderOpen('garden'), 'дело №2 взято — огород, хоть на Охоту ещё не {ходила|ходил}');
   assert.ok(gs.act('ladder_seen', { id: 'garden' }).ok);
   assert.ok(gs.garden.seeds.includes(GARDEN_STARTER_SEED), 'семечко Спорика');
-  assert.ok(gs.act('garden_plant', { bed: 0, herb: GARDEN_STARTER_SEED }).ok);
-  assert.deepEqual(rungs(gs), ['powers', 'hunt', 'garden', 'frol']);
-  // 4 → 5: покупка у Фрола
-  assert.ok(gs.act('frol_buy', { offerId: gs.frolShelf[0].id }).ok);
-  assert.deepEqual(rungs(gs), LADDER_IDS.slice(0, 5));
-  assert.ok(gs.bookTabs.includes('tasks'), 'закладка «Задания» — с пятой ступенью');
-  // 5: одна просьба
-  assert.equal(gs.ladderDone('requests'), false);
-  gs.addItem('lunar_herb', 3);
-  assert.ok(gs.act('fulfill_request', { requestId: STARTER_REQUEST.id }).ok);
-  assert.equal(gs.ladderDone('requests'), true);
-  assert.deepEqual(gs.ladderRungs.map((r) => r.done), [true, true, true, true, true, false, false]);
-  assert.equal(gs.ladderOpen('tower'), true, 'этап 10: шестая ступень — Башня снов');
+  // Башня — после дела №2
+  assert.ok(!gs.ladderOpen('tower'));
+  gs.data.casesCompleted.push('case_invisible_thief');
+  assert.equal(gs.ladderFresh.id, 'tower');
+  gs.act('ladder_seen', { id: 'tower' });
+  // Лавка Фрола — с делом №3 (ручей оттаял у пруда)
+  assert.ok(!gs.ladderOpen('frol'));
+  gs.data.story.flags.case_3_opened = true;
+  assert.equal(gs.ladderFresh.id, 'frol');
+  gs.act('ladder_seen', { id: 'frol' });
+  // просьбы и задания дня — после дела №3
+  assert.ok(!gs.ladderOpen('requests'));
+  assert.ok(!gs.bookTabs.includes('tasks'));
+  gs.data.casesCompleted.push('case_lying_miller_hand');
+  assert.equal(gs.ladderFresh.id, 'requests');
+  gs.act('ladder_seen', { id: 'requests' });
+  assert.ok(gs.bookTabs.includes('tasks'), 'закладка «Задания» — со ступенью просьб');
+  // глубина сна — с делом №4
+  assert.ok(!gs.ladderOpen('depth'));
+  gs.data.story.flags.case_4_opened = true;
+  assert.equal(gs.ladderFresh.id, 'depth');
+  assert.deepEqual(rungs(gs), LADDER_IDS);
+  assert.equal(gs.ladderComplete, false, 'свободное плавание — когда сделано первое действие глубины');
+});
+
+test('Объявленная ступень остаётся открытой: старое сохранение с прежним порядком ничего не теряет', () => {
+  const gs = afterGlade1(fresh());
+  // прежний порядок: «Силы», Охота, огород, Лавка объявлены до дела №2
+  for (const id of ['powers', 'hunt', 'garden', 'frol']) { gs.ladder.seen[id] = true; gs.ladder.first[id] = true; }
+  assert.ok(gs.ladderOpen('frol'), 'Лавка открыта');
+  assert.equal(gs.ladderFree('frol'), false, 'первая покупка уже была');
+  assert.ok(!gs.ladderOpen('tower'), 'Башня — по-новому, после дела №2');
 });
 
 test('Первая охота — даром (лунная энергия не тратится), дальше — 6 капель; бой Охоты возвращает в мир', () => {
   const gs = afterGlade1(fresh());
+  gs.act('ladder_seen', { id: 'powers' });
   gs.act('power_upgrade', { power: 'fire' });
   gs.data.moonEnergy = 0;
   assert.equal(gs.ladderFree('hunt'), true);
@@ -127,7 +148,8 @@ test('Первая охота — даром (лунная энергия не �
 
 test('Первая покупка у Фрола — даром, вторая — за монеты; новая полка — с открытой Лавкой', () => {
   const gs = afterGlade1(fresh());
-  gs.ladder.first = { powers: true, hunt: true, garden: true };
+  for (const id of ['powers', 'hunt', 'garden', 'tower']) gs.ladder.seen[id] = true;
+  gs.data.story.flags.case_3_opened = true;
   assert.ok(gs.ladderOpen('frol'));
   gs.data.coins = 0;
   gs.data.sapphires = 0;
@@ -146,16 +168,18 @@ test('Первая покупка у Фрола — даром, вторая —
 
 test('Огород: семя Спорика растёт часы и даёт травы; первая просьба (3 лунные травы) — всем по силам и уходит после первой', () => {
   const gs = afterGlade1(fresh());
-  gs.ladder.first = { powers: true, hunt: true };
-  gs.act('ladder_seen', { id: 'garden' });
+  for (const id of ['powers', 'hunt']) gs.ladder.seen[id] = true;
+  gs.data.story.flags.case_2_opened = true;
+  assert.ok(gs.act('ladder_seen', { id: 'garden' }).ok);
   const t0 = Date.now();
   assert.ok(gs.plantSeed(1, GARDEN_STARTER_SEED, t0).ok);
   assert.equal(gs.harvestBed(1, t0 + H).reason, 'growing');
   const herbsBefore = gs.itemQty('lunar_herb');
   assert.ok(gs.harvestBed(1, t0 + DAILY.garden.seeds[GARDEN_STARTER_SEED].hours * H + 1).ok);
   assert.equal(gs.itemQty('lunar_herb') - herbsBefore, DAILY.garden.seeds[GARDEN_STARTER_SEED].yield);
-  // доска
-  gs.ladder.first.frol = true;
+  // доска — после дела №3
+  for (const id of ['garden', 'tower', 'frol']) gs.ladder.seen[id] = true;
+  gs.data.casesCompleted.push('case_lying_miller_hand');
   const reqs = gs.dailyRequests;
   assert.equal(reqs[0].id, STARTER_REQUEST.id, 'первой на доске — просьба по силам');
   assert.deepEqual(STARTER_REQUEST.need, { lunar_herb: 3 });
@@ -193,24 +217,21 @@ test('Сонный тайник дня: после утреннего сна с�
   assert.equal(gs.act('take_dream_cache').ok, false);
 });
 
-test('Журнал: после печи Тихона — ступени l1–l5, у каждой цель в мире, подсказка и «зачем»; дальше — Грибная тропа', () => {
+test('Журнал: после печи Тихона главная цель — сразу дело №2; у ступеней лестницы есть место в мире, подсказка и «зачем»', () => {
   const gs = afterGlade1(fresh());
   linkChapterGame(gs);
-  const world = new GameState(memStorage());
   const ids = QUEST_STEPS.map((s) => s.id);
   const i = ids.indexOf('g1_oven');
-  assert.deepEqual(ids.slice(i + 1, i + 2 + LADDER.length), [...LADDER.map(ladderStepId), 'g2_open']);
+  assert.equal(ids[i + 1], 'g2_open');
+  assert.ok(!ids.some((id) => /^l\d_/.test(id)), 'ступеней в главной цели нет');
+  assert.deepEqual(LADDER.map((r) => r.no), [1, 2, 3, 4, 5, 6, 7]);
   for (const r of LADDER) {
     const id = ladderStepId(r);
     assert.deepEqual(STEP_GUIDE[id].targets, [r.target]);
     assert.ok(byId.has(r.target), `${id}: ${r.target} есть в мире`);
-    assert.ok(STEP_GUIDE[id].hints[0] && STEP_WHY[id] && r.line && r.goal, `${id}: подсказка, «зачем», строка`);
+    assert.ok(STEP_GUIDE[id].hints[0] && STEP_WHY[id] && r.line && r.goal && r.after, `${id}: подсказка, «зачем», строка, событие`);
     assert.ok(LADDER_SPEAKERS[r.who], `${id}: говорит ${r.who}`);
   }
-  const step = QUEST_STEPS.find((s) => s.id === 'l1_powers');
-  assert.equal(step.done(world), false);
-  gs.act('power_upgrade', { power: 'fire' });
-  assert.equal(step.done(world), true);
   linkChapterGame(null);
 });
 
@@ -233,10 +254,6 @@ test('Прошедшим главу 1 в старом лесу лестница 
   assert.deepEqual(rungs(gs), LADDER_IDS);
   assert.equal(gs.ladderFresh, null, 'строки ступеней не звучат');
   assert.ok(!gs.dailyRequests.some((r) => r.id === STARTER_REQUEST.id));
-  linkChapterGame(gs);
-  const world = new GameState(memStorage());
-  for (const r of LADDER) assert.equal(QUEST_STEPS.find((s) => s.id === ladderStepId(r)).done(world), true);
-  linkChapterGame(null);
 });
 
 test('Сохранение: лестница пишется в сохранение; старое сохранение (версия 4 без лестницы) получает пустую', () => {

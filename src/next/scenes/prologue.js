@@ -115,18 +115,18 @@ export function createPrologue(scene) {
       // иней в доме: мерцание по углам Хижины
       for (let i = 0; i < 14; i++) scene.time.delayedCall(i * 90, () => scene.twinkle?.(660 + Math.random() * 480, 4900 + Math.random() * 380, 0xcfe6ff));
       sayWhenFree(PROLOGUE_LINES.wake, 'alarm', 500);
-      scene.time.delayedCall(4200, () => pulse('porch_badger'));
+      scene.time.delayedCall(2600, () => pulse('porch_badger'));
     },
 
     // ------------------------------------------------------------------ крыльцо
     onBadgerFreed() {
-      scene.time.delayedCall(1800, () => {
+      scene.time.delayedCall(1100, () => {
         const briar = obj('porch_briar');
         if (!briar) return;
         briar.refresh();
         briar.ambush();
         say(PROLOGUE_LINES.ambush, 'scared');
-        scene.time.delayedCall(1700, () => dir.startPorchFight());
+        scene.time.delayedCall(1300, () => dir.startPorchFight());
       });
     },
 
@@ -170,7 +170,7 @@ export function createPrologue(scene) {
         onClose: () => {
           if (!game.storyFlag('well_chosen')) return;
           sayWhenFree(PROLOGUE_LINES.wellPick, 'grumpy', 600);
-          scene.time.delayedCall(4800, () => { obj('magic_book')?.thaw?.(); });
+          scene.time.delayedCall(2400, () => { obj('magic_book')?.thaw?.(); });
         },
       });
       return true;
@@ -241,8 +241,8 @@ export function createPrologue(scene) {
         scene.addFlash?.(cx, cy - 50, 0xffd38a);
         scene.burst(cx, cy - 50, 0xffd38a, 24);
         sayWhenFree(PROLOGUE_LINES.brewDone, 'proud', 900);
-        scene.time.delayedCall(5200, () => sayWhenFree(PROLOGUE_LINES.knock, 'alarm'));
-        scene.time.delayedCall(5600, () => pulse('yard_tikhon'));
+        scene.time.delayedCall(3000, () => sayWhenFree(PROLOGUE_LINES.knock, 'alarm'));
+        scene.time.delayedCall(3400, () => pulse('yard_tikhon'));
       }
       cauldron.react?.(0x9fe8a0, 1.06);
       cauldron.refreshFocus?.();
@@ -257,7 +257,7 @@ export function createPrologue(scene) {
     },
 
     onOvenClue() {
-      sayWhenFree('Иней пришёл из леса. Тропа на опушку — за двором, через чёрные корни. Огонь их возьмёт.', 'proud', 5200);
+      sayWhenFree('Иней пришёл из леса. Тропа на опушку — за двором, через чёрные корни. Огонь их возьмёт.', 'proud', 2600);
     },
 
     /** Уголёк вернулся в печь: Тихон счастлив, дело закрыто; Тень Ткача говорит одну строку. */

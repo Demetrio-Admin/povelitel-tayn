@@ -44,7 +44,6 @@ const BAR_Y = 1096;          // верх зоны нижних кнопок (к�
 const BTN_Y = UI.dock.buttonY;
 const BTN_R = 58;
 const TOAST_DEPTH = 20000;   // сообщения («не хватает…») лежат выше окон (10000), меню (9400+) и всего остального
-const TOAST_TOP_OVER_MODAL = 24;   // верх стопки, когда открыто окно или меню
 const TOP_TAB_H = 68;        // высота вкладок одной строкой под заголовком окна (Журнал)
 const SWAP_MS = 170;         // длительность плавной смены вкладки в окне
 const hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -232,10 +231,10 @@ export class UIScene extends Phaser.Scene {
   dockLayout(n) {
     const xs = UI.dock.centers;
     if (n <= 3) return { xs: xs.slice(0, n), size: UI.orb.ability, icon: UI.dock.icon, font: UI.type.small };
-    const size = n === 4 ? 112 : 100;
+    const size = n === 4 ? 112 : 96;
     const first = size / 2 + 6, last = xs[3] - UI.orb.ability / 2 - size / 2 - 8;
     const step = (last - first) / (n - 1);
-    return { xs: Array.from({ length: n }, (_, i) => Math.round(first + step * i)), size, icon: Math.round(size * 0.84), font: n === 4 ? 22 : 20 };
+    return { xs: Array.from({ length: n }, (_, i) => Math.round(first + step * i)), size, icon: Math.round(size * 0.84), font: n === 4 ? 24 : 22 };
   }
 
   /** Значок уровня силы на кнопке. */
@@ -253,11 +252,13 @@ export class UIScene extends Phaser.Scene {
     b.glow.setPosition(x, BTN_Y).setScale(1.5 * size / UI.orb.ability);
     b.orb.setPosition(x, BTN_Y).setDisplaySize(size, size);
     b.bg.setPosition(x, BTN_Y).setSize(size, size);
+    // Phaser оставляет исходную прямоугольную зону даже при уменьшении картинки.
+    b.bg.input?.hitArea?.setTo(0, 0, size, size);
     b.baseIconScale = iconSize / Math.max(b.icon.width, b.icon.height, 1);
     b.icon.setPosition(x, BTN_Y).setScale(b.baseIconScale);
     b.cdText.setPosition(x, BTN_Y);
     b.lock.setPosition(x + size * 0.27, BTN_Y - size * 0.27);
-    b.text.setPosition(x, BTN_Y + size / 2 + 12).setFontSize(font);
+    b.text.setPosition(x, BTN_Y + size / 2 + 22).setFontSize(font);
     b.badge?.setPosition(x + size * 0.34, BTN_Y - size * 0.34);
   }
 
@@ -287,6 +288,7 @@ export class UIScene extends Phaser.Scene {
       b.color = COLORS[ABILITIES[id].color];
       b.glow.setTint(b.color);
       b.text.setText(ABILITIES[id].name);
+      b.text.setScale(Math.min(1, (L.size + 2) / b.text.width));
       b.badge.levelText.setText(String(services.abilities.level(id)));
       this.buttons[id] = b;
     });
@@ -304,7 +306,7 @@ export class UIScene extends Phaser.Scene {
     const ring = this.add.graphics();
     const label = this.add.text(0, size / 2 + 6, SIGHT.name, { fontFamily: FONT, fontSize: UI.type.small, color: '#fbefd2', shadow: SH, stroke: '#120b07', strokeThickness: 4 }).setOrigin(0.5, 0);
     const hit = this.add.zone(0, 0, size + 12, size + 12).setInteractive({ useHandCursor: true });
-    hit.on('pointerdown', () => { if (!this.modal) this.pressSight(); });
+    hit.on('pointerdown', () => { if (this.canOpenSide()) this.pressSight(); });
     c.add([glow, orb, icon, ring, label, hit]);
     this.sightBtn = { c, glow, orb, icon, ring, label, hit, size };
   }
@@ -343,10 +345,10 @@ export class UIScene extends Phaser.Scene {
     const cd = this.add.graphics();
     const cdText = this.add.text(x, y, '', { fontFamily: FONT, fontSize: UI.type.body, color: '#fff', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5);
     const lock = this.add.image(x + 34, y - 34, 'icon_lock').setScale(0.42).setVisible(false);
-    const text = this.add.text(x, y + BTN_R + 12, label, { fontFamily: FONT, fontSize: UI.type.small, color: '#fbefd2', shadow: SH, stroke: '#120b07', strokeThickness: 4, wordWrap: { width: 156 }, align: 'center' }).setOrigin(0.5);
+    const text = this.add.text(x, y + BTN_R + 22, label, { fontFamily: FONT, fontSize: UI.type.small, color: '#fbefd2', shadow: SH, stroke: '#120b07', strokeThickness: 4, wordWrap: { width: 156 }, align: 'center' }).setOrigin(0.5);
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerdown', () => {
-      if (this.modal) return;
+      if (!this.canOpenSide()) return;
       services.audio.play('ui_click');
       this.tweens.add({ targets: [orb, icon], scale: '*=0.92', duration: 70, yoyo: true });
       onPress();
@@ -361,10 +363,12 @@ export class UIScene extends Phaser.Scene {
     this.ctxBg = addOrb(this, 0, 0, UI.orb.context, COLORS.gold);
     this.ctxIcon = this.add.image(0, -4, 'icon_hand');
     this.ctxIcon.setScale(60 / Math.max(this.ctxIcon.width, this.ctxIcon.height, 1));
-    this.ctxLabel = this.add.text(0, 70, '', { fontFamily: FONT, fontSize: UI.type.small, color: COLORS.text, stroke: '#000', strokeThickness: 4 }).setOrigin(0.5);
-    this.ctx.add([this.ctxGlow, this.ctxBg, this.ctxIcon, this.ctxLabel]);
+    this.ctxPlate = this.add.graphics();
+    this.ctxLabel = this.add.text(0, 76, '', { fontFamily: "'PT Sans', sans-serif", fontSize: 26, fontStyle: 'bold', color: '#fff2ce',
+      align: 'center', wordWrap: { width: 366 }, stroke: '#1e1318', strokeThickness: 3 }).setOrigin(.5);
+    this.ctx.add([this.ctxGlow, this.ctxBg, this.ctxIcon, this.ctxPlate, this.ctxLabel]);
     this.ctxBg.setInteractive({ useHandCursor: true });
-    this.ctxBg.on('pointerdown', () => { if (!this.modal) this.bus.emit(MSG.CONTEXT_ACTION); });
+    this.ctxBg.on('pointerdown', () => { if (this.canOpenSide()) this.bus.emit(MSG.CONTEXT_ACTION); });
   }
 
   buildJoystick() {
@@ -377,7 +381,7 @@ export class UIScene extends Phaser.Scene {
     const joy = services.input.joy;
     this.input.on('pointerdown', (p, over) => {
       const point = this.viewport?.point(p, 'bottom') || p;
-      if (this.modal || over.length || this.mode !== 'exploration' || point.y > BAR_Y) return;
+      if (this.modal || services.modalOpen || over.length || this.mode !== 'exploration' || point.y > BAR_Y) return;
       this.touch = { id: p.id, x: p.x, y: p.y, t: this.time.now, moved: false };
     });
     this.input.on('pointermove', (p) => {
@@ -451,10 +455,14 @@ export class UIScene extends Phaser.Scene {
     this.refreshQuest();
     if (!services.game.prologueDone && ['A', 'B'].includes(zone.id)) return;
     if (this.zoneBanner) { this.tweens.killTweensOf(this.zoneBanner); this.zoneBanner.destroy(); }
-    const t = this.add.container(W / 2, 420).setAlpha(0);
+    const t = this.add.container(308, UI.hud.top + 32).setAlpha(0);
     t.add(this.add.text(0, 0, zone.name, { fontFamily: FONT, fontSize: UI.type.title, color: COLORS.textGold, stroke: '#000', strokeThickness: 7 }).setOrigin(0.5));
     // этап 7: у участков края вторая строка — поляна («Ручей у опушки» / «Светлячковая опушка»)
     if (zone.sub) t.add(this.add.text(0, 40, zone.sub, { fontFamily: FONT, fontSize: UI.type.body, color: '#e8dcc0', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5));
+    // Над маршрутом, рядом с Картой. На высоком экране подпись не сползает к центру.
+    const widest = Math.max(...t.list.map(o => o.width));
+    t.setScale(Math.min(1, 566 / widest));
+    this.viewport?.assign(t, 'top');
     this.zoneBanner = t;
     this.tweens.add({ targets: t, alpha: 1, duration: 300, yoyo: true, hold: 1200, onComplete: () => {
       t.destroy(); if (this.zoneBanner === t) this.zoneBanner = null;
@@ -497,10 +505,14 @@ export class UIScene extends Phaser.Scene {
     this.ctxGlow.setTint(info.color);
     this.ctxLabel.setText(info.label);
     // v0.9: подпись с ценой («Сдвинуть · 12 маны») не выходит за правый край экрана
-    const half = this.ctxLabel.width / 2, room = W - 10 - this.ctx.x;
-    this.ctxLabel.setX(Math.min(0, room - half));
-    this.ctx.setScale(0.6);
-    this.tweens.add({ targets: this.ctx, scale: 1, duration: 160, ease: 'Back.easeOut' });
+    const width = this.ctxLabel.width + 26, height = this.ctxLabel.height + 8;
+    const x = Math.min(0, W - 12 - this.ctx.x - width / 2);
+    const y = Math.min(77, BTN_Y - BTN_R - this.ctx.y - height / 2 - 8);
+    this.ctxLabel.setPosition(x, y);
+    this.ctxPlate.clear().fillStyle(0x181219, .88).fillRoundedRect(x - width / 2, y - height / 2, width, height, 12);
+    this.tweens.killTweensOf(this.ctx);
+    this.ctx.setScale(.86);
+    this.tweens.add({ targets: this.ctx, scale: 1, duration: 160, ease: 'Sine.easeOut' });
     const t = services.tutorial;
     if (info.ability === 'telekinesis' && services.abilities.isUnlocked('telekinesis')) t.show('telekinesis');
     else if (!info.ability && services.game.prologueDone) t.show('interact');   // этап 8: на крыльце ведёт кот
@@ -543,59 +555,82 @@ export class UIScene extends Phaser.Scene {
     }
     this.updateSight(time);
     if (this.ctx.visible) this.ctxGlow.setAlpha(0.45 + Math.sin(time / 200) * 0.2);
-    this.updateTutorial(time, delta);
     this.updateDialogue(delta);
+    this.layoutNotices(delta);
+    this.updateTutorial(time, delta);
 
-    // тосты
-    let toastTop = this.toastBaseY();
-    this.toasts.forEach(t => {
-      const targetY = (this.mode === 'combat' && !this.modal ? 440 : toastTop) + t.toastHeight / 2;
-      t.y += (targetY - t.y) * 0.25; toastTop += t.toastHeight + 12;
-    });
   }
 
-  /** Верх стопки сообщений. Поверх окна и меню — у верхнего края экрана (над затемнением), иначе под колонкой Журнал/Меню. */
-  toastBaseY() {
-    if (this.modal) return TOAST_TOP_OVER_MODAL;
-    return this.mode === 'combat' ? 440 : (this.questBottom || this.fieldTop());
+  /**
+   * Только одно обращение к игроку. Каждая подсказка привязана к одной камере даже на 19.5:9.
+   * Пока поверх мира открыто окно, не списываем время показа спутника и добычи.
+   */
+  layoutNotices(delta) {
+    const dom = this.registry.get('ui');
+    const free = this.mode === 'exploration' && services.mode === 'exploration' && !this.modal && !services.modalOpen && !dom?.modal;
+    this.goalBanner?.setVisible(free);
+    const goal = free && !!this.goalBanner;
+    if (this.goalBanner?.timer) this.goalBanner.timer.paused = !goal;
+    const card = dom?.tickCompanionCard?.(free && !goal && !dom.toast, delta);
+    const ready = free && !goal && !card && !dom?.toast;
+    const toast = this.toasts[0];
+    const tut = ready && !!this.tutHint && !toast;
+    this.tut.setVisible(tut);
+    this.hintPlate.setVisible(ready && !tut && !toast && !!this.hintText.text);
+    const quiet = ready && !tut && !toast && !this.hintPlate.visible;
+    const speech = this.scene.get('ExplorationScene')?.speech;
+    speech?.c.setVisible(quiet);
+    this.zoneBanner?.setVisible(quiet && !speech);
+    this.layoutHint();
+    const noticeBottom = goal ? UI.hud.top + this.goalBanner.noticeHeight : card ? 422 : tut ? UI.hud.top + this.tutHeight : 0;
+    this.questBottom = Math.max(this.questBottom, noticeBottom + 12);
+    if (!toast) return;
+    const show = ready || (!!this.modal && toast.inModal === this.modal);
+    toast.setVisible(show);
+    if (!show) return;
+    const top = this.modal ? 24 : UI.hud.top;
+    toast.setY(top + toast.toastHeight / 2);
+    this.questBottom = Math.max(this.questBottom, top + toast.toastHeight + 12);
+    toast.msLeft -= delta;
+    if (toast.msLeft <= 0) this.dropToast(toast);
   }
 
   // ================================================================== тосты и награды
   toast(text, color = 0xf1e3c2) {
-    text = T(text);   // v0.9.2: варианты для ведьмы / колдуна
-    // одинаковый тост подряд (фокус + нажатие) не дублируем
+    text = T(text);
     const now = this.time.now;
-    if (this.lastToast && this.lastToast.text === text && now - this.lastToast.t < 1500) return;
+    if (!text || this.mode === 'combat' || (this.lastToast?.text === text && now - this.lastToast.t < 1500)) return;
     this.lastToast = { text, t: now };
-    const label = this.add.text(-30, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: hex(color), align: 'center', wordWrap: { width: 536 }, shadow: SH }).setOrigin(0.5);
-    if (this.mode === 'combat' && !this.modal) {
-      this.toasts.forEach(t => t.destroy());
-      this.toasts = []; // one readable notification below the warning, never over the potion lane
-    }
-    const height = Math.max(72, label.height + 24), width = Math.min(660, label.width + 112);
-    const y = (this.mode === 'combat' && !this.modal ? 440 : this.toastBaseY()) + height / 2 + this.toasts.reduce((sum, t) => sum + t.toastHeight + 12, 0);
-    const bg = drawPlate(this.add.graphics(), width, height, { accent: color, fill: 0x141118, alpha: 0.9 });
-    const c = this.add.container(W / 2, y, [bg, label]).setDepth(TOAST_DEPTH).setAlpha(0);
+    const label = this.add.text(-30, 0, text, { fontFamily: "'PT Sans', sans-serif", fontSize: UI.type.body,
+      color: hex(color), align: 'center', wordWrap: { width: 460 }, shadow: SH }).setOrigin(0.5);
+    const height = Math.max(76, label.height + 24), width = Math.min(576, label.width + 112);
+    const bg = drawPlate(this.add.graphics(), width, height, { accent: color, fill: 0x141118, alpha: .95 });
+    const c = this.add.container(308, UI.hud.top + height / 2, [bg, label]).setDepth(TOAST_DEPTH).setVisible(false);
     c.toastHeight = height;
+    c.msLeft = 1850 + text.length * 22 + (color === COLORS.danger ? 1200 : 0);
+    c.inModal = this.modal;
     addNoticeClose(this, c, () => this.dropToast(c), { x: width / 2 - 36 });
-    this.toasts.push(c);
-    if (this.toasts.length > 4) this.dropToast(this.toasts[0]);
-    this.tweens.add({ targets: c, alpha: 1, duration: 160 });
-    this.time.delayedCall(2600 + text.length * 25 + (color === COLORS.danger ? 1400 : 0), () => this.dropToast(c));
+    if (!this.modal) this.viewport?.assign(c, 'top');
+    if (this.modal || color === COLORS.danger) {
+      this.toasts[0]?.setVisible(false);
+      this.toasts.unshift(c);
+    } else this.toasts.push(c);
+    if (this.toasts.length > 4) this.dropToast(this.toasts[1]);
   }
 
   dropToast(c) {
     if (!this.toasts.includes(c)) return;
     this.toasts = this.toasts.filter(t => t !== c);
-    this.tweens.killTweensOf(c);
-    this.tweens.add({ targets: c, alpha: 0, duration: 250, onComplete: () => c.destroy() });
+    c.destroy();
   }
 
   onReward({ granted, levelUps = [] }) {
     if (granted) {
-      if (granted.sapphires) this.toast(`+${sapphireText(granted.sapphires)}`, 0x6fa8ff);
-      if (granted.heroXP) this.toast(`+${granted.heroXP} опыта`, COLORS.gold);
-      for (const [k, v] of Object.entries(granted.items || {})) this.toast(`+${v} ${itemName(k)}`, COLORS.gold);
+      const gains = [];
+      if (granted.sapphires) gains.push(`+${sapphireText(granted.sapphires)}`);
+      if (granted.heroXP) gains.push(`+${granted.heroXP} опыта`);
+      for (const [k, v] of Object.entries(granted.items || {})) gains.push(`+${v} ${itemName(k)}`);
+      if (gains.length) this.toast(gains.join('  ·  '), 0xffe6ae);
     }
     for (const lv of levelUps) this.toast(`★ Новый уровень ${lv.level}! ${lv.note || ''}`, COLORS.gold);
     if (levelUps.length) { services.audio.play('level_up'); services.audio.vibrate([40, 30, 80]); this.levelFx(); }
@@ -975,7 +1010,7 @@ export class UIScene extends Phaser.Scene {
   buildTutorial() {
     this.tut = this.add.container(0, 0).setDepth(8500).setVisible(false);
     this.tutBg = this.add.graphics();
-    this.tutText = this.add.text(300, 0, '', { fontFamily: FONT, fontSize: UI.type.body, color: '#e9fffb', align: 'center', wordWrap: { width: 450 }, lineSpacing: 3 }).setOrigin(0.5);
+    this.tutText = this.add.text(300, 0, '', { fontFamily: FONT, fontSize: UI.type.body, color: '#fdf4e0', align: 'left', wordWrap: { width: 394 }, lineSpacing: 3 }).setOrigin(0.5);
     this.tutArrow = this.add.graphics();
     this.tutArrow.fillStyle(COLORS.telekinesis).fillTriangle(-22, -26, 22, -26, 0, 8).lineStyle(3, 0x000000, 0.6).strokeTriangle(-22, -26, 22, -26, 0, 8);
     this.tutHand = this.add.image(0, 0, 'icon_hand').setScale(1.4).setAlpha(0.9);
@@ -998,41 +1033,38 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     this.tutHint = h;
-    this.viewport?.assign(this.tut, h.target === 'context' || this.buttons[h.target] ? 'bottom' : 'center');
+    this.viewport?.assign(this.tut, 'top');
     this.tutText.setText(h.text);
-    const width = Math.min(640, this.tutText.width + 120);
-    drawPlate(this.tutBg, width, Math.max(72, this.tutText.height + 30), { accent: COLORS.telekinesis, fill: 0x0e1a1c, alpha: 0.94 });
-    const combat = this.mode === 'combat';
-    let bubbleY = 880, ax = null, ay = 0;
+    this.tutHeight = Math.max(110, this.tutText.height + 32);
+    drawPlate(this.tutBg, 576, this.tutHeight, { accent: COLORS.gold, fill: 0x19141c, alpha: .95 });
+    const y = UI.hud.top + this.tutHeight / 2;
+    this.tutBg.setPosition(308, y);
+    this.tutText.setPosition(128 + this.tutText.width / 2, y);
+    this.tutClose.setPosition(560, UI.hud.top + 36);
+    this.tutCat.setPosition(74, y);
     this.tutHand.setVisible(false);
     if (h.target === 'swipe') {
-      bubbleY = 700;
-      this.tutHand.setVisible(true).setPosition(280, 820);
-      this.tweens.add({ targets: this.tutHand, x: 440, y: 780, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    } else if (h.target === 'context') {
-      bubbleY = 820; ax = 610; ay = 916;
-    } else if (this.buttons[h.target]) {
-      const b = this.buttons[h.target];
-      bubbleY = combat ? 890 : 880; ax = b.x; ay = BTN_Y - BTN_R - 22;
+      this.tutHand.setVisible(true).setPosition(260, 500);
+      this.tweens.add({ targets: this.tutHand, x: 440, y: 460, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    this.tutBg.setPosition(300, bubbleY); this.tutText.setPosition(268, bubbleY);
-    this.tutClose.setPosition(300 + width / 2 - 36, bubbleY);
-    this.tutCat.setPosition(300 - width / 2 + 18, bubbleY - Math.max(72, this.tutText.height + 30) / 2 - 10);
-    this.tutArrow.setVisible(ax !== null);
-    if (ax !== null) { this.tutArrow.setPosition(ax, ay); this.tutArrowBase = ay; }
+    const context = h.target === 'context';
+    const target = context ? this.ctx : this.buttons[h.target];
+    this.tutArrow.setVisible(!!target);
+    if (target) {
+      this.tutArrow.x = target.x;
+      this.tutArrowBase = context ? 906 : BTN_Y - BTN_R - 22;
+    }
     this.tut.setVisible(true).setAlpha(0);
     this.tweens.add({ targets: this.tut, alpha: 1, duration: 200 });
     services.audio.play('hint');
-    if (h.ttl) {
-      const id = h.id;
-      this.time.delayedCall(h.ttl, () => services.tutorial.complete(id));
-    }
+    this.tutLeft = h.ttl;
   }
 
   updateTutorial(time, delta) {
     const h = this.tutHint;
-    if (!h) return;
-    if (this.tutArrow.visible) this.tutArrow.y = this.tutArrowBase + Math.sin(time / 140) * 8;
+    if (!h || !this.tut.visible) return;
+    if (h.ttl && (this.tutLeft -= delta) <= 0) { services.tutorial.complete(h.id); return; }
+    if (this.tutArrow.visible) this.tutArrow.y = this.tutArrowBase - (this.viewport?.cameras.bottom.scrollY || 0) + Math.sin(time / 140) * 8;
     const b = this.buttons[h.target];
     if (b) b.glow.setAlpha(0.55 + Math.sin(time / 120) * 0.35);
     if (h.id === 'move') {

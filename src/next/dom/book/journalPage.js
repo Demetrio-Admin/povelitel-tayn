@@ -65,7 +65,8 @@ function goalCard(g, open) {
       ${open ? (main ? mainMoreHtml(g) : sideMoreHtml(g)) : ''}
       <div class="nx-goal-acts">
         <button class="v2-mini-btn" data-goal-more="${esc(g.id)}" aria-expanded="${open}">${open ? 'Свернуть' : 'Подробнее'}</button>
-        ${g.path ? `<button class="v2-mini-btn emerald" data-goal-path="${esc(g.id)}">Показать путь</button>` : ''}
+        ${g.caseLabel ? `<button class="v2-mini-btn" data-goal-case="${esc(g.caseId)}">${esc(g.caseLabel)}</button>` : ''}
+        ${g.path ? `<button class="v2-mini-btn emerald" data-goal-path="${esc(g.pathId || g.id)}">${esc(g.pathLabel || 'Показать путь')}</button>` : ''}
       </div>
     </article>`;
 }
@@ -84,6 +85,19 @@ export function journalHtml(ui) {
         <p><b>Варфоломей:</b> ${esc(cat.text)}</p>
       </div>
       ${goalCard(view.main, opened(view.main.id))}
+      ${view.notes?.length ? `<section class="v2-card" data-chapter-notes>
+        ${view.notes.map(n => `<details class="nx-goal-sec">
+          <summary><b>${esc(n.title)}</b></summary>
+          ${n.lines.map(line => `<p class="nx-goal-full">${esc(line)}</p>`).join('')}
+        </details>`).join('')}
+      </section>` : ''}
+      ${view.detours?.length ? `<details class="v2-card" data-chapter-detours>
+        <summary><b>Необязательные тропы · ${view.detours.length}</b></summary>
+        ${view.detours.map(d => `<section class="nx-goal-sec"><b>${esc(d.title)}</b>
+          <p class="nx-goal-line">${esc(d.hint)}</p>
+          <button class="v2-mini-btn" data-goal-path="grow:${esc(d.target)}">Показать путь</button>
+        </section>`).join('')}
+      </details>` : ''}
       ${growthJournalHtml()}
       ${view.side.length ? `<h3 class="nx-journal-head">Поручения жителей</h3>${view.side.map((g) => goalCard(g, opened(g.id))).join('')}` : ''}
       ${view.available.length ? `
@@ -108,6 +122,13 @@ export function bindJournal(ui) {
       if (ui.journalOpen.has(id)) ui.journalOpen.delete(id); else ui.journalOpen.add(id);
       ui.playClick();
       ui.render();
+    });
+  });
+  ui.root.querySelectorAll('[data-goal-case]').forEach((el) => {
+    el.addEventListener('click', () => {
+      ui.playClick();
+      ui.openBook('cases');
+      ui.root.querySelector(`[data-case-story="${el.dataset.goalCase}"]`)?.scrollIntoView({ block: 'start' });
     });
   });
   ui.root.querySelectorAll('[data-goal-path]').forEach((el) => {

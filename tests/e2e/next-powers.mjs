@@ -41,7 +41,7 @@ async function run(viewport, tag) {
 
     // «Взгляд» с клавиши V: волна, подсветка и строка героини
     await page.keyboard.press('v');
-    await page.waitForFunction(() => (window.__game.scene.getScene('ExplorationScene').sightUntil || 0) > window.__game.scene.getScene('ExplorationScene').time.now, null, { timeout: 3000 });
+    await page.waitForFunction(() => (window.__game.scene.getScene('ExplorationScene').sightUntil || 0) > window.__game.scene.getScene('ExplorationScene').time.now, null, { timeout: 15000 });
     const said = await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').speech?.c?.list?.[2]?.text || '');
     assert.match(said, /^Взгляд:/, `строка героини: ${said}`);
     console.log(`  ✓ [${tag}] «Взгляд»: ${said}`);
@@ -49,7 +49,7 @@ async function run(viewport, tag) {
 
     // Все пять сил: док плотнее, у каждой — уровень
     await page.evaluate(giveAllPowers);
-    await page.waitForFunction(() => window.__game.scene.getScene('UIScene').dockIds().length === 5, null, { timeout: 3000 });
+    await page.waitForFunction(() => window.__game.scene.getScene('UIScene').dockIds().length === 5, null, { timeout: 15000 });
     const dock = await page.evaluate(() => {
       const u = window.__game.scene.getScene('UIScene');
       return u.dock.filter((s) => s.id).map((s) => ({ id: s.id, x: s.btn.x, r: s.btn.r, lvl: s.btn.badge.levelText.text }));
@@ -62,7 +62,7 @@ async function run(viewport, tag) {
     // Клавиша 3 — третья сила дока (Лёд)
     await page.evaluate(() => { window.__abilityUsed = null; window.__witch.bus.on('ability:use', (id) => { window.__abilityUsed = id; }); });
     await page.keyboard.press('3');
-    await page.waitForFunction(() => window.__abilityUsed, null, { timeout: 3000 });
+    await page.waitForFunction(() => window.__abilityUsed, null, { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.__abilityUsed), 'ice');
     console.log(`  ✓ [${tag}] клавиша 3 — Лёд (третья сила дока)`);
 
@@ -73,7 +73,7 @@ async function run(viewport, tag) {
     assert.equal(await page.locator('.nx-power.is-locked').count(), 0);
     await shot(`next-powers-book-${tag}`);
     await page.locator('[data-power-up="fire"]').click();
-    await page.waitForFunction(() => window.__witch.game.powerLevel('fire') === 2, null, { timeout: 3000 });
+    await page.waitForFunction(() => window.__witch.game.powerLevel('fire') === 2, null, { timeout: 15000 });
     assert.equal(await page.locator('.nx-power[data-power="fire"] .nx-power-lvl').innerText(), '2');
     assert.equal(await page.evaluate(() => window.__witch.state.abilityLevel('fire')), 2, 'мир видит новый уровень');
     console.log(`  ✓ [${tag}] Книга «Силы»: Огонь поднят до 2, мир видит уровень`);

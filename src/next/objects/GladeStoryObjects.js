@@ -19,6 +19,8 @@ import { services } from '../services.js';
 import { InteractiveObject } from './InteractiveObject.js';
 import { lineOf } from '../config/prologue.js';
 import { gladeStoryView, SLAB_LINES, WELL_LINES } from '../config/chapter1.finale.js';
+import { MAGIC } from '../config/chapter1.magic.js';
+import { tryMagic } from './tryMagic.js';
 import { caseById } from '../game/systems/story.js';
 import { itemName } from '../dom/daily/dailyUi.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
@@ -192,6 +194,10 @@ export class GladeStoryObject extends InteractiveObject {
     if (!v.active) return;
     if (!this.tkOpen()) { catSay(this.role === 'slab' ? SLAB_LINES.slabLocked : SLAB_LINES.stoneLocked, 'grumpy'); services.audio.play('locked'); this.react(COLORS.neutral, 1.03); return; }
     if (!this.canLift()) { catSay(SLAB_LINES.stoneGuard, 'grumpy'); services.audio.play('locked'); this.react(COLORS.neutral, 1.03); return; }
+    tryMagic(this, MAGIC[this.id], TK, () => this.lift());
+  }
+
+  lift() {
     const r = this.game.act('lift_story_slab', { slabId: this.id });
     if (!r?.ok) { this.applyLook(); return; }
     this.liftFx(r.rewards);
@@ -244,6 +250,7 @@ export class GladeStoryObject extends InteractiveObject {
     if (!g || !c) return 'bitter';
     if (g.data.casesCompleted.includes(c.id)) return 'clean';
     if (!g.caseOpened?.(c.id)) return 'bitter';
+    if (!g.data.casesCompleted.includes('case_lying_miller_hand')) return 'order';
     if (!g.caseVerdict(c.id)) return 'verdict';
     return g.itemQty(c.potion) > 0 ? 'pour' : 'potion';
   }

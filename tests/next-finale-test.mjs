@@ -14,6 +14,10 @@ import { GameState } from '../src/next/state/GameState.js';
 import { migrateSave } from '../src/next/game/save.js';
 import { createInitialState } from '../src/next/game/initialState.js';
 import { lineFor, STORY_SLABS } from '../src/next/game/systems/story.js';
+import { availableDetours, CHAPTER_ROUTE, EVIDENCE } from '../src/next/config/chapter1.trail.js';
+import { chapterGoal, chapterNotes } from '../src/next/game/journal.js';
+import { tryMagic } from '../src/next/objects/tryMagic.js';
+import { MAGIC, HEARTS } from '../src/next/config/chapter1.magic.js';
 import { ACTIONS } from '../src/next/game/actions.js';
 import { linkChapterGame } from '../src/next/game/chapterLink.js';
 import {
@@ -36,7 +40,7 @@ const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k
 const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); return gs; };
 const byId = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map((o) => [o.id, o]));   // стражи — в ENEMY_SPAWNS
 const G1_END = storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1;
-const GLADE_STEPS = storyConfig.steps.slice(G1_END).map((st) => st.id);
+const GLADE_STEPS = CHAPTER_ROUTE.slice(G1_END).map((st) => st.id);
 const win = (gs, gladeId, guardId) => gs.act('combat_result', { meta: { mode: 'glade', gladeId, guardId }, result: { victory: true, enemiesDefeated: 1 } });
 const events = (gs) => { const list = []; gs.subscribe((_, ev, p) => list.push([ev, p])); return list; };
 const step = (gs) => gs.storyStep?.id ?? null;
@@ -75,8 +79,8 @@ function brew(gs, potionId) {
 console.log('=== Новая версия, этап 11: поляны 2–4 и финал главы ===');
 
 test('Шаги полян 2–4: сразу после дела пекаря, у каждого — цель в мире, совет, «зачем» и строка журнала', () => {
-  assert.deepEqual(GLADE_STEPS, ['g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_slab', 'g2_verdict', 'g2_close',
-    'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_ice', 'g3_verdict', 'g3_close',
+  assert.deepEqual(GLADE_STEPS, ['g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_verdict', 'g2_close',
+    'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_verdict', 'g3_close',
     'g4_open', 'g4_enter', 'g4_free', 'g4_ledger', 'g4_seal', 'g4_guard', 'g4_choice', 'g4_ritual', 'g4_letter', 'g4_verdict', 'g4_close', 'ch1_scroll']);
   const ids = QUEST_STEPS.map((s) => s.id);
   assert.deepEqual(ids.slice(ids.indexOf('g1_oven') + 1, ids.indexOf('end') + 1), [...GLADE_STEPS, 'end'], 'журнал: после дела пекаря — поляны и финал');
@@ -173,13 +177,20 @@ test('Вся глава через act(): дела Агафьи, Саввы и �
     win(gs, 'glade_2', 'guard_2');
     assert.equal(step(gs), 'g2_lift');
     go('lift_story_slab', { slabId: 'g2c_stone' }, 'g2_ritual');
-    go('awaken_glade', { gladeId: 'glade_2' }, 'g2_slab');
+    go('awaken_glade', { gladeId: 'glade_2' }, 'g2_verdict');
+    assert.deepEqual(availableDetours(gs).map(d => d.target), ['g1_slab']);
+    assert.equal(gs.storyFlag('slab_glade_1'), false, 'тайник не обязателен для дела');
+    assert.equal(chapterNotes(gs).at(-1).lines.length, 2);
     go('lift_story_slab', { slabId: 'g1_slab' }, 'g2_verdict');
     assert.equal(gs.act('choose_suspect', { caseId: 'case_invisible_thief', suspectId: 'agafya' }).correct, false, 'неверный ответ — реплика, можно ещё раз');
     go('choose_suspect', { caseId: 'case_invisible_thief', suspectId: 'sporelings' }, 'g2_close');
     assert.equal(caseTalk(gs, 'agafya'), 'wait', 'без Настоя прозрения — ждёт');
     assert.equal(gs.act('close_story_case', { caseId: 'case_invisible_thief' }).reason, 'potion');
+    const recipe = chapterGoal({ stepId: 'g2_close', title: 'Агафья' }, gs);
+    assert.equal(recipe.needs.length, 2);
+    assert.equal(recipe.pathId, 'grow:house_cauldron');
     brew(gs, 'det_insight');
+    assert.equal(chapterGoal({ stepId: 'g2_close' }, gs).pathId, undefined);
     assert.equal(caseTalk(gs, 'agafya'), 'close');
     go('close_story_case', { caseId: 'case_invisible_thief' }, 'g3_open');
     assert.equal(caseTalk(gs, 'agafya'), 'done');
@@ -195,7 +206,8 @@ test('Вся глава через act(): дела Агафьи, Саввы и �
     win(gs, 'glade_3', 'guard_3');
     assert.ok(gs.data.unlockedSpells.includes('spell_ice'), 'Хозяйка пруда отдаёт Лёд');
     assert.equal(step(gs), 'g3_ritual');
-    go('awaken_glade', { gladeId: 'glade_3' }, 'g3_ice');
+    go('awaken_glade', { gladeId: 'glade_3' }, 'g3_verdict');
+    assert.deepEqual(availableDetours(gs).map(d => d.target), ['hot_spring_1']);
     go('open_secret', { gladeId: 'glade_1' }, 'g3_verdict');
     go('choose_suspect', { caseId: 'case_lying_miller_hand', suspectId: 'slept' }, 'g3_close');
     brew(gs, 'det_truth');
@@ -212,7 +224,9 @@ test('Вся глава через act(): дела Агафьи, Саввы и �
     assert.ok(gs.data.unlockedSpells.includes('spell_whirlwind'), 'Мельник отдаёт Вихрь');
     assert.ok(POWER_LINES.whirlwind.pulse && byId.has(POWER_LINES.whirlwind.pulse), 'кот показывает облако спор');
     assert.equal(step(gs), 'g4_choice');
+    assert.equal(gs.act('awaken_glade', { gladeId: 'glade_4' }).reason, 'choice');
     go('mill_moral_choice', { choice: 'exile' }, 'g4_ritual');
+    assert.equal(gs.act('mill_moral_choice', { choice: 'pact' }).reason, 'already_chosen');
     assert.equal(gs.act('read_yasna_letter').reason, 'order', 'письмо появляется после ритуала');
     assert.equal(gladeStoryView(gs, 'yasna_letter').show, false);
     go('awaken_glade', { gladeId: 'glade_4' }, 'g4_letter');
@@ -233,6 +247,10 @@ test('Вся глава через act(): дела Агафьи, Саввы и �
     assert.equal(gs.chapterOneDone, false);
     go('read_mirra_scroll');
     assert.equal(gs.chapterOneDone, true);
+    const notes = chapterNotes(gs);
+    assert.deepEqual(notes.map(n => n.title), [MIRRA_SCROLL.title, YASNA_LETTER.title, 'По следу мотылька']);
+    assert.match(notes[1].lines[0], /Печать изнутри/);
+    assert.match(notes[2].lines.at(-1), /только свою тень/);
     assert.equal(step(gs), null, 'все шаги главы пройдены');
     assert.equal(cur(), 'end');
     assert.ok(ev.some(([e, p]) => e === 'chapter_done' && p.chapter === 'chapter_1'));
@@ -288,6 +306,7 @@ test('Сохранение этапов 7–10: пробуждённая тро�
   const coins = old.coins;
   const m = migrateSave(old, base);
   assert.equal(m.story.flags.g2_stone_lifted, true);
+  assert.equal(m.story.flags.ritual_glade_2, true, 'уже пробуждённое Сердце не блокирует маршрут');
   assert.equal(m.story.flags.case_2_opened, true);
   assert.equal(m.story.flags.case_3_opened, true);
   assert.equal(m.story.flags.case_4_opened, undefined);
@@ -325,6 +344,51 @@ test('Тексты финала: формы ведьмы и колдуна, Ми
   const city = locationById('city');
   assert.equal(city.name, 'Ведьмин Град');
   assert.match(city.lockedText, /второй главе/);
+});
+
+test('У каждого спасения и Сердца есть обратимый опыт, выход и ручной выбор', () => {
+  for (const [id, trial] of Object.entries({ ...MAGIC, ...HEARTS })) {
+    assert.ok(byId.has(id) || id.startsWith('glade_'), id);
+    let modal, result = 0, hint;
+    const target = {
+      cfg: { label: id }, sprite: { active: true }, isDone: () => false,
+      react() {}, scene: { dialog: m => { modal = m; }, toast: text => { hint = text; } },
+    };
+    tryMagic(target, trial, 0xffc900, () => { result++; });
+    assert.equal(result, 0, 'простой подход не колдует');
+    assert.equal(modal.buttons.filter(b => b.cancel).length, 1);
+    assert.equal(modal.buttons.some(b => b.primary), false, 'ответ не подсвечен');
+    const bad = trial.choices.findIndex(x => x.miss);
+    modal.buttons[bad].onClick();
+    assert.equal(hint, trial.choices[bad].miss);
+    assert.equal(result, 0, 'неудачная попытка не вызывает действие');
+    modal.buttons[trial.choices.findIndex(x => !x.miss)].onClick();
+    assert.equal(result, 1);
+  }
+  assert.equal(Object.keys(HEARTS).length, 4);
+  assert.deepEqual(Object.keys(EVIDENCE).sort(), Object.keys(storyConfig.clues).sort());
+});
+
+test('Улики можно найти раньше жителя; чужое дело не списывает зелье, финал не выдаётся в обход', () => {
+  const g = afterLadder(fresh());
+  const caseId = 'case_lying_miller_hand';
+  assert.equal(g.act('mill_moral_choice', { choice: 'exile' }).reason, 'guard');
+  assert.equal(g.data.worldState.chapterChoice, null);
+  assert.equal(g.act('complete_case', { caseId: 'case_invisible_thief' }).reason, 'verdict');
+  for (const clueId of ['clue_golden_flour', 'clue_night_boat', 'clue_boat_knot']) g.act('collect_clue', { clueId });
+  assert.equal(g.caseOpened(caseId), true);
+  assert.equal(g.act('choose_suspect', { caseId, suspectId: 'slept' }).correct, true);
+  brew(g, 'det_truth');
+  const before = g.itemQty('det_truth');
+  assert.equal(g.act('close_story_case', { caseId }).reason, 'order');
+  assert.equal(g.itemQty('det_truth'), before);
+  assert.equal(caseTalk(g, 'savva'), null);
+  assert.equal(step(g), 'g2_open');
+  g.data.casesCompleted.push('case_poisoned_well');
+  g.data.story.flags.yasna_letter = true;
+  assert.equal(g.act('read_mirra_scroll').reason, 'order');
+  assert.equal(gladeStoryView(g, 'mirra_scroll').show, false);
+  assert.equal(g.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_raven' }).reason, 'unknown');
 });
 
 console.log(`\n✓ Этап 11: ${passed} проверок`);

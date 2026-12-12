@@ -22,7 +22,7 @@ function radial(c, x, y, r, color) {
   c.fillRect(x - r, y - r, r * 2, r * 2);
 }
 
-function hut(c) {
+function hut(c, wall) {
   const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
   const beam = (x, y, w, h) => {
     const grad = c.createLinearGradient(x, y, x + (h > w ? w : 0), y + (h > w ? 0 : h));
@@ -34,17 +34,11 @@ function hut(c) {
   };
   // Откосы и тёплые окна по обе стороны от двери.
   for (const x of [10, 308]) {
-    for (let j = 0; j < 5; j++) beam(x, 39 + j * 15, 222, 15);
-    for (const post of [x, x + 201]) beam(post, 23, 21, 95);
-    const mid = x + 120;
-    rect(mid - 33, 41, 66, 65, '#241727');
-    rect(mid - 29, 45, 58, 57, '#b67744');
-    rect(mid - 26, 48, 52, 50, '#f3a356');
-    radial(c, mid, 77, 35, '#fff3bb');
-    rect(mid - 3, 43, 6, 60, '#4e3133');
-    rect(mid - 27, 70, 54, 4, '#633942');
-    beam(mid - 39, 99, 78, 9);
-    radial(c, mid, 69, 74, '#ffc86555');
+    // Левая половина со связками трав, правая с посудой. Балки и свободный проём остались на местах.
+    if (wall) {
+      const sx = x === 10 ? 0 : .61;
+      c.drawImage(wall, wall.width * sx, 0, wall.width * .39, wall.height, x, 0, 222, 150);
+    } else for (let j = 0; j < 7; j++) beam(x, 39 + j * 15, 222, 15);
     // Ряды лиловой черепицы с инеем вдоль карниза.
     for (let row = 0; row < 2; row++) {
       for (let j = 0; j < 10; j++) {
@@ -116,7 +110,28 @@ function ice(c) {
 }
 
 export function buildHut(scene, game) {
-  paint(scene, 'yasna-timber', 540, 520, hut);
+  const wall = scene.textures.exists('city_final_home_wall') && scene.textures.get('city_final_home_wall').getSourceImage();
+  paint(scene, 'yasna-timber', 540, 520, c => hut(c, wall));
+  for (const { g, img } of scene.groundViews.values()) {
+    if (g.tex === 'wooden_floor_01' && g.x === 640 && g.y === 4880 && scene.textures.exists('city_final_wood_floor'))
+      img.setTexture('city_final_wood_floor').setTileScale(.48);
+  }
+  // Полки уже написаны на стене. Коллизия остаётся там же, у их нижнего края.
+  if (wall) for (const { c, img } of scene.colliderViews.values())
+    if (c.tex === 'bookshelf_01' && c.y === 4910) img.setVisible(false);
+  paint(scene, 'yasna-firelight', 540, 520, c => {
+    const shade = c.createRadialGradient(284, 289, 62, 284, 289, 297);
+    shade.addColorStop(0, '#35152a00'); shade.addColorStop(1, '#1a102097');
+    c.fillStyle = shade; c.fillRect(10, 87, 520, 412);
+    radial(c, 442, 245, 160, '#ff943b8a');
+    radial(c, 139, 181, 84, '#ffd68059');
+    radial(c, 264, 132, 138, '#ffce6b54');
+  });
+  scene.add.image(630, 4800, 'yasna-firelight').setOrigin(0).setDisplaySize(540, 520).setDepth(DEPTH.path + .55);
+  if (scene.textures.exists('city_walk_porch_pots')) {
+    for (const [x, y] of [[679, 4910], [1127, 5292], [666, 5299]])
+      scene.add.image(x, y, 'city_walk_porch_pots').setOrigin(.5, 1).setDisplaySize(70, 57).setFlipX(x > 900).setDepth(DEPTH.mainBase + y);
+  }
   scene.add.image(630, 4800, 'yasna-timber').setOrigin(0).setDisplaySize(540, 520).setDepth(DEPTH.mainBase + 4800);
   if (game.prologueDone) return;
   // Тёплая чашка на столе с картой — необязательная улика.

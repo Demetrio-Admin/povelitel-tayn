@@ -151,6 +151,7 @@ export class CombatScene extends Phaser.Scene {
     this.lastWaveIdx = -1;
     this.lastEventIdx = 0;
     this.handledEnd = false;
+    this.cardShown = false;
     this.hitStopSec = 0;
     // Тренер учебного боя: ждём «пас» Барсука -> пауза на метке -> первая реакция -> свободный бой
     this.coachPhase = this.meta.mode === 'tutorial' ? 'wait' : 'free';
@@ -307,7 +308,7 @@ export class CombatScene extends Phaser.Scene {
       rewards: r.rewards,
       replayMatched: true,
       quick: true,
-      onContinue: () => this._leave('victory'),
+      onContinue: () => this._leave(r.result.victory ? 'victory' : 'defeat'),
       onRetry: () => this.scene.restart({ ...this.meta, prepDone: false }),
     });
   }
@@ -1299,6 +1300,11 @@ export class CombatScene extends Phaser.Scene {
 
   /** Подсказка после поражения: по тому, что реально случилось в бою. */
   _pickDefeatHint(result) {
+    if (this.meta.guardId) {
+      if (!result.stats.sparksSpent) return 'Коснись цели с меткой, затем нажми подсвеченное заклинание. Когда «Чары» полны, выпусти их по всем врагам.';
+      if (!result.stats.charmsUsed && this.engine.charms >= balanceConfig.charms.max) return '«Чары» накопились. Нажми на них, чтобы оглушить всех врагов сразу.';
+      return gameState.prepInfo(this.meta).advice;
+    }
     const hints = contentConfig.defeatSmartHints;
     const by = (c) => hints.find((h) => h.condition === c);
     if (this.telegraphHits > 0 && !result.stats.telegraphsInterrupted && !result.stats.telegraphsDodged && !result.stats.movesCancelled) {
@@ -1323,13 +1329,34 @@ export class CombatScene extends Phaser.Scene {
       .replace('{enemies}', names)
       .replace('{enemy}', enemy ? short(enemy.name) : 'Враг')
       .replace('{unit}', unit ? short(unit.name) : 'фамильяр');
+    const chapter = this.meta.mode === 'glade';
+    const options = balanceConfig.pauseCards.options;
+    const target = (row) => e.enemies.find((u) => u.alive && u.row === row);
+    const rear = target('back'), front = target('front');
+    const charge = Math.min(balanceConfig.charms.max, e.charms + options.charge.charms);
+    const pct = (n) => Math.round(n * 100) + '%';
+    const effects = {
+      focus_front: front ? `Отряд атакует: ${front.name}.` : 'Отряд бьёт ближайшего врага.',
+      focus_back: rear ? `Отряд атакует: ${rear.name}.` : 'В заднем ряду никого нет.',
+      charge: charge === e.charms ? '«Чары» уже готовы.' : `«Чары»: ${e.charms} → ${charge} из ${balanceConfig.charms.max}. Цель не изменится.`,
+      interrupt: `Удар не пройдёт. Оглушение на ${options.interrupt.stunSec} с.`,
+      shield_all: `Каждому щит на ${pct(options.shield_all.shieldHpPct)} здоровья. Удар не отменится.`,
+      slow: `Враг бьёт на ${pct(options.slow.slowPct)} медленнее ${options.slow.sec} с. Замах продолжится.`,
+      heal: `Вернёт ${pct(options.heal.healPct)} здоровья.`,
+      retreat: `Отойдёт в задний ряд. Не погибнет ${options.retreat.immortalSec} с.`,
+      wake: 'Все спящие сразу вернутся в бой.',
+      burn: 'Оставит метку жара для Огня, но союзник продолжит спать.',
+    };
     return {
       kind: card.kind,
-      title,
+      chapter,
+      title: chapter && card.kind === 'wave' ? 'Вторая волна. Как поступим?' : title,
       options: card.options.map((o) => ({
         id: o.id,
         label: o.actor !== 'hero' ? `${short(balanceConfig.units[o.actor]?.name)}: ${o.label.toLowerCase()}` : o.label,
         risk: o.risk,
+        effect: effects[o.id],
+        disabled: chapter && ((o.id === 'charge' && charge === e.charms) || (o.id === 'focus_back' && !rear)),
         icon: o.actor !== 'hero' ? `${o.actor}_icon` : (gameState.data.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait'),
       })),
     };
@@ -1347,6 +1374,7 @@ export class CombatScene extends Phaser.Scene {
     const rewards = gameState.applyCombatOutcome(this.meta, result);
     const shouldOpenMill = this.meta.mode === 'glade'
       && this.meta.gladeId === 'glade_4'
+      && this.meta.guardId
       && result.victory
       && !gameState.data.worldState.chapterChoice;
 
@@ -1358,7 +1386,7 @@ export class CombatScene extends Phaser.Scene {
       defeatHint: result.victory ? null : this._pickDefeatHint(result),
       onContinue: () => this._leave(result.victory ? 'victory' : 'defeat', { openMillChoice: shouldOpenMill }),
       onRetry: () => {
-        this.scene.restart(this.meta);
+        this.scene.restart(this.meta.guardId ? { ...this.meta, prepDone: false } : this.meta);
       },
     });
   }
@@ -1376,6 +1404,9 @@ export class CombatScene extends Phaser.Scene {
       if (!this.cardShown) {
         this.cardShown = true;
         this.ui?.showPauseCard(this._cardView(this.engine.pendingCard), (optionId) => {
+          const row = optionId === 'focus_back' ? 'back' : optionId === 'focus_front' ? 'front' : null;
+          const target = row && this.engine.enemies.find((u) => u.alive && u.row === row);
+          if (this.meta.mode === 'glade' && target) this.selectedEnemyIdx = target.slotIdx;
           this.engine.chooseCard(optionId);
           this.cardShown = false;
         });

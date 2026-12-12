@@ -47,6 +47,14 @@ export async function withNextBrowser(fn, { shotDir = process.env.NEXT_SHOT_DIR 
   try {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     const page = await context.newPage();
+    // На CI без аппаратного GPU Canvas позволяет проверить игровые взаимодействия без медленного SwiftShader.
+    // WebGL остаётся режимом по умолчанию для визуальных регрессий.
+    if (process.env.NEXT_CANVAS === '1') await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...rest) {
+        return /^webgl|experimental-webgl$/.test(type) ? null : get.call(this, type, ...rest);
+      };
+    });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}\n${(e.stack || '').split('\n').slice(1, 6).join('\n')}`));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
     page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`); });

@@ -245,6 +245,8 @@ export const awakeCount = (game) => GLADE_IDS.filter((g) => game?.data?.worldSta
 // ------------------------------------------------------------------------------------------------ арт
 /** Картинки прототипа, которые нужны главе 1 сразу (Поляна 1 и общее), — грузятся до входа в край. */
 const NEAR_KEYS = [
+  'prop_tree_autumn_1', 'prop_tree_autumn_2', 'prop_tree_autumn_1_frost', 'prop_tree_autumn_2_frost',
+  'prop_tree_dark_1', 'prop_tree_dark_2',
   'node_lunar_herb', 'node_lunar_herb_frost', 'node_silver_dew', 'node_glow_mushroom', 'node_amber_resin', 'node_lunar_shard', 'node_rune_dust',
   'enemy_briar_idle', 'enemy_dream_moth_idle', 'guardian_thornmother_idle',
   ...Object.values(CH1_PUZZLE_TEX), 'prop_bramble_burnt', 'prop_frozen_spring', 'world_lantern_lit',

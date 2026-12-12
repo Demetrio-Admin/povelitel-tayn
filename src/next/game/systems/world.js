@@ -3,6 +3,7 @@
  * Методы подмешиваются в GameStateStore (см. GameState.js); `this` — хранилище состояния.
  */
 
+import { STORY, STORY_CASES } from './story.js';
 import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
 
 export class WorldSystem {
@@ -165,10 +166,8 @@ export class WorldSystem {
   chooseMillOutcome(choice) {
     if (choice !== 'exile' && choice !== 'pact') return { ok: false, reason: 'invalid' };
     if (this.data.worldState.chapterChoice) return { ok: false, reason: 'already_chosen' };
+    if (!this.data.worldState.masteredGlades.includes('glade_4')) return { ok: false, reason: 'guard' };
     this.data.worldState.chapterChoice = choice;
-    if (!this.data.worldState.masteredGlades.includes('glade_4')) {
-      this.data.worldState.masteredGlades.push('glade_4');
-    }
     if (choice === 'exile') {
       const ex = this.cfg.worldAndEnergy.glades[3].moralChoice.exile;
       this.data.coins += ex.coins;
@@ -185,12 +184,19 @@ export class WorldSystem {
     if (this.data.casesCompleted.includes(caseId)) return { ok: false, reason: 'completed' };
     const c = contentConfig.noticeBoardCases.find((x) => x.id === caseId);
     if (!c) return { ok: false, reason: 'unknown' };
+    // Закрытие из старой Доски и через предмет мира подчиняется одним правилам.
+    // Найти улики можно в любом порядке, но Савва не выдаст Ясну до дела Агафьи.
+    const index = STORY_CASES.findIndex(x => x.id === caseId);
+    if (index > 0 && !this.data.casesCompleted.includes(STORY_CASES[index - 1].id)) return { ok: false, reason: 'order' };
+    if (index >= 0 && !this.caseVerdict(caseId)) return { ok: false, reason: 'verdict' };
+    if (caseId === STORY.case.id && !this.itemQty(STORY.case.ember)) return { ok: false, reason: 'ember' };
     if (c.requiresSpell && !this.data.unlockedSpells.includes(c.requiresSpell)) {
       return { ok: false, reason: `spell:${c.requiresSpell}` };
     }
     if (c.requiresPotion && this.itemQty(c.requiresPotion) < 1) {
       return { ok: false, reason: `potion:${c.requiresPotion}` };
     }
+    if (caseId === STORY.case.id) this.addItem(STORY.case.ember, -1);
     if (c.requiresPotion) this.addItem(c.requiresPotion, -1);
     this.data.casesCompleted.push(caseId);
     for (const [k, v] of Object.entries(c.rewards)) {

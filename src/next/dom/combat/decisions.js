@@ -3,12 +3,34 @@
  * Дизайн v3.3, разделы 10.4 и 11.2–11.5.
  */
 
+import './chapterCombat.css';
 import balanceConfig from '../../game/config.js';
 import contentConfig from '../../../../config/content.config.json';
 import { gameState } from '../../game/GameState.js';
 import { assetUrl, esc } from '../uiKit.js';
 
 const COLOR_LABEL = { green: 'легко', yellow: 'на равных', red: 'рано' };
+
+// У стража две волны. Не заставляем листать четыре почти одинаковые карточки.
+function guardPreview(info) {
+  const scouts = info.enemies.filter((e) => e.wave === 1);
+  const firstWave = scouts.length === 2 && scouts[0].id === scouts[1].id
+    ? esc(scouts[0].name) + ' ×2'
+    : scouts.map((e) => esc(e.name)).join(' и ');
+  const [guard, helper] = info.enemies.filter((e) => e.wave === 2);
+  return `
+    <div class="nx-guard-scouts"><b>Первая волна:</b> ${firstWave}</div>
+    <div class="nx-guard">
+      <img src="${assetUrl(guard.id + '_idle')}" alt="" />
+      <div>
+        <b>${esc(guard.name)} · ур. ${guard.level}</b>
+        <span>${esc(guard.rule)}</span>
+        <span>Рядом: ${esc(helper.name)}</span>
+        <span class="v2-muted">${guard.traits.map((t) => esc(t.name)).join(' · ')}</span>
+      </div>
+    </div>
+    <div class="nx-guard-prize">За победу: ${esc(info.prize)}</div>`;
+}
 
 /** «Сборы»: враги со значками правил, сила и цвет, совет кота, отряд и одно зелье в дорогу. */
 export function prepHtml(ui) {
@@ -18,7 +40,7 @@ export function prepHtml(ui) {
   const owned = balanceConfig.familiars.order.filter((id) => s.units[id]?.unlocked);
   // в бой — только то, что в сумке (сундук остаётся дома)
   const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.bagQty(pid) > 0);
-  const enemies = info.enemies.map((e) => `
+  const enemies = info.prize ? guardPreview(info) : info.enemies.map((e) => `
     <div class="v2-prep-enemy tier-${e.tier}">
       <img src="${assetUrl(`${e.id}_idle`)}" alt="" />
       <div>
@@ -31,7 +53,7 @@ export function prepHtml(ui) {
   return `
     <div class="v2-modal-backdrop v2-interactive v2-prep-backdrop" role="dialog" aria-label="Сборы">
       <div class="v2-modal v2-prep">
-        <div class="v2-modal-header"><span class="v2-modal-title">Сборы: ${esc(meta.title || 'Бой')}</span>
+        <div class="v2-modal-header"><span class="v2-modal-title">Сборы: ${esc((meta.title || 'Бой').replace(/^Страж: /, ''))}</span>
           <button class="v2-close-btn" data-act="prep-back" aria-label="Назад">✕</button></div>
         <div class="v2-modal-body">
           <div class="v2-prep-power color-${info.color}" data-prep-color="${info.color}">
@@ -41,7 +63,7 @@ export function prepHtml(ui) {
           <div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(info.advice)}</span></div>
           <div class="v2-muted">Отряд (${s.squadSlots.length}/${s.squadFamiliarCap}):</div>
           <div class="v2-prep-fams">${owned.map((id) => `
-            <button class="v2-prep-fam ${s.squadSlots.includes(id) ? 'on' : ''}" data-prep-fam="${id}" title="${esc(balanceConfig.units[id].name)}">
+            <button class="v2-prep-fam ${s.squadSlots.includes(id) ? 'on' : ''}" data-prep-fam="${id}" aria-pressed="${s.squadSlots.includes(id)}" aria-label="${esc(balanceConfig.units[id].name)}" title="${esc(balanceConfig.units[id].name)}">
               <img src="${assetUrl(`${id}_icon`)}" alt="" /></button>`).join('')}</div>
           <div class="v2-muted">Зелье в дорогу (сработает само):</div>
           <div class="v2-subtabs">
@@ -82,15 +104,16 @@ export function pauseCardHtml(ui) {
   const safeId = card.options.find((o) => o.risk === 'safe')?.id;
   return `
     <div class="v2-modal-backdrop v2-interactive v2-card-backdrop" role="dialog" aria-label="Карта паузы">
-      <div class="v2-pause-card" data-card-kind="${esc(card.kind)}">
+      <div class="v2-pause-card${card.chapter ? ' nx-tactics' : ''}" data-card-kind="${esc(card.kind)}">
         <div class="v2-pause-title">${esc(card.title)}</div>
-        ${coach ? `<div class="v2-prep-cat v2-pause-coach"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>Бой встал. Выбери — и он пойдёт дальше. Надёжное — с зелёной меткой.</span></div>` : ''}
+        ${coach ? `<div class="v2-prep-cat v2-pause-coach"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${card.chapter ? 'Время остановилось. Выбери ход для отряда.' : 'Бой встал. Выбери и продолжай. Надёжное отмечено зелёным.'}</span></div>` : ''}
         <div class="v2-pause-options">
           ${card.options.map((o) => `
-            <button class="v2-pause-opt risk-${o.risk}${coach && o.id === safeId ? ' coach' : ''}" data-card-opt="${esc(o.id)}">
+            <button class="v2-pause-opt risk-${o.risk}${coach && o.id === safeId ? ' coach' : ''}" data-card-opt="${esc(o.id)}" ${o.disabled ? 'disabled' : ''}>
               <img src="${assetUrl(o.icon)}" alt="" />
-              <span>${esc(o.label)}</span>
-              <i>${o.risk === 'safe' ? 'надёжно' : 'рискованно'}</i>
+              ${card.chapter
+                ? `<span><b>${esc(o.label)}</b><small>${esc(o.effect)}</small></span>`
+                : `<span>${esc(o.label)}</span><i>${o.risk === 'safe' ? 'надёжно' : 'рискованно'}</i>`}
             </button>`).join('')}
         </div>
       </div>
@@ -112,7 +135,7 @@ export function whatWorkedHtml(result) {
   if (!w) return '';
   const W = contentConfig.whatWorked;
   const lines = [];
-  if (w.bestReaction) {
+  if (w.bestReaction?.[1] > 0) {
     const rx = balanceConfig.reactions.find((r) => r.id === w.bestReaction[0]);
     lines.push(W.best.replace('{name}', rx?.name || w.bestReaction[0]).replace('{n}', w.bestReaction[1]));
   }

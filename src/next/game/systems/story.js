@@ -11,12 +11,26 @@
  */
 
 import storyConfig from '../../../../config/chapter1/story.json' with { type: 'json' };
+import { YASNA_LETTER } from '../../config/chapter1.finale.js';
+import { CHAPTER_ROUTE, scrollReady } from '../../config/chapter1.trail.js';
 import { brewHasHerbs } from '../../config/prologue.js';
 
 export const STORY = storyConfig;
 
 /** Все дела главы с уликами и подозреваемыми: дело пекаря (этап 5) и дела 2–4 (этап 8). */
-export const STORY_CASES = [{ ...storyConfig.case, no: 1, title: 'Погасший очаг пекаря', glade: 'glade_1', ask: 'Кто украл огонь?', verdictFlag: 'verdict_done' }, ...(storyConfig.moreCases || [])];
+function chapterCase(c) {
+  // У отражения доказана только одна ложь. Две другие реплики не должны противоречить уликам.
+  if (c.id !== 'case_lying_miller_hand') return c;
+  const testimony = {
+    shore: { label: '«Сейчас лодка у берега»', line: 'Так и есть. Узел мокрый, но лодка сейчас у берега.' },
+    summer: { label: '«На ветке была мука»', line: 'Ветка и вправду в золотой пыли. А кто гребёт в ночном отражении?' },
+  };
+  return { ...c, suspects: c.suspects.map(s => ({ ...s, ...testimony[s.id] })) };
+}
+export const STORY_CASES = [
+  { ...storyConfig.case, no: 1, title: 'Погасший очаг пекаря', glade: 'glade_1', ask: 'Кто украл огонь?', verdictFlag: 'verdict_done' },
+  ...(storyConfig.moreCases || []).map(chapterCase),
+];
 export const caseById = (id) => STORY_CASES.find((c) => c.id === id) || null;
 export const caseOfClue = (clueId) => STORY_CASES.find((c) => c.clues.includes(clueId)) || null;
 export const verdictFlagOf = (c) => c.verdictFlag || `verdict_${c.id}`;
@@ -73,9 +87,9 @@ export class StorySystem {
     return false;
   }
 
-  /** Текущий шаг главы (первый незакрытый) или null, когда сюжет Поляны 1 пройден. */
+  /** Текущий шаг главы (первый незакрытый) тайники идут отдельной дорожкой журнала. */
   get storyStep() {
-    return storyConfig.steps.find((st) => !this._stepDone(st)) || null;
+    return this.chapterOneDone ? null : CHAPTER_ROUTE.find((st) => !this._stepDone(st)) || null;
   }
 
   /** Пролог (П1–П9) пройден: Тихон постучал в калитку. */
@@ -244,9 +258,7 @@ export class StorySystem {
     if (this.data.casesCompleted.includes(caseId)) return { ok: false, reason: 'completed' };
     if (!this.storyFlag('verdict_done')) return { ok: false, reason: 'verdict' };
     if (this.itemQty(storyConfig.case.ember) < 1) return { ok: false, reason: 'ember' };
-    const r = this.completeCase(caseId);
-    if (r.ok) this.addItem(storyConfig.case.ember, -1);
-    return r;
+    return this.completeCase(caseId);
   }
 
   // --- Этап 11: дела 2–4, Телекинез, письмо Ясны, свиток Мирры ---
@@ -289,13 +301,13 @@ export class StorySystem {
   readYasnaLetter() {
     if (!this.storyFlag('ritual_glade_4')) return { ok: false, reason: 'order' };
     const r = this.setStoryFlag('yasna_letter');
-    return r.ok ? { ok: true, text: storyConfig.gladeLines?.glade_4?.letter || '' } : r;
+    return r.ok ? { ok: true, text: YASNA_LETTER.text } : r;
   }
 
   /** Свиток Мирры: прилетает, когда закрыто последнее дело главы. Глава 1 пройдена. */
   readMirraScroll() {
-    const last = STORY_CASES[STORY_CASES.length - 1];
-    if (!this.data.casesCompleted.includes(last.id) || !this.storyFlag('yasna_letter')) return { ok: false, reason: 'order' };
+    if (this.chapterOneDone) return { ok: false, reason: 'already' };
+    if (!scrollReady(this)) return { ok: false, reason: 'order' };
     const r = this.setStoryFlag('chapter_done');
     if (r.ok) this._emit('chapter_done', { chapter: 'chapter_1' });
     return r;
@@ -328,6 +340,8 @@ export class StorySystem {
 
   /** Кокон в зоне 1А: Отвар тепла освобождает Спорика. */
   freeCocoon(zoneId, familiarId) {
+    const cocoon = this.zoneDef(zoneId)?.story;
+    if (cocoon?.kind !== 'cocoon' || familiarId !== cocoon.familiar) return { ok: false, reason: 'unknown' };
     if (this.data.units[familiarId]?.unlocked) return { ok: false, reason: 'freed' };
     const pot = storyConfig.brew.potion;
     if (this.itemQty(pot) < 1) return { ok: false, reason: 'need_potion' };
@@ -349,6 +363,7 @@ export class StorySystem {
     if (ws.awakenedGlades.includes(gladeId)) return { ok: false, reason: 'already' };
     // этап 11: к Сердцу Грибной тропы путь открывает камень, поднятый Телекинезом
     if (gladeId === 'glade_2' && !this.storyFlag(STORY_SLABS.g2c_stone.flag)) return { ok: false, reason: 'stone' };
+    if (gladeId === 'glade_4' && !ws.chapterChoice) return { ok: false, reason: 'choice' };
     ws.awakenedGlades.push(gladeId);
     if (gladeId === 'glade_1') this.setStoryFlag('ritual_done');
     else this.setStoryFlag(`ritual_${gladeId}`);

@@ -98,7 +98,13 @@ function settleChapterOne(out) {
   if (!story || typeof story !== 'object') return;
   const flags = { ...(story.flags || {}) };
   const ws = out.worldState || {};
-  if ((ws.awakenedGlades || []).includes('glade_2')) flags.g2_stone_lifted = true;
+  // Ранние сохранения помнят пробуждение в мире, но не всегда помнят флаг шага.
+  // Такое Сердце нельзя пробудить повторно. Никаких наград и выбора за игрока.
+  for (const id of ws.awakenedGlades || []) {
+    if (!/^glade_[1-4]$/.test(id)) continue;
+    flags[id === 'glade_1' ? 'ritual_done' : `ritual_${id}`] = true;
+    if (id === 'glade_2') flags.g2_stone_lifted = true;
+  }
   const clues = Array.isArray(story.clues) ? story.clues : [];
   const done = Array.isArray(out.casesCompleted) ? out.casesCompleted : [];
   for (const c of storyConfig.moreCases || []) {

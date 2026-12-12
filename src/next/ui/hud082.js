@@ -91,6 +91,7 @@ export const hud082 = {
     const cur = Math.max(0, g.data.heroXp || 0);
     const xp = { level, progress: need > 0 ? Math.min(1, cur / need) : 1, caption: `До ${level + 1} ур.: ${Math.max(0, need - cur)} опыта` };
     this.levelText.setText(`Ур. ${xp.level}`);
+    this.levelText.setScale(Math.min(1, (this.xpBarX - this.levelText.x - 6) / this.levelText.width));
     const showStats = (g.data.onboardingStep || 0) >= 2;
     this.xpBar.setVisible(showStats).setFraction(xp.progress);
     for (const part of [this.xpCaption, this.coinIcon, this.coinText, this.sapphireIcon, this.sapphireText]) part.setVisible(showStats);
@@ -100,6 +101,9 @@ export const hud082 = {
     this.xpCaption.setX(this.xpCaption.width <= roomUnderBar ? this.xpBarX - 2 : this.levelText.x);
     this.coinText.setText(String(g.data.coins || 0));
     this.sapphireText.setText(String(g.data.sapphires || 0));
+    const maxRight = UI.side.x - UI.side.hitW / 2 - 8;
+    this.xpCaption.setScale(Math.min(1, (this.resX - UI.hud.resIcon / 2 - 8 - this.xpCaption.x) / this.xpCaption.width));
+    for (const tx of [this.coinText, this.sapphireText]) tx.setScale(Math.min(1, (maxRight - tx.x) / tx.width));
     const ses = services.session;
     const st = ses?.ready ? ses.saving : null;
     this.syncDot.setVisible(!!st).setFillStyle(st === 'saved' ? 0x5fd68a : st === 'offline' ? 0xff6a5a : 0xe8c56a);
@@ -197,21 +201,22 @@ export const hud082 = {
     const cx = 20 + w / 2;
     // этап 6: кот говорит с разным настроением (portrait_cat_keeper_<mood>), по умолчанию — гордый
     const catKey = [`portrait_cat_keeper_${mood}`, 'portrait_cat_keeper_proud'].find((k) => this.textures.exists(k)) || null;
-    const textX = catKey ? 36 : -30, wrap = w - (catKey ? 196 : 104);
-    const head = this.add.text(textX, 0, '✦ ' + title, { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold }).setOrigin(0.5, 0);
-    const body = this.add.text(textX, 0, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, align: 'center', wordWrap: { width: wrap }, lineSpacing: 2 }).setOrigin(0.5, 0);
+    const textX = -w / 2 + (catKey ? 120 : 26), wrap = w - (catKey ? 195 : 102);
+    const head = this.add.text(textX, 0, '✦ ' + title, { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold }).setOrigin(0);
+    const body = this.add.text(textX, 0, text, { fontFamily: "'PT Sans', sans-serif", fontSize: UI.type.body, color: '#fdf4e0', wordWrap: { width: wrap }, lineSpacing: 2 }).setOrigin(0);
     const h = Math.max(catKey ? 128 : 0, head.height + body.height + 30);
     head.setY(-(head.height + body.height + 4) / 2); body.setY(head.y + head.height + 4);
-    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x141118, alpha: 0.88, radius: 14 });
+    const bg = drawPlate(this.add.graphics(), w, h, { accent: COLORS.gold, fill: 0x141118, alpha: 0.95, radius: 18 });
     const parts = [bg, head, body];
     if (catKey) {
-      const cat = fit(this.add.image(-w / 2 + 66, 0, catKey), 104);
-      const ring = this.add.circle(-w / 2 + 66, 0, 54).setStrokeStyle(3, 0xe8c56a, 0.9);
+      const cat = fit(this.add.image(-w / 2 + 60, 0, catKey), 92);
+      const ring = this.add.circle(-w / 2 + 60, 0, 46).setStrokeStyle(3, 0xe8c56a, 0.9);
       parts.push(cat, ring);
     }
-    const top = UI.hud.top + 14;
+    const top = UI.hud.top;
     const c = this.add.container(cx, top + h / 2, parts).setDepth(8200).setAlpha(0);
     c.bannerText = text;
+    c.noticeHeight = h;
     this.goalBanner = c;
     addNoticeClose(this, c, () => {
       this.tweens.killTweensOf(c);
@@ -220,7 +225,7 @@ export const hud082 = {
     }, { x: w / 2 - 34, y: -h / 2 + 34 });
     this.viewport?.assign(c, 'top');
     this.tweens.add({ targets: c, alpha: 1, y: { from: top + h / 2 - 10, to: top + h / 2 }, duration: 220 });
-    this.time.delayedCall(UI.banner.ms, () => {
+    c.timer = this.time.delayedCall(UI.banner.ms, () => {
       if (this.goalBanner !== c) return;
       this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => { if (this.goalBanner === c) this.goalBanner = null; c.destroy(); } });
     });

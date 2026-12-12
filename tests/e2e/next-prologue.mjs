@@ -77,6 +77,8 @@ async function finishFight(page) {
     for (let n = 0; !cs.engine.finished && n < 20000; n++) {
       const c = cs.engine.pendingCard;
       if (c) { cs.engine.chooseCard((c.options.find((o) => o.risk === 'safe') || c.options[0]).id); cs.cardShown = false; }
+      if (cs.engine.charms >= 10) cs.engine.queueAction({ type: 'charms' });
+      else if (cs.engine.playerSparks) cs.engine.queueAction({ type: 'spell', id: 'spell_fire' });
       cs.engine.step();
     }
   });
@@ -95,7 +97,10 @@ async function porch(page, shot, tag) {
   assert.equal(night.mode, 'cutscene', 'мир стоит, пока идёт ночь');
   assert.equal(night.squad, 0, 'Барсука ещё нет');
   await shot(`next-prologue-night-${tag}`);
-  await page.locator('.v2-story-open').click();   // касание пропускает
+  if (await page.locator('.v2-story-open:not(.is-out)').count()) {
+    try { await page.locator('.v2-story-open:not(.is-out)').click({ force: true, timeout: 3000 }); }
+    catch (e) { if (await page.locator('.v2-story-open:not(.is-out)').count()) throw e; }
+  }   // касание пропускает; в медленном браузере вступление может завершиться само
   await free(page);
   await until(page, '() => /Ясны нет/.test(window.__game.scene.getScene(\'UIScene\').goalBanner?.bannerText || \'\'', () => /Ясны нет/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null);
   assert.equal(await step(page), 'p3_badger');
@@ -294,7 +299,9 @@ async function session2(page, shot, tag) {
   assert.equal(await step(page), 'g1_ritual');
   console.log(`  ✓ [${tag}] Следы в чаще — улика 3 из 3; Матушка-Терновница повержена, уголёк у героини`);
 
-  await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.combatBlockedUntil = 1e12; const h = s.objects.find((o) => o.id === 'g1b_heart'); s.player.setPosition(h.x + 60, h.baseY + 160); s.cameras.main.centerOn(h.x, h.baseY - 200); h.ritual(); });
+  await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.combatBlockedUntil = 1e12; const h = s.objects.find((o) => o.id === 'g1b_heart'); s.player.setPosition(h.x + 60, h.baseY + 160); s.cameras.main.centerOn(h.x, h.baseY - 200); h.interact(); });
+  await until(page, 'ручной ритуал у Старого дуба', () => window.__game.scene.getScene('UIScene').modal?.buttons?.some(b => b.label === 'Прикрыть искру ладонями'), null);
+  await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons.find(b => b.label === 'Прикрыть искру ладонями')); });
   await until(page, '() => window.__witch.game.storyFlag(\'ritual_done\')', () => window.__witch.game.storyFlag('ritual_done'), null);
   await page.waitForTimeout(3500);
   await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); if (u.modal) u.closeModal(null); });

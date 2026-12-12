@@ -8,7 +8,7 @@
  * Окна только показывают; что меняется в хранилище — решает режиссёр (scenes/glades.js) в onClose.
  */
 import { gameState } from '../../game/GameState.js';
-import { YASNA_LETTER, MIRRA_SCROLL, CHAPTER_END } from '../../config/chapter1.finale.js';
+import { YASNA_LETTER, MIRRA_SCROLL, CHAPTER_END, millAfterword } from '../../config/chapter1.finale.js';
 import { lineOf } from '../../config/prologue.js';
 import { assetUrl, esc } from '../uiKit.js';
 
@@ -20,7 +20,7 @@ const L = (t) => esc(lineOf(t, g().heroGender));
 
 /** Письмо Ясны: старый лист с сургучом, почерк — наклонный. */
 export function yasnaLetterHtml() {
-  const lines = YASNA_LETTER.text.split(/(?<=\.)\s+/);
+  const lines = YASNA_LETTER.text.split(/(?=Мотылёк|Береги кота)/);
   return `
     <div class="v2-modal-backdrop v2-interactive nx-finale nx-letter-wrap" role="dialog" aria-label="${esc(YASNA_LETTER.title)}">
       <div class="nx-letter" data-yasna-letter>
@@ -69,7 +69,7 @@ export function chapterEndHtml() {
           ${tile(d.heroLevel || 1, 'Уровень')}
           ${best ? tile(best, 'Лучшая победа') : ''}
         </div>
-        ${CHAPTER_END.lines.map((t) => `<p>${L(t)}</p>`).join('')}
+        ${[millAfterword(d.worldState?.chapterChoice), ...CHAPTER_END.lines].filter(Boolean).map((t) => `<p>${L(t)}</p>`).join('')}
         <div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper_proud')}" alt="" /><span>${L(CHAPTER_END.cat)}</span></div>
         <div class="nx-end-acts">
           <button class="v2-btn gold" data-act="close-modal">Остаться в Заречье</button>

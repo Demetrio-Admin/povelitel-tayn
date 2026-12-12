@@ -80,7 +80,7 @@ export function createPrologue(scene) {
     /** Начало шага: кольцо у его предмета; строка шага из story.json — один раз за игру. */
     stepLine(onLoad) {
       const st = g()?.storyStep;
-      if (!st) return;
+      if (!st || g().prologueDone) return;   // за калиткой стрелки только по просьбе из Книги
       for (const t of STORY_TARGETS[st.id] || []) scene.time.delayedCall(onLoad ? 600 : 1400, () => { if (g()?.storyStep?.id === st.id) pulse(t); });
       const line = st.lines?.[0];
       if (!line || line.who !== 'cat' || onLoad || OWN_LINES.has(st.id)) return;

@@ -86,12 +86,24 @@ async function full(viewport, tag) {
     console.log(`  ✓ [${tag}] участок «Ручей у опушки»: подпись поляны, визит, трава в сумке`);
 
     // Страж опушки: бой отряда (итог — как после «Победа!»), шаг ведёт к Сердцу
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const g = s.enemies.find((e) => e.id === 'guard_1'); s.player.setPosition(g.x, g.y + 200); s.combatBlockedUntil = 0; s.startCombat(g); });
+    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const g = s.enemies.find((e) => e.id === 'guard_1'); window.__witch.game.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }); s.player.setPosition(g.x, g.y + 200); s.combatBlockedUntil = 0; s.startCombat(g); });
     await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: T });
     await page.locator('#v2-ui >> text=В бой!').waitFor({ timeout: T });
     assert.match(await page.locator('#v2-ui').innerText(), /Сборы: Матушка-Терновница|Терновница/);
-    // отряд сильнее стража («легко») — «Быстрая победа» доступна; дальше «Продолжить», как у игрока
-    await page.locator('#v2-ui button', { hasText: 'Быстрая победа' }).click();
+    // Страж требует живого боя. Проверяем, что нет мгновенной кнопки; ускоряем только течение симуляции.
+    assert.equal(await page.locator('[data-act=prep-quick]').count(), 0);
+    await page.locator('[data-act=prep-go]').click();
+    await page.waitForFunction(() => { const cs = window.__game.scene.getScene('CombatScene'); return cs?.engine && !cs.paused; }, null, { timeout: T });
+    await page.evaluate(() => {
+      const cs = window.__game.scene.getScene('CombatScene'), e = cs.engine;
+      for (let n = 0; !e.finished && n < 1200; n++) {
+        if (e.pendingCard) { e.chooseCard((e.pendingCard.options.find(o => o.risk === 'safe') || e.pendingCard.options[0]).id); cs.cardShown = false; }
+        if (e.charms >= 10) e.queueAction({ type: 'charms' });
+        else if (e.playerSparks) e.queueAction({ type: 'spell', id: 'spell_fire' });
+        e.step();
+      }
+    });
+    await page.locator('#v2-ui >> text=Победа!').waitFor({ timeout: T });
     await page.locator('#v2-ui button', { hasText: 'Продолжить' }).first().click({ timeout: T });
     await page.waitForFunction(() => window.__game.scene.isActive('ExplorationScene') && window.__game.scene.isActive('UIScene'), null, { timeout: T });
     await settle(page);
@@ -104,7 +116,9 @@ async function full(viewport, tag) {
     console.log(`  ✓ [${tag}] Терновница повержена, уголёк пекаря в сумке`);
 
     // Ритуал у Старого дуба: поляна просыпается, фонарь горит, иней сходит, стена инея к Грибной тропе тает
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.combatBlockedUntil = 1e12; const h = s.objects.find((o) => o.id === 'g1b_heart'); s.player.setPosition(h.x + 60, h.baseY + 160); s.cameras.main.centerOn(h.x, h.baseY - 200); h.ritual(); });
+    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.combatBlockedUntil = 1e12; const h = s.objects.find((o) => o.id === 'g1b_heart'); s.player.setPosition(h.x + 60, h.baseY + 160); s.cameras.main.centerOn(h.x, h.baseY - 200); h.interact(); });
+    await page.waitForFunction(() => window.__game.scene.getScene('UIScene').modal?.buttons?.some(b => b.label === 'Прикрыть искру ладонями'), null, { timeout: T });
+    await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons.find(b => b.label === 'Прикрыть искру ладонями')); });
     await page.waitForFunction(() => (window.__witch.game.data.worldState.awakenedGlades || []).includes('glade_1'), null, { timeout: T });
     await page.waitForTimeout(3500);
     await shot(`next-ch1-heart-${tag}`);

@@ -143,8 +143,8 @@ test('Шаги главы: пролог → деревня → корни → П
   assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village', 'roots',
     'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
     // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
-    'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_slab', 'g2_verdict', 'g2_close',
-    'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_ice', 'g3_verdict', 'g3_close',
+    'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_verdict', 'g2_close',
+    'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_verdict', 'g3_close',
     'g4_open', 'g4_enter', 'g4_free', 'g4_ledger', 'g4_seal', 'g4_guard', 'g4_choice', 'g4_ritual', 'g4_letter', 'g4_verdict', 'g4_close',
     'ch1_scroll', 'end']);
   // пролог (этап 8): крыльцо, колодец, Книга, варка, калитка, печь Тихона

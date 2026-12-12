@@ -32,7 +32,7 @@ async function until(page, what, fn, arg) {
         scenes: window.__game.scene.getScenes(true).map((x) => x.scene.key), inTransition: !!s?.inTransition,
         fade: cam ? { running: !!cam.fadeEffect?.isRunning, complete: !!cam.fadeEffect?.isComplete, alpha: cam.fadeEffect?.alpha } : null,
         dialogue: !!window.__witch.dialogue?.active, storyOpen: !!document.querySelector('.v2-story-open'), dom: !!document.querySelector('#v2-ui .v2-modal'),
-        fresh: window.__witch.game.ladderFresh?.id || null, powersOpen: window.__witch.game.ladderOpen?.('powers'), onb: window.__witch.game.data.onboardingStep }; })() })).catch(() => ({}));
+        uiMode: window.__game.scene.getScene('UIScene').mode, bannerVisible: window.__game.scene.getScene('UIScene').goalBanner?.visible, bannerTimer: (()=>{const t=window.__game.scene.getScene('UIScene').goalBanner?.timer;return t && {paused:t.paused,elapsed:t.elapsed,delay:t.delay};})(), domModal:window.__nextUi.modal?.name, fresh: window.__witch.game.ladderFresh?.id || null, powersOpen: window.__witch.game.ladderOpen?.('powers'), onb: window.__witch.game.data.onboardingStep }; })() })).catch(() => ({}));
     throw new Error(`не дождались: ${what}\n${JSON.stringify(st)}`);
   }
 }
@@ -111,6 +111,18 @@ async function closeDialog(page, title) {
   return text;
 }
 
+// Для событий, которые запускаются через 2,5 с игрового времени: программно ускоряем
+// только спокойное ожидание режиссёра в headless WebGL. Никаких флагов/наград напрямую.
+async function advanceDaily(page, condition, arg = null) {
+  for (let tries = 0; tries < 12; tries++) {
+    if (await page.evaluate(condition, arg)) return;
+    await dropBanner(page);  // игрок может закрыть предыдущую плашку
+    await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').daily.update(9));
+    await page.waitForTimeout(300);
+  }
+  assert.ok(await page.evaluate(condition, arg), 'режиссёр объявил событие');
+}
+
 async function fullPath(page, shot) {
   await skipPrologue(page, 'village');
   await page.waitForTimeout(800);
@@ -124,7 +136,7 @@ async function fullPath(page, shot) {
 
   // 1. «Силы»: кот говорит про пыль Терновницы, Книга открывается на «Силах»
   await closeGlade1(page);
-  await until(page, 'ступень «Силы» объявлена', () => !!window.__witch.game.ladder.seen.powers, null);
+  await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'powers');
   await page.waitForTimeout(300);
   assert.match(await banner(page), /рунная пыль|Силы/);
   await dropBanner(page);
@@ -141,7 +153,7 @@ async function fullPath(page, shot) {
   // 2. Охота: Горан у тропы, первая — даром; бой из окна и назад на то же место
   await go(page, 1300, 4680);
   await dropBanner(page);
-  await until(page, 'ступень «Охота» объявлена', () => !!window.__witch.game.ladder.seen.hunt, null);
+  await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'hunt');
   const goranText = await closeDialog(page, 'Горан');
   assert.match(goranText, /Первая охота|Кошмары вернулись/);
   await free(page);
@@ -175,7 +187,7 @@ async function fullPath(page, shot) {
   await free(page);
   assert.equal(await page.evaluate(() => !!window.__witch.game.ladder.seen.garden), false, 'огород не раньше дела №2');
   await story(page, { open: 2 });
-  await until(page, 'ступень «Огород» объявлена', () => !!window.__witch.game.ladder.seen.garden, null);
+  await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'garden');
   await page.waitForTimeout(300);
   assert.match(await banner(page), /Спорик/);
   await dropBanner(page);
@@ -196,7 +208,7 @@ async function fullPath(page, shot) {
   // (между ними — дело №2 и Башня снов, их проверяют next-finale.mjs и next-endless.mjs; Лавка ждёт дела №3)
   await free(page);
   await story(page, { close: 'case_invisible_thief', tower: true, open: 3 });
-  await until(page, 'ступень «Лавка» объявлена', () => !!window.__witch.game.ladder.seen.frol, null);
+  await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'frol');
   await page.waitForTimeout(300);
   assert.match(await banner(page), /Фрол/);
   await dropBanner(page);
@@ -218,7 +230,7 @@ async function fullPath(page, shot) {
   await go(page, 1560, 4520);
   await free(page);
   await story(page, { close: 'case_lying_miller_hand' });
-  await until(page, 'ступень «Просьбы» объявлена', () => !!window.__witch.game.ladder.seen.requests, null);
+  await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'requests');
   await dropBanner(page);
   assert.ok(await visible(page, 'yard_board'));
   await page.evaluate(() => window.__witch.game.addItem('lunar_herb', 3));
@@ -250,7 +262,7 @@ async function fullPath(page, shot) {
   const cache = await page.evaluate(() => { const o = window.__game.scene.getScene('ExplorationScene').objects.find((x) => x.id === 'dream_cache'); return { x: o.x, y: o.y, zone: window.__witch.game.dreamCache.zoneId }; });
   assert.ok(cache.y < 4030, 'тайник — на поляне, не во дворе');
   await free(page);
-  await until(page, 'кот сказал про тайник', () => /сундучок/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null);
+  await advanceDaily(page, () => /сундучок/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''));
   await dropBanner(page);
   await go(page, cache.x, cache.y + 60);
   await shot('next-daily-dream-cache');

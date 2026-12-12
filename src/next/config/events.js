@@ -1,4 +1,5 @@
 // Event keys прототипа (First Location Blueprint v0.1 §16) и цепочка задач для quest panel.
+import { CHAPTER_ROUTE } from './chapter1.trail.js';
 import { chapterGame } from '../game/chapterLink.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 
@@ -66,10 +67,10 @@ const LOCKS = ['ch3_lock_wall', 'ch3_lock_bridge', 'ch3_lock_sapling', 'ch3_lock
 // этап 7: глава 1 — стражи и Сердца полян живут в хранилище отряда (game/chapterLink.js); с этапа 11 — шагами сюжета
 const ch1Passed = s => has(s, EV.CHAPTER_1_COMPLETE) || has(s, EV.CH2_START);
 // этап 8: шаги пролога и Поляны 1 до возвращения уголька (дальше — поляны 2–4 этапа 7); «Кем ты будешь?» — выбор в меню
-const G1_END = storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1;
-const STORY_STEPS_CH1 = storyConfig.steps.slice(0, G1_END).filter((st) => st.id !== 'p6_hero');
+const G1_END = CHAPTER_ROUTE.findIndex((st) => st.id === 'g1_oven') + 1;
+const STORY_STEPS_CH1 = CHAPTER_ROUTE.slice(0, G1_END).filter((st) => st.id !== 'p6_hero');
 // этап 11: поляны 2–4 и финал главы — те же шаги движка сцен (дела у жителей, Телекинез, письмо Ясны, свиток Мирры)
-const STORY_STEPS_GLADES = storyConfig.steps.slice(G1_END);
+const STORY_STEPS_GLADES = CHAPTER_ROUTE.slice(G1_END);
 const storyStepDone = (st) => !!chapterGame()?._stepDone?.(st);
 const storyClues = () => chapterGame()?.data?.story?.clues || [];
 /** Цели прототипа, которые в мире звучат иначе (Книга лежит в Хижине, печать — на пороге). */

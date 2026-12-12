@@ -14,6 +14,7 @@
  *   - Моральная развилка Старой мельницы (Изгнать vs Уговор) и модалка 2-часовых триггер-акций.
  */
 
+import { CHAPTER_BATTLES } from '../config/chapterCombat.js';
 import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
 import { getRankDef } from '../../../engine/combatSim.js';
@@ -146,6 +147,11 @@ export class UIController {
 
   /** Карточка нового спутника (эффект владения: имя, роль, «теперь он с тобой»), гаснет сама. */
   showCompanionCard(card, ms = 2400) {
+    // Над миром эту карточку и речь кота показывает один диспетчер. Время в окне не тратит показ.
+    if (this.mode === 'overlay') {
+      (this.companionQueue ??= []).push({ card, ms });
+      return;
+    }
     this.companionCard = card;
     if (this.mode === 'world' || this.mode === 'overlay') this.render();
     clearTimeout(this._companionTimer);
@@ -153,6 +159,22 @@ export class UIController {
       this.companionCard = null;
       if (this.mode === 'world' || this.mode === 'overlay') this.render();
     }, ms);
+  }
+
+  tickCompanionCard(canShow, delta) {
+    if (this.mode !== 'overlay') return false;
+    const queue = this.companionQueue;
+    if (!queue?.length && !this.companionCard) return false;
+    const pending = queue?.[0];
+    const show = canShow && !this.modal && pending;
+    const next = show ? pending.card : null;
+    if (this.companionCard !== next) {
+      this.companionCard = next;
+      // Открытое окно уже скрывает карточку. Не сбрасывать скролл и фокус его повторным render.
+      if (!this.modal) this.render();
+    }
+    if (show && (pending.ms -= delta) <= 0) queue.shift();
+    return !!next;
   }
 
   showDialogue(dlg) {
@@ -447,7 +469,7 @@ export class UIController {
 
   _companionCardHtml() {
     const c = this.companionCard;
-    if (!c) return '';
+    if (!c || this.modal) return '';
     return `
       <div class="v2-companion-card" role="status">
         <img src="${assetUrl(c.icon)}" alt="" />
@@ -818,12 +840,14 @@ export class UIController {
     } else if (name === 'combat_result') {
       const { meta, result, rewards, replayMatched, defeatHint } = opts;
       title = result.victory ? 'Победа!' : 'Поражение';
+      const guard = meta?.mode === 'glade' && meta.guardId && CHAPTER_BATTLES[meta.gladeId];
       const hint = result.triggerRevengeOffer
-        ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или поднимите силы в Книге.`
+        ? `Осталось ${Math.round(result.remainingEnemyHpPct * 100)}% HP врага — открыта срочная акция «Реванш»! Возьмите Флакон Стужи или поднимите силы в Книге.` + (guard && defeatHint ? ' ' + defeatHint : '')
         : defeatHint || contentConfig.defeatSmartHints.find((h) => h.condition === 'default')?.text;
       // Разбор боя: какие реакции сработали и сколько ударов сорвано
       const rxColors = contentConfig.combatView.reactionColors;
       const rxChips = Object.entries(result.stats.reactionCounts || {})
+        .filter(([, n]) => n > 0)
         .sort((a, b) => b[1] - a[1])
         .map(([id, n]) => {
           const rx = balanceConfig.reactions.find((r) => r.id === id);
@@ -846,6 +870,10 @@ export class UIController {
         const { lost, trophy, ...shown } = rewards || {};
         const parts = Object.entries(shown).filter(([, v]) => v > 0).map(([k, v]) => `<span class="v2-victory-chip">${esc(ITEM_NAMES[k] || itemName(k))} <b>+${v}</b></span>`);
         rewardLine = parts.length ? `<div class="v2-victory-chips">${parts.join('')}</div>` : 'Этап уже пройден ранее.';
+        if (guard && rewards?.rune_dust) {
+          rewardLine = `<div class="nx-guard-prize">${esc(guard.after)}</div>${rewardLine}`;
+          if (gameState.bagUsed() > gameState.bagCapacity()) rewardLine += '<div class="v2-muted">Пыль стража сохранена сверх лимита сумки.</div>';
+        }
         if (trophy && TROPHIES[trophy]) {
           rewardLine += `<div class="nx-trophy-line"><img src="${assetUrl(TROPHIES[trophy].icon)}" alt="" /><span><b>Трофей: ${esc(TROPHIES[trophy].name)}</b> — на полку дома. Сундук: +${TROPHIES[trophy].chest} мест.</span></div>`;
         }
@@ -867,7 +895,7 @@ export class UIController {
             ? (result.stats.reactionsTriggered
               ? '<div class="v2-what-worked"><b>Моховой Барсук теперь с тобой</b><br>Он сбивает врага с ног, а твой Огонь наносит дополнительный урон.</div>'
               : '<div class="v2-what-worked">Моховой Барсук теперь с тобой.</div>')
-            : `<div class="v2-row">
+            : guard ? '' : `<div class="v2-row">
                  <span>Время боя: <b>${result.elapsedSec} с</b></span>
                  <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>
                </div>
@@ -876,11 +904,13 @@ export class UIController {
           <span hidden data-replay="${replayMatched ? 'verified' : 'mismatch'}" data-digest="${esc(result.digest)}"></span>
           ${result.victory
             ? `<div>${rewardLine}</div>
-               <div class="v2-muted">${meta?.mode === 'tutorial' ? 'Травы и пыль пригодятся в Котле Хижины.' : 'Здоровье всего отряда полностью восстановлено бесплатно.'}</div>`
+               <div class="v2-muted">${meta?.mode === 'tutorial' ? 'Травы и пыль пригодятся в Котле Хижины.' : 'Отряд полностью восстановил здоровье.'}</div>`
             : `<div style="color:#ffbe55">${esc(hint)}</div>`}
+          ${guard ? `<details class="nx-guard-report"><summary>Ход боя · ${result.elapsedSec} с · реакций: ${st.reactionsTriggered}</summary>
+            ${breakdownHtml}${whatWorkedHtml(result)}</details>` : ''}
         </div>
-        <div class="v2-row">
-          ${!result.victory ? '<button class="v2-btn" style="flex:1" data-act="combat-retry">Реванш</button>' : ''}
+        <div class="v2-row${guard ? ' nx-guard-actions' : ''}">
+          ${!result.victory ? `<button class="v2-btn" style="flex:1" data-act="combat-retry">${guard ? 'К сборам' : 'Реванш'}</button>` : ''}
           <button class="v2-btn ${result.victory ? 'gold' : 'emerald'}" style="flex:1" data-act="combat-continue">Продолжить</button>
         </div>
       `;

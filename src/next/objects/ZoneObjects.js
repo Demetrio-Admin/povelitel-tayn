@@ -30,6 +30,10 @@ import { InteractiveObject } from './InteractiveObject.js';
 import { itemInfo, takesSpace } from '../config/items.js';
 import { protoView } from '../config/chapter1.plan.js';
 import { CH1_LOCK_VERB, frostOpen, gladeTitle, guardOf } from '../config/chapter1.content.js';
+import { MAGIC, HEARTS } from '../config/chapter1.magic.js';
+import { EVIDENCE } from '../config/chapter1.trail.js';
+import { lineOf } from '../config/prologue.js';
+import { tryMagic } from './tryMagic.js';
 import { SLAB_LINES, caseTalk } from '../config/chapter1.finale.js';
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
@@ -81,9 +85,10 @@ export const catSay = (text, mood = 'proud') => { if (text) services.bus.emit(MS
 /** Строка сюжета { who, text }: кот — плашкой, остальные — окном с именем. */
 export function storyLine(scene, line) {
   if (!line?.text) return;
-  if (line.who === 'cat') { catSay(line.text, 'proud'); return; }
+  const text = lineOf(line.text, services.game?.data?.heroGender);
+  if (line.who === 'cat') { catSay(text, 'proud'); return; }
   const who = storyConfig.speakers?.[line.who]?.name || line.who;
-  scene.dialog({ title: who, color: line.who === 'weaver' ? VIOLET : COLORS.gold, text: `«${line.text}»`, buttons: [{ label: 'Дальше', primary: true }] });
+  scene.dialog({ title: who, color: line.who === 'weaver' ? VIOLET : COLORS.gold, text: `«${text}»`, buttons: [{ label: 'Дальше', primary: true }] });
 }
 
 /** Карточка нового фамильяра (эффект владения): имя, роль, «теперь с тобой». */
@@ -558,11 +563,7 @@ export class ZoneCocoon extends ZoneObject {
       this.react(FROST, 1.05);
       return;
     }
-    this.scene.dialog({
-      title: this.cfg.label, color: FROST,
-      text: 'Под нитями Ткача кто-то шевелится и тихо чихает. Отвар тепла растопит кокон.',
-      buttons: [{ label: 'Отвар тепла', primary: true, onClick: () => this.free() }, { label: 'Не сейчас', cancel: true }],
-    });
+    tryMagic(this, MAGIC[this.id], FROST, () => this.free());
   }
 
   free() {
@@ -606,15 +607,11 @@ export class ZoneFree extends ZoneObject {
   }
 
   interact() {
-    if (this.freed()) return;
+    if (this.freed() || this.veiled) return;
     const GL = storyConfig.gladeLines?.[this.glade] || {};
     const sp = this.spell();
     if (sp && !this.game.data.unlockedSpells.includes(sp)) { catSay(GL.freeHint || 'Пока не выйдет.', 'grumpy'); this.react(LOCKED, 1.04); return; }
-    const name = sp ? (this.game.cfg.spells?.[sp]?.name || 'Сила') : 'Взгляд';
-    this.scene.dialog({
-      title: this.cfg.label, color: VIOLET, text: GL.freeHint || 'Освободи его.',
-      buttons: [{ label: name, primary: true, onClick: () => this.free() }, { label: 'Не сейчас', cancel: true }],
-    });
+    tryMagic(this, MAGIC[this.id], VIOLET, () => this.free());
   }
 
   free() {
@@ -648,7 +645,8 @@ export class ZoneHeart extends ZoneObject {
 
   /** Этап 10: у пробуждённого Сердца — глубина сна (с седьмой ступени лестницы). */
   depthReady() { return this.awake() && !!this.game.depthOpen?.(this.glade); }
-  get label() { return this.depthReady() ? 'Глубина сна' : this.awake() ? 'Сердце' : this.guardDown() ? 'Пробудить' : 'Сердце спит'; }
+  choicePending() { return this.glade === 'glade_4' && this.guardDown() && !this.game.data.worldState.chapterChoice; }
+  get label() { return this.choicePending() ? 'Тень у колеса' : this.depthReady() ? 'Глубина сна' : this.awake() ? 'Сердце' : this.guardDown() ? 'Пробудить' : 'Сердце спит'; }
   get title() { return this.cfg.label; }
   get markerIcon() { return this.scene.textures.exists('icon_elem_moon') ? 'icon_elem_moon' : 'icon_hand'; }
   get markerColor() { return this.awake() ? HEART_GOLD : this.guardDown() ? 0xffbe55 : 0x9fc8ff; }
@@ -676,6 +674,7 @@ export class ZoneHeart extends ZoneObject {
 
   interact() {
     const sc = this.scene;
+    if (this.choicePending()) { this.millChoice(); return; }
     if (this.depthReady()) {
       this.react(0x9a7bff, 1.04);
       services.audio.play('modal_open');
@@ -691,12 +690,7 @@ export class ZoneHeart extends ZoneObject {
       sc.time.delayedCall(500, () => sc.pulseTarget?.('g2c_stone'));
       return;
     }
-    if (this.glade === 'glade_4' && !this.game.data.worldState.chapterChoice) { this.millChoice(); return; }
-    sc.dialog({
-      title: this.cfg.label, color: HEART_GOLD,
-      text: 'Кот: «Положи ладонь на кору. Тепло вернётся само — и вся поляна проснётся».',
-      buttons: [{ label: 'Ритуал пробуждения', primary: true, onClick: () => this.ritual() }, { label: 'Не сейчас', cancel: true }],
-    });
+    tryMagic(this, HEARTS[this.glade], HEART_GOLD, () => this.ritual());
   }
 
   /**
@@ -705,19 +699,23 @@ export class ZoneHeart extends ZoneObject {
    * ночной цвет в сборе мельницы каждый день.
    */
   millChoice() {
+    if (!this.choicePending()) return;
+    const exile = this.game.cfg.worldAndEnergy.glades.find(g => g.id === this.glade).moralChoice.exile;
     const choose = (choice) => {
       const r = this.game.act('mill_moral_choice', { choice });
       if (!r?.ok) return;
       this.scene.toast(choice === 'exile' ? 'Тень развеялась. В золе у колеса — монеты и рунная пыль.' : 'Тень дала слово: ночной цвет у мельницы — для тебя, каждый день.', COLORS.gold);
-      this.scene.time.delayedCall(400, () => this.ritual());
+      // Не крутим колесо за игрока: после выбора он может уйти и вернуться.
+      this.react(HEART_GOLD, 1.06);
     };
     this.scene.dialog({
       title: 'Дух мельницы', color: HEART_GOLD,
-      text: 'Гордей трёт глаза: «Я молол сны людей… Простите». А у колеса сжалась серая мучная тень — кошмар жадности, '
-        + 'что сидел в нём. Тень дрожит и шепчет: «Отпусти — буду служить». Что с ней делать?',
+      text: 'Тень выползает из рукава Гордея. «Я могу растить ночной цвет. Только не гони меня».\n\n'
+        + `Развеять: ${exile.coins} монет, ${exile.sapphires} сапфиров и 12 рунной пыли сейчас.\n`
+        + 'Взять слово: ночной цвет при каждом сборе трав на мельнице.\n\nРешение останется в силе.',
       vertical: true,
       buttons: [
-        { label: 'Развеять тень', primary: true, onClick: () => choose('exile') },
+        { label: 'Развеять тень', onClick: () => choose('exile') },
         { label: 'Взять с неё слово', onClick: () => choose('pact') },
         { label: 'Подумать', cancel: true },
       ],
@@ -742,8 +740,8 @@ export class ZoneHeart extends ZoneObject {
     sc.sparkleShower?.(this.x, this.baseY - h * 0.6, HEART_GOLD);
     sc.onGladeAwake?.(this.glade, this);
     sc.time.delayedCall(1400, () => {
-      const line = this.glade === 'glade_1' ? { who: 'cat', text: storyConfig.glade1Lines?.ritual } : storyConfig.gladeLines?.[this.glade]?.ritual;
-      storyLine(sc, line);
+      // Наблюдение остаётся в журнале, даже если игрок уже ушёл с поляны.
+      if (canShowNow(sc) && onScreen(this)) catSay(HEARTS[this.glade].echo, 'proud');
     });
   }
 }
@@ -791,13 +789,18 @@ export class ZoneBarrier extends ZoneObject {
 
   interact() {
     if (this.opened()) return;
-    const sc = this.scene;
     if (!this.can()) {
       catSay(this.cfg.legacy ? 'Горячий ключ. За ним что-то блестит. Вернёмся, когда будет Лёд.' : `${this.cfg.label}. ${this.cfg.hint}. Новые силы дают стражи полян.`, 'grumpy');
       services.audio.play('locked');
       this.react(LOCKED, 1.04);
       return;
     }
+    tryMagic(this, MAGIC[this.id], SECRET, () => this.openSecret());
+  }
+
+  openSecret() {
+    if (this.opened() || !this.can()) return;
+    const sc = this.scene;
     const sp = this.cfg.requires?.spell;
     const color = sp === 'spell_whirlwind' ? COLORS.whirlwind : sp === 'spell_astral' ? COLORS.seal : sp ? COLORS.ice : GOLD;
     if (sp) sc.castFx(this.x, this.baseY - 30, color);
@@ -858,14 +861,14 @@ export class ZoneClue extends ZoneObject {
   }
 
   interact() {
-    if (this.found()) return;
+    if (this.found() || this.veiled) return;
     const sc = this.scene;
     const r = this.game.act('collect_clue', { clueId: this.cfg.clue });
     if (r?.ok) {
       services.audio.play('quest_update');
       sc.burst(this.x, this.baseY - 16, VIOLET, 20);
       sc.floatText(this.x, this.baseY - 60, `Улика ${r.count} из ${r.total}`, VIOLET, UI.type.small, 1500);
-      sc.toast(`Улика: ${storyConfig.clues?.[this.cfg.clue]?.label || this.cfg.label}`, VIOLET);
+      sc.toast(EVIDENCE[this.cfg.clue] || this.cfg.label, VIOLET);
       this.applyLook();
       return;
     }

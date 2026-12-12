@@ -15,6 +15,11 @@ import { STEP_WHY } from '../config/story.js';
 import { STEP_GUIDE, RESOURCE_WHERE } from '../config/guidance.js';
 import { RECIPES } from '../config/recipes.js';
 import { STORY_ITEMS } from '../config/storyItems.js';
+import { availableDetours } from '../config/chapter1.trail.js';
+import { YASNA_LETTER, MIRRA_SCROLL, millAfterword } from '../config/chapter1.finale.js';
+import { HEARTS } from '../config/chapter1.magic.js';
+import { STORY_CASES, lineFor } from './systems/story.js';
+import { itemInfo } from '../config/items.js';
 import { ITEMS } from '../config/balance.progression.js';
 
 /** «2/3» → { have, need } или null. */
@@ -79,10 +84,49 @@ const firstSentence = (s) => {
   return m ? m[1] : String(s || '');
 };
 
+// Улики, найденные в обход маршрута, не пропадают. Отдельная кнопка ведёт к делу
+// прямо из журнала. Поход за запасами может предшествовать варке или следовать за ней.
+export function chapterGoal(goal, game) {
+  if (!game?.prologueDone) return goal;
+  const no = /^g([1-4])_/.exec(goal.stepId)?.[1];
+  const c = STORY_CASES.find(c => c.no === Number(no));
+  if (!c) return goal;
+  const found = game.caseCluesOf(c.id).filter(x => x.found).length;
+  const result = { ...goal, caseId: c.id, caseLabel: game.caseOpened(c.id) ? `Улики · ${found}/${c.clues.length}` : '' };
+  if (!c.potion || goal.stepId !== `g${no}_close`) return result;
+  const pot = game.cfg.potions[c.potion];
+  if (!pot) return result;
+  if (game.itemQty(c.potion) > 0) {
+    return { ...result, line: `«${pot.name}» уже в сумке.`, tips: [] };
+  }
+  const needs = Object.entries(pot.ingredients).map(([item, need]) => {
+    const info = itemInfo(item);
+    return { item, need, name: info.name, icon: info.icon, have: game.itemQty(item), where: info.hint };
+  });
+  return { ...result, title: `Для дела: ${pot.name}`, line: goal.title,
+    needs, craftedIn: `котёл Хижины · ${pot.coins} монет`, craftResult: pot.name,
+    path: true, pathId: 'grow:house_cauldron', pathLabel: 'К котлу' };
+}
+
+/** Сохранившийся след, а не новая валюта или независимая цепочка флагов. */
+export function chapterNotes(game) {
+  if (!game?.prologueDone) return [];
+  const ws = game.data.worldState;
+  const notes = [];
+  if (game.chapterOneDone) notes.push({ title: MIRRA_SCROLL.title, lines: [...MIRRA_SCROLL.text.map(t => lineFor(t, game.data.heroGender)), MIRRA_SCROLL.sign] });
+  if (game.storyFlag('yasna_letter')) notes.push({ title: YASNA_LETTER.title, lines: [YASNA_LETTER.text, YASNA_LETTER.sign] });
+  const echoes = (ws.awakenedGlades || []).map(id => HEARTS[id]?.echo).filter(Boolean);
+  if (ws.chapterChoice && ws.awakenedGlades?.includes('glade_4')) echoes.push(millAfterword(ws.chapterChoice));
+  if (echoes.length) notes.push({ title: 'По следу мотылька', lines: echoes });
+  return notes;
+}
+
 /** Весь журнал: главная цель, поручения в работе, что можно взять, сколько сделано. */
 export function journalView({ quests, guidance, log, state, game }) {
   return {
-    main: mainGoal({ quests, guidance, state }),
+    main: chapterGoal(mainGoal({ quests, guidance, state }), game),
+    detours: availableDetours(game),
+    notes: chapterNotes(game),
     side: log.active().map((id) => sideGoal(log, id)),
     available: (game && !game.prologueDone && !state.hasEvent('chapter_1_complete') ? [] : log.available()).map((id) => ({ id, title: SIDE_QUESTS[id].title, giverName: NPCS[SIDE_QUESTS[id].giver]?.name || '', place: SIDE_QUESTS[id].place || '' })),
     done: log.done().map((id) => SIDE_QUESTS[id].title),

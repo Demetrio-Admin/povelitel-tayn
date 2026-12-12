@@ -6,7 +6,8 @@
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import { lootFor, TROPHY_BY_WORLD_ENEMY, TROPHIES } from '../../config/items.js';
-import { THORN_DUST } from '../../config/ladder.js';
+import { CHAPTER_BATTLES } from '../../config/chapterCombat.js';
+import { powerUpgradeCost } from '../../config/powers.js';
 
 export class CombatOutcomeSystem {
   /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
@@ -48,6 +49,10 @@ export class CombatOutcomeSystem {
 
   // Единая фиксация результата боя (PvE / Поляны 1–4 / Башня / Арена / Пробник Мифического)
   applyCombatOutcome(meta, result) {
+    // Повторная доставка уже принятого результата не дублирует сюжетную награду, опыт и расход зелий.
+    const guard = meta.mode === 'glade' && meta.guardId && CHAPTER_BATTLES[meta.gladeId];
+    if (guard && this.data.worldState.defeatedGuards?.[meta.gladeId]?.[meta.guardId]) return {};
+    if (meta.mode === 'tutorial' && this.data.onboardingStep >= 2) return {};
     if (result?.actionsLog) {
       for (const act of result.actionsLog) {
         if (act.type === 'potion') this.addItem(act.id, -1);
@@ -87,8 +92,13 @@ export class CombatOutcomeSystem {
       rewards = { ...(glade?.raid || { coins: 60, lunar_herb: 3, rune_dust: 2 }) };
       if (meta.guardId) {
         const gMap = (this.data.worldState.defeatedGuards[meta.gladeId] ||= {});
-        // Новая версия, этап 9: из Терновницы высыпается рунная пыль — хватает поднять Огонь до 2-го (лестница, ступень 1)
-        if (meta.gladeId === 'glade_1' && !gMap[meta.guardId]) rewards.rune_dust = Math.max(rewards.rune_dust || 0, THORN_DUST);
+        // Пыль каждого стража — разовая сюжетная награда. В «до боя» резервируем место
+        // под неё, а не под обычную добычу. Как и другие сюжетные вещи, она не пропадёт.
+        if (guard) {
+          rewards.rune_dust = guard.dust;
+          bagBefore.rune_dust = (bagBefore.rune_dust || 0) + guard.dust;
+          if (meta.gladeId === 'glade_1') rewards.coins = Math.max(rewards.coins, powerUpgradeCost(1).coins);
+        }
         gMap[meta.guardId] = true;
         // Этап 7: страж сюжета идёт в «Лучшую победу»
         const cg = chapter1.glades.find((x) => x.id === meta.gladeId);
@@ -97,15 +107,17 @@ export class CombatOutcomeSystem {
       if (!this.data.worldState.masteredGlades.includes(meta.gladeId)) {
         this.data.worldState.masteredGlades.push(meta.gladeId);
       }
-      // Открываем следующую поляну, нового фамильяра, слот отряда и новую стихию!
-      if (glade?.unlocksFamiliar && !this.data.units[glade.unlocksFamiliar].unlocked) {
-        this.unlockFamiliar(glade.unlocksFamiliar);
+      // Стражи дают силы и место, но не меняют состав. Барсука спасают на крыльце,
+      // Спорика — в коконе, а остальных — через free_zone_familiar в мире.
+      const rewardFamiliar = guard ? null : glade?.unlocksFamiliar;
+      if (rewardFamiliar && !this.data.units[rewardFamiliar].unlocked) {
+        this.unlockFamiliar(rewardFamiliar);
         this.activateTriggerOffer('boost');
       }
       if (glade?.squadFamiliarCap && glade.squadFamiliarCap > this.data.squadFamiliarCap) {
         this.data.squadFamiliarCap = glade.squadFamiliarCap;
-        if (glade.unlocksFamiliar && !this.data.squadSlots.includes(glade.unlocksFamiliar)) {
-          this.data.squadSlots.push(glade.unlocksFamiliar);
+        if (rewardFamiliar && !this.data.squadSlots.includes(rewardFamiliar)) {
+          this.data.squadSlots.push(rewardFamiliar);
         }
       }
       if (glade?.unlocksSpell) this.unlockSpell(glade.unlocksSpell);
@@ -133,6 +145,12 @@ export class CombatOutcomeSystem {
       rewards = this.resolveRift(meta);
     }
 
+    // CombatEngine сообщает число волн. Для опыта и заданий дня считаем кошмаров
+    // на поляне: разведка, страж и помощник, либо состав встреченной группы.
+    if (meta.mode === 'glade') {
+      const count = guard ? guard.scouts.length + 2 : meta.enemies?.length;
+      if (count) result = { ...result, enemiesDefeated: count };
+    }
     // Опыт за победу (этап 2): по уровню кошмаров, слабые враги дают 10%
     if (meta.mode !== 'mythic_trial') {
       const xp = this.grantCombatXp(this.combatEnemyLevel(meta), result?.enemiesDefeated || result?.totalWaves || 1);

@@ -4,6 +4,8 @@
  * зелье в дорогу и быстрая победа. Методы подмешиваются в GameStateStore; `this` — хранилище.
  */
 
+import { CHAPTER_FOES } from '../../config/chapterCombat.js';
+import { chapterBattle } from '../../combat/chapterBattles.js';
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
 import { buildGladeWaves, buildRiftWaves, buildTowerWaves, calcTowerTargetPower, simulateCombat } from '../../../../engine/combatSim.js';
@@ -36,11 +38,20 @@ export class CombatPrepSystem {
     return Math.max(1, lvl - (lc.towerFloorOffset || 0));
   }
 
+  chapterEncounter(meta) {
+    if (meta.mode !== 'glade') return null;
+    // Повышенная Глубина сна — отдельный режим со своей кривой.
+    if (meta.groupId && this.depthLevelBonus(meta.gladeId)) return null;
+    return chapterBattle(this.cfg, meta, this.combatSpecFor(meta));
+  }
+
   /** «Сборы»: всё, что игрок видит перед боем. */
   prepInfo(meta) {
     const sp = this.combatSpecFor(meta);
+    const encounter = this.chapterEncounter(meta);
     let waves;
-    if (meta.enemies) waves = this.zoneGroupWaves(meta);
+    if (encounter) waves = encounter.waves;
+    else if (meta.enemies) waves = this.zoneGroupWaves(meta);
     else if (meta.mode === 'tower') waves = buildTowerWaves(this.cfg, meta.floor || 1);
     else if (meta.mode === 'rift') waves = buildRiftWaves(this.cfg, meta.riftLevel || 1, meta.riftTraits || []);
     else waves = buildGladeWaves(this.cfg, meta.gladeId || 'glade_1', { level: sp.enemyLevel ?? null, guardLevel: sp.guardLevel ?? null });
@@ -49,9 +60,9 @@ export class CombatPrepSystem {
     const tiers = this.cfg.monsters?.tiers || {};
     const enemies = [];
     const seen = new Set();
-    for (const w of waves) {
+    for (const [waveIndex, w] of waves.entries()) {
       for (const e of w) {
-        const key = `${e.id}:${e.tier}:${e.level}`;
+        const key = `${e.id}:${e.tier}:${e.level}:${encounter?.route ? waveIndex : ''}`;
         if (seen.has(key)) continue;
         seen.add(key);
         enemies.push({
@@ -61,13 +72,14 @@ export class CombatPrepSystem {
           tier: e.tier || 'common',
           tierName: tiers[e.tier]?.name || 'обычный',
           boss: !!e.isBoss,
-          rule: rules[e.id] || '',
+          wave: waveIndex + 1,
+          rule: encounter ? CHAPTER_FOES[e.id]?.rule || encounter.route?.rule : rules[e.id] || '',
           traits: (e.traits || []).map((t) => ({ id: t, name: T[t]?.name || t, text: T[t]?.text || '', counter: T[t]?.counter || '' })),
         });
       }
     }
     const R = this.cfg.monsters?.recommend || { greenAt: 1.2, yellowAt: 0.85, quickWinAt: 1.5 };
-    const recommended = calcTowerTargetPower(this.cfg, this._curveLevel(meta));
+    const recommended = encounter?.recommended ?? calcTowerTargetPower(this.cfg, this._curveLevel(meta));
     const power = this.squadPower;
     const ratio = power / Math.max(1, recommended);
     const color = ratio >= R.greenAt ? 'green' : ratio >= R.yellowAt ? 'yellow' : 'red';
@@ -78,10 +90,35 @@ export class CombatPrepSystem {
       power,
       ratio: +ratio.toFixed(2),
       color,
-      quickWin: ratio >= R.quickWinAt && this.usesDecisions(meta),
-      advice: this.catAdvice(enemies, color),
+      quickWin: !meta.guardId && ratio >= R.quickWinAt && this.usesDecisions(meta),
+      prize: encounter?.route?.prize,
+      advice: encounter ? this.chapterAdvice(meta, encounter.route) : this.catAdvice(enemies, color),
       travelPotion: this.data.travelPotion || null,
     };
+  }
+
+  chapterAdvice(meta, route) {
+    const slots = this.data.squadSlots;
+    if (slots.length < this.data.squadFamiliarCap && this.cfg.familiars.order.some((id) => this.data.units[id]?.unlocked && !slots.includes(id))) {
+      return 'В отряде есть свободное место. Коснись портрета внизу, чтобы взять спутника.';
+    }
+    if (!route) {
+      if (meta.enemies.includes('enemy_golem')) return 'Оставь одну искру. Когда голем замахнётся, ударь Телекинезом.';
+      if (meta.enemies.includes('enemy_wisp')) return 'Коснись огонька, чтобы выбрать его целью. Не дай ему поднять щит.';
+      if (slots.includes('fam_snow_ermine')) return 'Видишь иней на враге? Ударь Огнём, чтобы расколоть броню.';
+      if (slots.includes('fam_ember_salamander')) return 'Дождись метки жара и ударь Огнём. Вспышка заденет всех.';
+      if (slots.includes('fam_badger')) return 'Барсук повалит врага. Ударь Огнём по метке, как у крыльца.';
+      return 'Коснись врага, чтобы выбрать цель для заклинания.';
+    }
+    if (meta.gladeId === 'glade_1' && !slots.includes('fam_hedgehog')) {
+      return this.data.units.fam_hedgehog.unlocked
+        ? 'Позови Спорика. Огонь по его спорам помешает Терновнице лечиться.'
+        : 'Если Терновница успевает исцелиться, спаси ежа в коконе на опушке. Его споры остановят лечение.';
+    }
+    if (meta.gladeId === 'glade_2' && slots.includes('fam_snow_ermine')) {
+      return 'Когда Горностай оставит иней, ударь Огнём. Треснет панцирь Медведя.';
+    }
+    return route.advice;
   }
 
   /** Совет кота перед боем: одна строка по самому важному врагу. */
@@ -106,6 +143,7 @@ export class CombatPrepSystem {
   /** Спецификация движка для боя игрока. */
   engineSpecFor(meta, extra = {}) {
     const squad = this.squadSpec;
+    const encounter = this.chapterEncounter(meta);
     // этап 5: в бой идёт только то, что в сумке (сундук стоит дома)
     const travel = this.data.travelPotion && this.bagQty(this.data.travelPotion) > 0 ? this.data.travelPotion : null;
     return {
@@ -113,7 +151,7 @@ export class CombatPrepSystem {
       gladeId: meta.gladeId,
       floor: meta.floor,
       ...this.combatSpecFor(meta),
-      ...(meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
+      ...(encounter ? { waves: encounter.waves } : meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
       ...(meta.mode === 'rift' ? { riftLevel: meta.riftLevel || 1, riftTraits: meta.riftTraits || [] } : {}),
       decisions: this.usesDecisions(meta),
       playerSquad: { ...squad, travelPotion: travel, potions: travel ? { [travel]: this.bagQty(travel) } : squad.potions },

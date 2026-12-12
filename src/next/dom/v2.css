@@ -2430,3 +2430,18 @@ html, body {
 .nx-first-recipe .v2-recipe-row img { width: min(15vw,56px); height: min(15vw,56px); }
 .nx-first-recipe b { display: block; color: #ffda9d; margin: 18px 0 4px; font-size: 16px; }
 .nx-first-recipe .nx-join { margin-top: 17px; }
+
+
+/* На одном уровне с репликой Варфоломея: портрет, мана и столбец Книга/Карта всегда свободны. */
+#v2-frame.next-frame .v2-companion-card {
+  left: calc(50% - 52 * var(--u)); top: calc(174 * var(--u));
+  width: min(calc(576 * var(--u)), 460px); box-sizing: border-box;
+  pointer-events: none; gap: 10px; padding: 10px;
+  background: linear-gradient(155deg, #324238, #19171b 65%);
+  border: 1px solid #d5b578; box-shadow: 0 4px 10px #0e0e17aa;
+  text-shadow: 0 1px 2px #111018;
+}
+#v2-frame.next-frame .v2-companion-card img { width: 52px; height: 52px; }
+#v2-frame.next-frame .v2-companion-card > div { min-width: 0; overflow-wrap: anywhere; }
+#v2-frame.next-frame .v2-companion-line { color: #b7e5b0; font-size: 13px; }
+#v2-frame.next-frame .v2-companion-role { color: #ecdebf; }

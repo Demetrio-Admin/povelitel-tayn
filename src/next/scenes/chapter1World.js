@@ -178,10 +178,7 @@ export function zoneWake(scene, trig, data) {
     st.save();
     scene.watchRetry(trig);
   }
-  if (data.openMillChoice) {
-    const heart = scene.objects.find((o) => o instanceof ZoneHeart && o.glade === 'glade_4');
-    if (heart) scene.time.delayedCall(900, () => heart.millChoice());
-  }
+  // Гордей говорит после боя. Судьбу его тени решим, когда сами подойдём к колесу.
   scene.preCombat = null;
 }
 

@@ -40,15 +40,17 @@ export class ZoneEnemy {
     this.ring = scene.add.ellipse(cfg.x, cfg.y, cfg.radius * 2, cfg.radius * 1.1)
       .setStrokeStyle(2, color, this.guard ? 0.5 : 0.32).setFillStyle(color, this.guard ? 0.07 : 0.04).setDepth(DEPTH.path + 1);
     const [w, h] = cfg.size || [110, 110];
-    const visW = cfg.view?.visW || w;
+    // У обычных кошмаров маленький силуэт; растёт только рисунок, не зона агрессии.
+    const size = this.guard ? 1 : 1.14;
+    const visW = (cfg.view?.visW || w) * size;
     this.shadow = scene.add.ellipse(cfg.x, cfg.y - 2, visW * 0.7, Math.max(14, visW * 0.16), 0x000000, 0.3).setDepth(DEPTH.path + 1.5);
-    this.sprite = scene.add.image(cfg.x, cfg.y, cfg.texture).setOrigin(cfg.view?.ox ?? 0.5, cfg.view?.oy ?? 1).setDisplaySize(w, h)
+    this.sprite = scene.add.image(cfg.x, cfg.y, cfg.texture).setOrigin(cfg.view?.ox ?? 0.5, cfg.view?.oy ?? 1).setDisplaySize(w * size, h * size)
       .setDepth(DEPTH.mainBase + cfg.y);
     if (this.veteran) this.sprite.setTint(0xffe6c0);
-    this.visH = cfg.view?.visH || h;
+    this.visH = (cfg.view?.visH || h) * size;
     this.nameText = scene.add.text(cfg.x, cfg.y - this.visH - 10, this.caption(), {
-      fontFamily: UI.font, fontSize: '20px', align: 'center', color: this.guard ? '#ffd98a' : this.veteran ? '#ffb070' : '#ff9a8a',
-      stroke: '#000', strokeThickness: 4,
+      fontFamily: UI.font, fontSize: '24px', align: 'center', color: this.guard ? '#ffd98a' : this.veteran ? '#ffb070' : '#ffc5b0',
+      stroke: '#1c1015', strokeThickness: 5,
     }).setOrigin(0.5, 1).setDepth(DEPTH.markers - 3);
     this.baseScaleY = this.sprite.scaleY;
     this.idle = scene.tweens.add({ targets: this.sprite, scaleY: this.baseScaleY * 1.04, duration: 650 + Math.random() * 250, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -183,6 +185,9 @@ export class ZoneEnemy {
       return false;
     }
     this.wander(dt);
+    this.nameText.setVisible(this.guard || this.manual || this.awaitingRetry
+      || (this.scene.sightUntil || 0) > this.scene.time.now
+      || Math.hypot(player.x - this.pos.x, player.y - this.pos.y) < Math.max(360, this.cfg.radius + 130));
     if (this.manual || this.awaitingRetry) return false;
     this.grace = Math.max(0, this.grace - dt);
     if (this.grace > 0) return false;

@@ -72,6 +72,7 @@ import {
   noteBeforeCombat, zoneWake, gladeAwakeWave, lockSolved, pulseTarget, migrateChapter1Save,
 } from './chapter1World.js';
 import { ch1Flag, isCh1Flag, CH1_ZONES, gladeStatus } from '../config/chapter1.content.js';
+import { paintChapter, mossTile, canopyShadow } from '../world/chapter1Art.js';
 import { gladeEntry, prevGlade } from '../config/chapter1.plan.js';
 
 /** Сколько держится «Показать путь», если героиня так и не дошла (мс). */
@@ -182,6 +183,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.buildGround();
     this.buildColliders();
     this.buildProps();
+    this.thawCanopy = this.loc?.id === 'forest' ? paintChapter(this, services.game) : null;
 
     this.interaction = new InteractionSystem(this, bus);
     this.player = new Player(this, p.x, p.y);
@@ -478,6 +480,7 @@ export class ExplorationScene extends Phaser.Scene {
 
   /** v0.37.0: у города свой ухоженный газон; v0.38.0: Безымянная роща — стеклянная трава, пока духу не вернули имя. */
   baseGroundKey() {
+    if (this.loc?.id === 'forest') return mossTile(this);
     if (this.loc?.id === 'city') return 'city_walk_lawn';
     if (this.loc?.id === 'grove' && !services.state.hasEvent(GROVE_AWAKE)) return 'glass_ground_01';
     return 'grass_ground_01';
@@ -531,6 +534,10 @@ export class ExplorationScene extends Phaser.Scene {
    * остальные остаются как есть. Без dirty рисуется всё.
    */
   paintTerrain(dirty = null) {
+    if (this.loc?.id === 'forest') {
+      // Камешки соразмерны ногам героя; на развилках одна ветвь не перечёркивает другую.
+      for (const road of this.terrain.roads) if (road.kind === 'dirt') { road.tileScale = .48; road.seamless = true; }
+    }
     const chunks = terrainChunks(this.terrain, WORLD.width, WORLD.height + EXTRA_BOTTOM).filter(c => touchesLocation(c, this.loc ? { rect: this.view } : null));
     const src = (k) => { try { return this.textures.get(k).getSourceImage(); } catch (e) { return null; } };
     const imgs = { dirt: src('dirt_path_01'), stone: src('stone_path_01'), water: src('swamp_water_01'),city_final_paving:src('city_final_paving'),city_walk_paving:src('city_walk_paving') };
@@ -611,7 +618,8 @@ export class ExplorationScene extends Phaser.Scene {
       const bottomDepth = DEPTH.mainBase + c.y + c.h;
       switch (c.kind) {
         case 'trees':
-          if (c.forestUnderlay !== false) keep(this.add.rectangle(c.x, c.y, c.w, c.h, this.loc?.id === 'frostwood' ? 0x76938c : this.loc?.id === 'graveyard' ? 0x343d32 : this.loc?.id === 'grove' ? 0x26312f : (this.loc?.interior?0x17120e:0x172114)).setOrigin(0).setDepth(DEPTH.path - 1));
+          if (this.loc?.id === 'forest' && c.forestUnderlay !== false) keep(canopyShadow(this, c));
+          else if (c.forestUnderlay !== false) keep(this.add.rectangle(c.x, c.y, c.w, c.h, this.loc?.id === 'frostwood' ? 0x76938c : this.loc?.id === 'graveyard' ? 0x343d32 : this.loc?.id === 'grove' ? 0x26312f : (this.loc?.interior?0x17120e:0x172114)).setOrigin(0).setDepth(DEPTH.path - 1));
           break;
         case 'wall': {
           // Коллизии оставляем. Для стен у крыльца есть свой рисунок в yasnaHut.js.
@@ -1172,7 +1180,10 @@ export class ExplorationScene extends Phaser.Scene {
 
   // этап 7: крючки предметов края (objects/ZoneObjects.js)
   zoneEventSpot(zoneId, seed) { return zoneEventSpot(this, zoneId, seed); }
-  onGladeAwake(glade, heart) { gladeAwakeWave(this, glade, heart); }
+  onGladeAwake(glade, heart) {
+    gladeAwakeWave(this, glade, heart);
+    this.thawCanopy?.(glade, heart);
+  }
   onZoneLockSolved(id) { lockSolved(this, id); }
   pulseTarget(id) { pulseTarget(this, id); }
 

@@ -29,7 +29,10 @@ export const CORE_KEYS = new Set(['city_final_paving', 'city_walk_paving', 'city
 /** Картинки первой версии из других пакетов, которые нужны и краю главы 1 (этап 7). */
 const CH1_SHARED_KEYS = ['frost_patch_01', 'water_patch_01', 'market_stall_01', 'notice_board_01',
   // этап 10: колпаки Оранжереи Ясны и трещина Разлома на карте края — арт главы 3
-  'glass_jar_flower', 'glass_jar_empty', 'grove_rift'];
+  'glass_jar_flower', 'glass_jar_empty', 'grove_rift',
+  // Заречье: используем готовую живопись, не загружаем ради неё весь город и главу 2.
+  'city_walk_lawn', 'city_archive_garden_ground', 'city_final_home_wall', 'city_final_wood_floor',
+  'city_walk_porch_pots', 'city_crate', 'city_barrel'];
 
 const ALWAYS_CORE = /^(icon_|portrait_|npc_|companion_|enemy_|ui_)/;
 

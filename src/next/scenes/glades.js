@@ -2,8 +2,7 @@
  * src/next/scenes/glades.js — режиссёр полян 2–4 и финала главы 1 в мире (новая версия, этап 11; дизайн, раздел 5).
  *
  * Шаги хранит отряд (движок сцен, game/systems/story.js), предметы мира показывают состояние сами. Режиссёр:
- *   - говорит одну строку кота в начале каждого шага (config/chapter1.finale.js GLADE_STEP_LINES) и ставит кольцо
- *     у нужного предмета; дело №2 ждёт конца лестницы открытий (строки свободного плавания);
+ *   - даёт короткие наблюдения в ключевых местах. Путь и точные инструкции остаются в Книге;
  *   - ведёт разговоры о делах с Агафьей, Саввой и Гордеем: житель рассказывает о беде (дело открыто), принимает зелье
  *     дела (дело закрыто — его строка и награда); дело №4 закрывается у колодца деревни;
  *   - после стражей — строка о новой силе (Вихрь); первый раз на участке — строка (мука на мельнице);
@@ -38,9 +37,8 @@ export function createGlades(scene) {
   const say = (text, mood = 'proud') => { if (text) services.bus.emit(MSG.CAT_SAY, L(text), mood); };
   const canShow = () => services.mode === 'exploration' && !services.modalOpen && !services.dialogue?.active && !scene.inTransition
     && !coldOpenActive() && !ui()?.goalBanner && !document.querySelector('.v2-story-open');
-  const pulse = (id, ms = 900) => { if (id) scene.time.delayedCall(ms, () => scene.pulseTarget?.(id)); };
   let calm = 0;
-  let queue = [];   // строки, которые ждут свободной минуты: { text, mood, pulse }
+  const queue = [];   // реплики с привязкой к событию, не последовательность приказов
   let refreshQueued = false;
 
   const refresh = () => {
@@ -67,13 +65,13 @@ export function createGlades(scene) {
     onEvent(ev, p) {
       if (!STORY_EVENTS.has(ev)) return;
       refresh();
-      if (ev === 'power_unlocked' && POWER_LINES[p?.power]) queue.push(POWER_LINES[p.power]);
+      if (ev === 'power_unlocked' && POWER_LINES[p?.power]) queue.push({ ...POWER_LINES[p.power], power: p.power });
     },
 
     /** Первый раз на участке — строка (Старая мельница: мука падает как снег). */
     onZone(z) {
       const line = ZONE_FIRST_LINES[z?.id];
-      if (line?.text && g()?.storyFlag?.('tikhon_knocked') && g().takeStoryLine(`zone_${z.id}`)) queue.push({ text: line.text, mood: 'laugh' });
+      if (line?.text && g()?.storyFlag?.('tikhon_knocked')) queue.push({ text: line.text, mood: 'laugh', zone: z.id });
     },
 
     update(dt) {
@@ -82,23 +80,23 @@ export function createGlades(scene) {
       if (!canShow()) { calm = 0; return; }
       calm += dt;
       if (calm < CALM_S) return;
-      const next = queue.shift();
-      if (next) {
+      while (queue.length) {
+        const next = queue.shift();
+        if (next.zone && (scene.zone?.id !== next.zone || !game.takeStoryLine(`zone_${next.zone}`))) continue;
+        if (next.power === 'whirlwind' && game.data.worldState.openedSecrets?.glade_2) continue;
         calm = -4;
         say(next.text, next.mood);
-        pulse(next.pulse);
         return;
       }
       // Строка шага — один раз за игру. Сначала скажется строка новой ступени лестницы (режиссёр каждого дня), потом — дела
       const st = game.storyStep;
       const line = st && GLADE_STEP_LINES[st.id];
       if (!line?.text) return;
-      if (game.ladderFresh) return;
+      if (game.ladderFresh || (st.id === 'g2_open' && scene.zone?.id !== 'village')) return;
       if (game.data.story?.seenLines?.[`glade_${st.id}`]) return;
       if (!game.takeStoryLine(`glade_${st.id}`)) return;
       calm = -4;
       say(line.text, line.mood);
-      pulse(line.pulse);
     },
 
     // ------------------------------------------------------------------ дела 2–4 у жителей
@@ -175,7 +173,7 @@ export function createGlades(scene) {
           obj?.react?.(0xc9a2ff, 1.1);
           scene.sparkleShower?.(obj?.x ?? scene.player.x, (obj?.baseY ?? scene.player.y) - 20, 0xc9a2ff);
           refresh();
-          if (YASNA_LETTER.after?.text) queue.push({ text: YASNA_LETTER.after.text, mood: 'proud' });
+          if (YASNA_LETTER.after?.text) queue.unshift({ text: YASNA_LETTER.after.text, mood: 'proud' });
         },
       });
     },

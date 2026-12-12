@@ -5,7 +5,8 @@
  */
 
 import { gameState } from '../../game/GameState.js';
-import { STORY, caseById } from '../../game/systems/story.js';
+import { EVIDENCE } from '../../config/chapter1.trail.js';
+import { STORY, caseById, STORY_CASES } from '../../game/systems/story.js';
 import { ITEM_NAMES, assetUrl, esc } from '../uiKit.js';
 const WELL_FRIENDS = {
   fam_stone_turtle: { name: 'Валун', skill: 'Прикрывает отряд щитом', demo: 'Сбивает врага с ног. Твой Огонь снова может нанести Добивание.' },
@@ -58,10 +59,14 @@ export function brewRecipeHtml() {
 export function caseStoryHtml(ui, caseId = STORY.case.id) {
   const s = gameState.data;
   const c = caseById(caseId);
+  if (!gameState.caseOpened(c.id)) return '';
   const first = c.id === STORY.case.id;
   const done = s.casesCompleted.includes(c.id);
   const clues = gameState.caseCluesOf(c.id);
-  const all = clues.every((x) => x.found);
+  const found = clues.filter(x => x.found);
+  const all = found.length === clues.length;
+  const prev = STORY_CASES.find(x => x.no === c.no - 1);
+  const waiting = prev && !s.casesCompleted.includes(prev.id);
   const verdict = gameState.caseVerdict(c.id);
   const clueCards = clues.map((x) => `
     <div class="v2-clue ${x.found ? 'is-found' : 'is-hidden'}" data-clue="${x.id}">
@@ -86,16 +91,21 @@ export function caseStoryHtml(ui, caseId = STORY.case.id) {
   } else {
     const pot = ITEM_NAMES[c.potion] || c.potion;
     const hasPot = gameState.itemQty(c.potion) > 0;
-    const who = STORY.speakers[c.closeAt]?.name || 'деревня';
+    const who = c.closeAt === 'village_well' ? 'колодец Светлого Брода' : STORY.speakers[c.closeAt]?.name || 'деревня';
     next = done ? `✓ ${c.closeLine.replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (_, w, m) => (s.heroGender === 'warlock' ? m : w))}`
-      : verdict ? (hasPot ? `${pot} готов — отнеси: ${who}.` : `Нужен ${pot}: свари в Котле.`)
+      : waiting ? `Сначала нужно закончить дело «${prev.title}». Улики уже в Книге.`
+      : verdict ? (hasPot ? `Зелье в сумке. Цель: ${who}.` : `В котле можно сварить: ${pot}.`)
         : all ? '' : `Улики: ${clues.filter((x) => x.found).length} из ${clues.length}`;
-    travel = !done && verdict ? (hasPot ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню</button>' : '<button class="v2-mini-btn" data-act="go-brew-potions">Сварить в Котле →</button>') : '';
+    travel = !done && verdict && !waiting ? (hasPot ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню</button>' : '<button class="v2-mini-btn" data-act="go-brew-potions">Сварить в Котле →</button>') : '';
   }
   return `
     <div class="v2-card v2-case-story" data-case-story="${c.id}">
       <div class="v2-row"><b>${done ? '✓ ' : ''}${esc(c.title)}</b><span class="v2-tag-chip">Дело №${c.no}</span></div>
       <div class="v2-clues">${clueCards}</div>
+      ${found.length ? `<details data-evidence="${c.id}"${all && !verdict ? ' open' : ''}>
+        <summary>Сопоставить улики · ${found.length}/${clues.length}</summary>
+        <ul class="nx-tips">${found.map(x => `<li>${esc(EVIDENCE[x.id] || x.label)}</li>`).join('')}</ul>
+      </details>` : ''}
       ${suspects}
       ${answer}
       ${next ? `<div class="v2-muted">${esc(next)}</div>` : ''}

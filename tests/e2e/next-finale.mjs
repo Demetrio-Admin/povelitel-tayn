@@ -132,11 +132,21 @@ async function fullPath(page, shot) {
   await until(page, '«!» погас', () => !window.__game.scene.getScene('ExplorationScene').objects.find((o) => o.id === 'ch1_agafya')?.bang, null);
   console.log('  ✓ Дело №2: кот зовёт к Агафье, «!» над ней, её беда — дело открыто');
 
+  // Лиса в янтаре: неудачная попытка ничего не тратит, освобождение требует выбора.
+  await goTo(page, 'g2b_amber', 120);
+  await dropBanner(page);
+  assert.equal(await touch(page, 'g2b_amber'), 'Освободить');
+  assert.ok(await press(page, 'Ударить по янтарю'));
+  assert.ok(!await UI(page, () => window.__witch.game.data.units.fam_fox?.unlocked));
+  await page.waitForTimeout(500);
+  await touch(page, 'g2b_amber');
+  assert.ok(await press(page, 'Огнём согреть смолу'));
+  assert.ok(await UI(page, () => window.__witch.game.data.units.fam_fox?.unlocked));
+
   // Поляна 2: Медведь повержен — Телекинез; камень у гриба-великана открывает Сердце
   await UI(page, (w) => {
     const g = window.__witch.game;
     for (const c of ['clue_basket_tracks', 'clue_spore_trail', 'clue_seal_mushroom']) g.act('collect_clue', { clueId: c });
-    g.act('free_zone_familiar', { zoneId: 'glade_2_b' });
     (new Function('g', `return (${w})(g, 'glade_2', 'guard_2')`))(g);
   }, win.toString());
   assert.ok(await UI(page, () => window.__witch.game.powerLevel('telekinesis') >= 1), 'Телекинез от Медведя');
@@ -145,10 +155,16 @@ async function fullPath(page, shot) {
   await dropBanner(page);
   await shot('next-finale-stone');
   assert.equal(await touch(page, 'g2c_stone'), 'Поднять');
+  assert.ok(!await UI(page, () => window.__witch.game.storyFlag('g2_stone_lifted')));
+  assert.ok(await press(page, 'Телекинезом поднять вверх'));
   await until(page, 'камень поднят', () => window.__witch.game.storyFlag('g2_stone_lifted'), null);
   await page.waitForTimeout(1600);
   await shot('next-finale-stone-lifted');
-  assert.ok(await UI(page, () => window.__witch.game.act('awaken_glade', { gladeId: 'glade_2' }).ok), 'Сердце тропы пробуждается');
+  await goTo(page, 'g2c_heart', 150);
+  await dropBanner(page);
+  await touch(page, 'g2c_heart');
+  assert.ok(await press(page, 'Телекинезом вытянуть нить'));
+  assert.equal(await UI(page, () => window.__witch.game.storyStep?.id), 'g2_verdict', 'плита не обязательна');
   console.log('  ✓ Поляна 2: Телекинез от Медведя, камень у гриба отлетает — Сердце тропы открыто');
 
   // Плита на опушке: тайник Ясны
@@ -157,6 +173,7 @@ async function fullPath(page, shot) {
   await dropBanner(page);
   const dust = await UI(page, () => window.__witch.game.itemQty('rune_dust'));
   assert.equal(await touch(page, 'g1_slab'), 'Поднять');
+  assert.ok(await press(page, 'Поднять Телекинезом'));
   await until(page, 'плита поднята', () => window.__witch.game.storyFlag('slab_glade_1'), null);
   assert.equal(await UI(page, () => window.__witch.game.itemQty('rune_dust')), dust + 8, 'тайник под плитой');
   await page.waitForTimeout(1600);
@@ -175,16 +192,22 @@ async function fullPath(page, shot) {
     g.act('free_zone_familiar', { zoneId: 'glade_3_b' });
     win(g, 'glade_3', 'guard_3');
     g.act('awaken_glade', { gladeId: 'glade_3' });
-    g.act('open_secret', { gladeId: 'glade_1' });
+    if (g.storyStep?.id !== 'g3_verdict') throw new Error('Горячий ключ не должен блокировать расследование');
     g.act('choose_suspect', { caseId: 'case_lying_miller_hand', suspectId: 'slept' });
     brew('det_truth'); g.act('close_story_case', { caseId: 'case_lying_miller_hand' });
     g.act('open_story_case', { caseId: 'case_poisoned_well' });
     for (const c of ['clue_torn_sacks', 'clue_miller_ledger', 'clue_seal_wheel']) g.act('collect_clue', { clueId: c });
     g.act('free_zone_familiar', { zoneId: 'glade_4_b' });
     win(g, 'glade_4', 'guard_4');
-    g.act('mill_moral_choice', { choice: 'pact' });
-    g.act('awaken_glade', { gladeId: 'glade_4' });
   }, win.toString());
+  await goTo(page, 'g4c_heart', 155);
+  await dropBanner(page);
+  await touch(page, 'g4c_heart');
+  assert.ok(await press(page, 'Взять с неё слово'));
+  await page.waitForTimeout(700);
+  assert.equal(await UI(page, () => window.__witch.game.storyStep?.id), 'g4_ritual', 'ритуал не запускается автоматически');
+  await touch(page, 'g4c_heart');
+  assert.ok(await press(page, 'Вихрем повернуть вспять'));
   assert.equal(await UI(page, () => window.__witch.game.storyStep?.id), 'g4_letter');
   await goTo(page, 'yasna_letter', 120);
   await until(page, 'письмо у колеса', () => { const o = window.__game.scene.getScene('ExplorationScene').objects.find((x) => x.id === 'yasna_letter'); return o?.sprite?.visible; }, null);
@@ -243,6 +266,12 @@ async function fullPath(page, shot) {
   await page.locator('#v2-ui [data-end-journal]').click();
   await page.locator('.nx-goal.is-main').waitFor({ timeout: T });
   assert.match(await page.locator('.nx-goal.is-main').innerText(), /Ведьмин Град/);
+  const notes = page.locator('[data-chapter-notes]');
+  await notes.getByText('Письмо Ясны', { exact: true }).click();
+  assert.match(await notes.innerText(), /Печать изнутри/);
+  await notes.getByText('По следу мотылька', { exact: true }).click();
+  assert.match(await notes.innerText(), /Тень держит слово/);
+  assert.match(await page.locator('[data-chapter-detours]').textContent(), /За горячим ключом/);
   await shot('next-finale-journal');
   console.log('  ✓ Журнал: «Глава I пройдена. Ведьмин Град ждёт»');
 }

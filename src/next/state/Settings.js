@@ -5,7 +5,7 @@ export const SETTINGS_KEY = 'koldovstvo_next_settings_v1';
 export const VOLUME_STEPS = [0, 0.25, 0.5, 0.75, 1];
 
 export function createDefaultSettings() {
-  return { sfx: 0.75, music: 0.5, vibration: true, hints: true, anim: true };
+  return { sfx: 0.75, music: 0.5, voice: 0.75, vibration: true, hints: true, anim: true };
 }
 
 export class Settings {
@@ -20,7 +20,12 @@ export class Settings {
     if (!this.storage) return;
     try {
       const raw = this.storage.getItem(SETTINGS_KEY);
-      if (raw) this.data = { ...createDefaultSettings(), ...JSON.parse(raw) };
+      if (raw) {
+        const saved = JSON.parse(raw);
+        this.data = { ...createDefaultSettings(), ...saved };
+        // Не включаем внезапно голос тем, кто ранее отключил весь звук.
+        if (saved?.voice == null && saved?.sfx === 0 && saved?.music === 0) this.data.voice = 0;
+      }
     } catch (e) { /* битые настройки — используем значения по умолчанию */ }
   }
 

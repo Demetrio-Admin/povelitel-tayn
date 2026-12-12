@@ -1,6 +1,6 @@
 // Новая версия: картинки прототипа (config/assets.manifest.json), которые рисует интерфейс основной игры (Phaser):
 // значки меню и HUD новых разделов. Грузятся вместе с основным пакетом (PreloadScene).
-import manifest from '../../../config/assets.manifest.json' with { type: 'json' };
+import manifest from './prototypeArt.js';
 
 export const NEXT_HUD_ART = ['ui_tab_familiars', 'ui_tab_story', 'ui_tab_hero', 'ui_tab_herbal', 'ui_tab_bestiary', 'ui_tab_tasks', 'ui_tab_cases',
   'ui_tab_dreams', 'ui_icon_squad', 'ui_icon_cauldron', 'ui_icon_grimoire', 'ui_icon_tower', 'ui_book_page', 'icon_sight_sense', 'vfx_sight_wave',
@@ -11,7 +11,7 @@ export const NEXT_HUD_ART = ['ui_tab_familiars', 'ui_tab_story', 'ui_tab_hero', 
   'prop_baker_hearth_lit', 'prop_moon_well', 'prop_moon_well_frost', 'prop_book_lectern', 'icon_elem_moon',
   'icon_trophy_thorn', 'icon_trophy_moth_dust', 'icon_path_hunter', 'icon_path_enchanter',
   // этап 8: пролог — Книга и котёл под инеем, кот встревожен (чужая печать)
-  'prop_book_lectern_frost', 'prop_cauldron_frost', 'portrait_cat_keeper_alarm', 'portrait_cat_keeper_scared'];
+  'prop_book_lectern_frost', 'prop_cauldron_frost', 'portrait_cat_keeper_alarm', 'portrait_cat_keeper_scared', 'portrait_agafya', 'portrait_savva', 'portrait_gordey'];
 
 /**
  * Свои картинки новой версии, которых нет в манифесте основной игры (значок Вихря уже в нём — config/assets.manifest.js).

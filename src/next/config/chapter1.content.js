@@ -9,7 +9,7 @@
 import { DAILY_ART } from './ladder.js';
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import chapterConfig from '../../../config/chapter1/chapter.json' with { type: 'json' };
-import manifest from '../../../config/assets.manifest.json' with { type: 'json' };
+import manifest from './prototypeArt.js';
 import {
   CH1_AREAS, CH1_GATES, CH1_VILLAGE, CH1_KEEP, GLADE_IDS, gladeById, prevGlade, protoPoint, protoView, areaEnds,
 } from './chapter1.plan.js';
@@ -115,7 +115,7 @@ function zoneInteractives(zoneId) {
     const b = z.barrier;
     const tex = pick(b.tex, 'prop_hot_spring');
     out.push({ id: b.id, kind: 'zone_barrier', ...base(b), requires: b.requires || { spell: 'spell_ice' }, label: b.label || 'Горячий ключ',
-      hint: b.hint || 'Нужен Лёд', sight: !!b.sight, legacy: !b.tex, tex: b.tex || 'prop_hot_spring', texOpen: b.texOpen || 'prop_frozen_spring',
+      hint: b.hint || 'Нужен Лёд', sight: !!b.sight, legacy: !b.tex, tex: b.tex || 'prop_hot_spring', texOpen: b.tex === 'prop_coven_cellar' ? 'prop_coven_cellar_open' : (b.texOpen || 'prop_frozen_spring'),
       texture: tex, ...sized(tex), radius: 150 });
     out.push({ id: `${b.id}_chest`, kind: 'zone_secret_chest', zoneId, glade, ...point(zoneId, b.chest), barrier: b.id,
       texture: 'prop_chest_closed', ...sized('prop_chest_closed'), radius: 110, collide: { w: 44, h: 18 } });
@@ -246,7 +246,7 @@ export const awakeCount = (game) => GLADE_IDS.filter((g) => game?.data?.worldSta
 /** Картинки прототипа, которые нужны главе 1 сразу (Поляна 1 и общее), — грузятся до входа в край. */
 const NEAR_KEYS = [
   'prop_tree_autumn_1', 'prop_tree_autumn_2', 'prop_tree_autumn_1_frost', 'prop_tree_autumn_2_frost',
-  'prop_tree_dark_1', 'prop_tree_dark_2',
+  'prop_tree_dark_1', 'prop_tree_dark_2', 'ch1_spruce_frost', 'ch1_spruce_awake', 'yasna_hut_cutaway', 'prop_yasna_letter', 'prop_mirra_scroll',
   'node_lunar_herb', 'node_lunar_herb_frost', 'node_silver_dew', 'node_glow_mushroom', 'node_amber_resin', 'node_lunar_shard', 'node_rune_dust',
   'enemy_briar_idle', 'enemy_dream_moth_idle', 'guardian_thornmother_idle',
   ...Object.values(CH1_PUZZLE_TEX), 'prop_bramble_burnt', 'prop_frozen_spring', 'world_lantern_lit',
@@ -271,7 +271,7 @@ const FAR_KEYS = [
   'guardian_resin_bear_idle', 'guardian_pond_mistress_idle', 'boss_miller_idle',
   'prop_heart_mushroom_sleep', 'prop_heart_mushroom_awake', 'prop_heart_willow_sleep', 'prop_heart_willow_awake', 'prop_heart_wheel_sleep', 'prop_heart_wheel_awake',
   'prop_amber_fox', 'prop_amber_fox_open', 'prop_owl_reflection', 'prop_owl_reflection_open', 'prop_ice_cage', 'prop_ice_cage_open',
-  'prop_spore_cloud', 'prop_spore_cloud_gone', 'prop_star_door', 'prop_star_door_open', 'prop_coven_cellar',
+  'prop_spore_cloud', 'prop_spore_cloud_gone', 'prop_star_door', 'prop_star_door_open', 'prop_coven_cellar', 'prop_coven_cellar_open',
   'prop_basket_tracks', 'prop_spore_trail', 'prop_boat_knot', 'prop_night_boat', 'prop_golden_flour', 'prop_torn_sacks', 'prop_miller_ledger',
   'world_house_bakery', 'world_house_bakery_frost', 'world_house_tall', 'world_house_agafya', 'world_house_agafya_frost', 'world_house_savva',
   'world_house_savva_frost', 'world_house_gordey', 'world_house_gordey_frost', 'world_house_frol', 'world_house_hut',
@@ -279,7 +279,7 @@ const FAR_KEYS = [
   'fam_fox_idle', 'fam_owl_idle', 'fam_raven_idle', 'fam_herb_toad_idle', 'fam_ember_salamander_idle',
 ];
 /** Ключи-двойники: у первой версии свой npc_tikhon (доброволец города), пекарь прототипа грузится под другим ключом. */
-const ALIAS = { ch1_npc_tikhon: 'npc_tikhon' };
+const ALIAS = { ch1_npc_tikhon: 'npc_tikhon', ch1_portrait_tikhon: 'portrait_tikhon' };
 
 const packOf = (keys) => Object.fromEntries(keys.filter(has).map((k) => [k, manifest.assets[k].path]));
 const aliasPack = () => Object.fromEntries(Object.entries(ALIAS).filter(([, src]) => has(src)).map(([k, src]) => [k, manifest.assets[src].path]));

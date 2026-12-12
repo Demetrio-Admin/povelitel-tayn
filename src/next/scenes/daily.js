@@ -3,7 +3,7 @@
  *
  * Одно новое за раз: когда ступень лестницы открылась (systems/ladder.js), а игрок свободен (окна закрыты, кот молчит),
  * режиссёр отмечает её действием ladder_seen — место появляется во дворе на глазах, — и говорит одну строку: кот, Горан
- * или Фрол (если житель далеко — кот передаёт его слова). Камера показывает место, у него — кольцо. Каждый день:
+ * или Фрол (если житель далеко — кот передаёт его слова). Кольцо видят вблизи, камера остаётся на герое. Каждый день:
  * каравай Тихона на крыльце (строка кота в первый раз), после утреннего сна — где сонный тайник дня, после первой
  * охоты — слово Горана про лунную энергию. Прошедшим главу 1 в старом лесу лестница открыта сразу (ladder_legacy).
  * Этап 10: ступени 6–7 (Селена у колодца — Башня снов, кот — глубина сна), после седьмой — строка свободного плавания;
@@ -27,8 +27,8 @@ const DAILY_EVENTS = new Set(['ladder_seen', 'power_up', 'hunt', 'garden_plant',
 const HOME_ZONES = new Set(['A', 'B']);
 /** Сколько секунд игрок должен быть свободен, прежде чем режиссёр заговорит. */
 const CALM_S = 2.5;
-/** Ближе этого житель говорит сам (камера покажет место), дальше — кот передаёт его слова. */
-const NEAR_PX = 1100;
+/** Ближе этого житель говорит сам, дальше — кот передаёт его слова. */
+const NEAR_PX = 330;
 
 export function createDaily(scene) {
   const g = () => services.game;
@@ -63,10 +63,10 @@ export function createDaily(scene) {
       // Этап 10: новая «Лучшая победа» — тост, когда героиня снова в мире; на рубежах — строка кота
       if (ev === 'best_victory' && p?.level) {
         const game = g();
-        const toast = `Лучшая победа: ${p.level} — ${p.label}`;
-        const key = !p.prev ? 'first' : [30, 15].find((n) => p.prev < n && p.level >= n);
+        // Цифра уже записана в профиле. Уведомляем лишь об открытии новой возможности.
+        const key = [30, 15].find((n) => (p.prev || 0) < n && p.level >= n);
         const line = key && BEST_VICTORY_LINES[key] && game?.takeStoryLine(`best_victory_${key}`) ? BEST_VICTORY_LINES[key] : null;
-        queue.push({ toast, text: line, mood: 'proud' });
+        if (line) queue.push({ text: line, mood: 'proud' });
       }
       // Первая посадка в Оранжерее — строка кота
       if (ev === 'greenhouse_plant' && g()?.takeStoryLine('greenhouse_planted')) queue.push({ text: GREENHOUSE_LINES.planted, mood: 'laugh' });
@@ -106,21 +106,22 @@ export function createDaily(scene) {
       }
     },
 
-    /** Ступень открылась: место появляется, звучит строка, камера показывает место, у него — кольцо. */
+    /** Открытия не перетягивают камеру на другой конец карты и не заслоняют маршрут. */
     announce(r) {
       const game = g();
       if (!game.act('ladder_seen', { id: r.id }).ok) return;
       scene.refreshAll();
       services.bus.emit(MSG.QUEST_CHANGED);
       services.audio.play('unlock_magic');
-      scene.toast(`Открыто: ${r.title}`, COLORS.gold);
+      if (scene.path) {
+        scene.toast('В журнале: ' + r.title, COLORS.gold);
+        return;
+      }
       const o = obj(r.target);
       const p = scene.player;
       const near = !!o && Math.hypot(o.x - p.x, o.y - p.y) < NEAR_PX;
       const show = () => {
-        if (!o || o.removed) return;
-        if (near && Math.hypot(o.x - p.x, o.y - p.y) > 260) scene.panTo(o.x, o.y - 80);
-        scene.time.delayedCall(near ? 700 : 300, () => scene.pulseTarget?.(r.target));
+        if (near && !o.removed && !scene.path) scene.pulseTarget?.(r.target);
       };
       if (r.who === 'cat') { say(r.line, r.mood); if (r.target) scene.time.delayedCall(1200, show); return; }
       if (!near && r.relay) { say(r.relay, 'proud'); return; }

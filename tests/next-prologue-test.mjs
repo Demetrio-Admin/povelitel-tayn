@@ -250,7 +250,8 @@ test('Картинки пролога есть в пакетах: крыльцо
 });
 
 test('Кот говорит с ведьмой и с колдуном по-разному; у каждой сцены пролога есть строка', () => {
-  assert.match(lineOf(PROLOGUE_LINES.yasna, 'warlock'), /родной/);
+  assert.match(lineOf(PROLOGUE_LINES.yasna, 'warlock'), /мотылёк на пороге/);
+  assert.match(lineOf(PROLOGUE_LINES.morning, 'warlock'), /звал Ясну/);
   assert.equal(lineOf('Ты {проснулась|проснулся}?', 'witch'), 'Ты проснулась?');
   assert.equal(lineOf('Ты {проснулась|проснулся}?', 'warlock'), 'Ты проснулся?');
   assert.equal(lineOf({ witch: 'а', warlock: 'б' }, 'warlock'), 'б');

@@ -19,6 +19,7 @@ import { availableDetours } from '../config/chapter1.trail.js';
 import { YASNA_LETTER, MIRRA_SCROLL, millAfterword } from '../config/chapter1.finale.js';
 import { HEARTS } from '../config/chapter1.magic.js';
 import { STORY_CASES, lineFor } from './systems/story.js';
+import { chapterFocus, growthLesson } from '../config/chapter1.guide.js';
 import { itemInfo } from '../config/items.js';
 import { ITEMS } from '../config/balance.progression.js';
 
@@ -123,8 +124,17 @@ export function chapterNotes(game) {
 
 /** Весь журнал: главная цель, поручения в работе, что можно взять, сколько сделано. */
 export function journalView({ quests, guidance, log, state, game }) {
+  const main = chapterGoal(mainGoal({ quests, guidance, state }), game);
+  const goal = game && chapterFocus(game, main.stepId);
+  if (goal) {
+    main.title = goal.title;
+    if (goal.stepId === 'p8_herbs') main.progressText = ''; // счёт уже в названии, полоска остаётся
+    main.line = goal.why;
+    if (goal.item) main.pathLabel = 'Найти';
+    if (main.stepId.endsWith('_guard')) main.tips = [growthLesson(game), ...main.tips];
+  }
   return {
-    main: chapterGoal(mainGoal({ quests, guidance, state }), game),
+    main,
     detours: availableDetours(game),
     notes: chapterNotes(game),
     side: log.active().map((id) => sideGoal(log, id)),

@@ -18,7 +18,7 @@
 import Phaser from 'phaser';
 import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
-import manifest from '../../../config/assets.manifest.json';
+import manifest from '../config/prototypeArt.js';
 import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
 import { gameState } from '../game/GameState.js';
 import { audioAnchors } from '../dom/audio/AudioAnchors.js';
@@ -161,6 +161,7 @@ export class CombatScene extends Phaser.Scene {
     // Музыку ведёт AudioManager основной игры; интерфейс мира спит, пока идёт бой (HUD боя — DOM прототипа)
     services.mode = 'combat';
     services.audio?.setMusic('combat');
+    services.audio?.holdCombat(false);
     services.bus?.emit(MSG.UI_MODE, 'combat');
     if (this.scene.isActive('UIScene')) this.scene.sleep('UIScene');
     gameState.data.heroGender = services.state?.data?.heroId === 'warlock' ? 'warlock' : 'witch';
@@ -172,16 +173,14 @@ export class CombatScene extends Phaser.Scene {
         ? 'bg_combat_rift'
       : this.meta.mode === 'arena'
         ? 'bg_combat_circle'
-        : this.meta.gladeId === 'glade_4'
-          ? 'bg_combat_mill'
-          : 'bg_combat_forest';
+        : ({ glade_2: 'bg_combat_mushroom', glade_3: 'bg_combat_pond', glade_4: 'bg_combat_mill' }[this.meta.gladeId] || 'bg_combat_forest');
 
     const bg = this.add.image(WORLD_W / 2, WORLD_H / 2, bgKey)
       .setDisplaySize(WORLD_W, WORLD_H)
       .setDepth(0);
     // Высокий экран: поле боя 540×960 по центру, фон закрывает весь экран
     centerFixedLayout(this, { cover: bg });
-    if (bgKey === 'bg_combat_forest') this._addForestFireflies();
+    if (bgKey === 'bg_combat_forest' || bgKey === 'bg_combat_mushroom' || bgKey === 'bg_combat_pond') this._addForestFireflies();
 
     // Сборка спецификации боя для CombatEngine
     const seed = (Date.now() & 0x7fffffff) || 1337;
@@ -283,6 +282,7 @@ export class CombatScene extends Phaser.Scene {
     this.paused = false;
     if (this.decisions && !this.meta.prepDone && ui?.openPrep) {
       this.paused = true;
+      services.audio?.holdCombat(true);
       ui.openPrep(this.meta, {
         onGo: () => this.scene.restart({ ...this.meta, prepDone: true }),
         onQuickWin: () => this._quickWin(),
@@ -302,6 +302,7 @@ export class CombatScene extends Phaser.Scene {
     const r = gameState.act('quick_win', { meta: this.meta });
     if (!r.ok) return;
     this.handledEnd = true;
+    services.audio?.holdCombat(true);
     this.ui?.showCombatResult({
       meta: this.meta,
       result: r.result,
@@ -704,7 +705,7 @@ export class CombatScene extends Phaser.Scene {
       this.selectedEnemyIdx = tgtIdx;
     }
 
-    if (this.coachPhase === 'now') this.coachPhase = 'casting';
+    if (this.coachPhase === 'now') { this.coachPhase = 'casting'; services.audio?.holdCombat(false); }
     this.engine.queueAction({ type: 'spell', id: spellId, targetIdx: tgtIdx });
     audioAnchors.playSpellCast(spellId);
 
@@ -1228,6 +1229,7 @@ export class CombatScene extends Phaser.Scene {
     const target = e.enemies.find((x) => x.alive && x.tags?.knockdown);
     if (this.coachPhase === 'wait' && target && e.playerSparks >= 1) {
       this.coachPhase = 'now';
+      services.audio?.holdCombat(true);
       this.selectedEnemyIdx = target.slotIdx;
     }
   }
@@ -1365,7 +1367,8 @@ export class CombatScene extends Phaser.Scene {
   _finishBattle() {
     this.handledEnd = true;
     const result = this.engine.getResult();
-    if (result.victory) audioAnchors.playVictoryCoins();
+    services.audio?.holdCombat(true);
+    services.audio?.play(result.victory ? 'victory' : 'defeat');
 
     // Локальная сверка детерминированного реплея (прототип серверной проверки start_and_verify_combat)
     const verified = verifyCombatReplay(this.combatCfg, this.engineSpec, result.actionsLog);
@@ -1399,16 +1402,19 @@ export class CombatScene extends Phaser.Scene {
       this.engine.chooseCard((card.options.find((o) => o.risk === 'safe') || card.options[0]).id);
       if (this.cardShown && this.ui?.modal?.name === 'pause_card') { this.ui.modal = null; this.ui.render(); }
       this.cardShown = false;
+      services.audio?.holdCombat(false);
     }
     if (this.engine.pendingCard) {
       if (!this.cardShown) {
         this.cardShown = true;
+        services.audio?.holdCombat(true);
         this.ui?.showPauseCard(this._cardView(this.engine.pendingCard), (optionId) => {
           const row = optionId === 'focus_back' ? 'back' : optionId === 'focus_front' ? 'front' : null;
           const target = row && this.engine.enemies.find((u) => u.alive && u.row === row);
           if (this.meta.mode === 'glade' && target) this.selectedEnemyIdx = target.slotIdx;
           this.engine.chooseCard(optionId);
           this.cardShown = false;
+          services.audio?.holdCombat(false);
         });
       }
       this._refreshViews();

@@ -12,13 +12,14 @@ import balanceConfig from '../../game/config.js';
 import contentConfig from '../../../../config/content.config.json';
 import { getRankDef } from '../../../../engine/combatSim.js';
 import { gameState } from '../../game/GameState.js';
-import { ITEM_NAMES, SPELL_ICONS, assetUrl, esc, isStandIn } from '../uiKit.js';
-import { bindFamiliarCard, elementBadge, familiarCardHtml, heroLevelHtml } from './familiarCard.js';
+import { ITEM_NAMES, assetUrl, esc, isStandIn } from '../uiKit.js';
+import { bindFamiliarCard, elementBadge, familiarCardHtml } from './familiarCard.js';
 import { groupTabs } from '../hud.js';
 import { BOOK_TITLE } from './tabs.js';
+import { levelProgress } from './progress.js';
 import { bindJournal, journalAlert, journalHtml } from './journalPage.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
-import { POWERS, POWER_ORDER, SIGHT, techniquesAt, nextTechnique } from '../../config/powers.js';
+import { POWERS, POWER_ORDER, POWER_RULES, SIGHT, techniquesAt, nextTechnique } from '../../config/powers.js';
 
 const BOOK = contentConfig.bookOfYasna;
 /** Закладки новой версии: «Силы» (этап 3) вместо «Ступеней героя», «Журнал» целей (этап 4). */
@@ -69,16 +70,13 @@ function familiarsHtml(ui) {
   const s = gameState.data;
   if (ui?.famCard && s.units[ui.famCard]) return familiarCardHtml(ui.famCard);
   const combatPotIds = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat');
-  const cards = FAMILIAR_ORDER.filter((fid) => s.units[fid]).map((fid) => {
+  const ids = FAMILIAR_ORDER.filter(fid => s.units[fid]);
+  const cards = ids.filter(fid => s.units[fid].unlocked || s.units[fid].shards > 0).map((fid) => {
     const u = s.units[fid];
     const def = balanceConfig.units[fid];
     const inSquad = s.squadSlots.includes(fid);
     const needShards = gameState.nextStarShardsCost(fid);
     const canPromote = needShards != null && u.shards >= needShards;
-    const known = u.unlocked || u.shards > 0;
-    if (!known) {
-      return `<div class="v2-fam-card is-silhouette" aria-label="Неизвестный фамильяр"><img src="${assetUrl(`${fid}_icon`)}" alt="" /><b>?</b></div>`;
-    }
     return `
       <div class="v2-fam-card ${inSquad ? 'in-squad' : ''} rank-${u.rank}">
         <button class="v2-fam-open" data-fam-card="${fid}" aria-label="Карточка: ${esc(def.name)}"><img src="${assetUrl(`${fid}_icon`)}" alt="" /></button>
@@ -101,17 +99,18 @@ function familiarsHtml(ui) {
     <div class="v2-card">
       <div class="v2-row"><b>Отряд ${s.squadSlots.length}/${s.squadFamiliarCap}</b><span class="v2-tag-chip">Сила ${gameState.squadPower}</span></div>
       ${gameState.activeBondsList.length ? `<div class="v2-bonds-line">Связки: ${gameState.activeBondsList.map((b) => `<span class="v2-tag-chip emerald">${esc(b.name)}</span>`).join(' ')}</div>` : ''}
-      <div class="v2-muted">В бою с отрядом — все открытые силы героини (Книга → «Силы»).</div>
-      <div class="v2-muted">Зелья в дорогу (до 2):</div>
+      <div class="v2-muted">Нажми на портрет, чтобы увидеть приёмы и повысить ранг. Опыт спутники получают в бою.</div>
+      <details data-fold="belt"><summary>Зелья в дорогу · ${s.combatPotions.length}/2</summary>
       <div class="v2-subtabs">
         ${combatPotIds.filter((pid) => gameState.itemQty(pid) > 0 || s.combatPotions.includes(pid)).map((pid) => {
           const p = balanceConfig.potions[pid];
           const active = s.combatPotions.includes(pid);
           return `<button class="v2-mini-btn ${active ? 'accent' : ''}" data-toggle-belt="${pid}">${active ? '✓ ' : ''}${esc(p.name)} ×${gameState.itemQty(pid)}</button>`;
         }).join('') || '<span class="v2-muted">Пока нет — сварите в Котле.</span>'}
-      </div>
+      </div></details>
     </div>
-    <div class="v2-fam-grid">${cards}</div>`;
+    <div class="v2-fam-grid">${cards || '<p>Освободи первого спутника у крыльца.</p>'}</div>
+    ${ids.some(fid => !s.units[fid].unlocked && !s.units[fid].shards) ? '<p class="v2-muted nx-powers-foot">Другие фамильяры ждут на полянах и у Лунного колодца.</p>' : ''}`;
 }
 
 function herbalHtml() {
@@ -157,9 +156,9 @@ function bestiaryHtml() {
 const MILESTONES = [1, 5, 10, 15, 20];
 
 const WHY_NOT = {
-  hero_level: (info) => `Сначала героиня: нужен ${info.next}-й уровень героини`,
+  hero_level: (info) => `Доступно с уровня ${info.next}.`,
   rune_dust: (info) => `Не хватает рунной пыли: есть ${info.have.rune_dust} из ${info.cost.rune_dust}. Она падает с кошмаров и печатей`,
-  coins: (info) => `Не хватает монет: есть ${info.have.coins} из ${info.cost.coins}`,
+  coins: (info) => `Не хватает монет. Побеждай кошмары или продай добычу Фролу.`,
 };
 
 function techLine(t, cls = '') {
@@ -191,22 +190,22 @@ function powerCard(ui, id) {
   return `<div class="v2-card nx-power${just}" data-power="${id}" style="--pc:${p.css}">
     <div class="nx-power-head">
       <div class="nx-power-icon"><img src="${assetUrl(p.icon)}" alt="" /></div>
-      <div class="nx-power-name"><b>${esc(p.name)}</b><span>${open.length} ${open.length === 1 ? 'приём' : open.length < 5 ? 'приёма' : 'приёмов'} · сильнее с каждым уровнем</span></div>
+      <div class="nx-power-name"><b>${esc(p.name)}</b><span>${esc(open.at(-1)?.name || '')}</span></div>
       <div class="nx-power-lvl" aria-label="Уровень ${lvl}">${lvl}</div>
     </div>
-    <div class="nx-power-track" aria-hidden="true">${track}</div>
-    <ul class="nx-techs">
-      ${open.slice().reverse().map((t) => techLine(t)).join('')}
-      ${next ? techLine(next, 'is-next') : ''}
-    </ul>
     <div class="nx-power-up">
       <div class="nx-cost">
-        <span class="${have.rune_dust >= cost.rune_dust ? '' : 'short'}" title="Рунная пыль: есть ${have.rune_dust}"><img src="${assetUrl('icon_res_rune_dust')}" alt="Рунная пыль" />${cost.rune_dust}</span>
-        <span class="${have.coins >= cost.coins ? '' : 'short'}" title="Монеты: есть ${have.coins}"><img src="${assetUrl('icon_cur_coins')}" alt="Монеты" />${cost.coins}</span>
+        <span class="${have.rune_dust >= cost.rune_dust ? '' : 'short'}" title="Рунная пыль: есть ${have.rune_dust}"><img src="${assetUrl('icon_res_rune_dust')}" alt="Рунная пыль" />${have.rune_dust}/${cost.rune_dust}</span>
+        <span class="${have.coins >= cost.coins ? '' : 'short'}" title="Монеты: есть ${have.coins}"><img src="${assetUrl('icon_cur_coins')}" alt="Монеты" />${have.coins}/${cost.coins}</span>
       </div>
-      <button class="v2-btn ${info.ok ? 'emerald' : ''}" data-power-up="${id}" ${info.ok ? '' : 'disabled'}>Поднять до ${info.next}</button>
+      <button class="v2-btn ${info.ok ? 'emerald' : ''}" data-power-up="${id}" ${info.ok ? '' : 'disabled'}>Усилить до ${info.next}</button>
     </div>
     ${why ? `<div class="nx-power-why">${esc(why)}</div>` : ''}
+    <details data-fold="power-${id}"><summary>${next ? `На ур. ${next.level} · ${esc(next.name)}` : 'Все приёмы открыты'}</summary>
+      <div class="nx-power-track" aria-hidden="true">${track}</div>
+      <ul class="nx-techs">${open.slice().reverse().map((t) => techLine(t)).join('')}
+      ${next ? techLine(next, 'is-next') : ''}</ul>
+    </details>
   </div>`;
 }
 
@@ -220,15 +219,22 @@ function powersHtml(ui) {
       <div class="v2-muted">Тратится только на магию в мире. Сюжетные преграды и сбор руками — бесплатно.
         Возвращается сама: ${m.perMin} в минуту, дома — ${m.homePerMin}. Новый уровень героини наполняет её сразу и даёт +5 к запасу.</div>
     </div>` : '';
+  const open = gameState.openPowers;
+  const locked = POWER_ORDER.filter(id => !open.includes(id));
   return `
     <div class="nx-powers">
-      ${mana}
-      <div class="v2-card nx-sight">
-        <img src="${assetUrl(SIGHT.icon)}" alt="" />
-        <div><b>${esc(SIGHT.name)}</b> <span class="v2-tag-chip">всегда с тобой</span><div class="v2-muted">${esc(SIGHT.text)} Кнопка слева над силами.</div></div>
-      </div>
-      ${POWER_ORDER.map((id) => powerCard(ui, id)).join('')}
-      <div class="v2-muted nx-powers-foot">Уровень силы не выше уровня героини (сейчас ${gameState.heroLevel}). Каждые 5 уровней — новый приём сразу в бою и в мире.</div>
+      ${levelProgress()}
+      <p class="nx-powers-help">Каждый уровень силы даёт +${Math.round(100 * POWER_RULES.spellPerLevelPct)}% к базовой мощи заклинания. Сила растёт до уровня героя. Пыль и монеты: есть / нужно.</p>
+      ${open.map(id => powerCard(ui, id)).join('')}
+      ${locked.length ? `<details class="v2-card" data-fold="coming"><summary>Как открыть другие силы · ${locked.length}</summary>
+        ${locked.map(id => powerCard(ui, id)).join('')}</details>` : ''}
+      <details class="v2-card" data-fold="mana"><summary>Мана и Взгляд</summary>
+        ${mana}
+        <div class="v2-card nx-sight">
+          <img src="${assetUrl(SIGHT.icon)}" alt="" />
+          <div><b>${esc(SIGHT.name)}</b><div class="v2-muted">${esc(SIGHT.text)} Кнопка слева над силами.</div></div>
+        </div>
+      </details>
     </div>`;
 }
 
@@ -236,12 +242,11 @@ function powersHtml(ui) {
 function settingsHtml() {
   return `
     <div class="v2-card nx-settings">
-      <b>Настройки</b>
-      <button class="v2-btn" data-world-open="openSettings">Звук, музыка и подсказки</button>
-      <button class="v2-btn" data-world-open="openProfile">Профиль героини</button>
+      <button class="v2-btn" data-world-open="openSettings">Музыка, голос и подсказки</button>
+      <button class="v2-btn" data-world-open="openProfile">Мой профиль</button>
       <button class="v2-btn nx-danger" data-world-open="confirmReset">Начать игру заново</button>
     </div>
-    <div class="v2-muted nx-powers-foot">Клавиши: J — Книга, M — карта, B — сумка, 1–5 — силы, V — Взгляд, Esc — закрыть.</div>`;
+    <details class="v2-card" data-fold="keys"><summary>Управление с клавиатуры</summary>J — Книга, M — карта, B — сумка, 1–5 — силы, V — Взгляд, Esc — закрыть.</details>`;
 }
 
 const RENDER = {
@@ -267,23 +272,33 @@ export function bookHtml(ui) {
   if (!tabs.includes(ui.bookTab)) ui.bookTab = tabs[0];
   const alerts = { ...gameState.bookAlerts, journal: journalAlert(ui) };
   const s = gameState.data;
-  const pageBg = isStandIn('ui_book_page') ? '' : `style="background-image:url(${assetUrl('ui_book_page')})"`;
-  const many = tabs.length > 1;
+  const direct = ['journal', 'powers', 'familiars'].filter(t => tabs.includes(t));
+  const other = tabs.filter(t => t !== 'settings' && !direct.includes(t));
+  const active = ui.bookTab;
+  const tab = (id, icon = false) => {
+    const title = TABS[id].label;
+    const label = id === 'familiars' ? 'Отряд' : title;
+    return `<button type="button" class="v2-book-tab ${active === id ? 'active' : ''}" data-book-tab="${id}"
+      aria-current="${active === id ? 'page' : 'false'}" aria-label="${esc(title)}" title="${esc(title)}">
+      ${id === 'settings' ? `<img src="${assetUrl('icon_settings')}" alt="">` : icon ? tabIcon(TABS[id].icon, title) : ''}${id === 'settings' ? '' : esc(label)}
+      ${alerts[id] ? '<span class="v2-dot"></span>' : ''}</button>`;
+  };
   return `
-    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="${esc(BOOK_TITLE)}">
-      <div class="v2-book${many ? '' : ' is-single'}" data-book-group="book" ${pageBg}>
+    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-modal="true" aria-label="${esc(BOOK_TITLE)}">
+      <div class="v2-book" data-book-group="book">
         <div class="v2-book-head">
           <img class="v2-book-portrait" src="${assetUrl(s.heroGender === 'warlock' ? 'hero_warlock_portrait' : 'hero_witch_portrait')}" alt="" />
-          <div class="v2-book-title"><b>${esc(BOOK_TITLE)}</b><span>${esc(TABS[ui.bookTab]?.label || '')}</span></div>
+          <div class="v2-book-title"><b>${esc(BOOK_TITLE)}</b><span>${esc(TABS[active]?.label || '')}</span></div>
           <button class="v2-close-btn" data-act="close-modal" aria-label="Закрыть">✕</button>
         </div>
-        ${many ? `<nav class="v2-book-tabs" aria-label="Закладки">
-          ${tabs.map((t) => `
-            <button class="v2-book-tab ${t === ui.bookTab ? 'active' : ''}" data-book-tab="${t}" aria-label="${esc(TABS[t].label)}" title="${esc(TABS[t].label)}">
-              ${tabIcon(TABS[t].icon, TABS[t].label)}
-              ${alerts[t] ? '<span class="v2-dot"></span>' : ''}
-            </button>`).join('')}
-        </nav>` : ''}
+        <nav class="v2-book-tabs" aria-label="Закладки">
+          ${direct.map(t => tab(t)).join('')}
+          ${other.length ? `<button class="v2-book-tab nx-more ${other.includes(active) || ui.morePages ? 'active' : ''}" data-more-pages
+            aria-expanded="${!!ui.morePages}">Ещё
+            ${other.some(id => alerts[id]) ? '<span class="v2-dot"></span>' : ''}</button>` : ''}
+          ${tabs.includes('settings') ? tab('settings', true) : ''}
+        </nav>
+        ${ui.morePages ? `<nav class="nx-more-pages" aria-label="Другие страницы">${other.map(t => tab(t, true)).join('')}</nav>` : ''}
         <div class="v2-book-page" data-book-page="${ui.bookTab}">${(RENDER[ui.bookTab] || (() => ''))(ui)}</div>
       </div>
     </div>`;
@@ -318,9 +333,16 @@ export function bindBook(ui) {
     el.addEventListener('click', () => { ui.famCard = el.dataset.famCard; ui.playClick(); ui.render(); });
   });
   if (ui.famCard) bindFamiliarCard(ui);
+  ui.root.querySelector('[data-more-pages]')?.addEventListener('click', () => {
+    ui.morePages = !ui.morePages;
+    ui.playClick();
+    ui.render();
+    ui.root.querySelector('[data-more-pages]')?.focus({ preventScroll: true });
+  });
   ui.root.querySelectorAll('[data-book-tab]').forEach((el) => {
     el.addEventListener('click', () => {
       ui.bookTab = el.dataset.bookTab;
+      ui.morePages = false;
       ui.famCard = null;
       ui.playClick();
       ui.render();

@@ -22,7 +22,7 @@
 
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import chapterConfig from '../../../config/chapter1/chapter.json' with { type: 'json' };
-import manifest from '../../../config/assets.manifest.json' with { type: 'json' };
+import manifest from './prototypeArt.js';
 import { mulberry32 } from '../world/geometry.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;

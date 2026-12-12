@@ -6,6 +6,8 @@
  * стрелку к цели. Данные — game/journal.js через ui.worldCtx.journal() (их даёт сцена мира).
  */
 import { assetUrl, esc } from '../uiKit.js';
+import { levelProgress } from './progress.js';
+import { followObjective } from '../objective.js';
 import { catJournalLine } from '../../game/journal.js';
 import { growthJournalHtml } from '../growth/growthWindows.js';   // этап 10: свободное плавание — рост и дела дня
 
@@ -54,7 +56,7 @@ function sideMoreHtml(g) {
     </div>`;
 }
 
-function goalCard(g, open) {
+function goalCard(g, open, objective = null) {
   const main = g.kind === 'main';
   return `
     <article class="v2-card nx-goal${main ? ' is-main' : ''}${g.ready ? ' is-ready' : ''}${open ? ' is-open' : ''}" data-goal="${esc(g.id)}">
@@ -66,7 +68,8 @@ function goalCard(g, open) {
       <div class="nx-goal-acts">
         <button class="v2-mini-btn" data-goal-more="${esc(g.id)}" aria-expanded="${open}">${open ? 'Свернуть' : 'Подробнее'}</button>
         ${g.caseLabel ? `<button class="v2-mini-btn" data-goal-case="${esc(g.caseId)}">${esc(g.caseLabel)}</button>` : ''}
-        ${g.path ? `<button class="v2-mini-btn emerald" data-goal-path="${esc(g.pathId || g.id)}">${esc(g.pathLabel || 'Показать путь')}</button>` : ''}
+        ${objective?.action ? `<button class="v2-mini-btn emerald" data-objective-action data-goal-path="${esc(g.pathId || g.id)}">${objective.tab ? esc(objective.action) : 'Показать путь'}</button>`
+          : g.path ? `<button class="v2-mini-btn emerald" data-goal-path="${esc(g.pathId || g.id)}">${esc(g.pathLabel || 'Показать путь')}</button>` : ''}
       </div>
     </article>`;
 }
@@ -80,18 +83,19 @@ export function journalHtml(ui) {
   const opened = (id) => ui.journalOpen.has(id);
   return `
     <div class="nx-journal">
+      ${goalCard(view.main, opened(view.main.id), ui.worldCtx?.objective?.())}
+      ${levelProgress(true)}
       <div class="v2-card nx-cat-line">
         <img src="${assetUrl(`portrait_cat_keeper_${cat.mood}`) || assetUrl('portrait_cat_keeper')}" alt="Кот Варфоломей" />
         <p><b>Варфоломей:</b> ${esc(cat.text)}</p>
       </div>
-      ${goalCard(view.main, opened(view.main.id))}
       ${view.notes?.length ? `<section class="v2-card" data-chapter-notes>
-        ${view.notes.map(n => `<details class="nx-goal-sec">
+        ${view.notes.map(n => `<details class="nx-goal-sec" data-fold="${esc(n.title)}">
           <summary><b>${esc(n.title)}</b></summary>
           ${n.lines.map(line => `<p class="nx-goal-full">${esc(line)}</p>`).join('')}
         </details>`).join('')}
       </section>` : ''}
-      ${view.detours?.length ? `<details class="v2-card" data-chapter-detours>
+      ${view.detours?.length ? `<details class="v2-card" data-fold="detours" data-chapter-detours>
         <summary><b>Необязательные тропы · ${view.detours.length}</b></summary>
         ${view.detours.map(d => `<section class="nx-goal-sec"><b>${esc(d.title)}</b>
           <p class="nx-goal-line">${esc(d.hint)}</p>
@@ -101,10 +105,12 @@ export function journalHtml(ui) {
       ${growthJournalHtml()}
       ${view.side.length ? `<h3 class="nx-journal-head">Поручения жителей</h3>${view.side.map((g) => goalCard(g, opened(g.id))).join('')}` : ''}
       ${view.available.length ? `
-        <h3 class="nx-journal-head">Можно взять</h3>
-        <div class="v2-card nx-avail">
+        <details class="v2-card" data-fold="requests">
+          <summary>Другие поручения · ${view.available.length}</summary>
+          <div class="nx-avail">
           ${view.available.map((a) => `<div><b>${esc(a.title)}</b><span class="v2-muted">${esc([a.giverName, a.place].filter(Boolean).join(' · '))}</span></div>`).join('')}
-        </div>` : ''}
+          </div>
+        </details>` : ''}
       ${view.done.length ? `<div class="v2-muted nx-journal-done">Выполнено поручений: ${view.done.length}</div>` : ''}
     </div>`;
 }
@@ -115,6 +121,7 @@ export function journalAlert(ui) {
 }
 
 export function bindJournal(ui) {
+  ui.root.querySelector('[data-open-powers]')?.addEventListener('click', () => ui.openBook('powers'));
   ui.root.querySelectorAll('[data-goal-more]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.dataset.goalMore;
@@ -133,6 +140,7 @@ export function bindJournal(ui) {
   });
   ui.root.querySelectorAll('[data-goal-path]').forEach((el) => {
     el.addEventListener('click', () => {
+      if (el.hasAttribute('data-objective-action')) return followObjective(ui);
       const r = ui.worldCtx?.showPath?.(el.dataset.goalPath);
       ui.playClick();
       if (r?.ok) {

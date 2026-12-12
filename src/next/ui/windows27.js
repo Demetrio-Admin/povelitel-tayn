@@ -12,6 +12,7 @@ import { LOCATIONS, locationAt, locationById, locationOpen } from '../config/loc
 import { inHouse } from '../cloud/playerModel.js';
 import { GLADE_IDS, prevGlade } from '../config/chapter1.plan.js';
 import { gladeTitle, guardOf, gladeStatus, awakeCount } from '../config/chapter1.content.js';
+import { REGION_MAP, REGION_PINS, regionProjection } from '../config/regionMap.js';
 
 const FONT = UI.font;
 const SH = UI.shadow;
@@ -125,16 +126,9 @@ export const windows27 = {
     const inChapter = locationAt(p.x, p.y)?.id === 'forest';
     const zone = inChapter ? ex?.zone : null;
     const hereId = !inChapter ? null : zone?.glade || (zone?.id === 'village' ? 'village' : 'home');
-    const PINS = [
-      { id: 'home', name: 'Хижина', fx: 0.47, fy: 0.87, icon: 'map_marker_forest' },
-      { id: 'village', name: 'Светлый Брод', fx: 0.76, fy: 0.77, icon: 'world_house_bakery', alt: 'map_marker_city' },
-      { id: 'glade_1', name: gladeTitle('glade_1'), fx: 0.27, fy: 0.72, icon: 'prop_heart_oak' },
-      { id: 'glade_2', name: gladeTitle('glade_2'), fx: 0.17, fy: 0.55, icon: 'prop_heart_mushroom' },
-      { id: 'glade_3', name: gladeTitle('glade_3'), fx: 0.79, fy: 0.53, icon: 'prop_heart_willow' },
-      { id: 'glade_4', name: gladeTitle('glade_4'), fx: 0.33, fy: 0.40, icon: 'prop_heart_wheel' },
-    ];
+    const PINS = REGION_PINS.map(pin => ({ ...pin }));
     // этап 10: Разломы — трещина в инее на карте края (дизайн, раздел 4.4)
-    if (game?.riftOpen) PINS.push({ id: 'rift', name: 'Разлом сна', fx: 0.56, fy: 0.62, icon: 'grove_rift', rift: true });
+    if (game?.riftOpen) PINS.push({ id: 'rift', name: 'Разлом сна', fx: 0.65, fy: 0.83, icon: 'grove_rift', rift: true });
     const statusOf = (id) => (GLADE_IDS.includes(id) ? gladeStatus(game, st, id) : 'open');
     if (!this.regionSel || !PINS.some((x) => x.id === this.regionSel)) this.regionSel = hereId && hereId !== 'home' ? hereId : (GLADE_IDS.find((g) => statusOf(g) === 'sleep') || 'home');
     const sel = PINS.find((x) => x.id === this.regionSel);
@@ -142,23 +136,40 @@ export const windows27 = {
     const content = {
       height: 0,
       build: (c, x, y, w) => {
-        // картина края (прототип: bg_world_map), только расписанная часть (paintedY)
-        const SRC_W = 720, CROP_Y = 100, CROP_H = 1080;
-        const dh = Math.min(w * CROP_H / SRC_W, H_MAX), dw = dh * SRC_W / CROP_H, k = dw / SRC_W, mx = x + (w - dw) / 2;
+        // A readable atlas of the current playable geography, fitted to the portrait viewport.
+        const dh = Math.min(w * 1.24, H_MAX), dw = dh / 1.24, mx = x + (w - dw) / 2;
         const cap = this.add.text(x + w / 2, y, `Край пробуждён: ${awakeCount(game)} из 4`, {
           fontFamily: FONT, fontSize: UI.type.body, fontStyle: 'bold', color: COLORS.textGold, shadow: SH,
         }).setOrigin(0.5, 0).setName('region-awake');
         c.add(cap);
         const my = y + cap.height + 10;
-        if (this.textures.exists('bg_world_map')) {
-          const img = this.add.image(mx, my - CROP_Y * k, 'bg_world_map').setOrigin(0).setScale(k).setCrop(0, CROP_Y, SRC_W, CROP_H);
-          c.add(img);
-        } else c.add(this.add.rectangle(mx, my, dw, dh, 0x2a2440).setOrigin(0));
-        c.add(this.add.rectangle(mx + dw / 2, my + dh / 2, dw, dh, 0, 0).setStrokeStyle(1.5, COLORS.gold, 0.8));
-        const R = Math.max(30, Math.round(dw * 0.068));
+        const map = this.add.graphics().setName('region-geography'); c.add(map);
+        const point = (wx, wy) => { const p = regionProjection(wx, wy); return [mx+p.fx*dw, my+p.fy*dh]; };
+        map.fillStyle(0x171f29, 1).fillRoundedRect(mx, my, dw, dh, 16);
+        const COLORS_BY_GLADE = { glade_1: 0x466049, glade_2: 0x514761, glade_3: 0x365661, glade_4: 0x62503e, home: 0x40513b, village: 0x6a563d };
+        for (const a of REGION_MAP.areas) {
+          const [ax,ay] = point(a.x,a.y), [bx,by] = point(a.x+a.w,a.y+a.h);
+          const status = statusOf(a.glade), fill = COLORS_BY_GLADE[a.glade] || 0x384950;
+          map.fillStyle(fill, status === 'locked' ? .43 : .86).fillRoundedRect(ax,ay,bx-ax-2,by-ay-2,8);
+          map.lineStyle(1, status === 'awake' ? 0xb5a076 : 0x83929e, .18).strokeRoundedRect(ax,ay,bx-ax-2,by-ay-2,8);
+        }
+        const trace = (pts, color, size, alpha = 1) => {
+          if (!pts?.length) return;
+          map.lineStyle(size,color,alpha).beginPath(); const [sx,sy]=point(...pts[0]); map.moveTo(sx,sy);
+          for (const p of pts.slice(1)) { const [xx,yy] = point(...p); map.lineTo(xx,yy); } map.strokePath();
+        };
+        for (const water of REGION_MAP.waters) {
+          if (water.pts) { trace(water.pts, 0x102f45, 13); trace(water.pts, 0x699eb0, 5,.85); }
+          else if (water.cx != null) { const [xx,yy]=point(water.cx,water.cy); map.fillStyle(0x24455c,.9).fillEllipse(xx,yy,water.rx/3600*dw*1.7,water.ry/7060*dh*1.7); }
+        }
+        for (const road of REGION_MAP.roads) { trace(road.pts,0x211c23,7,.6); trace(road.pts,0xd3b278,3,.78); }
+        map.lineStyle(1.5, COLORS.gold, .7).strokeRoundedRect(mx,my,dw,dh,16);
+        // Cardinal orientation remains visible even when the map is scaled down.
+        c.add(this.add.text(mx+10,my+8,'С ↑',{fontFamily:FONT,fontSize:'18px',color:'#e4ce9d',shadow:SH}).setOrigin(0));
+        const R = Math.max(26, Math.round(dw * 0.062));
         for (const pin of PINS) {
           const status = statusOf(pin.id), selected = pin.id === sel.id;
-          const px = mx + pin.fx * dw, py = my + (pin.fy * 1280 - CROP_Y) / CROP_H * dh;
+          const px = mx + pin.fx * dw, py = my + pin.fy * dh;
           if (pin.rift) { this.regionRiftPin(c, pin, px, py, dw, selected, opts); continue; }
           if (selected) {
             const halo = this.add.image(px, py, 'fx_glow').setTint(RING[status]).setBlendMode('ADD').setScale(R / 40).setAlpha(0.8);
@@ -178,9 +189,9 @@ export const windows27 = {
           }
           if (status === 'locked') c.add(this.add.image(px + R * 0.62, py + R * 0.58, 'icon_lock').setDisplaySize(20, 24));
           if (status === 'awake') c.add(this.add.text(px + R * 0.66, py - R * 0.82, '★', { fontFamily: FONT, fontSize: '22px', color: '#ffd76a', stroke: '#2b1a08', strokeThickness: 4 }).setOrigin(0.5));
-          const label = this.add.text(px, py + R + 4, pin.name, {
-            fontFamily: FONT, fontSize: '19px', color: status === 'locked' ? '#b8b2c8' : '#fff3d4', fontStyle: selected ? 'bold' : 'normal',
-            stroke: '#1a1222', strokeThickness: 5, align: 'center', wordWrap: { width: R * 3.6 },
+          const label = this.add.text(px, py + R + 4, pin.short || pin.name, {
+            fontFamily: FONT, fontSize: '23px', color: status === 'locked' ? '#b8b2c8' : '#fff3d4', fontStyle: selected ? 'bold' : 'normal',
+            stroke: '#1a1222', strokeThickness: 5, align: 'center', wordWrap: { width: R * 3.9 },
           }).setOrigin(0.5, 0);
           c.add(label);
           if (pin.id === hereId) {

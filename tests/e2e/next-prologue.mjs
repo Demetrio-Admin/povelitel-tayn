@@ -98,7 +98,7 @@ async function porch(page, shot, tag) {
   await page.waitForSelector('.v2-story-open.is-night', { timeout: T });
   await page.waitForTimeout(1600);
   const night = await page.evaluate(() => ({ text: document.querySelector('.v2-story-open').innerText, mode: window.__witch.mode, squad: window.__witch.game.data.squadSlots.length }));
-  assert.match(night.text, /Пей до дна, родная/);
+  assert.match(night.text, /Пока мотылёк на пороге, Ткач тебя не найдёт/);
   assert.match(night.text, /голос ясны/i);
   assert.equal(night.mode, 'cutscene', 'мир стоит, пока идёт ночь');
   assert.equal(night.squad, 0, 'Барсука ещё нет');
@@ -116,12 +116,21 @@ async function porch(page, shot, tag) {
   await dropBanner(page);
   console.log(`  ✓ [${tag}] Ночь: голос Ясны, касание — и кот будит: «Ясны нет…»`);
 
+  // Проверяем тот же контракт, которым пользуются кнопки HUD и Журнала.
+  const goal = await page.evaluate(() => window.__nextUi.worldCtx.objective());
+  assert.equal(goal.id, 'porch_badger');
+  assert.equal(goal.action, 'Путь');
+  assert.ok(await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Путь').ok));
+  await until(page, 'видимый маршрут к терновнику', () => window.__game.scene.getScene('ExplorationScene').trailMemo?.id === 'porch_badger', null);
   await go(page, 772, 4740);
   const label = await touch(page, 'porch_badger');
   assert.equal(label, 'Огонь');
   await page.waitForTimeout(1200);
   assert.equal(await step(page), 'p3_badger', 'касание не применяет Огонь');
-  await touch(page, 'porch_badger', 'fire');
+  if (tag === '390') {
+    assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective()?.action), 'Огонь');
+    assert.ok(await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Огонь').ok));
+  } else await touch(page, 'porch_badger', 'fire');
   await until(page, '() => window.__witch.game.data.onboardingStep >= 1', () => window.__witch.game.data.onboardingStep >= 1, null);
   assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger']);
   await page.waitForTimeout(900);
@@ -142,6 +151,7 @@ async function porch(page, shot, tag) {
   await fire.click();
   await page.locator('#v2-ui >> text=Победа!').waitFor({ timeout: T });
   assert.match(await page.locator('#v2-ui').innerText(), /Моховой Барсук теперь с тобой/);
+  assert.match(await page.locator('#v2-ui').innerText(), /До следующего уровня: \d+ опыта/);
   assert.doesNotMatch(await page.locator('#v2-ui').innerText(), /×0/);
   await page.locator('#v2-ui button', { hasText: 'Продолжить' }).first().click();
   await free(page);
@@ -155,7 +165,8 @@ async function session1(page, shot, tag) {
   // печать на пороге: видна только Взглядом
   await go(page, 900, 4790);
   assert.equal(await page.evaluate(`${obj('porch_seal')}.isAvailable()`), false, 'печать под пеленой — без Взгляда не коснуться');
-  await sight(page);
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective()?.action), 'Взгляд');
+  assert.ok(await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Взгляд').ok));
   await until(page, '${obj(\'porch_seal\')}.seen === true', `${obj('porch_seal')}.seen === true`, null);
   await page.waitForTimeout(500);
   await shot(`next-prologue-seal-${tag}`);
@@ -315,7 +326,8 @@ async function session2(page, shot, tag) {
   assert.equal(await step(page), 'g1_verdict');
 
   // виновник — в Книге, закладка «Дела»
-  await page.evaluate(() => window.__witch.bus.emit('ui:book-tab', 'cases'));
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective()?.action), 'Дела');
+  assert.ok(await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Дела').ok));
   await page.locator('.v2-suspect').first().waitFor({ timeout: T });
   await shot(`next-prologue-case-${tag}`);
   await page.locator('[data-suspect$=":mitya"]').click();

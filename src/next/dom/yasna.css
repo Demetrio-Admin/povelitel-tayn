@@ -1,0 +1,189 @@
+/*
+ * Общая тема окон Заречья. Те же дерево, слива и бронза, что у панелей Phaser (ui.config.js).
+ * Бумага — только для рукописей и главной записи. Обычная карточка не спорит с ними за внимание.
+ */
+#v2-ui {
+  --nx-ink: #fff0d7;
+  --nx-muted: #ddc9b3;
+  --nx-gold: #f1cf94;
+  --nx-rim: #ae8152;
+  --nx-line: #89694b88;
+  --nx-panel: repeating-linear-gradient(3deg, transparent 0 3px, #f8d08a08 3px 4px),
+    linear-gradient(160deg, #33251f, #211a1b 55%, #161319);
+  --nx-plum: linear-gradient(165deg, #6b3b50, #452835 68%, #351f2a);
+  --nx-raised: inset 0 0 0 2px #24181b, inset 0 0 0 3px #d3ae7050, 0 2px 3px #110c1380;
+}
+#v2-ui :where(.v2-modal-backdrop,.v2-book-backdrop) {
+  background: #100e19b8;
+  padding: clamp(6px, 2.2cqw, 12px);
+}
+#v2-ui :where(.v2-modal,.v2-book,.nx-well,.nx-first-well,.nx-first-recipe,.v2-pause-card,.v2-hero-choice-in,.v2-reveal-in) {
+  background: var(--nx-panel);
+  border: 1.5px solid var(--nx-rim);
+  border-radius: 12px;
+  box-shadow: var(--nx-raised), 0 12px 26px #100a1599;
+  color: var(--nx-ink);
+  font: 15px/1.32 var(--font-body);
+  overflow-wrap: anywhere;
+}
+#v2-ui :where(.v2-modal,.v2-book) { width: min(100%, 520px); }
+#v2-ui :where(.v2-book,.v2-modal.has-tabs) { height: min(100%, 820px); max-height: 100%; }
+#v2-ui :where(.v2-book-head,.v2-modal-header,.nx-well-head) {
+  min-height: 56px;
+  padding: 6px 9px;
+  gap: 10px;
+  background: linear-gradient(100deg,#191318fa 2%,#20141ae8 35%,#25172385 72%,#17121be8),
+    var(--nx-paper, none) center 9%/100% auto;
+  border-bottom: 1px solid var(--nx-line);
+  border-radius: 11px 11px 0 0;
+}
+#v2-ui :where(.v2-book-title b,.v2-modal-title,.nx-well-title b,.v2-pause-title,.nx-first-recipe h2,.nx-first-well h2) {
+  color: #ffe4af; font: 700 20px/1.12 var(--font-head); text-shadow: 0 1px 3px #100910;
+}
+#v2-ui :where(.v2-book-portrait,.nx-well-portrait) { width: 42px; height: 42px; border: 1px solid #d3ae70; }
+#v2-ui :where(.v2-book-title span,.nx-well-title span) { color: #ffefd7; font: 13px/1.3 var(--font-body); text-shadow: 0 1px 2px #160e12; }
+#v2-ui :where(.v2-book-page,.v2-modal-body,.nx-more-pages,.nx-well) {
+  overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #966c49 #211921;
+}
+#v2-ui :where(.v2-book-page,.v2-modal-body) { padding: 10px 10px 14px; gap: 9px; }
+#v2-ui .v2-book-page > * { min-width: 0; flex-shrink: 0; }
+#v2-ui :where(.v2-card,.v2-fam-card,.nx-coin,.nx-tile,.nx-well-line,.v2-pause-opt) {
+  background: linear-gradient(135deg,#3b2c28ba,#271e21de);
+  color: var(--nx-ink);
+  border: 1px solid var(--nx-line); border-radius: 9px;
+}
+#v2-ui :where(.v2-card,.v2-fam-card) { padding: 10px; }
+#v2-ui .v2-muted { font: 13px/1.32 var(--font-body); color: var(--nx-muted); }
+#v2-ui .v2-tag-chip { color: #ffe4ac; background: #d3ae701a; font-size: 12px; }
+#v2-ui :where(.v2-book,.v2-modal,.nx-well) :where(details > summary) {
+  cursor: pointer; min-height: 44px; padding-block: 12px; color: var(--nx-gold); font: 700 15px/1.3 var(--font-body);
+}
+#v2-ui details.v2-card { display: block; padding-block: 2px; }
+#v2-ui details.v2-card[open] { padding-bottom: 10px; }
+#v2-ui details > .v2-card + .v2-card { margin-top: 6px; }
+#v2-ui :where(button,summary):focus-visible { outline: 2px solid #ffdc8d; outline-offset: -3px; }
+
+/* Общее действие, важный выбор и отмена. Защитные цвета трат и удаления не меняются местами. */
+#v2-ui :where(.v2-close-btn,.v2-mini-btn,.v2-btn,.nx-join,.nx-objective-act) {
+  min-height: 44px; min-width: 44px; border-radius: 7px;
+  font: 700 15px/1.15 var(--font-head); color: var(--nx-ink);
+  border: 1px solid var(--nx-rim); background: linear-gradient(165deg,#48352c,#261c20 78%);
+  box-shadow: var(--nx-raised); padding: 7px 11px; cursor: pointer;
+}
+#v2-ui .v2-close-btn { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font: 22px/1 var(--font-body); color: var(--nx-gold); }
+#v2-ui .v2-mini-btn { font-size: 14px; padding: 6px 9px; }
+#v2-ui :where(.v2-btn,.v2-mini-btn):is(.accent,.emerald,.gold,.is-free),
+#v2-ui :where(.nx-join,.nx-objective-act,.nx-well-sing) {
+  background: var(--nx-plum); color: #ffe7b5; border-color: #e0b778;
+}
+#v2-ui :where(.v2-btn,.v2-mini-btn):is(.nx-danger,.is-confirm,.danger) {
+  background: linear-gradient(165deg,#753336,#492125); border-color: #e59164; color: #fff0dd;
+}
+#v2-ui :where(.v2-btn,.v2-mini-btn,.nx-join):disabled {
+  opacity: 1; background: #251e21; border-color: #766052; color: #c3b19d; box-shadow: none; cursor: default;
+}
+#v2-ui :where(.v2-btn,.v2-mini-btn,.v2-close-btn,.nx-objective-act,.v2-book-tab):not(:disabled):active {
+  transform: translateY(1px); filter: brightness(1.16);
+}
+
+/* Прямые закладки на каждом экране, остальные открытые страницы — в оглавлении. */
+#v2-ui :where(.v2-book-tabs,.v2-tabs,.nx-bag-tabs) {
+  display: flex; padding: 6px; gap: 4px; background: #130f16a8; border-bottom: 1px solid var(--nx-line);
+}
+#v2-ui :where(.v2-book-tab,.v2-tab,.nx-bag-tab) {
+  flex: 1 1 0; display: flex; align-items: center; justify-content: center;
+  min-width: 0; max-width: none; min-height: 44px; height: auto; margin: 0; padding: 5px 3px;
+  border: 1px solid transparent; border-radius: 6px; box-shadow: none; transform: none;
+  background: transparent; color: #f1ddbd; font: 700 15px/1.12 var(--font-head);
+}
+#v2-ui :where(.v2-book-tab,.v2-tab,.nx-bag-tab).active {
+  background: var(--nx-plum); color: #ffe3af; border-color: var(--nx-rim); box-shadow: var(--nx-raised);
+}
+#v2-ui .v2-book-tab[data-book-tab="settings"] { flex: 0 0 44px; }
+#v2-ui .v2-book-tab[data-book-tab="settings"] img { width: 31px; height: 31px; }
+#v2-ui .nx-more-pages {
+  flex-shrink: 0; max-height: 44%; overflow: auto; padding: 8px; border-bottom: 1px solid var(--nx-line);
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; background: #1c1519;
+}
+#v2-ui .nx-more-pages button { justify-content: flex-start; gap: 8px; padding: 6px; border-color: var(--nx-line); }
+#v2-ui .nx-more-pages img { width: 32px; height: 32px; }
+#v2-ui .v2-book-tab .v2-dot { top: 2px; right: 2px; }
+#v2-ui .nx-more::after { content: ''; width: 6px; height: 6px; border: solid var(--nx-gold); border-width: 0 1px 1px 0; transform: rotate(45deg); margin: -4px 0 0 6px; }
+#v2-ui .nx-more[aria-expanded="true"]::after { transform: rotate(225deg); margin-top: 3px; }
+@container (max-width: 350px) {
+  #v2-ui :where(.v2-book-tab,.v2-tab,.nx-bag-tab) { font-size: 13px; }
+  #v2-ui .nx-more::after { display: none; }
+}
+
+/* Рукописная цель, журнал и подсказки роста. */
+#v2-ui :where(.nx-goal-title,.nx-group h3,.nx-power-name b,.nx-journal-head,.nx-mana-head b,.nx-coin-card i,.nx-shelf-tier,
+  .v2-investigation h2,.v2-book-page-line > span,.v2-clue-list .is-found > span,.nx-cat-line p b,.nx-grow-row > div b,.nx-goal-kicker) { color: var(--nx-gold); }
+#v2-ui :where(.nx-avail b,.nx-goal-line,.nx-goal-full,.nx-goal-sec > b,.nx-tips li,.nx-checks li,.nx-needs li span,
+  .nx-grow-row > div span,.nx-cat-line p,.v2-investigation p,.v2-clue-list li,.v2-book-page-line,.nx-techs li b,.nx-cost span) { color: var(--nx-ink); }
+#v2-ui :where(.nx-coin span,.nx-item-head span,.nx-trophy span,.nx-power-name span,.nx-techs li span,.nx-power-why,.nx-needs li small,
+  .nx-goal-meta,.v2-book-page-line i,.v2-clue-list li > span,.v2-clue-list small,.v2-investigation-lead span) { color: var(--nx-muted); }
+#v2-ui :where(.nx-mana-head span,.nx-jar-lvl) { color: #abddff; }
+#v2-ui :where(.nx-trophy em,.nx-goal.is-ready .nx-goal-kicker,.nx-checks li.is-ok,.nx-needs li.is-ok em,.nx-needs li.is-ok b) { color: #a7e3ac; }
+#v2-ui :where(.nx-cap-full,.nx-cost span.short,.nx-needs li em) { color: #ffb493; }
+#v2-ui :where(.nx-goal-more,.nx-techs li,.nx-well-coin,.nx-well-odds,.nx-well-pity) { background: #180f177d; border: 1px solid var(--nx-line); }
+#v2-ui .nx-goal.is-main {
+  background: linear-gradient(#ffe8b650,#ffdfa6bb), var(--nx-paper, none) center 10%/100% auto, #f7ddb3;
+  border-color: #efc680; color: #392316; padding: 14px;
+}
+#v2-ui .nx-goal.is-main :where(.nx-goal-title,.nx-goal-line,.nx-goal-kicker,.nx-goal-count,.nx-goal-sec > b,.nx-tips li,.nx-needs li span,.v2-muted) { color: #382015; }
+#v2-ui .nx-goal.is-main .nx-goal-kicker { text-align: center; font-size: 12px; letter-spacing: .06em; margin: 8px 0 4px; color: #713e1c; }
+#v2-ui .nx-goal.is-main .nx-goal-title { font-size: 20px; }
+#v2-ui .nx-goal.is-main .nx-goal-more { background: #fff2d6b3; }
+#v2-ui .nx-goal.is-main .nx-needs li :where(small,em) { color: #804021; font-size: 13px; }
+#v2-ui .nx-goal.is-main .nx-needs li.is-ok :is(em,b) { color: #285328; }
+#v2-ui .nx-goal-line { font-size: 15px; }
+#v2-ui .nx-goal-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+#v2-ui .nx-goal-acts button { flex: 1 0 auto; font-size: 15px; }
+#v2-ui .nx-goal-acts .emerald { flex-grow: 2; background: linear-gradient(#356151,#1f4239); }
+#v2-ui .nx-cat-line img { width: 44px; height: 44px; }
+#v2-ui .nx-growth-step { gap: 7px; }
+#v2-ui .nx-growth-step p,.nx-powers-help { margin: 0; font-size: 14px; }
+#v2-ui .nx-powers-help { padding: 2px 5px; color: var(--nx-muted); }
+#v2-ui .nx-level-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#v2-ui .nx-level-row b { font: 700 18px var(--font-head); color: var(--nx-gold); }
+#v2-ui .nx-level-row span { font-size: 14px; }
+#v2-ui .nx-goal-bar { background: #180f17; height: 7px; }
+#v2-ui [data-open-powers] { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; }
+#v2-ui [data-open-powers] img { width: 28px; height: 28px; object-fit: contain; }
+#v2-ui .nx-power { border-left: 3px solid var(--pc); }
+#v2-ui .nx-power-up { flex-wrap: wrap; gap: 8px; }
+#v2-ui .nx-power-up button { flex: 1 0 auto; }
+#v2-ui .nx-power-track span:not(.on) { background: #181119; color: var(--nx-ink); }
+#v2-ui .nx-power-track span.next { border-color: var(--nx-rim); }
+#v2-ui .nx-cost { flex-wrap: wrap; gap: 6px; }
+#v2-ui .nx-power-why { font-size: 14px; font-style: normal; }
+#v2-ui .nx-power.is-locked { opacity: 1; }
+#v2-ui .v2-fam-card.in-squad { border-color: #669d78; box-shadow: inset 3px 0 #669d78; }
+#v2-ui .v2-fam-stars i { color: #826c60; }
+#v2-ui .v2-xp { height: 17px; }
+#v2-ui .v2-xp i { display: block; line-height: 17px; font-size: 12px; text-shadow: 0 1px 2px #000; }
+#v2-ui .v2-xp span { background: #40765c; }
+#v2-ui .nx-coin span,#v2-ui .nx-tile span { font-size: 12px; }
+#v2-ui :where(.nx-tile,.nx-coin).active { border-color: #ffd38a; background: var(--nx-plum); box-shadow: none; }
+#v2-ui .nx-well-head { margin: -8px -8px 0; }
+#v2-ui .nx-well-title span { margin-top: 2px; }
+
+/* Одна цель слева от колонки навигации. Текст — в журнал, действие — по текущему шагу. */
+.nx-objective:not([hidden]) {
+  position: absolute; left: calc(20 * var(--u)); top: calc(174 * var(--u));
+  width: calc(576 * var(--u)); display: flex; align-items: center; gap: 5px;
+  padding: 6px 7px 6px 10px; border-radius: 9px; border: 1px solid #bd975d;
+  background: linear-gradient(140deg,#2c2020f5,#17141bed); box-shadow: 0 2px 6px #100b1470;
+}
+.nx-objective-text {
+  min-width: 0; flex: 1; min-height: 44px; text-align: left; font: 13px/1.2 var(--font-body);
+  color: #f7ead3; background: none; border: 0; padding: 0; cursor: pointer;
+}
+.nx-objective-text b { display: block; color: #ffe1a3; font: 700 15px/1.12 var(--font-head); margin-bottom: 3px; }
+#v2-ui .nx-objective-act { padding: 6px 8px; max-width: 39%; min-width: 56px; flex-shrink: 0; overflow-wrap: normal; font-size: 14px; }
+#v2-ui .nx-brew-title { flex: 1; min-width: 0; }
+#v2-ui .nx-brew .short { color: #ffb493; }
+#v2-ui .nx-brew img { object-fit: contain; }
+#v2-ui .nx-brew button { flex-shrink: 0; }
+#v2-ui .nx-journal-head { font-size: 17px; }
+.is-night .v2-so-title { animation-duration: 2.1s; animation-delay: 5.25s; }

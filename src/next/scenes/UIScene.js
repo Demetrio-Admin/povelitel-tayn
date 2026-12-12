@@ -1,3 +1,4 @@
+import { tickObjective, duplicatesFocus } from '../dom/objective.js';
 import { T, fm, currentHeroId } from '../state/hero.js';
 import Phaser from 'phaser';
 import { VIEW, COLORS, CONTROLS } from '../config/game.config.js';
@@ -32,7 +33,7 @@ import { windows27 } from '../ui/windows27.js';
 import { windows28 } from '../ui/windows28.js';
 import * as vitals from '../state/vitals.js';
 import { addNoticeClose } from '../ui/noticeClose.js';
-import { addCraftMedallion, setCraftMedallion } from '../ui/witchcraftUI.js';
+import { addCraftMedallion, setCraftMedallion, addSpeakerPortrait } from '../ui/witchcraftUI.js';
 import { bindSceneViewport } from '../ui/viewport.js';
 import { sapphires as sapphireText } from '../systems/wallet.js';
 
@@ -469,7 +470,7 @@ export class UIScene extends Phaser.Scene {
     } });
   }
 
-  /** Цель больше не висит на экране: при её смене — короткое уведомление (3–5 с), полный текст — в Журнале. */
+  /** Когда сюжет даёт цель, короткая запись живёт на HUD, полный текст — в Журнале. */
   refreshQuest() {
     const text = services.quests.objectiveText();
     const prev = this.lastObjective;
@@ -484,7 +485,7 @@ export class UIScene extends Phaser.Scene {
     if (!services.game.prologueDone && /^p[3-9]_/.test(stepId)) return;
     if (prev && prev !== text && stepChanged && this.mode !== 'combat') {
       services.audio.play('quest_update', { minGap: 600 });
-      this.showGoalBanner(text);
+      if (!this.registry.get('ui')?.worldCtx?.objective?.()) this.showGoalBanner(text);
     }
   }
 
@@ -578,11 +579,17 @@ export class UIScene extends Phaser.Scene {
     this.tut.setVisible(tut);
     this.hintPlate.setVisible(ready && !tut && !toast && !!this.hintText.text);
     const quiet = ready && !tut && !toast && !this.hintPlate.visible;
-    const speech = this.scene.get('ExplorationScene')?.speech;
+    const world = this.scene.get('ExplorationScene');
+    const speech = world?.speech;
     speech?.c.setVisible(quiet);
-    this.zoneBanner?.setVisible(quiet && !speech);
+    const objective = tickObjective(dom, quiet, this.time.now);
+    const focus = world?.interaction?.focus;
+    if (this.mode === 'exploration' && focus && this.focusInfo) {
+      this.ctx.setVisible(free && !duplicatesFocus(objective && dom.displayedObjective, focus.id, this.focusInfo.label));
+    }
+    this.zoneBanner?.setVisible(quiet && !speech && !objective);
     this.layoutHint();
-    const noticeBottom = goal ? UI.hud.top + this.goalBanner.noticeHeight : card ? 422 : tut ? UI.hud.top + this.tutHeight : 0;
+    const noticeBottom = goal ? UI.hud.top + this.goalBanner.noticeHeight : card ? 422 : objective ? 392 : tut ? UI.hud.top + this.tutHeight : 0;
     this.questBottom = Math.max(this.questBottom, noticeBottom + 12);
     if (!toast) return;
     const show = ready || (!!this.modal && toast.inModal === this.modal);
@@ -648,19 +655,29 @@ export class UIScene extends Phaser.Scene {
     opts = { ...opts, title: T(opts.title), text: T(opts.text), buttons: opts.buttons?.map(b => ({ ...b, label: T(b.label) })) };
     services.modalOpen = true;
     this.resetJoystick();
-    if (!opts.silent) services.audio.play(opts.final ? 'victory' : 'modal_open');
+    const stopVoice = !opts.silent && services.audio.speak(opts.text, 0.14);
+    if (!opts.silent && !stopVoice) services.audio.play(opts.final ? 'victory' : 'modal_open');
     const color = opts.color ?? COLORS.gold, pw = 664, inset = opts.worldMap ? 16 : 32, cw = opts.worldMap ? pw - 32 : pw - 80;
     const left = (W - pw) / 2;
     // c — окно целиком; затемнение лежит в c отдельно от body (всё остальное), чтобы при смене вкладки оно не мигало
     const c = this.add.container(0, 0).setDepth(10000);
+    if (stopVoice) c.once('destroy', stopVoice);
     const overlay = swap?.overlay ?? this.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive();
     const body = this.add.container(0, 0);
     const title = this.add.text(W / 2, 0, opts.title || '', { fontFamily: FONT, fontSize: UI.type.title, fontStyle: 'bold', color: hex(color), align: 'center', wordWrap: { width: pw - 64 }, shadow: SH }).setOrigin(0.5, 0);
     const content = this.add.container(0, 0);
     let contentH = 0;
     if (opts.text) {
-      const body = this.add.text(0, 0, opts.text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, wordWrap: { width: cw }, lineSpacing: 5, shadow: SH });
-      content.add(body); contentH = body.height + 24;
+      // Тихон-пекарь и городской тёзка используют разные портреты.
+      const key = opts.portrait === 'portrait_tikhon' ? 'ch1_portrait_tikhon' : opts.portrait;
+      const portrait = key && this.textures.exists(key) ? addSpeakerPortrait(this, key, 136) : null;
+      const textX = portrait ? 152 : 0;
+      const line = this.add.text(textX, 0, opts.text, { fontFamily: "'PT Sans', sans-serif", fontSize: UI.type.body,
+        color: COLORS.text, wordWrap: { width: cw - textX }, lineSpacing: 5, shadow: SH });
+      contentH = Math.max(line.height, portrait?.displayHeight || 0);
+      if (portrait) content.add(portrait);
+      content.add(line.setY((contentH - line.height) / 2));
+      contentH += 24;
     }
     if (opts.content) contentH += opts.content.build(content, 0, contentH, cw);
     const buttons = opts.buttons?.length ? opts.buttons : [{ label: 'Закрыть', primary: true }];
@@ -864,7 +881,6 @@ export class UIScene extends Phaser.Scene {
   /** Кот Варфоломей говорит одну строку (иней растаял, подсказка у печи): уведомление с его портретом по настроению. */
   catSay(text, mood = 'proud') {
     if (!text || this.mode !== 'exploration') return;
-    services.audio.play('hint', { minGap: 600 });
     this.showGoalBanner(text, 'Варфоломей', mood);
   }
 

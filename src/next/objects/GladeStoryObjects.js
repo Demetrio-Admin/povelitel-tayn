@@ -29,25 +29,9 @@ const TK = COLORS.telekinesis;
 const GOLD = 0xffd36e;
 const PAPER = 0xfff1cf;
 const BITTER = 0xa9c99c;
-const LETTER_TEX = 'ch1_letter_note';
 
 const catSay = (text, mood = 'proud') => { if (text) services.bus.emit(MSG.CAT_SAY, lineOf(text, services.game?.data?.heroGender), mood); };
 const rewardText = (r = {}) => Object.entries(r).map(([k, v]) => (k === 'coins' ? `+${v} монет` : k === 'sapphires' ? `+${v} сапфиров` : `+${v} ${itemName(k)}`)).join(' · ');
-
-/** Записка Ясны: сложенный листок с сургучом (рисуется один раз — отдельной картинки письма в наборе нет). */
-function letterTexture(scene) {
-  if (scene.textures.exists(LETTER_TEX)) return LETTER_TEX;
-  const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  g.fillStyle(0x3a2a1c, 0.35).fillRoundedRect(4, 8, 56, 38, 5);
-  g.fillStyle(0xf6e7c4, 1).fillRoundedRect(0, 2, 56, 38, 5);
-  g.fillStyle(0xe9d4a6, 1).fillTriangle(0, 4, 56, 4, 28, 24);
-  g.lineStyle(2, 0xc9a46a, 1).strokeRoundedRect(0, 2, 56, 38, 5).lineBetween(2, 5, 28, 23).lineBetween(54, 5, 28, 23);
-  g.fillStyle(0x8f3fd0, 1).fillCircle(28, 24, 6);
-  g.fillStyle(0xc9a2ff, 1).fillCircle(26, 22, 2);
-  g.generateTexture(LETTER_TEX, 62, 48);
-  g.destroy();
-  return LETTER_TEX;
-}
 
 export class GladeStoryObject extends InteractiveObject {
   constructor(scene, cfg) {
@@ -56,7 +40,6 @@ export class GladeStoryObject extends InteractiveObject {
     this.extra = [];
     this.t = Math.random() * 2;
     this.home = { x: cfg.x, y: cfg.y };
-    if (this.role === 'letter') { this.sprite.setTexture(letterTexture(scene)).setDisplaySize(...cfg.size); this.baseScale = { x: this.sprite.scaleX, y: this.sprite.scaleY }; }
     if (this.role === 'slab' || this.role === 'letter') this.sprite.setDepth(DEPTH.path + 2);
     this.wasShown = this.view().show;
     this.applyLook();

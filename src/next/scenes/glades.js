@@ -92,7 +92,11 @@ export function createGlades(scene) {
       const st = game.storyStep;
       const line = st && GLADE_STEP_LINES[st.id];
       if (!line?.text) return;
-      if (game.ladderFresh || (st.id === 'g2_open' && scene.zone?.id !== 'village')) return;
+      if (game.ladderFresh) return;
+      // Не говорим о том, что «видим» в другом конце карты. Заочно ведёт цель в журнале.
+      const place = st.id.endsWith('_open') || st.id === 'ch1_scroll' ? 'village' :
+        ({ g2_spores: 'glade_2_b', g2_lift: 'glade_2_c', g3_free: 'glade_3_b', g4_choice: 'glade_4_c', g4_letter: 'glade_4_c' })[st.id];
+      if (place && scene.zone?.id !== place) return;
       if (game.data.story?.seenLines?.[`glade_${st.id}`]) return;
       if (!game.takeStoryLine(`glade_${st.id}`)) return;
       calm = -4;
@@ -113,7 +117,7 @@ export function createGlades(scene) {
       if (state === 'open') {
         services.audio.play('talk_open');
         scene.dialog({
-          title: v.cfg.name, color: VILLAGER,
+          title: v.cfg.name, portrait: 'portrait_' + who, color: VILLAGER,
           text: `${op.lines.map((l) => `«${L(l)}»`).join('\n\n')}\n\nДело №${c.no} «${c.title}»`,
           buttons: [{ label: op.accept, primary: true, onClick: () => dir.openCase(c) }, { label: 'Потом', cancel: true }],
         });
@@ -156,7 +160,7 @@ export function createGlades(scene) {
       services.audio.play('victory');
       refresh();
       scene.time.delayedCall(700, () => scene.dialog({
-        title: speaker, color: VILLAGER,
+        title: speaker, portrait: 'portrait_' + who, color: VILLAGER,
         text: `«${L(c.closeLine)}»${after ? `\n\n«${L(after)}»` : ''}\n\nДело №${c.no} «${c.title}» закрыто.${reward ? `\n${reward}` : ''}`,
         buttons: [{ label: 'Дальше', primary: true }],
       }));

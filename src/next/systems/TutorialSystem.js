@@ -28,7 +28,7 @@ export class TutorialSystem {
 
   enabled() { return this.settings ? this.settings.get('hints') !== false : true; }
   seen(id) { return this.seenList.includes(id); }
-  canShow(id) { return this.enabled() && !this.seen(id) && !!HINTS[id]; }
+  canShow(id) { return this.enabled() && !this.guided?.() && !this.seen(id) && !!HINTS[id]; }
 
   /** Показать подсказку (если ещё не была). Возвращает true, если показана. */
   show(id) {
@@ -41,6 +41,7 @@ export class TutorialSystem {
 
   /** Отметить подсказку выполненной (и скрыть, если активна). */
   complete(id) {
+    if (this.guided?.()) { this.hide(); return; }
     if (!this.seen(id)) this.seenList.push(id);
     if (this.active === id) {
       this.active = null;

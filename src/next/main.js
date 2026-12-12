@@ -24,6 +24,7 @@ import { CombatScene } from './combat/SquadCombatScene.js';
 import { UIController } from './dom/UIController.js';
 import { bindDomFrame } from './dom/frame.js';
 import './dom/v2.css';
+import './dom/yasna.css';
 import { UIScene } from './scenes/UIScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
 import { loadUIFont } from './ui/fonts.js';

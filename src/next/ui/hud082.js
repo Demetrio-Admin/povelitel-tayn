@@ -215,6 +215,10 @@ export const hud082 = {
     }
     const top = UI.hud.top;
     const c = this.add.container(cx, top + h / 2, parts).setDepth(8200).setAlpha(0);
+    const isCat = title === 'Варфоломей';
+    const stopVoice = isCat && services.audio.speak(text, 0.14);
+    if (stopVoice) c.once('destroy', stopVoice);
+    else if (isCat) services.audio.play('hint', { minGap: 600 });
     c.bannerText = text;
     c.noticeHeight = h;
     this.goalBanner = c;
@@ -225,7 +229,9 @@ export const hud082 = {
     }, { x: w / 2 - 34, y: -h / 2 + 34 });
     this.viewport?.assign(c, 'top');
     this.tweens.add({ targets: c, alpha: 1, y: { from: top + h / 2 - 10, to: top + h / 2 }, duration: 220 });
-    c.timer = this.time.delayedCall(UI.banner.ms, () => {
+    // Длинным репликам даём договорить. Срок показа одинаков и без звука.
+    const ms = isCat ? Math.max(UI.banner.ms, Math.min(6500, text.length * 80 + 720)) : UI.banner.ms;
+    c.timer = this.time.delayedCall(ms, () => {
       if (this.goalBanner !== c) return;
       this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => { if (this.goalBanner === c) this.goalBanner = null; c.destroy(); } });
     });

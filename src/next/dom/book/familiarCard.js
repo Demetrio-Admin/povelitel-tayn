@@ -73,7 +73,7 @@ export function familiarCardHtml(fid) {
   const needShards = gameState.nextStarShardsCost(fid);
   return `
     <div class="v2-fam-detail rank-${u.rank}" data-fam-detail="${fid}">
-      <div class="v2-row"><button class="v2-mini-btn" data-fam-back>← Все</button>${elementBadge(fid)}</div>
+      <div class="v2-row"><button class="v2-mini-btn" data-fam-back>← Отряд</button>${elementBadge(fid)}</div>
       <div class="v2-fam-detail-head">
         <img src="${assetUrl(`${fid}_idle`)}" alt="" />
         <div>
@@ -83,16 +83,17 @@ export function familiarCardHtml(fid) {
           ${st ? `<span class="v2-muted">Здоровье ${st.maxHp} • Удар ${st.atk} • Защита ${st.def}</span>` : ''}
         </div>
       </div>
-      <div class="v2-card"><b>${esc(m.special.name)}</b><div>${esc(m.special.text)}</div>
-        <div class="v2-muted">${esc(FAM.paths[m.path].name)}: ${esc(FAM.paths[m.path].text)}. Где взять осколки: ${esc(m.shardSources)}</div></div>
+      <details class="v2-card" data-fold="talent"><summary>${esc(m.special.name)}</summary><div>${esc(m.special.text)}</div>
+        <div class="v2-muted">${esc(FAM.paths[m.path].name)}: ${esc(FAM.paths[m.path].text)}. Где взять осколки: ${esc(m.shardSources)}</div></details>
       ${u.unlocked ? `
       <div class="v2-card">
         <div class="v2-row"><b>Уровень ${u.level || 1}</b><span class="v2-muted">${capped ? 'выше героя нельзя' : `до ${gameState.heroLevel}`}</span></div>
         ${xpBar(u.level || 1, u.xp || 0)}
-        <div class="v2-subtabs">${treats.map(([tid, t]) => `<button class="v2-mini-btn" data-feed-treat="${tid}" ${capped || !gameState.itemQty(tid) ? 'disabled' : ''}>${esc(t.name)} ×${gameState.itemQty(tid)}</button>`).join('')}</div>
+        <details data-fold="treats"><summary>Лакомства для опыта</summary><div class="v2-subtabs">${treats.map(([tid, t]) => `<button class="v2-mini-btn" data-feed-treat="${tid}" ${capped || !gameState.itemQty(tid) ? 'disabled' : ''}>${esc(t.name)} ×${gameState.itemQty(tid)}</button>`).join('')}</div></details>
       </div>
       <div class="v2-card">
         <div class="v2-row"><b>Ранг: ${esc(rankDef.name)}</b><span class="v2-muted">${u.cauldronSlots.filter(Boolean).length}/6</span></div>
+        ${rankDef.nextRank ? '<div class="v2-muted">Свари шесть вещей и проведи обряд. Новый ранг усилит спутника.</div>' : ''}
         <div class="v2-rank-slots">${rankDef.slots.map((_, i) => slotHtml(fid, i)).join('')}</div>
         <button class="v2-btn gold" data-fam-ascend ${allDone ? '' : 'disabled'}>${rankDef.nextRank ? `Обряд → ${esc(getRankDef(balanceConfig, rankDef.nextRank).name)}` : 'Высший ранг'}</button>
       </div>` : `<div class="v2-card">Осколки ${u.shards}/${needShards ?? '—'}</div>`}

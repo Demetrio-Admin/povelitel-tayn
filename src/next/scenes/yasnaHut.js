@@ -111,13 +111,14 @@ function ice(c) {
 
 export function buildHut(scene, game) {
   const wall = scene.textures.exists('city_final_home_wall') && scene.textures.get('city_final_home_wall').getSourceImage();
-  paint(scene, 'yasna-timber', 540, 520, c => hut(c, wall));
+  const painted = scene.textures.exists('yasna_hut_cutaway');
+  if (!painted) paint(scene, 'yasna-timber', 540, 520, c => hut(c, wall));
   for (const { g, img } of scene.groundViews.values()) {
     if (g.tex === 'wooden_floor_01' && g.x === 640 && g.y === 4880 && scene.textures.exists('city_final_wood_floor'))
       img.setTexture('city_final_wood_floor').setTileScale(.48);
   }
   // Полки уже написаны на стене. Коллизия остаётся там же, у их нижнего края.
-  if (wall) for (const { c, img } of scene.colliderViews.values())
+  if (wall || painted) for (const { c, img } of scene.colliderViews.values())
     if (c.tex === 'bookshelf_01' && c.y === 4910) img.setVisible(false);
   paint(scene, 'yasna-firelight', 540, 520, c => {
     const shade = c.createRadialGradient(284, 289, 62, 284, 289, 297);
@@ -132,7 +133,8 @@ export function buildHut(scene, game) {
     for (const [x, y] of [[679, 4910], [1127, 5292], [666, 5299]])
       scene.add.image(x, y, 'city_walk_porch_pots').setOrigin(.5, 1).setDisplaySize(70, 57).setFlipX(x > 900).setDepth(DEPTH.mainBase + y);
   }
-  scene.add.image(630, 4800, 'yasna-timber').setOrigin(0).setDisplaySize(540, 520).setDepth(DEPTH.mainBase + 4800);
+  scene.add.image(630, 4800, painted ? 'yasna_hut_cutaway' : 'yasna-timber').setOrigin(0)
+    .setDisplaySize(540, painted ? 430 : 520).setDepth(DEPTH.mainBase + 4800);
   if (game.prologueDone) return;
   // Тёплая чашка на столе с картой — необязательная улика.
   paint(scene, 'yasna-cup', 40, 40, (c) => {

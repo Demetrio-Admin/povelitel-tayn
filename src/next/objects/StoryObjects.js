@@ -332,10 +332,9 @@ export class StoryObject extends InteractiveObject {
     const sc = this.scene;
     sc.player.face(this.x - sc.player.x, this.baseY - sc.player.y);
     services.audio.play('talk_open');
-    const ask = lineOf(storyConfig.steps.find((s) => s.id === 'p9_tikhon')?.lines?.[0]?.text, this.game.data.heroGender);
     sc.dialog({
-      title: 'Пекарь Тихон', color: 0xe8c56a,
-      text: `«${ask}»\n\nВ руках у Тихона — холодный каравай. Ни одной крошки тепла.`,
+      title: 'Пекарь Тихон', portrait: 'portrait_tikhon', color: 0xe8c56a,
+      text: `«${PROLOGUE_LINES.tikhon}»`,
       buttons: [{ label: 'Помогу', primary: true, onClick: () => this.answer() }],
     });
   }

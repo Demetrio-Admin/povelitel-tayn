@@ -176,7 +176,7 @@ export class HubObject extends InteractiveObject {
         if (this.onScreen() && this.canShowNow()) this.melt();
         else if (!this.game.data.hub?.told?.[key] && this.canShowNow() && this.scene.zone?.id !== VITALS.houseZone && !this.near(700)) {
           this.game.act('hub_told', { id: key });
-          if (r.away) services.bus.emit(MSG.CAT_SAY, r.away, 'proud');
+          if (r.away && (key !== 'well' || !this.game.storyFlag('well_chosen'))) services.bus.emit(MSG.CAT_SAY, r.away, 'proud');
         }
       }
     }

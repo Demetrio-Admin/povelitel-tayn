@@ -2,7 +2,7 @@
  * src/v2/ui/uiKit.js — общие подписи и помощники HTML-интерфейса v2 (экраны, Книга Ясны, HUD).
  */
 
-import manifest from '../../../config/assets.manifest.json';
+import manifest from '../config/prototypeArt.js';
 import { ASSET_FILES as WORLD_ART } from '../config/assets.manifest.js';
 import { LOOT, TROPHIES } from '../config/items.js';
 

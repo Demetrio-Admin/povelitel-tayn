@@ -1,0 +1,1065 @@
+{
+  "prop_heart_mushroom_sleep": {
+    "path": "assets/next/chapter-one/prop_heart_mushroom_sleep.webp",
+    "status": "ready",
+    "sourceW": 468,
+    "sourceH": 500,
+    "trim": [
+      0.02564,
+      0.018,
+      0.97436,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.092477,
+      "d": 0.042682
+    },
+    "displayW": 271,
+    "displayH": 290
+  },
+  "prop_heart_willow_sleep": {
+    "path": "assets/next/chapter-one/prop_heart_willow_sleep.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 500,
+    "trim": [
+      0.024,
+      0.012,
+      0.976,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.166869,
+      "d": 0.064894
+    },
+    "displayW": 100,
+    "displayH": 100
+  },
+  "prop_heart_wheel_sleep": {
+    "path": "assets/next/chapter-one/prop_heart_wheel_sleep.webp",
+    "status": "ready",
+    "sourceW": 472,
+    "sourceH": 500,
+    "trim": [
+      0.02542,
+      0.024,
+      0.97458,
+      0.976
+    ],
+    "footprint": {
+      "w": 1.642119,
+      "d": 0.572832
+    },
+    "displayW": 179,
+    "displayH": 190
+  },
+  "prop_heart_mushroom_awake": {
+    "path": "assets/next/chapter-one/prop_heart_mushroom_awake.webp",
+    "status": "ready",
+    "sourceW": 470,
+    "sourceH": 500,
+    "trim": [
+      0.02553,
+      0.024,
+      0.97447,
+      0.978
+    ],
+    "footprint": {
+      "w": 0.123821,
+      "d": 0.057148
+    },
+    "displayW": 273,
+    "displayH": 290
+  },
+  "prop_heart_willow_awake": {
+    "path": "assets/next/chapter-one/prop_heart_willow_awake.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 489,
+    "trim": [
+      0.024,
+      0.02454,
+      0.976,
+      0.97751
+    ],
+    "footprint": {
+      "w": 0.163653,
+      "d": 0.063643
+    },
+    "displayW": 297,
+    "displayH": 290
+  },
+  "prop_heart_wheel_awake": {
+    "path": "assets/next/chapter-one/prop_heart_wheel_awake.webp",
+    "status": "ready",
+    "sourceW": 487,
+    "sourceH": 500,
+    "trim": [
+      0.02464,
+      0.024,
+      0.97536,
+      0.976
+    ],
+    "footprint": {
+      "w": 1.588918,
+      "d": 0.554274
+    },
+    "displayW": 185,
+    "displayH": 190
+  },
+  "npc_agafya": {
+    "path": "assets/next/chapter-one/npc_agafya.webp",
+    "status": "ready",
+    "sourceW": 326,
+    "sourceH": 500,
+    "trim": [
+      0.03681,
+      0.014,
+      0.96319,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.465602,
+      "d": 0.186241
+    },
+    "displayW": 77,
+    "displayH": 118
+  },
+  "npc_savva": {
+    "path": "assets/next/chapter-one/npc_savva.webp",
+    "status": "ready",
+    "sourceW": 233,
+    "sourceH": 500,
+    "trim": [
+      0.0515,
+      0.014,
+      0.9485,
+      0.978
+    ],
+    "footprint": {
+      "w": 0.674182,
+      "d": 0.269673
+    },
+    "displayW": 55,
+    "displayH": 118
+  },
+  "npc_gordey": {
+    "path": "assets/next/chapter-one/npc_gordey.webp",
+    "status": "ready",
+    "sourceW": 357,
+    "sourceH": 500,
+    "trim": [
+      0.03361,
+      0.018,
+      0.96639,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.420501,
+      "d": 0.168201
+    },
+    "displayW": 84,
+    "displayH": 118
+  },
+  "portrait_agafya": {
+    "path": "assets/next/chapter-one/portrait_agafya.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.07031,
+      0.06641,
+      0.92969,
+      0.94922
+    ],
+    "displayW": 128,
+    "displayH": 128
+  },
+  "portrait_savva": {
+    "path": "assets/next/chapter-one/portrait_savva.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.07422,
+      0.06641,
+      0.92969,
+      0.94531
+    ],
+    "displayW": 128,
+    "displayH": 128
+  },
+  "portrait_gordey": {
+    "path": "assets/next/chapter-one/portrait_gordey.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.06641,
+      0.12109,
+      0.93359,
+      0.89453
+    ],
+    "displayW": 128,
+    "displayH": 128
+  },
+  "prop_amber_fox": {
+    "path": "assets/next/chapter-one/prop_amber_fox.webp",
+    "status": "ready",
+    "sourceW": 464,
+    "sourceH": 500,
+    "trim": [
+      0.02586,
+      0.024,
+      0.97414,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.748136,
+      "d": 0.308056
+    },
+    "displayW": 93,
+    "displayH": 100
+  },
+  "prop_owl_reflection": {
+    "path": "assets/next/chapter-one/prop_owl_reflection.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 489,
+    "trim": [
+      0.024,
+      0.02454,
+      0.976,
+      0.97546
+    ],
+    "footprint": {
+      "w": 0.492552,
+      "d": 0.202816
+    },
+    "displayW": 102,
+    "displayH": 100
+  },
+  "prop_ice_cage": {
+    "path": "assets/next/chapter-one/prop_ice_cage.webp",
+    "status": "ready",
+    "sourceW": 460,
+    "sourceH": 500,
+    "trim": [
+      0.02609,
+      0.02,
+      0.97391,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.860402,
+      "d": 0.354283
+    },
+    "displayW": 90,
+    "displayH": 98
+  },
+  "prop_amber_fox_open": {
+    "path": "assets/next/chapter-one/prop_amber_fox_open.webp",
+    "status": "ready",
+    "sourceW": 469,
+    "sourceH": 497,
+    "trim": [
+      0.02559,
+      0.02414,
+      0.97441,
+      0.97586
+    ],
+    "footprint": {
+      "w": 0.735067,
+      "d": 0.302675
+    },
+    "displayW": 94,
+    "displayH": 100
+  },
+  "prop_owl_reflection_open": {
+    "path": "assets/next/chapter-one/prop_owl_reflection_open.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 488,
+    "trim": [
+      0.024,
+      0.02459,
+      0.976,
+      0.97541
+    ],
+    "footprint": {
+      "w": 0.494311,
+      "d": 0.20354
+    },
+    "displayW": 102,
+    "displayH": 100
+  },
+  "prop_ice_cage_open": {
+    "path": "assets/next/chapter-one/prop_ice_cage_open.webp",
+    "status": "ready",
+    "sourceW": 467,
+    "sourceH": 500,
+    "trim": [
+      0.0257,
+      0.024,
+      0.97645,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.841364,
+      "d": 0.346444
+    },
+    "displayW": 92,
+    "displayH": 98
+  },
+  "prop_basket_tracks": {
+    "path": "assets/next/chapter-one/prop_basket_tracks.webp",
+    "status": "ready",
+    "sourceW": 475,
+    "sourceH": 475,
+    "trim": [
+      0.02316,
+      0.02316,
+      0.97684,
+      0.97684
+    ],
+    "displayW": 78,
+    "displayH": 78
+  },
+  "prop_spore_trail": {
+    "path": "assets/next/chapter-one/prop_spore_trail.webp",
+    "status": "ready",
+    "sourceW": 463,
+    "sourceH": 463,
+    "trim": [
+      0.02376,
+      0.02376,
+      0.97624,
+      0.97624
+    ],
+    "displayW": 78,
+    "displayH": 78
+  },
+  "prop_boat_knot": {
+    "path": "assets/next/chapter-one/prop_boat_knot.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 467,
+    "trim": [
+      0.024,
+      0.0257,
+      0.978,
+      0.9743
+    ],
+    "displayW": 84,
+    "displayH": 78
+  },
+  "prop_night_boat": {
+    "path": "assets/next/chapter-one/prop_night_boat.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 438,
+    "trim": [
+      0.024,
+      0.0274,
+      0.976,
+      0.9726
+    ],
+    "displayW": 89,
+    "displayH": 78
+  },
+  "prop_golden_flour": {
+    "path": "assets/next/chapter-one/prop_golden_flour.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 427,
+    "trim": [
+      0.022,
+      0.0281,
+      0.976,
+      0.9719
+    ],
+    "displayW": 91,
+    "displayH": 78
+  },
+  "prop_torn_sacks": {
+    "path": "assets/next/chapter-one/prop_torn_sacks.webp",
+    "status": "ready",
+    "sourceW": 449,
+    "sourceH": 500,
+    "trim": [
+      0.02673,
+      0.024,
+      0.9755,
+      0.976
+    ],
+    "displayW": 70,
+    "displayH": 78
+  },
+  "guardian_resin_bear_idle": {
+    "path": "assets/next/chapter-one/guardian_resin_bear_idle.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 394,
+    "trim": [
+      0.024,
+      0.0203,
+      0.976,
+      0.96954
+    ],
+    "footprint": {
+      "w": 0.365335,
+      "d": 0.146134
+    },
+    "displayW": 241,
+    "displayH": 190
+  },
+  "guardian_resin_bear_icon": {
+    "path": "assets/next/chapter-one/guardian_resin_bear_icon.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.0625,
+      0.15625,
+      0.9375,
+      0.83984
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "guardian_resin_bear_attack": {
+    "path": "assets/next/chapter-one/guardian_resin_bear_attack.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 482,
+    "trim": [
+      0.014,
+      0.0249,
+      0.976,
+      0.9751
+    ],
+    "displayW": 197,
+    "displayH": 190
+  },
+  "guardian_resin_bear_hit": {
+    "path": "assets/next/chapter-one/guardian_resin_bear_hit.webp",
+    "status": "ready",
+    "sourceW": 234,
+    "sourceH": 184,
+    "trim": [
+      0.02137,
+      0.02174,
+      0.97863,
+      0.97283
+    ],
+    "displayW": 242,
+    "displayH": 190
+  },
+  "guardian_pond_mistress_idle": {
+    "path": "assets/next/chapter-one/guardian_pond_mistress_idle.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 391,
+    "trim": [
+      0.024,
+      0.00512,
+      0.978,
+      0.96931
+    ],
+    "footprint": {
+      "w": 0.201536,
+      "d": 0.080615
+    },
+    "displayW": 230,
+    "displayH": 180
+  },
+  "guardian_pond_mistress_icon": {
+    "path": "assets/next/chapter-one/guardian_pond_mistress_icon.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.0625,
+      0.14453,
+      0.9375,
+      0.83594
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "guardian_pond_mistress_attack": {
+    "path": "assets/next/chapter-one/guardian_pond_mistress_attack.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 383,
+    "trim": [
+      0.024,
+      0.03133,
+      0.976,
+      0.96867
+    ],
+    "displayW": 235,
+    "displayH": 180
+  },
+  "guardian_pond_mistress_hit": {
+    "path": "assets/next/chapter-one/guardian_pond_mistress_hit.webp",
+    "status": "ready",
+    "sourceW": 234,
+    "sourceH": 183,
+    "trim": [
+      0.02137,
+      0.00546,
+      0.97863,
+      0.97268
+    ],
+    "displayW": 230,
+    "displayH": 180
+  },
+  "enemy_sporeling_idle": {
+    "path": "assets/next/chapter-one/enemy_sporeling_idle.webp",
+    "status": "ready",
+    "sourceW": 376,
+    "sourceH": 328,
+    "trim": [
+      0.02394,
+      0.02744,
+      0.97606,
+      0.97256
+    ],
+    "footprint": {
+      "w": 0.487481,
+      "d": 0.194993
+    },
+    "displayW": 105,
+    "displayH": 92
+  },
+  "enemy_sporeling_icon": {
+    "path": "assets/next/chapter-one/enemy_sporeling_icon.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.0625,
+      0.125,
+      0.9375,
+      0.875
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "enemy_sporeling_hit": {
+    "path": "assets/next/chapter-one/enemy_sporeling_hit.webp",
+    "status": "ready",
+    "sourceW": 234,
+    "sourceH": 204,
+    "trim": [
+      0.02137,
+      0.02941,
+      0.97863,
+      0.97059
+    ],
+    "displayW": 106,
+    "displayH": 92
+  },
+  "enemy_mirrorling_idle": {
+    "path": "assets/next/chapter-one/enemy_mirrorling_idle.webp",
+    "status": "ready",
+    "sourceW": 323,
+    "sourceH": 473,
+    "trim": [
+      0.03406,
+      0.02326,
+      0.96594,
+      0.97674
+    ],
+    "footprint": {
+      "w": 0.42452,
+      "d": 0.169808
+    },
+    "displayW": 79,
+    "displayH": 115
+  },
+  "enemy_mirrorling_attack": {
+    "path": "assets/next/chapter-one/enemy_mirrorling_attack.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 301,
+    "trim": [
+      0.024,
+      0.03987,
+      0.976,
+      0.96013
+    ],
+    "displayW": 191,
+    "displayH": 115
+  },
+  "enemy_mirrorling_hit": {
+    "path": "assets/next/chapter-one/enemy_mirrorling_hit.webp",
+    "status": "ready",
+    "sourceW": 323,
+    "sourceH": 473,
+    "trim": [
+      0.03406,
+      0.02326,
+      0.96594,
+      0.97674
+    ],
+    "displayW": 79,
+    "displayH": 115
+  },
+  "enemy_mirrorling_icon": {
+    "path": "assets/next/chapter-one/enemy_mirrorling_icon.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.12891,
+      0.0625,
+      0.86719,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "enemy_flour_ghost_idle": {
+    "path": "assets/next/chapter-one/enemy_flour_ghost_idle.webp",
+    "status": "ready",
+    "sourceW": 359,
+    "sourceH": 492,
+    "trim": [
+      0.03343,
+      0.02439,
+      0.96657,
+      0.97561
+    ],
+    "footprint": {
+      "w": 0.395812,
+      "d": 0.158325
+    },
+    "displayW": 84,
+    "displayH": 115
+  },
+  "enemy_flour_ghost_attack": {
+    "path": "assets/next/chapter-one/enemy_flour_ghost_attack.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 337,
+    "trim": [
+      0.022,
+      0.03264,
+      0.976,
+      0.96439
+    ],
+    "displayW": 171,
+    "displayH": 115
+  },
+  "enemy_flour_ghost_hit": {
+    "path": "assets/next/chapter-one/enemy_flour_ghost_hit.webp",
+    "status": "ready",
+    "sourceW": 359,
+    "sourceH": 492,
+    "trim": [
+      0.03343,
+      0.02439,
+      0.96657,
+      0.97561
+    ],
+    "displayW": 84,
+    "displayH": 115
+  },
+  "enemy_flour_ghost_icon": {
+    "path": "assets/next/chapter-one/enemy_flour_ghost_icon.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.1875,
+      0.0625,
+      0.80859,
+      0.93359
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "enemy_sporeling_attack": {
+    "path": "assets/next/chapter-one/enemy_sporeling_attack.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 388,
+    "trim": [
+      0.024,
+      0.03093,
+      0.974,
+      0.96907
+    ],
+    "displayW": 119,
+    "displayH": 92
+  },
+  "prop_spore_cloud": {
+    "path": "assets/next/chapter-one/prop_spore_cloud.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 460,
+    "trim": [
+      0.024,
+      0.02174,
+      0.978,
+      0.97391
+    ],
+    "footprint": {
+      "w": 0.649845,
+      "d": 0.267583
+    },
+    "displayW": 109,
+    "displayH": 100
+  },
+  "prop_spore_cloud_gone": {
+    "path": "assets/next/chapter-one/prop_spore_cloud_gone.webp",
+    "status": "ready",
+    "sourceW": 485,
+    "sourceH": 368,
+    "trim": [
+      0.02474,
+      0.03261,
+      0.97526,
+      0.96739
+    ],
+    "displayW": 132,
+    "displayH": 100,
+    "heightR": 0.98
+  },
+  "prop_star_door": {
+    "path": "assets/next/chapter-one/prop_star_door.webp",
+    "status": "ready",
+    "sourceW": 466,
+    "sourceH": 478,
+    "trim": [
+      0.02361,
+      0.01883,
+      0.97639,
+      0.97699
+    ],
+    "footprint": {
+      "w": 0.893442,
+      "d": 0.255269
+    },
+    "displayW": 75,
+    "displayH": 77
+  },
+  "prop_star_door_open": {
+    "path": "assets/next/chapter-one/prop_star_door_open.webp",
+    "status": "ready",
+    "sourceW": 468,
+    "sourceH": 500,
+    "trim": [
+      0.02564,
+      0.024,
+      0.97436,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.928555,
+      "d": 0.265301
+    },
+    "displayW": 72,
+    "displayH": 77
+  },
+  "prop_village_well": {
+    "path": "assets/next/chapter-one/prop_village_well.webp",
+    "status": "ready",
+    "sourceW": 401,
+    "sourceH": 500,
+    "trim": [
+      0.02993,
+      0.024,
+      0.97007,
+      0.976
+    ],
+    "footprint": {
+      "w": 0.695578,
+      "d": 0.31118
+    },
+    "displayW": 104,
+    "displayH": 130
+  },
+  "prop_karavai": {
+    "path": "assets/next/chapter-one/prop_karavai.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 428,
+    "trim": [
+      0.022,
+      0.02804,
+      0.982,
+      0.97196
+    ],
+    "displayW": 71,
+    "displayH": 61
+  },
+  "prop_miller_ledger": {
+    "path": "assets/next/chapter-one/prop_miller_ledger.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 393,
+    "trim": [
+      0.026,
+      0.03053,
+      0.974,
+      0.96947
+    ],
+    "displayW": 53,
+    "displayH": 42
+  },
+  "prop_yasna_letter": {
+    "path": "assets/next/chapter-one/prop_yasna_letter.webp",
+    "status": "ready",
+    "sourceW": 437,
+    "sourceH": 337,
+    "trim": [
+      0.02288,
+      0.02967,
+      0.97712,
+      0.97033
+    ]
+  },
+  "prop_coven_cellar": {
+    "path": "assets/next/chapter-one/prop_coven_cellar.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 407,
+    "trim": [
+      0.024,
+      0.02948,
+      0.986,
+      0.97297
+    ],
+    "displayW": 75,
+    "displayH": 61
+  },
+  "prop_coven_cellar_open": {
+    "path": "assets/next/chapter-one/prop_coven_cellar_open.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 482,
+    "trim": [
+      0.02,
+      0.0249,
+      0.976,
+      0.9751
+    ],
+    "heightR": 0.62,
+    "footprint": "pass",
+    "category": "prop",
+    "pivot": [
+      0.5,
+      1
+    ]
+  },
+  "prop_mirra_scroll": {
+    "path": "assets/next/chapter-one/prop_mirra_scroll.webp",
+    "status": "ready",
+    "sourceW": 500,
+    "sourceH": 498,
+    "trim": [
+      0.022,
+      0.0241,
+      0.978,
+      0.9759
+    ]
+  },
+  "ch1_spruce_frost": {
+    "path": "assets/next/chapter-one/ch1_spruce_frost.webp",
+    "status": "ready",
+    "sourceW": 359,
+    "sourceH": 500,
+    "trim": [
+      0.03343,
+      0.022,
+      0.96657,
+      0.978
+    ]
+  },
+  "ch1_spruce_awake": {
+    "path": "assets/next/chapter-one/ch1_spruce_awake.webp",
+    "status": "ready",
+    "sourceW": 355,
+    "sourceH": 500,
+    "trim": [
+      0.0338,
+      0.024,
+      0.96901,
+      0.976
+    ]
+  },
+  "yasna_hut_cutaway": {
+    "path": "assets/next/chapter-one/yasna_hut_cutaway.webp",
+    "status": "ready",
+    "sourceW": 1100,
+    "sourceH": 691,
+    "trim": [
+      0.00545,
+      0.00868,
+      0.99545,
+      0.99132
+    ]
+  },
+  "bg_combat_mill": {
+    "path": "assets/next/chapter-one/bg_combat_mill.webp",
+    "status": "ready",
+    "sourceW": 720,
+    "sourceH": 1280,
+    "displayW": 540,
+    "displayH": 960,
+    "category": "background",
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  "bg_combat_mushroom": {
+    "path": "assets/next/chapter-one/bg_combat_mushroom.webp",
+    "status": "ready",
+    "sourceW": 720,
+    "sourceH": 1280,
+    "displayW": 540,
+    "displayH": 960,
+    "category": "background",
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  "bg_combat_pond": {
+    "path": "assets/next/chapter-one/bg_combat_pond.webp",
+    "status": "ready",
+    "sourceW": 720,
+    "sourceH": 1280,
+    "displayW": 540,
+    "displayH": 960,
+    "category": "background",
+    "pivot": [
+      0.5,
+      0.5
+    ]
+  },
+  "npc_frol": {
+    "path": "assets/v2/npcs/npc_trader.webp",
+    "status": "ready"
+  },
+  "portrait_frol": {
+    "path": "assets/v2/portraits/portrait_trader.webp",
+    "status": "ready"
+  },
+  "icon_det_warmth": {
+    "path": "assets/next/chapter-one/icon_det_warmth.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.13281,
+      0.06641,
+      0.86719,
+      0.93359
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_det_insight": {
+    "path": "assets/next/chapter-one/icon_det_insight.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.27734,
+      0.0625,
+      0.72656,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_det_truth": {
+    "path": "assets/next/chapter-one/icon_det_truth.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.25391,
+      0.06641,
+      0.74609,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_det_cleanse": {
+    "path": "assets/next/chapter-one/icon_det_cleanse.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.17969,
+      0.0625,
+      0.82031,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_det_sleep_mist": {
+    "path": "assets/next/chapter-one/icon_det_sleep_mist.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.125,
+      0.06641,
+      0.87891,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_item_treat_honey_cake": {
+    "path": "assets/next/chapter-one/icon_item_treat_honey_cake.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.0625,
+      0.0625,
+      0.93359,
+      0.9375
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_item_treat_berry_pie": {
+    "path": "assets/next/chapter-one/icon_item_treat_berry_pie.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.06641,
+      0.13672,
+      0.9375,
+      0.86719
+    ],
+    "displayW": 64,
+    "displayH": 64
+  },
+  "icon_item_treat_moon_cream": {
+    "path": "assets/next/chapter-one/icon_item_treat_moon_cream.webp",
+    "status": "ready",
+    "sourceW": 256,
+    "sourceH": 256,
+    "trim": [
+      0.0625,
+      0.11719,
+      0.9375,
+      0.87891
+    ],
+    "displayW": 64,
+    "displayH": 64
+  }
+}

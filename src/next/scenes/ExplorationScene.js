@@ -19,6 +19,7 @@ import { propSolid, baseSolid } from '../world/solids.js';
 import { buildNav, findPath } from '../world/nav.js';
 import { MapEditor } from '../systems/MapEditor.js';
 import { MSG } from '../state/EventBus.js';
+import { worldObjective, followObjective, updateFootprints } from './chapterGuide.js';
 import { services } from '../services.js';
 import { Player } from '../objects/Player.js';
 import { Companion, COMPANIONS, activeCompanion } from '../objects/Companion.js';
@@ -141,6 +142,8 @@ export class ExplorationScene extends Phaser.Scene {
         manaView: () => ({ ...vitals.view(state), perMin: Math.round(VITALS.manaRegenWorld * 60), homePerMin: Math.round(VITALS.manaRegenHouse * 60), nextLevelMax: manaMaxFor((state.data.heroLevel || 1) + 1) }),
         // этап 4: Журнал в Книге — цели мира и «Показать путь»
         journal: () => journalView(services),
+        objective: () => worldObjective(this, services),
+        followObjective: (pressed) => followObjective(this, services, pressed),
         showPath: (goalId) => this.showPath(goalId),
         // этап 5: сундук — только дома
         atHome: () => this.zone?.id === VITALS.houseZone,
@@ -163,7 +166,7 @@ export class ExplorationScene extends Phaser.Scene {
     state.data.player={...p};
     this.loc = services.edit ? null : locationAt(p.x, p.y);
     if (this.loc && !inLocation(p, this.loc)) { p = { ...this.loc.arrival }; state.data.player = { ...p }; }   // старое сохранение за краем локации
-    services.audio?.setArea(this.loc);   // у города и рощи своя музыка (иначе — лесная)
+    services.audio?.setArea(ZONES.find(r => inRect(p.x, p.y, r)) ?? this.loc);   // Хижина и лес находятся на одной карте
     const R = this.loc ? this.loc.rect : { x: 0, y: 0, w: WORLD.width, h: WORLD.height };
     const top = this.loc ? (this.loc.extraTop || 0) : EXTRA_TOP, bottom = this.loc ? (this.loc.extraBottom || 0) : EXTRA_BOTTOM;
     this.bounds = R;
@@ -932,6 +935,9 @@ export class ExplorationScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ мягкое наведение (v0.8)
   setupGuidance() {
+    this.path = this.trailMemo = null;
+    // Тропа лежит над узором инея и настилом Хижины, но под подсветками и кнопками.
+    this.guideTrail = this.add.graphics().setDepth(DEPTH.fx - 2);
     this.guideRing = this.add.image(0, 0, 'fx_ring').setTint(HIGHLIGHT.color).setBlendMode('ADD').setDepth(DEPTH.path + 3).setVisible(false);
     this.guideT = 0; this.pollT = 0; this.pointerT = 0; this.guideTwinkle = 0;
     this.lastInv = { ...services.state.data.inventory };
@@ -945,7 +951,7 @@ export class ExplorationScene extends Phaser.Scene {
    */
   guideTarget() {
     const g = services.guidance;
-    const present = (x) => this.objects.some(o => o.id === x) || this.enemies.some(e => e.id === x);
+    const present = (x) => this.objects.some(o => o.id === x) || this.enemies.some(e => e.id === x) || this.lazyCfg(x);
     const id = g.targetId((x) => !present(x) || this.targetDone(x));
     if (id && present(id) && !this.targetDone(id)) return id;
     if (this.loc) {
@@ -1044,7 +1050,8 @@ export class ExplorationScene extends Phaser.Scene {
     // если игрок стоит без дела, игра его не подталкивает (дизайн, раздел 11).
     let path = this.path && this.time.now < this.path.until ? this.path : null;
     if (path?.goalId.startsWith('main:') && path.goalId !== `main:${g.step().id}`) path = null;   // цель сменилась
-    const id = path ? this.pathTarget(path.goalId) : this.guideTarget();
+    if (path?.target && this.targetDone(path.target)) path = null;
+    const id = path ? path.target || this.pathTarget(path.goalId) : this.guideTarget();
     const pos = id ? this.targetPos(id) : null;
     const focused = this.interaction.focus && this.interaction.focus.id === id;
     if (path && (focused || !id)) path = null;   // дошли: стрелка гаснет
@@ -1065,6 +1072,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.pointerT -= dt;
     if (this.pointerT <= 0) {
       this.pointerT = 0.12;
+      updateFootprints(this, id, path && !focused ? pos : null);
       this.bus.emit(MSG.GUIDE_POINTER, pos && guiding && !focused ? this.screenPointer(pos) : null);
     }
   }
@@ -1073,10 +1081,10 @@ export class ExplorationScene extends Phaser.Scene {
    * «Показать путь» из Журнала (этап 4): стрелка у края экрана и кольцо у цели, пока героиня не дойдёт (или PATH_MS).
    * goalId — 'main:<шаг>' (сюжет) или 'side:<поручение>'. Возвращает { ok } или { ok: false, text } — почему не показать.
    */
-  showPath(goalId) {
-    const id = this.pathTarget(goalId);
+  showPath(goalId, target = null) {
+    const id = target || this.pathTarget(goalId);
     if (!id || !this.targetPos(id)) return { ok: false, text: 'Отсюда путь не показать: эта цель — в разговоре, в Котле или в Книге.' };
-    this.path = { goalId, until: this.time.now + PATH_MS };
+    this.path = { goalId, target, until: this.time.now + PATH_MS };
     this.pointerT = 0;
     services.audio.play('quest_update', { minGap: 300 });
     return { ok: true };

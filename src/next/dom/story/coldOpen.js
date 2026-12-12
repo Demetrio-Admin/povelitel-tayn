@@ -6,6 +6,7 @@
  * случайное касание из меню не съедает сцену). Без Phaser: слой сам себя убирает и зовёт onDone({ skipped }).
  */
 import { assetUrl, esc } from '../uiKit.js';
+import { audioAnchors } from '../audio/AudioAnchors.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -56,12 +57,15 @@ export function playColdOpen(opts = {}) {
     : `<div class="v2-so-caption"><b>${esc(opts.title || '')}</b><p>${esc(opts.caption || '')}</p></div>`}
     <div class="v2-so-hint">${esc(opts.hint || 'Коснись, чтобы продолжить')}</div>`;
   host.appendChild(el);
+  // Субтитры появляются через 0,6 с. Касание убирает также отложенный голос.
+  const stopVoice = night ? audioAnchors.playLine(opts.voice, 0.72) : null;
   const born = performance.now();
   let finished = false;
   const finish = (skipped) => {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
+    stopVoice?.();
     el.classList.add('is-out');
     setTimeout(() => { el.remove(); opts.onDone?.({ skipped }); }, 520);
   };
@@ -72,7 +76,7 @@ export function playColdOpen(opts = {}) {
     finish(true);
   });
   /** Убрать сцену без продолжения (тесты, «Начать заново»): onDone не зовётся. */
-  const cancel = () => { if (finished) return; finished = true; clearTimeout(timer); el.remove(); };
+  const cancel = () => { if (finished) return; finished = true; clearTimeout(timer); stopVoice?.(); el.remove(); };
   return { skip: () => finish(true), cancel, el };
 }
 

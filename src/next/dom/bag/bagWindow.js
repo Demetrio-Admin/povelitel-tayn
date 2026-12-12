@@ -50,8 +50,9 @@ function capacityHtml() {
       <div class="nx-cap-bar"><i style="width:${pct}%"></i></div>
       <div class="v2-muted">${b.full
         ? 'Подобрать ничего нельзя, а награды за бои сверх места пропадут. Разложи вещи в сундук дома или выброси лишнее.'
-        : `Ещё +${b.nextLevelGain} мест — на ${b.nextLevel} уровне героини. Монеты, сапфиры, сюжетные вещи и трофеи места не занимают.`}</div>
+        : `Ещё +${b.nextLevelGain} мест на уровне ${b.nextLevel}. Валюта, сюжетные вещи и трофеи места не занимают.`}</div>
       ${b.canBuy ? `<button class="v2-btn nx-cap-buy" data-bag-expand>+${b.buyStep} мест — ${b.buyPrice} ${icon('icon_cur_sapphires', 'nx-inline')}</button>` : ''}
+
     </div>`;
 }
 
@@ -94,7 +95,7 @@ function bagPage(ui) {
   const home = atHome(ui);
   const groups = BAG_GROUPS.map((g) => ({ ...g, items: items.filter((it) => it.kind === g.kind).sort((a, b) => b.qty - a.qty) })).filter((g) => g.items.length);
   return `
-    ${capacityHtml()}
+    ${gameState.bagView().full ? capacityHtml() : ''}
     ${walletHtml(ui)}
     ${home ? '<button class="v2-btn gold nx-put-all" data-bag-put-all>Разложить всё в сундук</button>' : ''}
     ${itemPanel(ui)}
@@ -102,7 +103,8 @@ function bagPage(ui) {
       <section class="nx-group"><h3>${esc(g.title)}</h3><div class="nx-grid">${g.items.map((it) => tile(it, 'bag', ui)).join('')}</div></section>`).join('')
     : '<div class="v2-card nx-empty">Сумка пуста. Травы растут у тропы, а кошмары роняют добычу.</div>'}
     ${story.length ? `<section class="nx-group"><h3>Сюжетные вещи · места не занимают</h3><div class="nx-grid">${story.map((it) => `
-      <div class="nx-tile is-story">${icon(it.icon)}<b>${fmt(it.qty)}</b><span>${esc(it.name)}</span></div>`).join('')}</div></section>` : ''}`;
+      <div class="nx-tile is-story">${icon(it.icon)}<b>${fmt(it.qty)}</b><span>${esc(it.name)}</span></div>`).join('')}</div></section>` : ''}
+    ${gameState.bagView().full ? '' : capacityHtml()}`;
 }
 
 function chestPage(ui) {
@@ -145,7 +147,7 @@ export function bagWindowHtml(ui) {
   if (!PAGES[ui.bagTab]) ui.bagTab = 'bag';
   const b = gameState.bagView();
   return `
-    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-label="Сумка">
+    <div class="v2-modal-backdrop v2-interactive v2-book-backdrop" role="dialog" aria-modal="true" aria-label="Сумка">
       <div class="v2-book nx-bag" data-bag-tab="${ui.bagTab}">
         <div class="v2-book-head">
           ${icon('icon_bag', 'v2-book-portrait nx-bag-ico')}

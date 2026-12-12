@@ -5,10 +5,12 @@ import { bus, MSG } from './state/EventBus.js';
 import { AbilitySystem } from './systems/AbilitySystem.js';
 import { Settings } from './state/Settings.js';
 import { AudioManager } from './systems/AudioManager.js';
+import { audioAnchors } from './dom/audio/AudioAnchors.js';
 import { TutorialSystem } from './systems/TutorialSystem.js';
 import { QuestLog } from './state/QuestLog.js';
 import { Alchemy } from './systems/Alchemy.js';
 import { DialogueSystem } from './systems/DialogueSystem.js';
+import { hasChapterFocus } from './config/chapter1.guide.js';
 import { GuidanceSystem } from './systems/GuidanceSystem.js';
 import { PlayerActions } from './systems/PlayerActions.js';
 import { setHeroSource, T, currentHero } from './state/hero.js';
@@ -96,11 +98,15 @@ export function initServices({ storage = window.localStorage, localOnly = false 
   services.settings = new Settings(storage);
   services.audio = new AudioManager(services.settings);
   services.audio.installUnlock();
+  audioAnchors.bind(services.audio);
+  bus.on(MSG.ZONE_CHANGED, (zone) => services.audio.setArea(zone));
   services.tutorial = new TutorialSystem(services.state, services.settings, bus);
   services.settings.onChange(() => services.tutorial.onSettingsChanged());
   services.quests = new QuestFlags(services.state, bus);
   services.abilities = new AbilitySystem(services.state, services.quests, bus);
   services.log = new QuestLog(services.state, bus);
+  // Пока есть пошаговая цель, не заслоняем её обучением старой версии.
+  services.tutorial.guided = () => hasChapterFocus(services.quests.currentStep().id);
   services.alchemy = new Alchemy(services.state, bus);
   services.dialogue = new DialogueSystem({ state: services.state, log: services.log, bus, goalText: () => services.quests.objectiveText() });
   services.guidance = new GuidanceSystem({ state: services.state, quests: services.quests, log: services.log, bus });

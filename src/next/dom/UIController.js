@@ -14,6 +14,7 @@
  *   - Моральная развилка Старой мельницы (Изгнать vs Уговор) и модалка 2-часовых триггер-акций.
  */
 
+import { victoryProgress } from '../config/chapter1.guide.js';
 import { CHAPTER_BATTLES } from '../config/chapterCombat.js';
 import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
@@ -23,6 +24,7 @@ import { POWERS, powerOfSpell } from '../config/powers.js';
 import { TROPHIES, itemInfo } from '../config/items.js';
 import { platformSDK } from '../game/PlatformSDK.js';
 import { audioAnchors } from './audio/AudioAnchors.js';
+import { YASNA_LETTER } from '../config/chapter1.finale.js';
 
 import { ITEM_NAMES, RARITY_LABELS, SPELL_ICONS, SLOT_LABELS, TRIGGER_SKU_MAP, HERB_LIST, assetUrl, esc, fmtDur } from './uiKit.js';
 import { bindBook, bookHtml } from './book/bookOfYasna.js';
@@ -53,6 +55,11 @@ function findsRowHtml(gladeId) {
 export class UIController {
   constructor(rootEl) {
     this.root = rootEl;
+    // CSS собирается в assets/, URL картинки — от входной страницы, в том числе под /repo/.
+    if (rootEl?.ownerDocument) {
+      const paper = new URL(assetUrl('ui_book_page'), rootEl.ownerDocument.baseURI);
+      rootEl.style.setProperty('--nx-paper', `url("${paper.href}")`);
+    }
     this.mode = 'none';
     this.worldCtx = null;
     this.combatCtx = null;
@@ -62,7 +69,7 @@ export class UIController {
     this.toast = null;
     this.lastSummonDrops = null;
 
-    this.cauldronTab = 'ascend';
+    this.cauldronTab = 'potions';
     this.cauldronUnitId = 'hero';
     this.squadTab = 'squad';
     this.altarTab = 'lunar';
@@ -188,6 +195,8 @@ export class UIController {
   }
 
   openModal(name, opts = {}) {
+    this.stopLetter?.();
+    this.stopLetter = name === 'yasna_letter' ? audioAnchors.playLine(YASNA_LETTER.text, 0.26) : null;
     this.dialogue = null;
     audioAnchors.playUiClick();
     if (opts.tab) {
@@ -204,6 +213,8 @@ export class UIController {
   }
 
   closeModal() {
+    this.stopLetter?.();
+    this.stopLetter = null;
     const onClose = this.modal?.opts?.onClose;
     this.modal = null;
     this.render();
@@ -248,6 +259,7 @@ export class UIController {
     this.bookGroup = groupOfTab(tab);
     this.bookTab = tab || 'journal';
     this.famCard = null;
+    this.morePages = false;
     this.catPeek = null;
     this.journalSeed = (this.journalSeed || 0) + 1;   // кот в Журнале говорит разное
     this.openModal('book');
@@ -402,8 +414,20 @@ export class UIController {
       this.root.querySelector('[data-act="skip-intro"]')?.addEventListener('pointerdown', () => this.introCtx?.onSkip?.());
     } else if (this.mode === 'overlay') {
       // Новая версия: мир и HUD основной игры (Phaser), поверх — только окна прототипа и короткие подсказки
+      // Смена счётчика, тост или таймер варки не должны возвращать читателя наверх.
+      const screen = this.modal ? [this.modal.name, this.bookTab, this.famCard, this.bagTab, this.cauldronTab,
+        this.squadTab, this.altarTab, this.mapTab, this.shopTab].join(':') : null;
+      const prev = screen && screen === this.screenKey ? this.root.querySelector('.v2-book-page, .v2-modal-body, .nx-well') : null;
+      const offset = prev?.scrollTop || 0;
+      const expanded = [...(prev?.querySelectorAll('details[open][data-fold]') || [])].map(d => d.dataset.fold);
+      this.screenKey = screen;
       this.root.innerHTML = this._companionCardHtml() + (this.toast ? `<div class="v2-toast v2-overlay-toast">${esc(this.toast)}</div>` : '') + this._modalHtml();
       this._bindModalEvents();
+      if (prev) {
+        const next = this.root.querySelector('.v2-book-page, .v2-modal-body, .nx-well');
+        for (const d of next?.querySelectorAll('details[data-fold]') || []) d.open = expanded.includes(d.dataset.fold);
+        if (next) next.scrollTop = offset;
+      }
     } else if (this.mode === 'combat') {
       this.root.innerHTML = `<div id="v2-combat-hud" style="display:flex;flex-direction:column;justify-content:space-between;height:100%;"></div>` + this._modalHtml();
       this._renderCombatHudOnly();
@@ -904,7 +928,7 @@ export class UIController {
           <span hidden data-replay="${replayMatched ? 'verified' : 'mismatch'}" data-digest="${esc(result.digest)}"></span>
           ${result.victory
             ? `<div>${rewardLine}</div>
-               <div class="v2-muted">${meta?.mode === 'tutorial' ? 'Травы и пыль пригодятся в Котле Хижины.' : 'Отряд полностью восстановил здоровье.'}</div>`
+               <div class="v2-muted">${esc(victoryProgress(gameState, rewards, meta?.mode === 'tutorial'))}</div>`
             : `<div style="color:#ffbe55">${esc(hint)}</div>`}
           ${guard ? `<details class="nx-guard-report"><summary>Ход боя · ${result.elapsedSec} с · реакций: ${st.reactionsTriggered}</summary>
             ${breakdownHtml}${whatWorkedHtml(result)}</details>` : ''}
@@ -921,11 +945,11 @@ export class UIController {
     const hideClose = name === 'combat_result' || name === 'mill_choice';
     const isVictoryModal = name === 'combat_result' && opts?.result?.victory;
     return `
-      <div class="v2-modal-backdrop v2-interactive">
+      <div class="v2-modal-backdrop v2-interactive" role="dialog" aria-modal="true" aria-label="${esc(title)}">
         <div class="v2-modal ${isVictoryModal ? 'v2-modal-victory' : ''} ${tabsHtml ? 'has-tabs' : ''}">
           <div class="v2-modal-header">
             <span class="v2-modal-title">${esc(title)}</span>
-            ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal">✕</button>' : ''}
+            ${!hideClose ? '<button class="v2-close-btn" data-act="close-modal" aria-label="Закрыть">✕</button>' : ''}
           </div>
           ${tabsHtml}
           <div class="v2-modal-body">${bodyHtml}</div>
@@ -1031,7 +1055,7 @@ export class UIController {
       ? 'VIP 10: боевые зелья варятся мгновенно!'
       : gameState.vipInfo.brewTimeReductionPct > 0
         ? `Ускорение варки VIP: -${Math.round(gameState.vipInfo.brewTimeReductionPct * 100)}%`
-        : 'Подписка и VIP 5 расширяют очередь до 3 слотов.';
+        : '';
 
     const queueHtml = `
       <div class="v2-card">
@@ -1039,49 +1063,60 @@ export class UIController {
           <b>Очередь варки (${s.cauldronQueue.length} / ${gameState.maxCauldronSlots})</b>
           <span class="v2-tag-chip">${gameState.vipInfo.instantCombatBrew ? 'Мгновенно' : `Слотов: ${gameState.maxCauldronSlots}`}</span>
         </div>
-        <div class="v2-muted">${vipBrewNote}</div>
+        ${vipBrewNote ? `<div class="v2-muted">${vipBrewNote}</div>` : ''}
         ${s.cauldronQueue.map((job) => {
           const leftSec = Math.ceil((job.completesAt - now) / 1000);
           const ready = leftSec <= 0;
           const pName = balanceConfig.potions[job.potionId]?.name || job.potionId;
           return `
             <div class="v2-row">
-              <span>🧪 ${esc(pName)} — ${ready ? '<b style="color:#5ec46a">Готово!</b>' : fmtDur(leftSec)}</span>
+              <span>${esc(pName)} — ${ready ? '<b style="color:#5ec46a">Готово!</b>' : fmtDur(leftSec)}</span>
               <button class="v2-mini-btn ${ready ? 'emerald' : ''}" data-claim-brew="${job.id}" ${ready ? '' : 'disabled'}>Забрать</button>
             </div>`;
         }).join('') || '<div class="v2-muted">Котёл свободен — можно ставить боевые зелья.</div>'}
       </div>
     `;
 
-    const listHtml = Object.entries(balanceConfig.potions).filter(([, p]) => !p.found).map(([pid, p]) => {
-      const ingStr = `${p.coins}м, ` + Object.entries(p.ingredients).map(([k, v]) => `${ITEM_NAMES[k] || k} ${gameState.itemQty(k)}/${v}`).join(', ');
+    // Нужный по сюжету отвар не надо искать среди боевых зелий; недостающее видно до траты.
+    const wanted = this.worldCtx?.objective?.()?.recipe;
+    const groups = { story: [], ready: [], other: [] };
+    for (const [pid, p] of Object.entries(balanceConfig.potions)) {
+      if (p.found) continue;
+      const ingredients = Object.entries({ coins: p.coins, ...p.ingredients }).map(([key, required]) => {
+        const have = key === 'coins' ? s.coins : gameState.itemQty(key);
+        return `<span class="${have < required ? 'short' : ''}">${esc(ITEM_NAMES[key] || key)} ${have}/${required}</span>`;
+      }).join(' · ');
       const can = s.coins >= p.coins && Object.entries(p.ingredients).every(([k, v]) => gameState.itemQty(k) >= v)
         && (p.craftSec === 0 || gameState.vipInfo.instantCombatBrew || s.cauldronQueue.length < gameState.maxCauldronSlots);
       const canAlt = p.altIngredients && s.coins >= p.coins
         && Object.entries(p.altIngredients).every(([k, v]) => gameState.itemQty(k) >= v)
         && (gameState.vipInfo.instantCombatBrew || s.cauldronQueue.length < gameState.maxCauldronSlots);
-      return `
-        <div class="v2-card">
+      const group = wanted === pid ? 'story' : (can || canAlt) ? 'ready' : 'other';
+      groups[group].push(`
+        <div class="v2-card nx-brew">
           <div class="v2-row">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <img src="${assetUrl(`icon_${pid}`)}" style="width:36px;height:36px;" alt="" />
-              <div>
-                <b>${esc(p.name)}</b> <span class="v2-muted">(×${gameState.itemQty(pid)})</span>
-                <div class="v2-muted">${p.type === 'combat' ? `Боевое • ${p.craftSec}с` : 'Детективное • 0с'} • ${esc(ingStr)}</div>
-              </div>
+            <img src="${assetUrl(`icon_${pid}`)}" width="38" height="38" alt="" />
+            <div class="nx-brew-title">
+              <b>${esc(p.name)}</b>
+              <div class="v2-muted">${p.type === 'combat' ? 'В бой' : 'Для дела'} · ${p.craftSec ? fmtDur(p.craftSec) : 'сразу'} · есть ${gameState.itemQty(pid)}</div>
             </div>
             <button class="v2-mini-btn ${can ? 'accent' : ''}" data-brew-potion="${pid}" ${can ? '' : 'disabled'}>Сварить</button>
           </div>
+          <div class="v2-muted">${ingredients}</div>
           ${p.altIngredients ? `
             <div class="v2-row">
               <span class="v2-muted">Уговор Мельницы: Ночной цвет ${gameState.itemQty('night_bloom')}/2, Осколки ${gameState.itemQty('lunar_shard')}/3, Пыль ${gameState.itemQty('rune_dust')}/2</span>
               <button class="v2-mini-btn ${canAlt ? 'emerald' : ''}" data-brew-potion-alt="${pid}" ${canAlt ? '' : 'disabled'}>Ночн. цвет</button>
             </div>` : ''}
         </div>
-      `;
-    }).join('');
-
-    return queueHtml + listHtml;
+      `);
+    }
+    const recipes = groups.other.length ? `<details class="v2-card" data-fold="recipes">
+      <summary>Остальные рецепты · ${groups.other.length}</summary>${groups.other.join('')}</details>` : '';
+    return `${groups.story.length ? '<h3 class="nx-journal-head">Для главной цели</h3>' + groups.story.join('') : ''}
+      ${queueHtml}
+      ${groups.ready.length ? '<h3 class="nx-journal-head">Можно сварить</h3>' + groups.ready.join('') : ''}
+      ${groups.ready.length || groups.story.length ? recipes : groups.other.join('')}`;
   }
 
   // --- Алтарь Призыва ---

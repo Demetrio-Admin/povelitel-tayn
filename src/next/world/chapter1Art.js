@@ -51,10 +51,10 @@ export function mossTile(scene) {
 
 // Опушка — светлячки, Грибная тропа — сиреневые споры, пруд — бирюза, мельница — медь.
 const LIGHT = {
-  glade_1: ['#587ccdb0', '#ffe48e93'],
-  glade_2: ['#6b508fd8', '#ffa55f85'],
-  glade_3: ['#288ba5b8', '#bcfdfc91'],
-  glade_4: ['#604251b8', '#ffbc698e'],
+  glade_1: ['#7698ce78', '#ffd58b68'],
+  glade_2: ['#8b70a795', '#d2ad7868'],
+  glade_3: ['#4e8d9f82', '#9cddd468'],
+  glade_4: ['#725b7978', '#e4af7468'],
 };
 
 const TREE = {
@@ -84,12 +84,20 @@ export function paintChapter(scene, game) {
   };
   // Привязка к основанию ствола из плана, а не к краям произвольной PNG.
   for (const { p, img } of scene.propViews.values()) {
-    const key = TREE[p.k] || PROPS[p.k];
+    let key = TREE[p.k] || PROPS[p.k];
     if (!key || !scene.textures.exists(key)) continue;
     const h = img.displayHeight;
     const glade = areaAt(p.x, p.y)?.glade;
-    const frozen = glade && !awake(glade) && key.startsWith('prop_tree_autumn') && scene.textures.exists(key + '_frost');
-    plant(img, frozen ? key + '_frost' : key, h);
+    const isTree = !!TREE[p.k];
+    const mix = (Math.abs(Math.floor(p.x / 47) * 31 + Math.floor(p.y / 43) * 17) % 7);
+    // Avoid a wall of candy-red foliage everywhere. Mossy evergreens dominate the sheltered yard,
+    // and ordinary trees have no heart symbols. Sleeping glades visibly carry real hoarfrost.
+    if (isTree && scene.textures.exists('ch1_spruce_awake') && (key.startsWith('prop_tree_dark') || mix < (glade ? 3 : 5)))
+      key = 'ch1_spruce_awake';
+    const frostKey = key === 'ch1_spruce_awake' ? 'ch1_spruce_frost' : key + '_frost';
+    const frozen = glade && !awake(glade) && isTree && scene.textures.exists(frostKey);
+    plant(img, frozen ? frostKey : key, h);
+    if (isTree && !glade && key.startsWith('prop_tree_autumn')) img.setTint(0xd0dac0);
     if (frozen) remember(glade, { img, key, h });
   }
   const verge = (x, y, w, h, opacity) => {

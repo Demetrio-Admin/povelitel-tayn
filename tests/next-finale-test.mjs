@@ -289,7 +289,7 @@ test('Предметы сюжета в мире: видны по сюжету, �
     assert.ok(has(o.texture), `${o.id}: ${o.texture} грузится`);
     if (o.zoneId) assert.equal(o.zoneId.slice(0, 7), o.glade, `${o.id}: участок своей поляны`);
   }
-  for (const k of ['prop_village_well', 'prop_paper_bird', 'icon_det_cleanse', 'world_stash_empty']) assert.ok(PACK_IMAGES.chapter1[k], `${k} — с деревней`);
+  for (const k of ['prop_village_well', 'prop_mirra_scroll', 'prop_yasna_letter', 'icon_det_cleanse', 'world_stash_empty']) assert.ok(PACK_IMAGES.chapter1[k], `${k} — с деревней`);
   for (const k of ['portrait_mirra', 'bg_hut_yard_day', 'portrait_cat_keeper_proud']) assert.ok(artManifest.assets[k]?.path || WORLD_ART[k], `${k}: картинка окна финала`);
   // колодец и птица — в деревне, рядом друг с другом
   const well = byId.get('village_well');

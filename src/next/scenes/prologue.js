@@ -10,6 +10,7 @@
 import Phaser from 'phaser';
 import { buildHut, flyMoth, sealPoint } from './yasnaHut.js';
 import { COLORS } from '../config/game.config.js';
+import { growthLesson } from '../config/chapter1.guide.js';
 import { UI } from '../config/ui.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
@@ -20,9 +21,6 @@ import storyConfig from '../../../config/chapter1/story.json' with { type: 'json
 /** События хранилища, после которых меняется сюжет (шаг, предметы пролога, журнал). */
 const STORY_EVENTS = new Set(['story_flag', 'onboarding', 'story_clue', 'cocoon', 'glade_awakened', 'familiar_freed', 'case_completed', 'hero_gender', 'change', 'bag_discard', 'world_items']);
 const HOME_ZONES = new Set(['A', 'B', 'village']);
-/** Строки этих шагов режиссёр говорит сам, в свой момент (после выбора у колодца, когда Книга оттает). */
-const OWN_LINES = new Set(['p7_well', 'p8_book', 'p8_brew', 'p9_tikhon']);
-
 export function createPrologue(scene) {
   const g = () => services.game;
   const gender = () => g()?.data?.heroGender || 'witch';
@@ -77,15 +75,15 @@ export function createPrologue(scene) {
       if (id !== lastStep) { lastStep = id; dir.stepLine(false); }
     },
 
-    /** Начало шага: кольцо у его предмета; строка шага из story.json — один раз за игру. */
+    /** Один ориентир вместо второго пересказа задачи котом. */
     stepLine(onLoad) {
       const st = g()?.storyStep;
       if (!st || g().prologueDone) return;   // за калиткой стрелки только по просьбе из Книги
-      for (const t of STORY_TARGETS[st.id] || []) scene.time.delayedCall(onLoad ? 600 : 1400, () => { if (g()?.storyStep?.id === st.id) pulse(t); });
-      const line = st.lines?.[0];
-      if (!line || line.who !== 'cat' || onLoad || OWN_LINES.has(st.id)) return;
-      if (!g().takeStoryLine(`step_${st.id}`)) return;
-      sayWhenFree(line.text, 'proud', 2200);
+      scene.time.delayedCall(onLoad ? 600 : 1050, () => {
+        if (g()?.storyStep?.id !== st.id || services.settings?.get('hints') === false) return;
+        const id = (STORY_TARGETS[st.id] || []).find(id => !scene.targetDone(id));
+        if (id) pulse(id);
+      });
     },
 
     // ------------------------------------------------------------------ ночь пролога
@@ -100,7 +98,7 @@ export function createPrologue(scene) {
       game.takeStoryLine('night_intro');
       dir.open = playColdOpen({
         kind: 'night', art: 'bg_hut_yard_night', voice: lineOf(PROLOGUE_LINES.yasna, gender()), title: 'Колдовство', chapter: PROLOGUE_LINES.title,
-        fx: ['snow', 'fog', 'candle'], tint: '0x9fc8ff', focus: [0.5, 0.55],
+        fx: ['snow', 'fog', 'candle', 'moths'], durationMs: 7600, tint: '0x9fc8ff', focus: [0.5, 0.55],
         onDone: () => {
           if (services.mode === 'cutscene') services.mode = 'exploration';
           dir.wake();
@@ -118,8 +116,10 @@ export function createPrologue(scene) {
       // иней в доме: мерцание по углам Хижины
       for (let i = 0; i < 14; i++) scene.time.delayedCall(i * 90, () => scene.twinkle?.(660 + Math.random() * 480, 4900 + Math.random() * 380, 0xcfe6ff));
       sayWhenFree(PROLOGUE_LINES.wake, 'alarm', 500);
-      scene.time.delayedCall(5100, () => {
-        if (g().storyStep?.id === 'p3_badger' && !scene.interaction.focus) pulse('porch_badger');
+      scene.time.delayedCall(700, () => {
+        if (g().storyStep?.id === 'p3_badger' && services.settings?.get('hints') !== false && !scene.path) {
+          scene.showPath('main:p3_badger');
+        }
       });
     },
 
@@ -202,9 +202,7 @@ export function createPrologue(scene) {
       services.audio.play('journal');
       ui?.openModal('brew_recipe', {
         onClose: () => {
-          const missing = brewNext(game) === 'need_herbs';
-          sayWhenFree(missing ? PROLOGUE_LINES.herbs : PROLOGUE_LINES.brew, 'proud', 400);
-          if (!missing) pulse('house_cauldron');
+          if (brewNext(game) !== 'need_herbs') pulse('house_cauldron');
         },
       });
       return true;
@@ -269,8 +267,7 @@ export function createPrologue(scene) {
         scene.floatIcon?.(cx, cy - 80, icon, '+1 Отвар тепла', 0xffd38a);
         scene.addFlash?.(cx, cy - 50, 0xffd38a);
         scene.burst(cx, cy - 50, 0xffd38a, 24);
-        sayWhenFree(PROLOGUE_LINES.brewDone, 'proud', 900);
-        sayWhenFree(PROLOGUE_LINES.knock, 'alarm', 3900);
+        sayWhenFree(PROLOGUE_LINES.knock, 'alarm', 1300);
         scene.time.delayedCall(3400, () => { if (!g().prologueDone) pulse('yard_tikhon'); });
       }
       cauldron.react?.(0x9fe8a0, 1.06);
@@ -286,20 +283,23 @@ export function createPrologue(scene) {
     },
 
     onOvenClue() {
-      sayWhenFree('Иней пришёл из леса. Тропа на опушку — за двором, через чёрные корни. Огонь их возьмёт.', 'proud', 2600);
+      if (services.settings?.get('hints') !== false) pulse('corrupted_roots');
     },
 
     /** Уголёк вернулся в печь: Тихон счастлив, дело закрыто; Тень Ткача говорит одну строку. */
     onOvenLit() {
       const tikhon = storyConfig.speakers.tikhon?.name || 'Пекарь Тихон';
-      scene.time.delayedCall(900, () => scene.dialog({ title: tikhon, color: 0xe8c56a, text: `«${PROLOGUE_LINES.ovenLit}»\n\nДело №1 «Погасший очаг пекаря» закрыто.`,
+      scene.time.delayedCall(900, () => scene.dialog({ title: tikhon, portrait: 'portrait_tikhon', color: 0xe8c56a, text: `«${PROLOGUE_LINES.ovenLit}»\n\nДело №1 «Погасший очаг пекаря» закрыто.`,
         buttons: [{ label: 'Дальше', primary: true, onClick: () => scene.time.delayedCall(500, () => dir.weaverLine()) }] }));
     },
 
     weaverLine() {
       services.audio.play('night');
+      // Игрок уже узнал о странице Сил в финале дела. Не перекрываем голос Ткача вторым уроком кота.
+      if (g().ladderFresh?.id === 'powers') g().act('ladder_seen', { id: 'powers' });
       scene.cameras.main.flash(500, 120, 80, 200);
-      scene.dialog({ title: storyConfig.speakers.weaver?.name || 'Тень Ткача', color: 0xc9a2ff, text: `«${PROLOGUE_LINES.weaver}»`, buttons: [{ label: 'Дальше', primary: true }] });
+      scene.dialog({ title: storyConfig.speakers.weaver?.name || 'Тень Ткача', color: 0xc9a2ff, text: `«${PROLOGUE_LINES.weaver}»\n\n${growthLesson(g())}`,
+        buttons: [{ label: 'Дальше', primary: true, cancel: true }, { label: 'К Силам', onClick: () => scene.registry.get('ui')?.openBook('powers') }] });
     },
 
     // ------------------------------------------------------------------ зоны
@@ -308,7 +308,6 @@ export function createPrologue(scene) {
       if (!game || !z) return;
       if (z.id === 'village' && prologueDone(game) && !game.storyFlag('village_visited')) {
         game.act('story_flag', { flag: 'village_visited' });
-        sayWhenFree(PROLOGUE_LINES.village, 'proud', 1200);
       }
       if (z.id === 'glade_1_a' && !game.storyFlag('glade_entered')) game.act('story_flag', { flag: 'glade_entered' });
       if (z.id === 'glade_1_b' && !game.data.story.seenLines?.g1b_visit) game.takeStoryLine('g1b_visit');

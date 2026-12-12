@@ -4,7 +4,7 @@
  */
 
 import balanceConfig from '../../game/config.js';
-import manifest from '../../../../config/assets.manifest.json';
+import manifest from '../../config/prototypeArt.js';
 import { gameState } from '../../game/GameState.js';
 import { DAILY } from '../../game/systems/daily.js';
 import { ITEM_NAMES, assetUrl, esc, fmtDur } from '../uiKit.js';

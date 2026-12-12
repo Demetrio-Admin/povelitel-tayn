@@ -9,7 +9,7 @@ const SH = UI.shadow;
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 /**
- * Панель настроек (звуки, музыка, вибрация, подсказки). Используется в MenuScene и UIScene.
+ * Панель настроек (эффекты, музыка, голоса, вибрация, подсказки). Используется в MenuScene и UIScene.
  * Возвращает container (уже добавлен в сцену). onDone вызывается кнопкой «Готово».
  * extra — служебные кнопки внизу ([{ label, onPress }], v0.8.2: «Главное меню», «Сбросить прогресс» в игре).
  * Уничтожение контейнера — на стороне вызывающего.
@@ -19,7 +19,7 @@ export function buildSettingsPanel(scene, { onDone, depth = 10000, extra = [] } 
   const W = VIEW.width, H = VIEW.height;
   const extraH = extra.length ? 112 : 0;
   const fullscreen = fullscreenSupported();
-  const pw = 648, ph = 800 + extraH + (fullscreen ? 100 : 0);
+  const pw = 648, ph = 900 + extraH + (fullscreen ? 100 : 0);
   const left = (W - pw) / 2, top = (H - ph) / 2 - 40;
   const c = scene.add.container(0, 0).setDepth(depth);
   const overlay = scene.add.rectangle(0, 0, W, H, 0x151121, 0.72).setOrigin(0).setInteractive();
@@ -40,10 +40,10 @@ export function buildSettingsPanel(scene, { onDone, depth = 10000, extra = [] } 
   let y = top + 140;
   const rowLabel = (text) => c.add(scene.add.text(left + 40, y, text, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, shadow: SH }).setOrigin(0, 0.5));
 
-  for (let i = 0; i < (fullscreen ? 6 : 5); i++) c.add(addPanel(scene, left + 28, top + 140 + i * 100 - 38, pw - 56, 76, { variant: 'inset' }));
+  for (let i = 0; i < (fullscreen ? 7 : 6); i++) c.add(addPanel(scene, left + 28, top + 140 + i * 100 - 38, pw - 56, 76, { variant: 'inset' }));
 
   // громкости
-  for (const [key, label] of [['sfx', 'Звуки'], ['music', 'Музыка']]) {
+  for (const [key, label] of [['music', 'Музыка'], ['sfx', 'Эффекты'], ['voice', 'Голоса']]) {
     rowLabel(label);
     const value = scene.add.text(left + 460, y, pct(settings.get(key)), { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold, shadow: SH }).setOrigin(0.5);
     c.add(value);

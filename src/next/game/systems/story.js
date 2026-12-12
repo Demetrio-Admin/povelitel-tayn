@@ -11,6 +11,7 @@
  */
 
 import storyConfig from '../../../../config/chapter1/story.json' with { type: 'json' };
+import { brewHasHerbs } from '../../config/prologue.js';
 
 export const STORY = storyConfig;
 
@@ -60,6 +61,7 @@ export class StorySystem {
   _stepDone(step) {
     const c = step.done || {};
     const d = this.data;
+    if (step.id === 'p8_herbs') return brewHasHerbs(this);
     if (c.onboarding != null) return d.onboardingStep >= c.onboarding;
     if (c.flag) return this.storyFlag(c.flag);
     if (c.clue) return this.story.clues.includes(c.clue);
@@ -138,18 +140,25 @@ export class StorySystem {
     return { ok: true, familiarId };
   }
 
-  // --- П8: первая варка в 6 шагов ---
+  // П8. Прежние шаги сохраняются, сбор у забора нужен только при нехватке трав.
 
-  /** Шаг варки: book → herb_1 → herb_2 → cauldron → herbs_in → stirred → done (порядок строгий). */
   brewStep(step) {
     const order = ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done'];
     const idx = order.indexOf(step);
     if (idx < 0) return { ok: false, reason: 'unknown_step' };
     if (!this.storyFlag('well_chosen')) return { ok: false, reason: 'order' };
-    if (idx > 0 && !this.storyFlag(order[idx - 1])) return { ok: false, reason: 'order' };
-    if (this.storyFlag(step)) return { ok: false, reason: 'already' };
-    if (step === 'brew_herb_1' || step === 'brew_herb_2') this.addItem('lunar_herb', 1);
-    if (step === 'brew_herbs_in') this.addItem('lunar_herb', -2);
+    // Если обе травы выбросили или потратили, у забора снова можно собрать ровно недостающее.
+    const refill = step === 'brew_herb_2' && this.storyFlag(step) && !brewHasHerbs(this);
+    if (this.storyFlag(step) && !refill) return { ok: false, reason: 'already' };
+    const previous = step === 'brew_cauldron' ? 'book_opened' : order[idx - 1];
+    if (previous && !this.storyFlag(previous)) return { ok: false, reason: 'order' };
+    if (step === 'brew_herb_1' || step === 'brew_herb_2') {
+      if (brewHasHerbs(this)) return { ok: false, reason: 'enough' };
+      this.addItem('lunar_herb', 1);
+      if (refill) { this._emit('change'); return { ok: true }; }
+    }
+    if ((step === 'brew_cauldron' || step === 'brew_herbs_in') && !brewHasHerbs(this)) return { ok: false, reason: 'missing_herbs' };
+    if (step === 'brew_herbs_in') this.addItem('lunar_herb', -storyConfig.brew.recipe.lunar_herb);
     if (step === 'brew_done') {
       this.addItem(storyConfig.brew.potion, 1);
       this.data.habitChecklist.firstCauldron = true;

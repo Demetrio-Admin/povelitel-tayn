@@ -8,6 +8,7 @@
  * одна строка кота (раздел 10: «обучение — кольцо на нужном предмете и одна строка кота, без окон с текстом»).
  */
 import Phaser from 'phaser';
+import { buildHut, flyMoth, sealPoint } from './yasnaHut.js';
 import { COLORS } from '../config/game.config.js';
 import { UI } from '../config/ui.config.js';
 import { MSG } from '../state/EventBus.js';
@@ -17,10 +18,10 @@ import { playColdOpen, coldOpenActive } from '../dom/story/coldOpen.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 
 /** События хранилища, после которых меняется сюжет (шаг, предметы пролога, журнал). */
-const STORY_EVENTS = new Set(['story_flag', 'onboarding', 'story_clue', 'cocoon', 'glade_awakened', 'familiar_freed', 'case_completed', 'hero_gender', 'change']);
+const STORY_EVENTS = new Set(['story_flag', 'onboarding', 'story_clue', 'cocoon', 'glade_awakened', 'familiar_freed', 'case_completed', 'hero_gender', 'change', 'bag_discard', 'world_items']);
 const HOME_ZONES = new Set(['A', 'B', 'village']);
 /** Строки этих шагов режиссёр говорит сам, в свой момент (после выбора у колодца, когда Книга оттает). */
-const OWN_LINES = new Set(['p7_well', 'p8_book']);
+const OWN_LINES = new Set(['p7_well', 'p8_book', 'p8_brew', 'p9_tikhon']);
 
 export function createPrologue(scene) {
   const g = () => services.game;
@@ -30,7 +31,8 @@ export function createPrologue(scene) {
   /** Строка, когда игрок свободен (окно закрыто, бой кончился): ждём до 20 с. */
   const sayWhenFree = (text, mood, delay = 0) => {
     let tries = 0;
-    const tick = () => { if (!scene.sys?.isActive()) return; if (canShow()) say(text, mood); else if (++tries < 40) scene.time.delayedCall(500, tick); };
+    const step = g()?.storyStep?.id;
+    const tick = () => { if (!scene.sys?.isActive() || g()?.storyStep?.id !== step) return; if (canShow()) say(text, mood); else if (++tries < 40) scene.time.delayedCall(500, tick); };
     scene.time.delayedCall(delay, tick);
   };
   const obj = (id) => scene.objects?.find((o) => o.id === id && !o.removed) || null;
@@ -45,6 +47,7 @@ export function createPrologue(scene) {
     start() {
       const game = g();
       if (!game || services.edit) return;
+      buildHut(scene, game);
       const heroGender = services.state?.data?.heroId === 'warlock' ? 'warlock' : 'witch';
       if (!game.storyFlag('hero_picked')) game.act('story_begin', { gender: heroGender });
       else if (game.data.heroGender !== heroGender) game.setHeroGender(heroGender);
@@ -78,7 +81,7 @@ export function createPrologue(scene) {
     stepLine(onLoad) {
       const st = g()?.storyStep;
       if (!st) return;
-      for (const t of STORY_TARGETS[st.id] || []) scene.time.delayedCall(onLoad ? 600 : 1400, () => pulse(t));
+      for (const t of STORY_TARGETS[st.id] || []) scene.time.delayedCall(onLoad ? 600 : 1400, () => { if (g()?.storyStep?.id === st.id) pulse(t); });
       const line = st.lines?.[0];
       if (!line || line.who !== 'cat' || onLoad || OWN_LINES.has(st.id)) return;
       if (!g().takeStoryLine(`step_${st.id}`)) return;
@@ -96,7 +99,7 @@ export function createPrologue(scene) {
       services.audio.play('night');
       game.takeStoryLine('night_intro');
       dir.open = playColdOpen({
-        kind: 'night', art: 'bg_hut_yard_night', voice: PROLOGUE_LINES.yasna, title: 'Колдовство', chapter: PROLOGUE_LINES.title,
+        kind: 'night', art: 'bg_hut_yard_night', voice: lineOf(PROLOGUE_LINES.yasna, gender()), title: 'Колдовство', chapter: PROLOGUE_LINES.title,
         fx: ['snow', 'fog', 'candle'], tint: '0x9fc8ff', focus: [0.5, 0.55],
         onDone: () => {
           if (services.mode === 'cutscene') services.mode = 'exploration';
@@ -115,7 +118,9 @@ export function createPrologue(scene) {
       // иней в доме: мерцание по углам Хижины
       for (let i = 0; i < 14; i++) scene.time.delayedCall(i * 90, () => scene.twinkle?.(660 + Math.random() * 480, 4900 + Math.random() * 380, 0xcfe6ff));
       sayWhenFree(PROLOGUE_LINES.wake, 'alarm', 500);
-      scene.time.delayedCall(2600, () => pulse('porch_badger'));
+      scene.time.delayedCall(5100, () => {
+        if (g().storyStep?.id === 'p3_badger' && !scene.interaction.focus) pulse('porch_badger');
+      });
     },
 
     // ------------------------------------------------------------------ крыльцо
@@ -125,7 +130,6 @@ export function createPrologue(scene) {
         if (!briar) return;
         briar.refresh();
         briar.ambush();
-        say(PROLOGUE_LINES.ambush, 'scared');
         scene.time.delayedCall(1300, () => dir.startPorchFight());
       });
     },
@@ -164,7 +168,8 @@ export function createPrologue(scene) {
       const briar = obj('porch_briar');
       if (data.result === 'victory' && (g().data.onboardingStep || 0) >= 2) {
         briar?.vanish();
-        sayWhenFree(PROLOGUE_LINES.afterFight, 'proud', 900);   // кнопка Взгляда сама зовёт (UIScene.updateSight)
+        if (briar) flyMoth(scene, { x: briar.x, y: briar.baseY - 55 }, sealPoint);
+        sayWhenFree(PROLOGUE_LINES.afterFight, 'proud', 1780);   // кнопка Взгляда сама зовёт (UIScene.updateSight)
       } else sayWhenFree(PROLOGUE_LINES.fightAgain, 'grumpy', 700);
     },
 
@@ -197,15 +202,20 @@ export function createPrologue(scene) {
       services.audio.play('journal');
       ui?.openModal('brew_recipe', {
         onClose: () => {
-          sayWhenFree(PROLOGUE_LINES.herbs, 'proud', 400);
-          scene.time.delayedCall(1200, () => { pulse('brew_herb_1'); pulse('brew_herb_2'); });
+          const missing = brewNext(game) === 'need_herbs';
+          sayWhenFree(missing ? PROLOGUE_LINES.herbs : PROLOGUE_LINES.brew, 'proud', 400);
+          if (!missing) pulse('house_cauldron');
         },
       });
       return true;
     },
 
-    /** Котёл ведёт варку по шагам: разжечь → травы → помешать → разлить (одно касание — один шаг). */
-    brewLabel: () => BREW_LABEL[brewNext(g())] || null,
+    /** Одно осознанное действие запускает варку. После перезагрузки продолжаем с сохранённого шага. */
+    brewLabel: () => {
+      const next = brewNext(g());
+      if (next === 'need_herbs') return 'Проверить';
+      return BREW_LABEL[next] ? (next === 'brew_cauldron' ? 'Сварить отвар' : 'Завершить') : null;
+    },
 
     brewTouch(cauldron) {
       const game = g();
@@ -214,6 +224,13 @@ export function createPrologue(scene) {
       const cx = cauldron.x, cy = cauldron.baseY;
       if (next === 'need_herbs') { say(PROLOGUE_LINES.herbs, 'grumpy'); cauldron.react?.(0x9fe8a0, 1.04); return true; }
       if (cauldron.busy) return true;
+      const resume = (ms) => {
+        cauldron.busy = true;
+        scene.time.delayedCall(ms, () => {
+          cauldron.busy = false;
+          if (!cauldron.removed && brewNext(game)) dir.brewTouch(cauldron);
+        });
+      };
       if (next === 'brew_stirred') {
         // помешать: ложка ходит по кругу, пар закручивается — 2 секунды, потом шаг
         cauldron.busy = true;
@@ -225,7 +242,7 @@ export function createPrologue(scene) {
           ring.destroy(); steam.remove(false);
           cauldron.busy = false;
           game.act('story_brew_step', { step: 'brew_stirred' });
-          scene.floatText(cx, cy - 110, 'Готово — разливай!', 0x9fe8a0, UI.type.small, 1300);
+          resume(180);
           cauldron.refreshFocus?.();
         });
         return true;
@@ -236,7 +253,7 @@ export function createPrologue(scene) {
         services.audio.play('fire_cast');
         scene.burst(cx, cy - 8, COLORS.fire, 18);
         cauldron.lightFire?.();
-        scene.floatText(cx, cy - 110, 'Огонь под котлом', COLORS.fire, UI.type.small, 1200);
+        resume(590);
       } else if (next === 'brew_herbs_in') {
         services.audio.play('gather');
         const p = scene.player;
@@ -244,7 +261,8 @@ export function createPrologue(scene) {
           const leaf = scene.add.image(p.x, p.y - 60, scene.textures.exists('icon_res_lunar_herb') ? 'icon_res_lunar_herb' : 'fx_dot').setDisplaySize(34, 34).setDepth(cauldron.sprite.depth + 2);
           scene.tweens.add({ targets: leaf, x: cx, y: cy - 60, duration: 520, delay: i * 180, ease: 'Sine.easeIn', onComplete: () => { leaf.destroy(); scene.burst(cx, cy - 50, 0x9fe8a0, 10); } });
         }
-        scene.floatText(cx, cy - 110, '−2 Лунная трава', 0x9fe8a0, UI.type.small, 1200);
+        scene.floatText(cx, cy - 110, 'Лунная трава −2', 0x9fe8a0, UI.type.small, 1200);
+        resume(750);
       } else if (next === 'brew_done') {
         services.audio.play('potion');
         const icon = scene.textures.exists('icon_det_warmth') ? 'icon_det_warmth' : 'fx_dot';
@@ -252,8 +270,8 @@ export function createPrologue(scene) {
         scene.addFlash?.(cx, cy - 50, 0xffd38a);
         scene.burst(cx, cy - 50, 0xffd38a, 24);
         sayWhenFree(PROLOGUE_LINES.brewDone, 'proud', 900);
-        scene.time.delayedCall(3000, () => sayWhenFree(PROLOGUE_LINES.knock, 'alarm'));
-        scene.time.delayedCall(3400, () => pulse('yard_tikhon'));
+        sayWhenFree(PROLOGUE_LINES.knock, 'alarm', 3900);
+        scene.time.delayedCall(3400, () => { if (!g().prologueDone) pulse('yard_tikhon'); });
       }
       cauldron.react?.(0x9fe8a0, 1.06);
       cauldron.refreshFocus?.();

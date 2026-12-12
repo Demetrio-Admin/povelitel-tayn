@@ -1,40 +1,55 @@
 /**
- * src/v2/ui/story/storyUi.js — этап 5: окна сюжета. Лунный колодец пролога (выбор одного из трёх),
+ * src/next/dom/story/storyUi.js — этап 5: окна сюжета. Лунный колодец пролога (выбор одного из трёх),
  * рецепт первой варки картинками, страница дела пекаря в Книге (улики картинками и выбор виновника).
  * Дизайн v3.3, разделы 8.0–8.1: история — картинкой и действием, без чтения.
  */
 
-import balanceConfig from '../../game/config.js';
 import { gameState } from '../../game/GameState.js';
 import { STORY, caseById } from '../../game/systems/story.js';
 import { ITEM_NAMES, assetUrl, esc } from '../uiKit.js';
-import { elementBadge } from '../book/familiarCard.js';
+const WELL_FRIENDS = {
+  fam_stone_turtle: { name: 'Валун', skill: 'Прикрывает отряд щитом', demo: 'Сбивает врага с ног. Твой Огонь снова может нанести Добивание.' },
+  fam_ember_salamander: { name: 'Уголёк', skill: 'Ускоряет атаки отряда', demo: 'Оставляет метку жара и ненадолго ускоряет всех союзников.' },
+  fam_snow_ermine: { name: 'Горностайка', skill: 'Бьёт по заднему ряду', demo: 'Перепрыгивает через защитников и оставляет на цели метку инея.' },
+};
 
-/** П7: три огонька в колодце — три редких фамильяра. */
-export function wellChoiceHtml() {
-  const cards = STORY.well.choices.map((fid) => `
-    <button class="v2-well-pick" data-well-pick="${fid}" aria-label="${esc(balanceConfig.units[fid]?.name || fid)}">
-      <img src="${assetUrl(`${fid}_idle`)}" alt="" />
-      <b>${esc(balanceConfig.units[fid]?.name || fid)}</b>
-      ${elementBadge(fid)}
-    </button>`).join('');
+/** Первый отклик можно рассмотреть. Выбор записываем только по отдельному подтверждению. */
+export function wellChoiceHtml({ preview } = {}) {
+  const friend = WELL_FRIENDS[preview];
+  const cards = STORY.well.choices.map((fid) => {
+    const { name, skill } = WELL_FRIENDS[fid];
+    return `
+      <button class="nx-friend" data-well-pick="${fid}" aria-pressed="${fid === preview}">
+        <img src="${assetUrl(fid + (fid === preview ? '_pass' : '_idle'))}" alt="" />
+        <span><b>${name}</b>${skill}</span><i aria-hidden="true">${fid === preview ? '✓' : '◇'}</i>
+      </button>`;
+  }).join('');
   return `
     <div class="v2-modal-backdrop v2-interactive v2-well-choice" role="dialog" aria-label="${esc(STORY.well.title)}">
-      <div class="v2-well-in">
-        <div class="v2-hero-choice-line"><b>${esc(STORY.well.title)}</b>${esc(STORY.well.text)}</div>
-        <div class="v2-well-picks">${cards}</div>
+      <div class="v2-well-in nx-first-well">
+        <small>${esc(STORY.well.title)}</small>
+        <h2>Кто пойдёт с тобой?</h2>
+        <div class="nx-friends">${cards}</div>
+        <p aria-live="polite">${friend?.demo || 'В воде дрожат три огонька. Коснись любого, чтобы узнать его дар.'}</p>
+        <button class="nx-join" data-well-confirm ${friend ? '' : 'disabled'}>Взять в отряд</button>
       </div>
     </div>`;
 }
 
-/** П8, шаг 1: Книга открыта на рецепте — только рисунки: 2 лунные травы + котёл = склянка. */
 export function brewRecipeHtml() {
-  const herb = `<img src="${assetUrl('icon_res_lunar_herb')}" alt="Лунная трава" />`;
+  const need = STORY.brew.recipe.lunar_herb;
+  const have = gameState.itemQty('lunar_herb');
+  const missing = Math.max(0, need - have);
   return `
-    <div class="v2-modal-backdrop v2-interactive v2-recipe" role="dialog" aria-label="Рецепт: Отвар тепла" data-act="close-modal">
-      <div class="v2-recipe-page">
-        <div class="v2-recipe-row">${herb}${herb}<span>+</span><img src="${assetUrl('prop_cauldron')}" alt="Котёл" /><span>=</span><img src="${assetUrl(`icon_${STORY.brew.potion}`)}" alt="Склянка" /></div>
-        <div class="v2-muted">Коснись, чтобы закрыть</div>
+    <div class="v2-modal-backdrop v2-interactive v2-recipe" role="dialog" aria-label="Рецепт Отвара тепла" data-act="close-modal">
+      <div class="v2-recipe-page nx-first-recipe">
+        <small>Из записей Ясны</small>
+        <h2>Отвар тепла</h2>
+        <div class="v2-recipe-row"><img src="${assetUrl('icon_res_lunar_herb')}" alt="Лунная трава" />×${need} <span>+</span><img src="${assetUrl('prop_cauldron')}" alt="Котёл" /><span>→</span><img src="${assetUrl('icon_' + STORY.brew.potion)}" alt="Отвар" /></div>
+        <p>«Если увидишь в лесу ледяной кокон, капни на него отваром. Внутри кто-то живой».</p>
+        <b>Лунная трава · есть ${have}, нужно ${need}</b>
+        <div>${!missing ? 'Всё готово. Осталось подойти к котлу.' : 'Собери у забора ещё ' + missing + ' шт.'}</div>
+        <button class="nx-join">Закрыть книгу</button>
       </div>
     </div>`;
 }
@@ -91,13 +106,21 @@ export function caseStoryHtml(ui, caseId = STORY.case.id) {
 export function bindStoryUi(ui) {
   ui.root.querySelectorAll('[data-well-pick]').forEach((el) => {
     el.addEventListener('click', () => {
-      const fn = ui.modal?.opts?.onPick;
-      const r = gameState.act('story_well_choose', { familiarId: el.dataset.wellPick });
-      if (!r?.ok) return;
-      ui.modal = { name: 'summon_reveal', opts: { unitId: el.dataset.wellPick, onClose: ui.modal?.opts?.onClose } };
+      if (ui.modal?.name !== 'well_choice') return;
+      const preview = el.dataset.wellPick;
+      ui.modal.opts.preview = preview;
+      ui.playClick();
       ui.render();
-      fn?.(el.dataset.wellPick);
+      ui.root.querySelector(`[data-well-pick="${preview}"]`)?.focus({ preventScroll: true });
     });
+  });
+  ui.root.querySelector('[data-well-confirm]')?.addEventListener('click', () => {
+    if (ui.modal?.name !== 'well_choice') return;
+    const { preview, onPick, onClose } = ui.modal.opts;
+    if (!preview || !gameState.act('story_well_choose', { familiarId: preview })?.ok) return;
+    ui.modal = { name: 'summon_reveal', opts: { unitId: preview, onClose } };
+    ui.render();
+    onPick?.(preview);
   });
   ui.root.querySelectorAll('[data-suspect]').forEach((el) => {
     el.addEventListener('click', () => {

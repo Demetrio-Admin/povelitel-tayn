@@ -864,7 +864,9 @@ export class UIController {
         ${crestHtml}
         <div class="v2-card ${result.victory ? 'v2-victory-card-inner' : ''}">
           ${meta?.mode === 'tutorial'
-            ? `<div class="v2-row"><span>Твоя первая реакция: <b>Добивание</b></span><span>×${result.stats.reactionsTriggered}</span></div>`
+            ? (result.stats.reactionsTriggered
+              ? '<div class="v2-what-worked"><b>Моховой Барсук теперь с тобой</b><br>Он сбивает врага с ног, а твой Огонь наносит дополнительный урон.</div>'
+              : '<div class="v2-what-worked">Моховой Барсук теперь с тобой.</div>')
             : `<div class="v2-row">
                  <span>Время боя: <b>${result.elapsedSec} с</b></span>
                  <span>Реакций: <b>${result.stats.reactionsTriggered}</b></span>

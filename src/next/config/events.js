@@ -71,15 +71,16 @@ const STORY_STEPS_CH1 = storyConfig.steps.slice(0, G1_END).filter((st) => st.id 
 // этап 11: поляны 2–4 и финал главы — те же шаги движка сцен (дела у жителей, Телекинез, письмо Ясны, свиток Мирры)
 const STORY_STEPS_GLADES = storyConfig.steps.slice(G1_END);
 const storyStepDone = (st) => !!chapterGame()?._stepDone?.(st);
-const storyFlagOn = (f) => !!chapterGame()?.data?.story?.flags?.[f];
 const storyClues = () => chapterGame()?.data?.story?.clues || [];
 /** Цели прототипа, которые в мире звучат иначе (Книга лежит в Хижине, печать — на пороге). */
 const STORY_TEXT = {
-  p5_seal: 'На пороге чужая печать — посмотри Взглядом',
+  p3_badger: 'Кто скулит за дверью?',
+  p5_seal: 'Куда исчез мотылёк? Осмотри порог Взглядом',
+  p8_herbs: 'Найди недостающую лунную траву',
   p8_book: 'Книга Ясны светится — открой её в Хижине',
 };
 const STORY_PROGRESS = {
-  p8_herbs: () => `${['brew_herb_1', 'brew_herb_2'].filter(storyFlagOn).length}/2`,
+  p8_herbs: () => `${chapterGame()?.itemQty('lunar_herb') || 0}/${storyConfig.brew.recipe.lunar_herb}`,
 };
 /** Шаг журнала ступени лестницы: l1_powers, l2_hunt… */
 export const ladderStepId = (r) => `l${r.no}_${r.id}`;

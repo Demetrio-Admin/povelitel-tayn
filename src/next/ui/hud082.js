@@ -91,7 +91,9 @@ export const hud082 = {
     const cur = Math.max(0, g.data.heroXp || 0);
     const xp = { level, progress: need > 0 ? Math.min(1, cur / need) : 1, caption: `До ${level + 1} ур.: ${Math.max(0, need - cur)} опыта` };
     this.levelText.setText(`Ур. ${xp.level}`);
-    this.xpBar.setFraction(xp.progress);
+    const showStats = (g.data.onboardingStep || 0) >= 2;
+    this.xpBar.setVisible(showStats).setFraction(xp.progress);
+    for (const part of [this.xpCaption, this.coinIcon, this.coinText, this.sapphireIcon, this.sapphireText]) part.setVisible(showStats);
     this.xpCaption.setText(xp.caption);
     // подпись под полосой; если длинная (например, «Максимальный уровень») — начинается под «Ур. N», чтобы не задеть ресурсы
     const roomUnderBar = this.resX - UI.hud.resIcon / 2 - 10 - this.xpBarX;

@@ -25,7 +25,7 @@ import { showLoading, showOffline, showNotice } from './ui/accountUI.js';
 import { createTelemetry } from './telemetry/hooks.js';
 import { gameState } from './game/GameState.js';
 import { linkChapterGame } from './game/chapterLink.js';   // этап 7: шаги главы 1 читают стражей и Сердца полян отряда
-import { bindBag } from './game/bagBridge.js';
+import { bindBag, mirrorToWorld } from './game/bagBridge.js';
 import { bindPowers } from './game/powersBridge.js';
 
 export const services = {
@@ -216,7 +216,14 @@ export async function bootSession() {
 export async function resetProgress(hero) {
   const { state, session } = services;
   if (session?.ready) await session.resetProgress(hero || session.hero);
-  else { const h = hero || state.data.heroId; services.game.reset(null); state.reset(h); state.save(); }
+  else {
+    const h = hero || state.data.heroId;
+    services.game.reset(null);
+    state.reset(h);
+    // Сброс мира не является тратой стартовых сапфиров. Сохраняем новое зеркало целиком.
+    mirrorToWorld(services.game, state);
+    state.save();
+  }
   services.game.data.heroGender = (hero || state.data.heroId) === 'warlock' ? 'warlock' : 'witch';
   services.game.save();
   services.hadSave = false;

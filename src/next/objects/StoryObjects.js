@@ -15,6 +15,7 @@ import { COLORS, DEPTH } from '../config/game.config.js';
 import { UI } from '../config/ui.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
+import { flyMoth, sealPoint } from '../scenes/yasnaHut.js';
 import { InteractiveObject } from './InteractiveObject.js';
 import { PROLOGUE_LINES, lineOf, prologueView, prologueDone, ovenState, PORCH } from '../config/prologue.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
@@ -30,6 +31,7 @@ export class StoryObject extends InteractiveObject {
   constructor(scene, cfg) {
     super(scene, cfg);
     this.role = cfg.role;
+    if (this.role === 'badger') this.ability = 'fire';
     this.extra = [];
     this.seen = this.role !== 'seal';
     // leaving — предмет уходит со сцены (анимация), пока хранилище уже сказало «шаг закрыт»: прятать нельзя;
@@ -51,7 +53,10 @@ export class StoryObject extends InteractiveObject {
   view() { return prologueView(this.game, this.id); }
   get markerDistance() { return this.cfg.markerDist ?? 560; }
 
-  requirementsMet() { return super.requirementsMet() && this.view().show && !(this.role === 'herb' && this.saved.state === 'picked'); }
+  requirementsMet() { return super.requirementsMet() && this.view().show && !this.pickedHerb; }
+  get pickedHerb() {
+    return this.role === 'herb' && this.saved.state === 'picked' && !this.game.storyFlag('brew_herb_2');
+  }
   get veiled() { return this.role === 'seal' && !this.seen && (this.game.data.onboardingStep || 0) < 3; }
   isAvailable() {
     if (!super.isAvailable() || this.veiled || this.gone || this.leaving) return false;
@@ -60,7 +65,7 @@ export class StoryObject extends InteractiveObject {
   }
 
   get label() {
-    if (this.role === 'badger') return 'Сжечь терн';
+    if (this.role === 'badger') return 'Огонь';
     if (this.role === 'briar') return 'Сразиться';
     if (this.role === 'seal') return 'Осмотреть';
     if (this.role === 'herb') return 'Сорвать';
@@ -92,6 +97,10 @@ export class StoryObject extends InteractiveObject {
   refresh() {
     if (this.removed) return;
     const shown = this.view().show;
+    if (shown && this.role === 'herb' && this.gone && !this.pickedHerb) {
+      this.gone = false;
+      this.sprite.setAlpha(1).setScale(this.baseScale.x, this.baseScale.y);
+    }
     if (shown && !this.wasShown) this.onAppear();
     this.wasShown = shown;
     this.applyLook();
@@ -148,6 +157,7 @@ export class StoryObject extends InteractiveObject {
 
   whimper() {
     if (!this.view().active) return;
+    if (this.busy) return;
     this.scene.floatText?.(this.x + 30, this.baseY - 96, 'у-у…', 0xcfe3ff, 18, 1300);
     if (this.badger?.active) this.scene.tweens.add({ targets: this.badger, x: this.badger.x + 3, duration: 60, yoyo: true, repeat: 3 });
   }
@@ -164,7 +174,12 @@ export class StoryObject extends InteractiveObject {
   }
 
   burnThorns(abilityId) {
-    if (abilityId && abilityId !== 'fire') { catSay('Терн боится только Огня. Кнопка с пламенем.', 'grumpy'); return; }
+    if (abilityId !== 'fire') {
+      this.whimper();
+      catSay(PROLOGUE_LINES.badger, 'alarm');
+      this.scene.scene.get('UIScene')?.flashButton('fire');
+      return;
+    }
     const sc = this.scene;
     this.busy = true;
     sc.player.face(this.x - sc.player.x, this.baseY - sc.player.y);
@@ -194,11 +209,10 @@ export class StoryObject extends InteractiveObject {
 
   dropBlocker() { if (this.blocker) { this.blocker.destroy(); this.blocker = null; } }
 
-  /** Барсук отряхивается, подпрыгивает и бежит к героине — дальше он в отряде (карточка «Теперь он с тобой!»). */
+  /** Барсук отряхивается, подпрыгивает и бежит к героине — дальше он в отряде. */
   freeBadger() {
     const sc = this.scene, b = this.badger;
     services.audio.play('unlock_magic');
-    sc.registry.get('ui')?.showCompanionCard({ icon: 'fam_badger_icon', name: 'Моховой Барсук', role: 'Танк · сбивает врагов с ног', line: PROLOGUE_LINES.badgerFreed }, 3600);
     if (b?.active) {
       sc.tweens.killTweensOf(b);
       if (sc.textures.exists('fam_badger_idle')) b.setTexture('fam_badger_idle').setDisplaySize(76, 68);
@@ -254,21 +268,25 @@ export class StoryObject extends InteractiveObject {
     sc.floatText(this.x, this.baseY - 70, 'Улика: чужая печать', VIOLET, UI.type.small, 1700);
     this.trail();
     this.applyLook();
-    sc.time.delayedCall(700, () => catSay(PROLOGUE_LINES.seal, 'alarm'));
-    sc.time.delayedCall(5200, () => catSay(PROLOGUE_LINES.sealTrail, 'scared'));
+    this.later(380, () => {
+      if (this.game.storyStep?.id === 'p7_well' && !services.modalOpen) catSay(PROLOGUE_LINES.seal, 'alarm');
+    });
   }
 
-  /** След мотылька: цепочка лиловых огоньков убегает от порога к чёрным корням за двором. */
+  /** След мотылька: цепочка лиловых огоньков убегает от порога к Лунному колодцу. */
   trail() {
     const sc = this.scene;
-    const pts = [[PORCH.x, PORCH.y - 20], [820, 4700], [700, 4560], [560, 4420], [470, 4280], [420, 4180]];
+    const well = sc.objects.find((o) => o.id === 'hub_well');
+    if (!well) return;
+    flyMoth(sc, sealPoint, { x: well.x, y: well.baseY - 62 });
+    const pts = [[PORCH.x, PORCH.y - 20], [936, 4782], [992, 4750], [1060, 4780], [well.x, well.baseY - 62]];
     let delay = 200;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
       for (let k = 0; k < 5; k++) {
         const t = k / 5;
-        const dot = sc.add.image(ax + (bx - ax) * t, ay + (by - ay) * t, 'fx_dot').setTint(0xb99bff).setBlendMode('ADD').setAlpha(0).setScale(0.5).setDepth(DEPTH.path + 4);
-        sc.tweens.add({ targets: dot, alpha: { from: 0, to: 0.95 }, scale: { from: 0.4, to: 1.2 }, duration: 260, delay, yoyo: true, hold: 1600, onComplete: () => dot.destroy() });
+        const dot = sc.add.image(ax + (bx - ax) * t, ay + (by - ay) * t, 'fx_dot').setTint(0xb99bff).setBlendMode('ADD').setAlpha(0).setScale(0.5).setDepth(DEPTH.fx);
+        sc.tweens.add({ targets: dot, alpha: { from: 0, to: 0.95 }, scale: { from: 0.08, to: 0.41 }, duration: 260, delay, yoyo: true, hold: 1600, onComplete: () => dot.destroy() });
         delay += 70;
       }
     }
@@ -293,7 +311,7 @@ export class StoryObject extends InteractiveObject {
     sc.burst(this.x, this.baseY - 20, GOLD, 14);
     this.leaving = true;
     sc.tweens.killTweensOf(this.sprite);
-    sc.tweens.add({ targets: this.sprite, alpha: 0, scaleY: this.sprite.scaleY * 0.2, duration: 380, onComplete: () => { this.gone = true; this.leaving = false; this.applyLook(); } });
+    sc.tweens.add({ targets: this.sprite, alpha: 0, scaleY: this.sprite.scaleY * 0.2, duration: 380, onComplete: () => { this.gone = true; this.leaving = false; this.refresh(); } });
   }
 
   // ------------------------------------------------------------------ Тихон у калитки

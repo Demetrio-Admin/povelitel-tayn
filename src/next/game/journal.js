@@ -80,11 +80,11 @@ const firstSentence = (s) => {
 };
 
 /** Весь журнал: главная цель, поручения в работе, что можно взять, сколько сделано. */
-export function journalView({ quests, guidance, log, state }) {
+export function journalView({ quests, guidance, log, state, game }) {
   return {
     main: mainGoal({ quests, guidance, state }),
     side: log.active().map((id) => sideGoal(log, id)),
-    available: log.available().map((id) => ({ id, title: SIDE_QUESTS[id].title, giverName: NPCS[SIDE_QUESTS[id].giver]?.name || '', place: SIDE_QUESTS[id].place || '' })),
+    available: (game && !game.prologueDone && !state.hasEvent('chapter_1_complete') ? [] : log.available()).map((id) => ({ id, title: SIDE_QUESTS[id].title, giverName: NPCS[SIDE_QUESTS[id].giver]?.name || '', place: SIDE_QUESTS[id].place || '' })),
     done: log.done().map((id) => SIDE_QUESTS[id].title),
   };
 }

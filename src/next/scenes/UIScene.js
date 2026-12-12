@@ -163,7 +163,7 @@ export class UIScene extends Phaser.Scene {
     services.audio.setMusic(services.mode === 'combat' ? 'combat' : 'explore');
     this.moveT = 0;
     // этап 8: подсказка «как идти» — когда ночь пролога кончилась и кот договорил (одна плашка за раз)
-    if (services.tutorial.canShow('move')) {
+    if (services.game.prologueDone && services.tutorial.canShow('move')) {
       let tries = 0;
       const tryMove = () => {
         const busy = services.mode !== 'exploration' || this.mode !== 'exploration' || !!this.goalBanner || !!document.querySelector('.v2-story-open');
@@ -439,7 +439,7 @@ export class UIScene extends Phaser.Scene {
     audio.setMusic(mode === 'combat' ? 'combat' : 'explore');
     if (mode !== 'combat') audio.lowHp = false;
     if (tutorial.active && (mode === 'combat') !== (tutorial.active === 'combat_warning')) tutorial.hide();
-    if (mode === 'exploration' && services.state.data.stats.combats.length && tutorial.canShow('bag')) {
+    if (mode === 'exploration' && services.game.prologueDone && services.state.data.stats.combats.length && tutorial.canShow('bag')) {
       this.time.delayedCall(2500, () => { if (this.mode === 'exploration' && !tutorial.active) tutorial.show('bag'); });
     }
     this.refreshQuest();
@@ -449,6 +449,7 @@ export class UIScene extends Phaser.Scene {
     if (this.zoneName && this.zoneName !== zone.name) services.audio.play('zone');
     this.zoneName = zone.name;
     this.refreshQuest();
+    if (!services.game.prologueDone && ['A', 'B'].includes(zone.id)) return;
     if (this.zoneBanner) { this.tweens.killTweensOf(this.zoneBanner); this.zoneBanner.destroy(); }
     const t = this.add.container(W / 2, 420).setAlpha(0);
     t.add(this.add.text(0, 0, zone.name, { fontFamily: FONT, fontSize: UI.type.title, color: COLORS.textGold, stroke: '#000', strokeThickness: 7 }).setOrigin(0.5));
@@ -472,6 +473,7 @@ export class UIScene extends Phaser.Scene {
     this.hintPlate?.setVisible(this.mode !== 'combat' && !!this.hintText?.text);
     this.refreshV08Hud();
     this.layoutHint();
+    if (!services.game.prologueDone && /^p[3-9]_/.test(stepId)) return;
     if (prev && prev !== text && stepChanged && this.mode !== 'combat') {
       services.audio.play('quest_update', { minGap: 600 });
       this.showGoalBanner(text);
@@ -501,7 +503,7 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: this.ctx, scale: 1, duration: 160, ease: 'Back.easeOut' });
     const t = services.tutorial;
     if (info.ability === 'telekinesis' && services.abilities.isUnlocked('telekinesis')) t.show('telekinesis');
-    else if (!info.ability && (services.game?.data?.onboardingStep ?? 3) >= 3) t.show('interact');   // этап 8: на крыльце ведёт кот
+    else if (!info.ability && services.game.prologueDone) t.show('interact');   // этап 8: на крыльце ведёт кот
   }
 
   flashButton(id) {

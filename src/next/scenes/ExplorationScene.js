@@ -438,6 +438,7 @@ export class ExplorationScene extends Phaser.Scene {
   }
 
   onZoneLine(zone) {
+    if (!services.game.prologueDone && ['A', 'B'].includes(zone.id)) return;
     const l = services.guidance.lineFor({ zone: zone.id });
     if (l) this.time.delayedCall(900, () => this.heroSay(l.text, 3600));
   }
@@ -613,6 +614,8 @@ export class ExplorationScene extends Phaser.Scene {
           if (c.forestUnderlay !== false) keep(this.add.rectangle(c.x, c.y, c.w, c.h, this.loc?.id === 'frostwood' ? 0x76938c : this.loc?.id === 'graveyard' ? 0x343d32 : this.loc?.id === 'grove' ? 0x26312f : (this.loc?.interior?0x17120e:0x172114)).setOrigin(0).setDepth(DEPTH.path - 1));
           break;
         case 'wall': {
+          // Коллизии оставляем. Для стен у крыльца есть свой рисунок в yasnaHut.js.
+          if (!services.edit && c.x >= 640 && c.x + c.w <= 1160 && c.y >= 4880 && c.y + c.h <= 5300) break;
           const city = locationAt(c.x+c.w/2,c.y+c.h/2).id === 'city';
           const wall = keep(this.add.tileSprite(c.x, c.y - 40, c.w, c.h + 40, c.tex || (city ? 'city_timber' : 'wall_wood_01')).setOrigin(0).setTileScale(city ? 0.25 : 1).setDepth(bottomDepth));
           this.colliderViews.set(c.id,{c,img:wall});
@@ -1239,7 +1242,8 @@ export class ExplorationScene extends Phaser.Scene {
 
   onContext() {
     if (!this.canAct()) return;
-    this.interaction.act(null);
+    // Явная кнопка с пламенем / E у терновника дублирует Огонь слева. Касание мира лишь осматривает.
+    this.interaction.act(this.interaction.focus?.id === 'porch_badger' ? 'fire' : null);
   }
 
   onAbility(id) {
@@ -1294,7 +1298,7 @@ export class ExplorationScene extends Phaser.Scene {
       kinds[kind] += 1;
       this.sightMark(o, kind);
     }
-    this.heroSay(sightLine(kinds), 3600);
+    if (services.game.storyStep?.id !== 'p5_seal' || !kinds.clue) this.heroSay(sightLine(kinds), 3600);
   }
 
   /** Подсветка найденного: кольца у основания и тёплый свет на SIGHT.durationMs. */

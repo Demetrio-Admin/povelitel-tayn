@@ -107,7 +107,10 @@ async function porch(page, shot, tag) {
 
   await go(page, 772, 4740);
   const label = await touch(page, 'porch_badger');
-  assert.equal(label, 'Сжечь терн');
+  assert.equal(label, 'Огонь');
+  await page.waitForTimeout(1200);
+  assert.equal(await step(page), 'p3_badger', 'касание не применяет Огонь');
+  await touch(page, 'porch_badger', 'fire');
   await until(page, '() => window.__witch.game.data.onboardingStep >= 1', () => window.__witch.game.data.onboardingStep >= 1, null);
   assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger']);
   await page.waitForTimeout(900);
@@ -119,7 +122,17 @@ async function porch(page, shot, tag) {
   assert.equal(await page.evaluate(() => window.__game.scene.getScene('CombatScene').meta.mode), 'tutorial');
   await page.waitForTimeout(800);
   await shot(`next-prologue-fight-${tag}`);
-  await finishFight(page);
+  const fire = page.locator('[data-spell="spell_fire"].coach');
+  await fire.waitFor({ timeout: T });
+  const fightTime = () => page.evaluate(() => window.__game.scene.getScene('CombatScene').engine.time);
+  const mark = await fightTime();
+  await page.waitForTimeout(1100);
+  assert.equal(await fightTime(), mark, 'метка ждёт заклинания');
+  await fire.click();
+  await page.locator('#v2-ui >> text=Победа!').waitFor({ timeout: T });
+  assert.match(await page.locator('#v2-ui').innerText(), /Моховой Барсук теперь с тобой/);
+  assert.doesNotMatch(await page.locator('#v2-ui').innerText(), /×0/);
+  await page.locator('#v2-ui button', { hasText: 'Продолжить' }).first().click();
   await free(page);
   assert.equal(await page.evaluate(() => window.__witch.game.data.onboardingStep), 2);
   assert.equal(await step(page), 'p5_seal');
@@ -140,7 +153,7 @@ async function session1(page, shot, tag) {
   await until(page, '() => /Печать изнутри/.test(window.__game.scene.getScene(\'UIScene\').goalBanner?.bannerText', () => /Печать изнутри/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null);
   assert.equal(await step(page), 'p7_well');
   await dropBanner(page);
-  console.log(`  ✓ [${tag}] Взгляд проявил печать на пороге — улика, след мотылька к лесу`);
+  console.log(`  ✓ [${tag}] Взгляд проявил печать на пороге — улика, след мотылька к колодцу`);
 
   // колодец оттаял на глазах; три огонька — один зверь
   await go(page, 1150, 4920);
@@ -153,7 +166,11 @@ async function session1(page, shot, tag) {
   let fit = await fits(page, '.v2-well-in');
   assert.ok(fit.ok, `выбор у колодца в экране: ${fit.why}`);
   await shot(`next-prologue-well-${tag}`);
+  await page.locator('[data-well-pick]').nth(2).click();
+  assert.equal(await step(page), 'p7_well', 'просмотр не делает выбор');
   await page.locator('[data-well-pick]').first().click();
+  assert.equal(await page.locator('[data-well-pick][aria-pressed=true]').count(), 1);
+  await page.locator('[data-well-confirm]').click();
   await page.locator('[data-act="reveal-take"]').click({ timeout: T });
   await free(page);
   assert.equal(await page.evaluate(() => window.__witch.game.data.squadSlots.length), 2, 'зверь из колодца — в отряде');
@@ -172,31 +189,19 @@ async function session1(page, shot, tag) {
   await shot(`next-prologue-recipe-${tag}`);
   await page.locator('.v2-recipe').click();
   await free(page);
-  assert.equal(await step(page), 'p8_herbs');
-  assert.equal(await quest(page), 'p8_herbs');
-  console.log(`  ✓ [${tag}] Книга оттаяла: рецепт Отвара тепла картинками`);
-
-  for (const [id, x, y] of [['brew_herb_1', 318, 4770], ['brew_herb_2', 1498, 4630]]) {
-    await go(page, x, y);
-    assert.equal(await touch(page, id), 'Сорвать');
-    await until(page, '(id) => window.__witch.game.storyFlag(id)', (id) => window.__witch.game.storyFlag(id), id);
-  }
   assert.equal(await step(page), 'p8_brew');
-  console.log(`  ✓ [${tag}] Две лунные травы у забора`);
-
+  assert.equal(await quest(page), 'p8_brew');
+  assert.equal(await page.evaluate(() => window.__witch.game.itemQty('lunar_herb')), 3);
+  assert.equal(await page.evaluate(`${obj('brew_herb_1')}.isAvailable()`), false);
   await go(page, 990, 5205);
-  const labels = [];
-  for (const flag of ['brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) {
-    labels.push(await touch(page, 'house_cauldron'));
-    await until(page, '(f) => window.__witch.game.storyFlag(f)', (f) => window.__witch.game.storyFlag(f), flag);
-    await page.waitForTimeout(300);
-  }
-  assert.deepEqual(labels, ['Разжечь', 'Травы в котёл', 'Помешать', 'Разлить']);
+  assert.equal(await touch(page, 'house_cauldron'), 'Сварить отвар');
+  await until(page, 'отвар готов', () => window.__witch.game.storyFlag('brew_done'), null);
+  assert.equal(await page.evaluate(() => window.__witch.game.itemQty('lunar_herb')), 1);
   assert.ok(await page.evaluate(() => window.__witch.game.itemQty('det_warmth') > 0), 'Отвар тепла в сумке');
   await shot(`next-prologue-brew-${tag}`);
   await until(page, '() => /В калитку стучат/.test(window.__game.scene.getScene(\'UIScene\').goalBanner?.bannerTe', () => /В калитку стучат/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null);
   await dropBanner(page);
-  console.log(`  ✓ [${tag}] Первая варка по шагам: ${labels.join(' → ')}; в калитку стучат`);
+  console.log(`  ✓ [${tag}] Отвар тепла из добычи у крыльца; в калитку стучат`);
 
   // Тихон: «Третью ночь гаснет печь» — деревня и карта края открыты
   await go(page, 1680, 4660);
@@ -345,6 +350,7 @@ await withNextBrowser(async ({ page, open, shot }) => {
   assert.ok(fit.ok, `выбор у колодца в экране: ${fit.why}`);
   await shot('next-prologue-well-360');
   await page.locator('[data-well-pick]').nth(1).click();
+  await page.locator('[data-well-confirm]').click();
   await page.locator('[data-act="reveal-take"]').click({ timeout: T });
   await free(page);
   await page.evaluate(`${obj('magic_book')}.thaw()`);

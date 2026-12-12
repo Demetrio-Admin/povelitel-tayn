@@ -2393,3 +2393,40 @@ html, body {
   .nx-end h2 { font-size: 22px; }
   .nx-end-tile b { font-size: 19px; }
 }
+
+/* Хижина Ясны — первый отклик колодца и рецепт. */
+.v2-well-choice .nx-first-well, .v2-recipe .nx-first-recipe {
+  box-sizing: border-box; width: min(94%, 386px); padding: 20px 16px;
+  max-height: 95%; overflow-y: auto; gap: 7px; color: #faebd1; text-align: center;
+  background: radial-gradient(ellipse at 50% 0%, #41324e, transparent 70%), linear-gradient(#1a182d, #110f1e);
+  border: 1px solid #bc9060; border-radius: 20px;
+  box-shadow: inset 0 0 0 4px #1c1825, inset 0 0 0 5px #644730, 0 12px 50px #09071dc9;
+}
+.nx-first-well small, .nx-first-recipe small { color: #edbc7f; font: bold 11px var(--font-body); text-transform: uppercase; letter-spacing: .14em; }
+.nx-first-well h2, .nx-first-recipe h2 { font: bold 23px var(--font-head); margin: 0 0 7px; }
+.nx-first-recipe h2 { margin-top: 6px; }
+.nx-friends { display: grid; gap: 7px; }
+.nx-friend {
+  cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 3px 12px 3px 5px;
+  border-radius: 12px; border: 1px solid #64546d; color: #d7d1e9;
+  background: linear-gradient(105deg, #39365090, #201e32); font: 14px/1.26 var(--font-body); text-align: left;
+}
+.nx-friend[aria-pressed=true] { border-color: #f0bf74; background: linear-gradient(105deg, #6c4444, #322334); color: #fff3da; }
+.nx-friend b { display: block; margin-bottom: 4px; color: #ffe2ab; font: bold 18px var(--font-head); }
+.nx-friend i { margin-left: auto; font: 20px var(--font-body); color: #f7ce89; }
+.nx-friend img { width: clamp(58px, 11svh, 85px); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 3px 8px #110c24); }
+@media (prefers-reduced-motion:no-preference) {
+  .nx-friend[aria-pressed=true] img { animation: nx-pass .46s ease-out; }
+  @keyframes nx-pass { 45% { transform: translate(4px,-5px) scale(1.13); filter: drop-shadow(0 0 8px #fec881); } }
+}
+.nx-first-well p, .nx-first-recipe p { font: 14px/1.4 var(--font-body); margin: 6px 0; color: #e4d7ed; }
+.nx-first-well p { min-height: 3em; display: grid; align-content: center; }
+.nx-join {
+  background: linear-gradient(#fdc97a, #df9248); border: 1px solid #ffe4a3; color: #371c1a;
+  border-radius: 10px; font: bold 17px var(--font-head); min-height: 46px; width: 100%; cursor: pointer;
+}
+.nx-join:disabled { background: #312638; border-color: #735865; color: #baaab8; cursor: default; }
+.nx-first-recipe .v2-recipe-row { justify-content: center; color: #eabc7b; font-size: 19px; margin: 14px 0; }
+.nx-first-recipe .v2-recipe-row img { width: min(15vw,56px); height: min(15vw,56px); }
+.nx-first-recipe b { display: block; color: #ffda9d; margin: 18px 0 4px; font-size: 16px; }
+.nx-first-recipe .nx-join { margin-top: 17px; }

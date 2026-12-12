@@ -70,17 +70,24 @@ export function prologueView(g, id) {
     case 'porch_briar': return { show: ob === 1, active: ob === 1 };
     case 'porch_seal': return { show: ob >= 2, active: ob === 2 };
     case 'brew_herb_1':
-    case 'brew_herb_2': return { show: flag(g, 'book_opened') && !flag(g, 'brew_herb_2'), active: flag(g, 'book_opened') && !flag(g, 'brew_herb_2') };
+    case 'brew_herb_2': {
+      const need = brewNext(g) === 'need_herbs';
+      return { show: need, active: need };
+    }
     case 'yard_tikhon': return { show: flag(g, 'brew_done') && !flag(g, 'tikhon_knocked'), active: flag(g, 'brew_done') && !flag(g, 'tikhon_knocked') };
     case 'village_oven': return { show: true, active: prologueDone(g) };
     default: return { show: true, active: true };
   }
 }
 
+/** Для рецепта важна сама трава в сумке и сундуке. После списания шаг закрыт навсегда. */
+export const brewHasHerbs = (g) => flag(g, 'brew_herbs_in') || flag(g, 'brew_done')
+  || (g?.itemQty?.('lunar_herb') ?? g?.data?.inventory?.lunar_herb ?? 0) >= storyConfig.brew.recipe.lunar_herb;
+
 /** Первая варка в Котле: следующий шаг или null (до Книги и после варки котёл — обычный котёл). */
 export function brewNext(g) {
   if (!flag(g, 'book_opened') || flag(g, 'brew_done')) return null;
-  if (!flag(g, 'brew_herb_2')) return 'need_herbs';
+  if (!brewHasHerbs(g)) return 'need_herbs';
   for (const s of ['brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) if (!flag(g, s)) return s;
   return null;
 }
@@ -103,23 +110,19 @@ export const sessionEndDue = (g, visitedB) => !flag(g, 'session_end_line') && !!
 
 /** Реплики пролога (кот — Варфоломей; mood — его портрет). Пары { witch, warlock } — для двух форм героя. */
 export const PROLOGUE_LINES = {
-  yasna: 'Пей до дна, родная. Завтра будет долгим.',
+  yasna: 'Пей до дна, {родная|родной}. Завтра будет долгим.',
   title: 'Глава I «Иней»',
-  wake: { witch: 'Проснулась? Ясны нет. Дом в инее, а у крыльца кто-то скулит. Выйди глянь — я за тобой. Издалека.',
-    warlock: 'Проснулся? Ясны нет. Дом в инее, а у крыльца кто-то скулит. Выйди глянь — я за тобой. Издалека.' },
-  badger: 'Барсук в терновнике! Терн заколдованный — руками не взять. Огонь! Кнопка с пламенем внизу.',
-  badgerFreed: 'Теперь он с тобой!',
-  ambush: 'Куст-воришка! Барсук собьёт его с ног — а ты бей Огнём по метке!',
-  afterFight: 'Ушёл. Сам бы он не пришёл — его кто-то прислал. Глянь на порог Взглядом: кнопка с глазом слева.',
+  wake: 'Ясны нет. Печь горит, а пол в инее… Слышишь скулёж за дверью?',
+  badger: 'Шипы всё туже… Согрей их Огнём, пока Барсук не замёрз!',
+  afterFight: 'Мотылёк исчез прямо на пороге… Что там увидит твой Взгляд?',
   fightAgain: 'Ещё раз! Барсук сбивает — ты бьёшь. Куст никуда не делся.',
-  seal: 'Печать изнутри. Ясна заперлась сама? Или её заперли?',
-  sealTrail: 'Следы мотылька. Уходят к лесу — туда, где чёрные корни.',
+  seal: 'Печать изнутри… Если Ясна ушла, кто тогда запер дом?',
   wellPick: 'Ещё один рот. А сметаны не прибавилось.',
   book: 'Книга Ясны светится. Сама открылась — значит, пора.',
-  bookFrozen: 'Книга Ясны в инее. Сначала — колодец во дворе: он проснулся.',
-  herbs: 'Две лунные травы — у забора, светятся. Одна слева, другая справа. Котёл подождёт.',
+  bookFrozen: 'Страницы смёрзлись… На обложке отпечаток крыла.',
+  herbs: 'Мало травы? У забора есть ещё. Посмотри, где мерцают листья.',
   cauldronFrozen: 'Котёл замёрз. Ясна всегда начинала с Книги.',
-  brew: 'Котёл не трогай грязными руками. Шучу. Трогай.',
+  brew: 'У Ясны в книге пятно от этого отвара. Оно до сих пор тёплое!',
   brewDone: 'Отвар тепла! Растапливает лёд и коконы. Береги склянку.',
   knock: 'Слышишь? В калитку стучат. Я не открываю — у меня лапки.',
   gateAnswered: 'Деревня — за калиткой, на восток. Пекарня — первая справа. Загляни в печь.',

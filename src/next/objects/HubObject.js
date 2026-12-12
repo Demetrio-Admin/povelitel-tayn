@@ -50,8 +50,8 @@ export class HubObject extends InteractiveObject {
   }
 
   get game() { return services.game; }
-  get label() { return ROLE[this.role]?.label || 'Осмотреть'; }
-  get markerIcon() { return this.scene.textures.exists(ROLE[this.role]?.icon) ? ROLE[this.role].icon : 'icon_hand'; }
+  get label() { return this.role === 'map' && !this.game.prologueDone ? 'Осмотреть' : ROLE[this.role]?.label || 'Осмотреть'; }
+  get markerIcon() { if (this.role === 'map' && !this.game.prologueDone) return 'icon_hand'; return this.scene.textures.exists(ROLE[this.role]?.icon) ? ROLE[this.role].icon : 'icon_hand'; }
   get markerColor() { return ROLE[this.role]?.color || COLORS.neutral; }
   get markerY() { return this.role === 'trophies' ? this.baseY - this.shelfHeight() - 26 : super.markerY; }
 
@@ -120,7 +120,8 @@ export class HubObject extends InteractiveObject {
       sc.sparkleShower?.(this.x, cy, this.markerColor);
       this.react(this.markerColor, 1.06);
       const line = HUB_REVEALS[this.revealKey]?.line;
-      if (line) services.bus.emit(MSG.CAT_SAY, line.text, line.mood);
+      // Не перебиваем вопрос о печати, пока от порога летит мотылёк.
+      if (line && (this.role !== 'well' || this.game.prologueDone)) services.bus.emit(MSG.CAT_SAY, line.text, line.mood);
       if (this.role === 'well') this.wellAmbient();
     });
   }
@@ -191,6 +192,12 @@ export class HubObject extends InteractiveObject {
     sc.player.face(this.x - sc.player.x, this.baseY - sc.player.y);
     if (this.role === 'well') return this.openWell();
     if (this.role === 'stove') return this.petCat();
+    if (this.role === 'map' && !this.game.prologueDone) {
+      this.react(0xffda82, 1.04);
+      services.bus.emit(MSG.CAT_SAY, 'Чашка Ясны ещё тёплая. А на блюдце… Пыльца с крыльев мотылька.', 'alarm');
+      sc.twinkle?.(this.x, this.baseY - 55, 0xd4aaff);
+      return;
+    }
     if (this.role === 'map') { this.react(this.markerColor, 1.04); services.audio.play('journal'); services.bus.emit(MSG.OPEN_MAP, {}); return; }
     if (this.role === 'trophies') { this.react(this.markerColor, 1.04); services.bus.emit(MSG.OPEN_BAG, 'trophies'); return; }
     if (this.role === 'bed') {
@@ -218,6 +225,20 @@ export class HubObject extends InteractiveObject {
     if (this.cat?.active) {
       sc.floatText?.(this.cat.x, this.cat.y - this.cat.displayHeight - 4, '♥', 0xff8fb0, 30, 1100);
       sc.tweens.add({ targets: this.cat, scaleX: this.catScale.x * 1.08, scaleY: this.catScale.y * 0.94, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
+    }
+    if (!g.prologueDone) {
+      const hints = {
+        p3_badger: 'Терновник у крыльца боится Огня. Подойди поближе и попробуй.',
+        p4_fight: 'За спиной! Куст-воришка!',
+        p5_seal: 'Примени Взгляд у порога. Видишь лиловый знак? Коснись его.',
+        p7_well: 'Вон куда улетел мотылёк! Загляни в колодец справа от крыльца.',
+        p8_book: 'Слышишь шелест? Это книга Ясны сама листает страницы.',
+        p8_herbs: 'Поищи лунную траву у забора или загляни в сундук.',
+        p8_brew: 'Котёл тут, у печки. Сюда и положи травы.',
+        p9_tikhon: 'Кто-то стучит в калитку на востоке. Слышишь?',
+      };
+      const hint = hints[g.storyStep?.id];
+      if (hint) { services.bus.emit(MSG.CAT_SAY, hint, 'proud'); return; }
     }
     const bag = g.bagView();
     let view = null;

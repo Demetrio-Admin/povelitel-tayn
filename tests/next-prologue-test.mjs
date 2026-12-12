@@ -81,6 +81,11 @@ test('Колодец, Книга и котёл: Книга в инее до вы
   assert.equal(prologueView(gs, 'brew_herb_1').show, false, 'травы — только после рецепта');
   gs.act('story_brew_step', { step: 'book_opened' });
   assert.equal(cauldronFrozen(gs), false);
+  assert.equal(gs.itemQty('lunar_herb'), 3, 'травы после засады');
+  assert.equal(brewNext(gs), 'brew_cauldron');
+  assert.equal(gs.storyStep.id, 'p8_brew');
+  assert.equal(gs.brewStep('brew_herb_1').ok, false, 'лишние травы не выдаются');
+  gs.addItem('lunar_herb', -3); // запасной путь при пустой сумке
   assert.equal(brewNext(gs), 'need_herbs');
   assert.deepEqual([prologueView(gs, 'brew_herb_1').active, prologueView(gs, 'brew_herb_2').active], [true, true]);
   assert.equal(gs.act('story_brew_step', { step: 'brew_cauldron' }).ok, false, 'без трав котёл не разжечь');
@@ -93,6 +98,56 @@ test('Колодец, Книга и котёл: Книга в инее до вы
   assert.equal(brewNext(gs), null);
   assert.equal(gs.storyStep.id, 'p9_tikhon');
   assert.deepEqual(prologueView(gs, 'yard_tikhon'), { show: true, active: true }, 'Тихон стучит в калитку');
+});
+
+test('Первая варка принимает добычу, списывает травы один раз и переживает перезагрузку', () => {
+  for (const have of [0, 1, 2, 3]) {
+    const gs = fresh();
+    porch(gs);
+    gs.act('story_reveal_well');
+    gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+    gs.data.inventory.lunar_herb = have;
+    gs.brewStep('book_opened');
+    for (let i = 1; i <= 2 - have; i++) {
+      assert.equal(gs.storyStep.id, 'p8_herbs');
+      assert.ok(gs.brewStep('brew_herb_' + i).ok);
+    }
+    assert.equal(gs.storyStep.id, 'p8_brew');
+    assert.ok(gs.brewStep('brew_cauldron').ok);
+    const before = gs.itemQty('lunar_herb');
+    gs.addItem('lunar_herb', -before);
+    assert.equal(gs.brewStep('brew_herbs_in').ok, false);
+    gs.addItem('lunar_herb', before);
+    assert.ok(gs.brewStep('brew_herbs_in').ok);
+    const loaded = fresh();
+    loaded.data = structuredClone(gs.data);
+    assert.equal(loaded.brewStep('brew_herbs_in').ok, false);
+    assert.equal(loaded.storyStep.id, 'p8_brew');
+    assert.equal(brewNext(loaded), 'brew_stirred');
+    assert.equal(loaded.itemQty('lunar_herb'), Math.max(have - 2, 0));
+    assert.ok(loaded.brewStep('brew_stirred').ok);
+    assert.ok(loaded.brewStep('brew_done').ok);
+    assert.equal(loaded.brewStep('brew_done').ok, false);
+    assert.equal(loaded.itemQty('det_warmth'), 1);
+    assert.equal(loaded.storyStep.id, 'p9_tikhon');
+  }
+});
+
+test('Трава из сундука годится для варки. После потери ингредиентов можно вернуться к забору', () => {
+  const gs = fresh();
+  porch(gs);
+  gs.act('story_reveal_well');
+  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  assert.ok(gs.chestPut('lunar_herb', 3).ok);
+  gs.brewStep('book_opened');
+  assert.equal(brewNext(gs), 'brew_cauldron');
+  gs.addItem('lunar_herb', -3);
+  assert.ok(gs.brewStep('brew_herb_1').ok && gs.brewStep('brew_herb_2').ok);
+  gs.discardItem('lunar_herb', 1);
+  assert.equal(brewNext(gs), 'need_herbs');
+  assert.ok(gs.brewStep('brew_herb_2').ok);
+  assert.equal(gs.brewStep('brew_herb_2').ok, false);
+  assert.equal(gs.itemQty('lunar_herb'), 2);
 });
 
 test('Двор открывается после Тихона: жители, травы, тайники, выход и карта ждут, корни — горят только потом; Мирра — во второй главе', () => {
@@ -195,10 +250,11 @@ test('Картинки пролога есть в пакетах: крыльцо
 });
 
 test('Кот говорит с ведьмой и с колдуном по-разному; у каждой сцены пролога есть строка', () => {
+  assert.match(lineOf(PROLOGUE_LINES.yasna, 'warlock'), /родной/);
   assert.equal(lineOf('Ты {проснулась|проснулся}?', 'witch'), 'Ты проснулась?');
   assert.equal(lineOf('Ты {проснулась|проснулся}?', 'warlock'), 'Ты проснулся?');
   assert.equal(lineOf({ witch: 'а', warlock: 'б' }, 'warlock'), 'б');
-  for (const k of ['yasna', 'wake', 'badger', 'ambush', 'afterFight', 'seal', 'wellPick', 'bookFrozen', 'herbs', 'brewDone', 'knock', 'oven', 'ovenLit', 'weaver', 'sessionEnd', 'bed', 'morning']) {
+  for (const k of ['yasna', 'wake', 'badger', 'afterFight', 'seal', 'wellPick', 'bookFrozen', 'herbs', 'brewDone', 'knock', 'oven', 'ovenLit', 'weaver', 'sessionEnd', 'bed', 'morning']) {
     assert.ok(PROLOGUE_LINES[k], `строка ${k}`);
   }
 });

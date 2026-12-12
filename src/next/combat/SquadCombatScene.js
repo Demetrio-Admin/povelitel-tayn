@@ -152,7 +152,7 @@ export class CombatScene extends Phaser.Scene {
     this.lastEventIdx = 0;
     this.handledEnd = false;
     this.hitStopSec = 0;
-    // Тренер учебного боя: ждём «пас» Барсука -> замедление и подсказка -> первая реакция -> свободный бой
+    // Тренер учебного боя: ждём «пас» Барсука -> пауза на метке -> первая реакция -> свободный бой
     this.coachPhase = this.meta.mode === 'tutorial' ? 'wait' : 'free';
     this.coachFlashText = null;
     this.telegraphHits = 0;
@@ -196,8 +196,10 @@ export class CombatScene extends Phaser.Scene {
       potions: { ...rawSquad.potions },
     };
 
-    if (isTutorial && !squadSpec.familiars.length) {
-      squadSpec.familiars = [{ id: 'fam_badger', rank: 'white', stars: 1 }];
+    if (isTutorial) {
+      // Даже после редактирования отряда в Книге на крыльце доступны оба участника связки.
+      squadSpec.spells = ['spell_fire'];
+      squadSpec.familiars = [squadSpec.familiars.find((f) => f.id === 'fam_badger') || { id: 'fam_badger', rank: 'white', stars: 1 }];
     }
     if (isMythicTrial) {
       // Пробный Мифический бой: выдаём игроку Пепельного Волка 3★ (Синий ранг) на 1 бой!
@@ -688,7 +690,7 @@ export class CombatScene extends Phaser.Scene {
 
   _handlePlayerSpell(spellId) {
     if (this.engine.finished) return;
-    if (this.coachPhase === 'wait') return;
+    if (this.coachPhase === 'wait' || this.coachPhase === 'casting') return;
     const sp = balanceConfig.spells[spellId];
     if (!sp || this.engine.playerSparks < sp.sparkCost) return;
 
@@ -701,6 +703,7 @@ export class CombatScene extends Phaser.Scene {
       this.selectedEnemyIdx = tgtIdx;
     }
 
+    if (this.coachPhase === 'now') this.coachPhase = 'casting';
     this.engine.queueAction({ type: 'spell', id: spellId, targetIdx: tgtIdx });
     audioAnchors.playSpellCast(spellId);
 
@@ -835,9 +838,9 @@ export class CombatScene extends Phaser.Scene {
         this.cameras.main.zoomTo(z0 * 1.06, 90, 'Quad.easeOut', true, (_cam, progress) => {
           if (progress === 1) this.cameras.main.zoomTo(z0, 220, 'Quad.easeOut', true);
         });
-        if (this.coachPhase === 'now') {
+        if (this.coachPhase === 'casting') {
           this.coachPhase = 'free';
-          this.coachFlashText = 'Вот так! Метка спутника + заклинание = реакция';
+          this.coachFlashText = 'Добивание! Огонь сильнее, пока враг сбит с ног.';
           this.time.delayedCall(2200, () => { this.coachFlashText = null; });
         }
         const bx = v ? v.baseX : WORLD_W * 0.7;
@@ -1225,17 +1228,15 @@ export class CombatScene extends Phaser.Scene {
     if (this.coachPhase === 'wait' && target && e.playerSparks >= 1) {
       this.coachPhase = 'now';
       this.selectedEnemyIdx = target.slotIdx;
-    } else if (this.coachPhase === 'now' && !target) {
-      this.coachPhase = 'wait';
     }
   }
 
   _coachHudState() {
     if (this.coachPhase === 'wait') {
-      return { text: 'Барсук готовит удар… жди метку', spell: null, locked: true };
+      return { text: 'Барсук разбегается…', spell: null, locked: true };
     }
     if (this.coachPhase === 'now') {
-      return { text: 'Враг сбит с ног! Жми Огонь!', spell: 'spell_fire', locked: false };
+      return { text: 'Барсук сбил врага с ног! Жми «Огонь»', spell: 'spell_fire', locked: false };
     }
     if (this.coachFlashText) return { text: this.coachFlashText, spell: null, locked: false };
     return null;
@@ -1390,14 +1391,12 @@ export class CombatScene extends Phaser.Scene {
     }
     this._breathe(realDt);
     this._updateCoach();
-    // В момент подсказки время замедляется в 5 раз: у новичка есть спокойные секунды на решение
-    const coachSlow = this.coachPhase === 'now' ? 0.2 : 1;
-    const dt = realDt * this.speedMult * coachSlow;
-    this.simAccum += dt;
-
-    while (this.simAccum >= this.engine.tickSec && !this.engine.finished) {
+    // Пауза только в сцене. Время и метка движка не расходуются, повтор боя не меняется.
+    if (this.coachPhase !== 'now') this.simAccum += realDt * this.speedMult;
+    while (this.coachPhase !== 'now' && this.simAccum >= this.engine.tickSec && !this.engine.finished) {
       this.simAccum -= this.engine.tickSec;
       this.engine.step();
+      this._updateCoach();
     }
 
     this._processEngineEvents();

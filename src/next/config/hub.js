@@ -15,7 +15,7 @@
 export const HUB_REVEALS = {
   well: {
     when: (game) => (game?.data?.onboardingStep || 0) >= 3,
-    line: { text: 'Глянь-ка: у крыльца из-под инея проступил колодец. Лунный! В нём кто-то светится — подойди.', mood: 'laugh' },
+    line: { text: 'След ведёт к колодцу. А в воде уже три огонька…', mood: 'laugh' },
     away: 'Мур. Дома что-то оттаяло — у крыльца. Загляни.',
   },
   trophies: {

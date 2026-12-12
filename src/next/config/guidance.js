@@ -30,12 +30,12 @@ export const HIGHLIGHT = {
 export const STEP_GUIDE = {
   // Новая версия, этап 8: пролог и Поляна 1 (цели — config/prologue.js STORY_TARGETS)
   p3_badger: { targets: ['porch_badger'], hints: ['Барсук скулит в терновнике слева от крыльца. Подойди и нажми кнопку Огня.'] },
-  p4_fight:  { targets: ['porch_briar'], hints: ['Куст-воришка у крыльца. Подойди — бой начнётся сам.'] },
+  p4_fight:  { targets: ['porch_briar'], hints: ['Коснись Куста у крыльца. Когда Барсук собьёт его, примени Огонь.'] },
   p5_seal:   { targets: ['porch_seal'], hints: ['Встань у порога Хижины и нажми «Взгляд» — кнопку с глазом слева.'] },
   p7_well:   { targets: ['hub_well'], hints: ['Лунный колодец — у крыльца, справа от двери. Подойди к нему.'] },
   p8_book:   { targets: ['magic_book'], hints: ['Книга лежит на пюпитре посреди Хижины. Подойди и коснись её.'] },
   p8_herbs:  { targets: ['brew_herb_1', 'brew_herb_2'], hints: ['Две светящиеся лунные травы — у забора: одна в западной части двора, другая в восточной.'] },
-  p8_brew:   { targets: ['house_cauldron'], hints: ['Котёл стоит у печи в Хижине. Касайся его по шагам: разжечь, травы, помешать, разлить.'] },
+  p8_brew:   { targets: ['house_cauldron'], hints: ['Котёл стоит у печи в Хижине. Коснись котла, чтобы сварить отвар из двух лунных трав.'] },
   p9_tikhon: { targets: ['yard_tikhon'], hints: ['Калитка — в живой изгороди на восточной стороне двора.'] },
   v1_village:{ targets: ['village_oven'], hints: ['Пекарня Тихона — первый дом Светлого Брода за калиткой. Печь стоит у её двери.'] },
   roots:     { targets: ['corrupted_roots'],

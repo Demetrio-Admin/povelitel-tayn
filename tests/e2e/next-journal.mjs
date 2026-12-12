@@ -8,6 +8,7 @@
  *   npm run build && node tests/e2e/next-journal.mjs
  */
 import assert from 'node:assert/strict';
+import { WORLD } from '../../src/next/config/world.layout.js';
 import { withNextBrowser, skipPrologue } from './next-harness.mjs';
 
 async function run(viewport, tag) {
@@ -90,17 +91,23 @@ async function run(viewport, tag) {
     await page.waitForFunction(() => window.__game.scene.getScene('UIScene').modal?.opts?.worldMap, null, { timeout: 3000 });
     assert.ok(!(await page.evaluate(() => window.__game.scene.getScene('UIScene').modal.buttons.some((b) => b.label === 'Домой'))), 'дома «Домой» не нужна');
     await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(null); const s = window.__game.scene.getScene('ExplorationScene'); s.player.setPosition(1500, 4300); s.savePosition(); });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => {
+      const s = window.__game.scene.getScene('ExplorationScene');
+      return s.canAct() && s.zone?.id !== 'A' && !window.__game.scene.getScene('UIScene').modal;
+    }, null, { timeout: 5000 });
     await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.mapBtn.hit.emit('pointerdown'); });
     await page.waitForFunction(() => window.__game.scene.getScene('UIScene').modal?.opts?.worldMap, null, { timeout: 3000 });
     const mapButtons = await page.evaluate(() => window.__game.scene.getScene('UIScene').modal.buttons.map((b) => b.label));
     assert.ok(mapButtons.includes('Домой'), `кнопки карты: ${mapButtons.join(', ')}`);
     await shot(`next-journal-map-${tag}`);
     await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons.find((b) => b.label === 'Домой')); });
-    await page.waitForFunction(() => {
+    await page.waitForFunction((home) => {
       const s = window.__game.scene.getScene('ExplorationScene');
-      return s?.player && window.__game.scene.isActive('ExplorationScene') && Math.hypot(s.player.x - 900, s.player.y - 5200) < 80;
-    }, null, { timeout: 10000 });
+      const safe = window.__witch.state.data.safePoint;
+      return s?.player && window.__game.scene.isActive('ExplorationScene') && s.canAct()
+        && Math.hypot(s.player.x - home.x, s.player.y - home.y) < 80
+        && s.zone?.id === 'A' && safe.x === s.zone.safePoint.x && safe.y === s.zone.safePoint.y;
+    }, WORLD.playerStart, { timeout: 10000 });
     console.log(`  ✓ [${tag}] Карта → «Домой»: героиня дома`);
 
     // Esc без окон открывает Книгу; Настройки ведут в окно мира

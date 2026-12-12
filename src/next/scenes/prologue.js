@@ -8,6 +8,7 @@
  * одна строка кота (раздел 10: «обучение — кольцо на нужном предмете и одна строка кота, без окон с текстом»).
  */
 import Phaser from 'phaser';
+import { afterFrameMs, fadeThen } from './sceneDeadline.js';
 import { buildHut, flyMoth, sealPoint } from './yasnaHut.js';
 import { COLORS } from '../config/game.config.js';
 import { growthLesson } from '../config/chapter1.guide.js';
@@ -96,7 +97,11 @@ export function createPrologue(scene) {
       services.mode = 'cutscene';
       services.audio.play('night');
       game.takeStoryLine('night_intro');
+      // Ночь закрывает весь мир. Не тратим первые кадры на его WebGL-отрисовку,
+      // но оставляем обновления и вернём видимость до затухания или при отмене.
+      scene.scene.setVisible(false);
       dir.open = playColdOpen({
+        onExit: () => scene.scene.setVisible(true),
         kind: 'night', art: 'bg_hut_yard_night', voice: lineOf(PROLOGUE_LINES.yasna, gender()), title: 'Колдовство', chapter: PROLOGUE_LINES.title,
         fx: ['snow', 'fog', 'candle', 'moths'], durationMs: 7600, tint: '0x9fc8ff', focus: [0.5, 0.55],
         onDone: () => {
@@ -125,12 +130,13 @@ export function createPrologue(scene) {
 
     // ------------------------------------------------------------------ крыльцо
     onBadgerFreed() {
-      scene.time.delayedCall(1100, () => {
+      afterFrameMs(scene, 1100, () => {
+        if (g()?.data.onboardingStep !== 1) return;
         const briar = obj('porch_briar');
         if (!briar) return;
         briar.refresh();
         briar.ambush();
-        scene.time.delayedCall(1300, () => dir.startPorchFight());
+        afterFrameMs(scene, 1300, () => dir.startPorchFight());
       });
     },
 
@@ -142,7 +148,7 @@ export function createPrologue(scene) {
     startPorchFight(tries = 0) {
       if ((g().data.onboardingStep || 0) !== 1 || scene.scene.isActive('CombatScene')) return;
       const busy = scene.inTransition || services.mode !== 'exploration' || services.modalOpen || services.dialogue?.active || coldOpenActive();
-      if (busy) { if (tries < 40) scene.time.delayedCall(500, () => dir.startPorchFight(tries + 1)); return; }
+      if (busy) { if (tries < 40) afterFrameMs(scene, 500, () => dir.startPorchFight(tries + 1)); return; }
       scene.inTransition = true;
       services.mode = 'transition';
       scene.player.stop();
@@ -151,16 +157,10 @@ export function createPrologue(scene) {
       const cam = scene.cameras.main;
       services.audio.play('combat_start');
       cam.shake(250, 0.006);
-      let started = false;
-      const run = () => {
-        if (started) return;
-        started = true;
+      fadeThen(scene, 450, () => {
         scene.scene.sleep();
         scene.scene.run('CombatScene', { mode: 'tutorial', gladeId: 'glade_1', title: 'Нападение у крыльца', returnScene: 'ExplorationScene', spawnId: 'porch_briar' });
-      };
-      cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, run);
-      cam.fadeOut(450, 0, 0, 0);
-      scene.time.delayedCall(700, run);
+      });
     },
 
     /** Бой кончился: победа — куст рассыпается, кот ведёт к печати; иначе — ещё раз. */

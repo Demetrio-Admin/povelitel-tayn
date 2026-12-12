@@ -23,7 +23,9 @@ await withNextBrowser(async ({ page, open, shot }) => {
     ctx.objective = () => window.__goal;
     ctx.followObjective = action => { window.__actions.push(action); return { ok: true }; };
   });
-  const tap = selector => page.locator(selector).first().tap({ timeout: 10000 });
+  // Настоящие касания с проверкой hit target и неподвижности кнопки.
+  // В SwiftShader обработка нескольких кадров занимает дольше обычных 10 с.
+  const tap = selector => page.locator(selector).first().tap({ timeout: 30000 });
   const check = async (name, width) => {
     const bad = await page.evaluate(() => {
       const sel = '.v2-book,.v2-book-page,.v2-book-tabs,.v2-modal,.v2-modal-body,.nx-well,.nx-more-pages,.nx-objective';
@@ -36,7 +38,17 @@ await withNextBrowser(async ({ page, open, shot }) => {
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
     const { width } = viewport;
     await page.setViewportSize(viewport);
-    await page.locator('.nx-objective-act').waitFor({ timeout: 20000 });
+    // До следующего тика HUD ещё может быть видна предыдущая цель или
+    // раскладка другого размера. Ждём и модель, и реальную кнопку её действия.
+    await page.waitForFunction(({ width, height }) => {
+      const ui = window.__nextUi, panel = ui.objectivePanel;
+      const frame = document.getElementById('v2-frame').getBoundingClientRect();
+      const canvas = window.__game.canvas.getBoundingClientRect();
+      return innerWidth === width && innerHeight === height
+        && Math.abs(frame.width - canvas.width) < 1 && Math.abs(frame.height - canvas.height) < 1
+        && ui.displayedObjective === window.__goal && panel?.isConnected && !panel.hidden
+        && panel.querySelector('.nx-objective-act')?.textContent === window.__goal.action;
+    }, viewport, { timeout: 30000 });
     await check('hud', width);
     await tap('.nx-objective-act');
     assert.deepEqual(await page.evaluate(() => window.__actions.splice(0)), ['Путь']);

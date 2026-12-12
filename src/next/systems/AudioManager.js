@@ -202,17 +202,21 @@ export class AudioManager {
 
   // Возвращает функцию для владельца субтитров. Закрытие старого окна
   // не должно обрывать новый голос или запускать уже пропущенную реплику.
-  speak(text, delay = 0) {
+  // Срок жизни реплики задаёт окно, а не скорость сети. beforePlay получает
+  // оставшееся время до конца записи в мс и может отклонить уже исчезающий титр.
+  speak(text, delay = 0, beforePlay) {
     const path = voiceFor(text);
     if (!path || !this.ready || !this.level('voice') || document.hidden) return null;
     this.stopVoice();
-    const request = this.voice = { abort: new AbortController(), source: null };
+    const request = this.voice = { path, abort: new AbortController(), source: null };
     const cancel = () => { if (this.voice === request) this.stopVoice(); };
     const started = performance.now();
     this.loadClip(path, request.abort.signal).then(buffer => {
-      if (this.voice !== request || !buffer) return;
+      if (this.voice !== request) return;
+      if (!buffer || document.hidden || !this.ready || !this.level('voice')) { cancel(); return; }
       const elapsed = (performance.now() - started) / 1000;
-      if (elapsed > 1.6 || document.hidden) { cancel(); return; }
+      const wait = Math.max(0.055, delay - elapsed);
+      if (beforePlay?.((wait + buffer.duration) * 1000) === false) { cancel(); return; }
       const c = this.ctx;
       const source = request.source = c.createBufferSource();
       source.buffer = buffer;
@@ -222,7 +226,7 @@ export class AudioManager {
         if (this.voice === request) { this.voice = null; this.balance(); }
       };
       this.balance();
-      source.start(c.currentTime + Math.max(0.055, delay - elapsed));
+      source.start(c.currentTime + wait);
     }).catch(cancel);
     return cancel;
   }

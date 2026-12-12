@@ -25,20 +25,25 @@ async function until(page, what, fn, arg) {
   }
 }
 
-/** Режиссёр полян говорит, когда игрок свободен 2,5 с: пропускаем ожидание и читаем строку кота. */
-async function nextLine(page) {
-  await dropBanner(page);
-  await UI(page, () => window.__game.scene.getScene('ExplorationScene').glades.update(3));
-  await page.waitForTimeout(250);
-  return UI(page, () => window.__game.scene.getScene('UIScene').goalBanner?.bannerText || '');
-}
+/** Реплика ставится один раз. Не сносим её, если естественный update опередил
+ * проверку. Закрываем только чужую плашку и читаем настоящую реплику в том же
+ * кадре, в котором режиссёр получил свои 3 секунды спокойствия. */
 async function lineMatching(page, re, tries = 8) {
   const heard = [];
   for (let i = 0; i < tries; i++) {
-    const l = await nextLine(page);
-    if (l) heard.push(l);
-    if (re.test(l)) return l;
-    await page.waitForTimeout(300);
+    const lines = await UI(page, (pattern) => {
+      const ui = window.__game.scene.getScene('UIScene');
+      const current = ui.goalBanner?.bannerText;
+      if (current && new RegExp(pattern).test(current)) return [current];
+      ui.goalBanner?.destroy();
+      ui.goalBanner = null;
+      window.__game.scene.getScene('ExplorationScene').glades.update(3);
+      return [current, ui.goalBanner?.bannerText].filter(Boolean);
+    }, re.source);
+    heard.push(...lines);
+    const line = lines.find(text => re.test(text));
+    if (line) return line;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
   }
   throw new Error(`строка ${re} не прозвучала; были: ${JSON.stringify(heard)}`);
 }
@@ -114,6 +119,9 @@ async function fullPath(page, shot) {
   await page.waitForTimeout(800);
   await afterLadder(page);
   await goTo(page, 'ch1_agafya', 160);
+  await until(page, 'герой вошёл в деревню, дело Агафьи доступно', () =>
+    window.__game.scene.getScene('ExplorationScene').zone?.id === 'village'
+    && window.__witch.game.storyStep?.id === 'g2_open', null);
 
   // Дело №2: кот про Агафью, «!» над ней, её беда — дело открыто
   await lineMatching(page, /Агафья машет/);

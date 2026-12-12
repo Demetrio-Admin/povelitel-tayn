@@ -15,6 +15,7 @@ import { COLORS, DEPTH } from '../config/game.config.js';
 import { UI } from '../config/ui.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
+import { afterFrameMs } from '../scenes/sceneDeadline.js';
 import { flyMoth, sealPoint } from '../scenes/yasnaHut.js';
 import { InteractiveObject } from './InteractiveObject.js';
 import { PROLOGUE_LINES, lineOf, prologueView, prologueDone, ovenState, PORCH } from '../config/prologue.js';
@@ -199,7 +200,8 @@ export class StoryObject extends InteractiveObject {
       lifespan: 700, frequency: 22, quantity: 2, tint: [COLORS.fire, 0xffc46b, 0xff3b2f], blendMode: 'ADD',
     }).setDepth(DEPTH.fx);
     this.sprite.setTint(0xff9a5a);
-    this.later(950, () => {
+    afterFrameMs(sc, 950, () => {
+      if (this.removed || !this.sprite.active) return;
       flames.stop();
       sc.time.delayedCall(700, () => flames.destroy());
       services.audio.play('roots_burn');

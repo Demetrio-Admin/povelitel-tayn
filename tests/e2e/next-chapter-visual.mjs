@@ -111,14 +111,22 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const before = await page.evaluate(() => {
     const s = window.__game.scene.getScene('ExplorationScene');
     s.thawCanopy('glade_2', { x: 1830, baseY: 3560 });
-    return s.solids.getLength();
+    return { solids: s.solids.getLength(), start: s.tweens.time };
   });
-  await page.waitForFunction(() => !window.__game.scene.getScene('ExplorationScene').children.list
-    .some(c => c.texture?.key === 'ch1-glade_2-sleep'), null, { timeout: 30000 });
+  // Phaser считает кадр длиннее 500 мс за 33 мс анимации. Даём на переход
+  // (задержка до 2,6 с + 0,95 с таяния) 6 с часов TweenManager, не реальных.
+  // Внешний предел нужен только на случай остановки самих часов.
+  await page.waitForFunction(start => {
+    const s = window.__game.scene.getScene('ExplorationScene');
+    if (s.tweens.time - start > 6 && s.children.list.some(c => c.texture?.key === 'ch1-glade_2-sleep')) {
+      throw new Error('Вторая поляна не оттаяла за 6 секунд анимации');
+    }
+    return !s.children.list.some(c => c.texture?.key === 'ch1-glade_2-sleep');
+  }, before.start, { timeout: 120000 });
   const result = await page.evaluate(() => {
     const s = window.__game.scene.getScene('ExplorationScene');
     return [s.solids.getLength(), s.children.list.filter(c => /^ch1-glade_\d-sleep$/.test(c.texture?.key)).length];
   });
-  assert.deepEqual(result, [before, 9], 'свет изменился только на трёх участках одной поляны, коллизии на месте');
+  assert.deepEqual(result, [before.solids, 9], 'свет изменился только на трёх участках одной поляны, коллизии на месте');
   console.log('  ✓ Пять сил с сумкой, все 12 участков и пробуждение одной поляны');
 }, { viewport: { width: 360, height: 640 } });

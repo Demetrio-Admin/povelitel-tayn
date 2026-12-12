@@ -91,3 +91,23 @@ export async function skipPrologue(page, to = 'village') {
     u.goalBanner?.destroy?.(); u.goalBanner = null;
   }, to);
 }
+
+/** Реальный переход из мира в «Сборы». Враг может ещё ждать загрузки картинки,
+ * а затемнение камеры (450 мс игрового времени) на SwiftShader занимает много кадров. */
+export async function openCombatPrep(page, spawnId) {
+  await page.waitForFunction((id) => {
+    const s = window.__game.scene.getScene('ExplorationScene');
+    return s.canAct() && !s.inTransition && s.time.now >= (s.combatBlockedUntil || 0)
+      && s.enemies.some(e => e.id === id);
+  }, spawnId, { timeout: 30000 });
+  const started = await page.evaluate((id) => {
+    const s = window.__game.scene.getScene('ExplorationScene');
+    s.startCombat(s.enemies.find(e => e.id === id));
+    return s.inTransition && window.__witch.mode === 'transition';
+  }, spawnId);
+  assert.ok(started, 'мир принял вызов на бой: ' + spawnId);
+  await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: 60000 });
+  const go = page.locator('#v2-ui [data-act="prep-go"]', { hasText: 'В бой!' });
+  await go.waitFor({ timeout: 15000 });
+  return go;
+}

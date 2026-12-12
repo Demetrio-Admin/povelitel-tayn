@@ -7,7 +7,7 @@
  *   npm run build && node tests/e2e/next-powers.mjs
  */
 import assert from 'node:assert/strict';
-import { withNextBrowser, skipPrologue } from './next-harness.mjs';
+import { withNextBrowser, skipPrologue, openCombatPrep } from './next-harness.mjs';
 
 /** Все пять сил, героиня 12-го уровня и запас на прокачку. */
 const giveAllPowers = () => {
@@ -26,7 +26,11 @@ async function run(viewport, tag) {
     await skipPrologue(page);   // этап 8: пролог проверяет next-prologue.mjs
     // вступление Мирры не открывается посреди проверки (его проверяют свои тесты)
     await page.evaluate(() => { window.__witch.state.markEvent('prologue_seen'); const u = window.__game.scene.getScene('UIScene'); if (u.dlg) u.closeDialogue(true); });
-    await page.waitForTimeout(800);
+    await page.waitForFunction(() => {
+      const s = window.__game.scene.getScene('ExplorationScene');
+      const u = window.__game.scene.getScene('UIScene');
+      return s.canAct() && u.dockIds().includes('fire') && u.buttons.fire?.badge?.levelText?.text === '2';
+    }, null, { timeout: 15000 });
 
     // После калитки: только Огонь 2-го уровня, HUD без полосы здоровья
     const start = await page.evaluate(() => {
@@ -40,9 +44,19 @@ async function run(viewport, tag) {
     console.log(`  ✓ [${tag}] после урока: Огонь II в доке, мана, «Взгляд», без здоровья`);
 
     // «Взгляд» с клавиши V: волна, подсветка и строка героини
+    // Снимок после обработчика мира в том же событии. Реплика живёт 3,6 с,
+    // подсветка — 6 с: между двумя запросами Playwright на медленном GPU она уже исчезала.
+    await page.evaluate(() => {
+      const s = window.__game.scene.getScene('ExplorationScene');
+      const off = window.__witch.bus.on('world:sight', () => {
+        off();
+        window.__sightCast = { active: s.sightUntil > s.time.now, said: s.speech?.c?.list?.[2]?.text || '' };
+      });
+    });
     await page.keyboard.press('v');
-    await page.waitForFunction(() => (window.__game.scene.getScene('ExplorationScene').sightUntil || 0) > window.__game.scene.getScene('ExplorationScene').time.now, null, { timeout: 15000 });
-    const said = await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').speech?.c?.list?.[2]?.text || '');
+    await page.waitForFunction(() => !!window.__sightCast, null, { timeout: 15000 });
+    const { active, said } = await page.evaluate(() => window.__sightCast);
+    assert.ok(active, 'клавиша V включила Взгляд');
     assert.match(said, /^Взгляд:/, `строка героини: ${said}`);
     console.log(`  ✓ [${tag}] «Взгляд»: ${said}`);
     await shot(`next-powers-sight-${tag}`);
@@ -87,10 +101,8 @@ async function run(viewport, tag) {
     await page.waitForFunction(() => !window.__nextUi.modal && !window.__witch.modalOpen, null, { timeout: 5000 });
 
     // Бой: все пять сил и «Чары» в одном ряду, уровень на кнопке
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); s.startCombat(s.enemies.find((e) => e.id === 'g1a_group_1')); });   // этап 7: кошмары первого участка Поляны 1
-    await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: 20000 });
-    await page.locator('#v2-ui >> text=В бой!').waitFor({ timeout: 15000 });
-    await page.locator('#v2-ui >> text=В бой!').click();
+    const go = await openCombatPrep(page, 'g1a_group_1');
+    await go.click();
     await page.waitForFunction(() => { const cs = window.__game.scene.getScene('CombatScene'); return cs?.engine && !cs.paused; }, null, { timeout: 15000 });
     await page.locator('.v2-cast-btn[data-spell]').first().waitFor({ timeout: 5000 });
     const deck = await page.evaluate(() => [...document.querySelectorAll('.v2-action-deck > .v2-cast-btn')].map((b) => {

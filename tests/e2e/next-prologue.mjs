@@ -28,6 +28,7 @@ async function until(page, what, fn, arg) {
   } catch {
     const st = await page.evaluate(() => ({ step: window.__witch.game.storyStep?.id, mode: window.__witch.mode, modal: window.__witch.modalOpen,
       banner: window.__game.scene.getScene('UIScene').goalBanner?.bannerText, flags: Object.keys(window.__witch.game.data.story.flags), dbg: (() => { const s = window.__game.scene.getScene('ExplorationScene'), cam = s?.cameras?.main; return {
+        frameMs: window.__game.loop.rawDelta, clockMs: window.__game.loop.delta, briarReady: s?.objects?.find(o => o.id === 'porch_briar')?.ready,
         scenes: window.__game.scene.getScenes(true).map((x) => x.scene.key), inTransition: !!s?.inTransition,
         fade: cam ? { running: !!cam.fadeEffect?.isRunning, complete: !!cam.fadeEffect?.isComplete, alpha: cam.fadeEffect?.alpha } : null,
         dialogue: !!window.__witch.dialogue?.active, storyOpen: !!document.querySelector('.v2-story-open'), dom: !!document.querySelector('#v2-ui .v2-modal'),
@@ -142,7 +143,8 @@ async function porch(page, shot, tag) {
   } else await touch(page, 'porch_badger', 'fire');
   await until(page, '() => window.__witch.game.data.onboardingStep >= 1', () => window.__witch.game.data.onboardingStep >= 1, null);
   assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger']);
-  await page.waitForTimeout(900);
+  await until(page, 'Куст появился сам после освобождения Барсука', () =>
+    window.__game.scene.getScene('ExplorationScene').objects.find(o => o.id === 'porch_briar')?.ready === true, null);
   await shot(`next-prologue-badger-${tag}`);
   console.log(`  ✓ [${tag}] Огонь сжёг терн — Моховой Барсук в отряде`);
 

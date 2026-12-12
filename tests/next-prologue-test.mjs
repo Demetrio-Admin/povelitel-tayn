@@ -7,6 +7,8 @@
  *   node tests/next-prologue-test.mjs
  */
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { afterFrameMs, fadeThen } from '../src/next/scenes/sceneDeadline.js';
 import storyConfig from '../config/chapter1/story.json' with { type: 'json' };
 import { GameStateStore } from '../src/next/game/GameState.js';
 import { migrateSave, SAVE_VERSION } from '../src/next/game/save.js';
@@ -39,6 +41,32 @@ const toGate = (gs) => {
 };
 
 console.log('=== Новая версия, этап 8: пролог и Поляна 1 ===');
+
+test('Редкие кадры: засада и переходы ждут время, не число кадров; остановка сцены снимает обработчики', () => {
+  const events = new EventEmitter(), camera = new EventEmitter();
+  camera.fadeOut = () => {};
+  const scene = { events, cameras: { main: camera }, time: { now: 100 } };
+  let n = 0;
+  afterFrameMs(scene, 1100, () => { n += 1; });
+  events.emit('update', 550, 16.67);
+  events.emit('update', 1000, 16.67);
+  assert.equal(n, 0);
+  events.emit('update', 1450, 16.67);
+  assert.equal(n, 1, 'сработало при 1350 мс по меткам кадров, а не 50 мс сглаженной delta');
+  for (const end of ['camera', 'timeout', 'shutdown']) {
+    scene.time.now = 1500;
+    const before = n;
+    fadeThen(scene, 380, () => { n += 1; });
+    events.emit('update', 2110, 16.67);
+    assert.equal(n, before);
+    if (end === 'camera') camera.emit('camerafadeoutcomplete');
+    if (end === 'shutdown') events.emit('shutdown');
+    events.emit('update', 2400, 16.67);
+    camera.emit('camerafadeoutcomplete');
+    assert.equal(n, before + (end === 'shutdown' ? 0 : 1), 'однократный переход или отмена при выходе');
+    assert.equal(events.listenerCount('shutdown') + events.listenerCount('update') + camera.listenerCount('camerafadeoutcomplete'), 0);
+  }
+});
 
 test('Новая игра: отряд пуст, шаг первый — Барсук в терне; выбор героя из меню засчитывается, а крыльцо — нет', () => {
   const gs = fresh();

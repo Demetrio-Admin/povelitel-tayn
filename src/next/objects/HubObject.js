@@ -174,9 +174,12 @@ export class HubObject extends InteractiveObject {
       const r = HUB_REVEALS[key];
       if (r?.when(this.game, services.state)) {
         if (this.onScreen() && this.canShowNow()) this.melt();
-        else if (!this.game.data.hub?.told?.[key] && this.canShowNow() && this.scene.zone?.id !== VITALS.houseZone && !this.near(700)) {
+        // Не вытеснять реплику о текущем деле сообщением о далёкой мебели.
+        // Если кот ещё говорит, вернёмся к этой подсказке в следующий poll.
+        else if (r.away && !this.game.data.hub?.told?.[key] && this.canShowNow()
+          && !this.scene.scene.get('UIScene')?.goalBanner && this.scene.zone?.id !== VITALS.houseZone && !this.near(700)) {
           this.game.act('hub_told', { id: key });
-          if (r.away && (key !== 'well' || !this.game.storyFlag('well_chosen'))) services.bus.emit(MSG.CAT_SAY, r.away, 'proud');
+          services.bus.emit(MSG.CAT_SAY, r.away, 'proud');
         }
       }
     }

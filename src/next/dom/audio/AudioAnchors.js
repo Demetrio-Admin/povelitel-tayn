@@ -8,7 +8,7 @@ export const audioAnchors = {
   bind(audio) { this.audio = audio; },
   get muted() { return this.audio?.muted ?? false; },
   toggleMute() { this.audio?.setMuted(!this.muted); },
-  playLine(text, delay) { return this.audio?.speak(text, delay); },
+  playLine(text, delay, beforePlay) { return this.audio?.speak(text, delay, beforePlay); },
   playUiClick() { this.audio?.play('ui_click', { minGap: 85 }); },
   playCauldronBubble() { this.audio?.play('potion', { minGap: 240 }); },
   playSpellCast(id) { this.audio?.play(SPELL_SFX[id] || 'fire_cast', { minGap: 115 }); },

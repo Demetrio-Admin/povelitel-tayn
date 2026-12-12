@@ -28,7 +28,7 @@ function particles(fx = []) {
  *   art       ключ картины (сон); у ночи — тёмный двор
  *   voice     строка голоса (ночь) · title, caption — заголовок и подпись (сон), chapter — подзаголовок ночи
  *   tint      цвет тумана · fx — ['snow','moths','fog','candle','moon'] · durationMs · hint · focus [x, y] (0..1)
- *   onDone({ skipped })
+ *   onExit() — до затухания или при отмене; onDone({ skipped }) — только после затухания.
  * Возвращает { skip(), cancel(), el }.
  */
 export function playColdOpen(opts = {}) {
@@ -57,26 +57,39 @@ export function playColdOpen(opts = {}) {
     : `<div class="v2-so-caption"><b>${esc(opts.title || '')}</b><p>${esc(opts.caption || '')}</p></div>`}
     <div class="v2-so-hint">${esc(opts.hint || 'Коснись, чтобы продолжить')}</div>`;
   host.appendChild(el);
-  // Субтитры появляются через 0,6 с. Касание убирает также отложенный голос.
-  const stopVoice = night ? audioAnchors.playLine(opts.voice, 0.72) : null;
   const born = performance.now();
   let finished = false;
+  // Если загрузка заняла часть показа строки, дадим Ясне договорить до
+  // заголовка главы. После исчезновения строки и при пропуске не начинаем.
+  // Без звука и при ошибке загрузки заставка идёт по исходному таймеру.
+  const stopVoice = night ? audioAnchors.playLine(opts.voice, 0.72, remaining => {
+    const elapsed = performance.now() - born;
+    if (finished || !el.isConnected || elapsed >= 5000) return false;
+    const extra = Math.ceil(elapsed + remaining + 200 - 5000);
+    if (extra <= 0) return;
+    el.querySelector('.v2-so-voice').style.animationDuration = (4400 + extra) + 'ms';
+    el.querySelector('.v2-so-title').style.animationDelay = (5900 + extra) + 'ms';
+    el.style.setProperty('--dur', (dur + extra) + 'ms');
+    clearTimeout(timer);
+    timer = setTimeout(() => finish(false), dur + extra - elapsed);
+  }) : null;
   const finish = (skipped) => {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
     stopVoice?.();
+    opts.onExit?.();
     el.classList.add('is-out');
     setTimeout(() => { el.remove(); opts.onDone?.({ skipped }); }, 520);
   };
-  const timer = setTimeout(() => finish(false), dur);
+  let timer = setTimeout(() => finish(false), dur);
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     if (performance.now() - born < 600) return;
     finish(true);
   });
   /** Убрать сцену без продолжения (тесты, «Начать заново»): onDone не зовётся. */
-  const cancel = () => { if (finished) return; finished = true; clearTimeout(timer); stopVoice?.(); el.remove(); };
+  const cancel = () => { if (finished) return; finished = true; clearTimeout(timer); stopVoice?.(); opts.onExit?.(); el.remove(); };
   return { skip: () => finish(true), cancel, el };
 }
 

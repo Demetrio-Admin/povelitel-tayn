@@ -40,6 +40,7 @@ import { AlchemyObject } from '../objects/AlchemyObject.js';
 import { InspectObject } from '../objects/InspectObject.js';
 import { HubObject } from '../objects/HubObject.js';   // новая версия, этап 6: Дом-хаб
 import { StoryObject } from '../objects/StoryObjects.js';   // этап 8: предметы пролога
+import { fadeThen } from './sceneDeadline.js';
 import { createPrologue } from './prologue.js';
 import { createDaily } from './daily.js';                     // этап 9: режиссёр лестницы открытий и каждого дня
 import { DailyObject } from '../objects/DailyObjects.js';             // этап 9: места каждого дня
@@ -1139,9 +1140,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.inTransition = true;
     services.mode = 'transition';
     this.player.stop();
-    const cam = this.cameras.main;
-    cam.fadeOut(380, 0, 0, 0);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    fadeThen(this, 380, () => {
       st.data.player = { x: home.x, y: home.y };
       st.data.safePoint = { x: home.x, y: home.y };
       st.save();
@@ -1437,8 +1436,7 @@ export class ExplorationScene extends Phaser.Scene {
     // этап 7: кошмары и стражи края — бой участка или стража поляны (итог записывает хранилище отряда)
     if (trigger.combatMeta) noteBeforeCombat(this);
     const meta = trigger.combatMeta ? trigger.combatMeta() : encounterMeta(trigger.cfg.enemy, trigger.id);
-    cam.fadeOut(450, 0, 0, 0);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    fadeThen(this, 450, () => {
       this.scene.sleep();
       this.scene.run('CombatScene', meta);
     });
@@ -1464,9 +1462,7 @@ export class ExplorationScene extends Phaser.Scene {
     else if (meta.mode === 'rift') this.toast('Трещина в инее раскрылась — шаг в чужой сон!', 0xc9b6ff);
     services.audio.play('combat_start');
     services.audio.vibrate(60);
-    const cam = this.cameras.main;
-    cam.fadeOut(450, 0, 0, 0);
-    cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    fadeThen(this, 450, () => {
       this.scene.sleep();
       this.scene.run('CombatScene', { ...meta, returnScene: 'ExplorationScene', spawnId });
     });

@@ -102,7 +102,7 @@ export function bindSceneViewport(scene, { hud = false, world = false } = {}) {
     let changed = false;
     for (const object of pending) {
       if (object.type === 'Rectangle' && object.width === VIEW.width && object.height === VIEW.height
-        && object.fillColor === 0 && object.fillAlpha > 0 && object.originX === 0 && object.originY === 0) {
+        && (object.fillColor === 0 || object.fillColor === 0x151121) && object.fillAlpha > 0 && object.originX === 0 && object.originY === 0) {
         fill(object); changed = true;
       }
     }

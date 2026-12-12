@@ -109,6 +109,16 @@ export function paintChapter(scene, game) {
     [2130, 4460, 690, 415], [2580, 4565, 840, 500], [2290, 5090, 960, 520], [3040, 5000, 850, 600]])
     verge(x, y, w, h, .83);
 
+  // Дома подгружаются фоном. Мягкая тень и пятно света привязаны к порогу
+  // из итоговой карты, даже если фасад сдвинут в редакторе.
+  const foundation = paint(scene, 'ch1-footer', 128, ctx => pool(ctx, 64, 64, 64, '#130d1bf0'));
+  const porch = paint(scene, 'ch1-porch', 128, ctx => pool(ctx, 64, 64, 64, '#ffb34e6b'));
+  for (const p of scene.map.props) {
+    if (!p.id.startsWith('ch1_house_')) continue;
+    scene.add.image(p.x, p.y - 6, foundation).setDisplaySize(p.w * 1.47, 105).setDepth(DEPTH.path + .31);
+    scene.add.image(p.x, p.y + 11, porch).setDisplaySize(174, 133).setDepth(DEPTH.path + .32);
+  }
+
   const rand = mulberry32(144);
   for (const a of Object.values(CH1_AREAS)) {
     const [night, day] = LIGHT[a.glade];

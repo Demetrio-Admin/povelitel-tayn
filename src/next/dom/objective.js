@@ -7,7 +7,7 @@ export function followObjective(ui, action = 'Путь') {
   if (result?.ok === false && result.text) ui.showToast(result.text);
 }
 
-const stamp = goal => [goal.stepId, goal.id, goal.target, goal.tab, goal.recipe, goal.title, goal.why, goal.action].join('|');
+const stamp = goal => [goal.personal, goal.stepId, goal.id, goal.target, goal.tab, goal.recipe, goal.title, goal.why, goal.action].join('|');
 
 /**
  * Цель занимает то же место, что и реплика кота, не перекрывает её и возвращается сама.
@@ -54,6 +54,7 @@ export function tickObjective(ui, visible, now) {
   const key = stamp(goal);
   if (key !== el.dataset.step) {
     el.dataset.step = key;
+    el.classList.toggle('is-personal', !!goal.personal);
     el.querySelector('b').textContent = goal.title;
     el.querySelector('span').textContent = goal.why || '';
     el.firstElementChild.setAttribute('aria-label', 'Открыть журнал: ' + goal.title);

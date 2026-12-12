@@ -1,3 +1,4 @@
+import { personalGoal } from '../game/personalGoal.js';
 import { chapterFocus } from '../config/chapter1.guide.js';
 import { STEP_GUIDE } from '../config/guidance.js';
 import { gladeStatus } from '../config/chapter1.content.js';
@@ -7,7 +8,7 @@ import { SIGHT } from '../config/powers.js';
 // Никакой автопокупки, автоматического выбора виновника или движения героя.
 const TOUCH = {
   p3_badger: 'Огонь', p4_fight: 'В бой', p5_seal: 'Изучить', p7_well: 'Выбрать', p8_book: 'Читать',
-  p8_herbs: 'Собрать', p8_brew: 'Сварить', p9_tikhon: 'Спросить', roots: 'Огонь',
+  p8_herbs: 'Собрать', p8_brew: 'Сварить', p9_tikhon: 'Огонь', roots: 'Огонь',
   g1_cocoon: 'Согреть', g1_oven: 'Зажечь', g2_free: 'Согреть', g2_lift: 'Поднять',
   g3_free: 'Спасти', g4_free: 'Разбить', g4_choice: 'Решить', g4_letter: 'Читать',
   g2_close: 'Отдать', g3_close: 'Отдать', g4_close: 'Вылить', ch1_scroll: 'Читать',
@@ -19,7 +20,7 @@ function source(scene, services, item) {
   const reachable = o => !o.removed && gladeStatus(services.game, services.state, o.cfg.glade) !== 'locked';
   const nodes = scene.objects.filter(o => o.cfg.kind === 'zone_node' && o.cfg.herb === item && reachable(o) && o.ready());
   if (nodes.length) return closest(scene, nodes);
-  if (item === 'coins' || item === 'rune_dust') {
+  if (item === 'coins' || item === 'rune_dust' || item === 'xp') {
     return closest(scene, scene.enemies.filter(e => e.cfg.kind === 'zone_group' && !e.veteran && reachable(e)));
   }
   return null;
@@ -46,18 +47,23 @@ function touchLabel(goal, o) {
   if (goal.target === 'house_cauldron') return 'Котёл';
   if (goal.stepId.endsWith('_open')) return 'Спросить';
   if (goal.stepId.endsWith('_ritual')) return 'Ритуал';
+  if (goal.brewAction) return goal.brewAction;
   return TOUCH[goal.stepId] || 'Изучить';
 }
 
 export function worldObjective(scene, services) {
   if (!scene.player || !scene.objects || !services.game) return null;
   const step = services.quests.currentStep().id;
-  const goal = chapterFocus(services.game, step);
+  const pin = personalGoal(services.game);
+  // Нет доступного источника — закладка остаётся в журнале, но не уводит от сюжета.
+  const pinnedId = pin?.enabled && !pin.tab && currentTarget(scene, services, pin);
+  const goal = (pinnedId || (pin?.enabled && pin.tab)) ? { ...pin, stepId: step } : chapterFocus(services.game, step);
   if (!goal) return null;
-  if (step === 'end') return { ...goal, action: 'Отряд', tab: 'familiars' };
-  if (step.endsWith('_verdict')) return { ...goal, action: 'Дела', tab: 'cases' };
+  if (goal.tab) return goal;
+  if (!goal.personal && step === 'end') return { ...goal, action: 'Отряд', tab: 'familiars' };
+  if (!goal.personal && step.endsWith('_verdict')) return { ...goal, action: 'Дела', tab: 'cases' };
 
-  const id = currentTarget(scene, services, goal);
+  const id = pinnedId || currentTarget(scene, services, goal);
   if (!id) {
     if (goal.item) return { ...goal, why: 'Где искать: Книга → Ещё → Травник.', action: 'Травник', tab: 'herbal' };
     return { ...goal, action: '' };
@@ -65,22 +71,23 @@ export function worldObjective(scene, services) {
   const o = scene.objects.find(o => o.id === id) || scene.enemies.find(e => e.id === id);
   const target = { ...goal, id, action: 'Путь' };
   if (!o) return target;
-  if (o.cfg.kind === 'zone_group') target.why = 'Победи кошмар и забери добычу.';
+  if (!goal.personal && o.cfg.kind === 'zone_group') target.why = 'Победи кошмар и забери добычу.';
   const d = distance(scene, o);
   if (o.veiled && d <= SIGHT.radius) {
     const wait = Math.ceil(((scene.sightReadyAt || 0) - scene.time.now) / 1000);
     if (wait > 0) return { ...target, action: '', why: 'Взгляд восстановится через ' + wait + ' с.' };
     return { ...target, action: 'Взгляд', why: 'Нажми «Взгляд», чтобы увидеть след.' };
   }
-  if (step === 'p5_seal' && !o.veiled) Object.assign(target, { title: 'Осмотри печать на пороге', why: 'На ней отпечаток крыла.' });
+  if (!goal.personal && step === 'p5_seal' && !o.veiled) Object.assign(target, { title: 'Осмотри печать на пороге', why: 'На ней отпечаток крыла.' });
   if (o.cfg.kind === 'zone_clue' && !o.veiled) target.why = 'Теперь подойди и изучи улику.';
   if (d > o.radius || o.veiled) return target;
   if (o.cfg.kind === 'zone_guard' || o.cfg.kind === 'zone_group') {
     if (o.isAvailable()) return { ...target, action: 'В бой' };
     return { ...target, why: 'Подойди ближе, чтобы начать бой.', action: '' };
   }
+  if (!goal.personal && step === 'p8_brew' && o.busy) return { ...target, action: '', why: 'Над котлом закружился пар…' };
   if (!o.isAvailable()) return { ...target, action: '' };
-  if (step === 'p3_badger') Object.assign(target, { title: 'Освободи Барсука', why: 'Нажми «Огонь», чтобы сжечь шипы.' });
+  if (!goal.personal && step === 'p3_badger') Object.assign(target, { title: 'Освободи Барсука', why: 'Нажми «Огонь», чтобы сжечь шипы.' });
   return { ...target, action: touchLabel(goal, o) };
 }
 
@@ -99,7 +106,9 @@ export function followObjective(scene, services, pressed) {
       scene.pulseTarget(id);
       return { ok: false, text: 'Ты на месте. Нажми «' + action + '».' };
     }
-    return scene.showPath('main:' + stepId, id);
+    const result = scene.showPath('main:' + stepId, id);
+    if (result.ok && goal.personal) scene.path.pin = services.game.data.personalGoal;
+    return result;
   }
   if (pressed && pressed !== action) return { ok: false, text: '' };
   if (action === 'Взгляд') {

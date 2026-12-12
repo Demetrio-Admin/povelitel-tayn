@@ -1,3 +1,4 @@
+import { bindPersonalGoal, pinControl } from './book/personalGoalUi.js';
 /**
  * src/v2/ui/UIController.js — полный HTML/CSS контроллер HUD и всех окон «Колдовство v2.0» (Спринты 2–5).
  *
@@ -1078,7 +1079,8 @@ export class UIController {
     `;
 
     // Нужный по сюжету отвар не надо искать среди боевых зелий; недостающее видно до траты.
-    const wanted = this.worldCtx?.objective?.()?.recipe;
+    const objective = this.worldCtx?.objective?.();
+    const wanted = objective?.recipe;
     const groups = { story: [], ready: [], other: [] };
     for (const [pid, p] of Object.entries(balanceConfig.potions)) {
       if (p.found) continue;
@@ -1103,6 +1105,7 @@ export class UIController {
             <button class="v2-mini-btn ${can ? 'accent' : ''}" data-brew-potion="${pid}" ${can ? '' : 'disabled'}>Сварить</button>
           </div>
           <div class="v2-muted">${ingredients}</div>
+          ${!can && !canAlt ? pinControl('recipe', pid) : ''}
           ${p.altIngredients ? `
             <div class="v2-row">
               <span class="v2-muted">Уговор Мельницы: Ночной цвет ${gameState.itemQty('night_bloom')}/2, Осколки ${gameState.itemQty('lunar_shard')}/3, Пыль ${gameState.itemQty('rune_dust')}/2</span>
@@ -1113,7 +1116,7 @@ export class UIController {
     }
     const recipes = groups.other.length ? `<details class="v2-card" data-fold="recipes">
       <summary>Остальные рецепты · ${groups.other.length}</summary>${groups.other.join('')}</details>` : '';
-    return `${groups.story.length ? '<h3 class="nx-journal-head">Для главной цели</h3>' + groups.story.join('') : ''}
+    return `${groups.story.length ? `<h3 class="nx-journal-head">${objective.personal ? 'Моя цель' : 'Для главной цели'}</h3>` + groups.story.join('') : ''}
       ${queueHtml}
       ${groups.ready.length ? '<h3 class="nx-journal-head">Можно сварить</h3>' + groups.ready.join('') : ''}
       ${groups.ready.length || groups.story.length ? recipes : groups.other.join('')}`;
@@ -1751,6 +1754,7 @@ export class UIController {
 
   _bindModalEvents() {
     if (!this.modal) return;
+    if (this.modal.name === 'book' || this.modal.name === 'cauldron') bindPersonalGoal(this);
     if (this.modal.name === 'book') bindBook(this);
     if (this.modal.name === 'bag') bindBagWindow(this);
     if (this.modal.name === 'well') bindWellWindow(this);

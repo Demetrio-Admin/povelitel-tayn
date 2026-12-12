@@ -10,6 +10,7 @@
  */
 
 import balanceConfig from './config.js';
+import { finishPersonalGoal } from './personalGoal.js';
 import { createInitialState } from './initialState.js';
 import { SAVE_KEY, SAVE_VERSION, isFutureSave, migrateSave } from './save.js';
 import { runAction } from './actions.js';
@@ -62,6 +63,7 @@ export class GameStateStore {
               this.data.nickname = guestUser.nickname;
               this.data.isGuest = false;
             }
+            this.finishFirstLesson();
             this.tickClock();
             this._emit();
             return this.data;
@@ -100,6 +102,7 @@ export class GameStateStore {
   }
 
   _emit(eventName = 'change', payload = null) {
+    finishPersonalGoal(this.data, eventName, payload);
     this._dailyOnEvent?.(eventName, payload); // этап 6: задания дня и семена огорода считаются по событиям
     this.save();
     for (const fn of this.listeners) fn(this.data, eventName, payload);

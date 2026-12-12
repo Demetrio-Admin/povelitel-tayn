@@ -334,6 +334,12 @@ const SFX = {
     a.noise({ dur: 0.45, vol: 0.25, f: 400, to: 2500, q: 0.8, a: 0.03 });
     a.tone({ f: 160, to: 320, dur: 0.3, vol: 0.08, type: 'triangle' });
   },
+  // Первая руна: пламя набирает силу, затем отвечает мотив Ясны (ля, ре, ми, фа).
+  kindle: a => {
+    a.noise({ dur: .56, vol: .16, f: 420, to: 2800, q: .68, a: .045 });
+    a.tone({ f: 110, to: 220, dur: .48, vol: .09, type: 'triangle' });
+    [69, 74, 76, 77].forEach((n, i) => a.tone({ f: midi(n), dur: 1.05, vol: .085, at: .15 + i * .12 }));
+  },
   fire_hit: a => {
     a.noise({ dur: 0.35, vol: 0.32, type: 'lowpass', f: 3000, to: 300 });
     a.tone({ f: 140, to: 60, dur: 0.25, vol: 0.25 });

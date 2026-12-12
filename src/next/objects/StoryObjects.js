@@ -31,7 +31,7 @@ export class StoryObject extends InteractiveObject {
   constructor(scene, cfg) {
     super(scene, cfg);
     this.role = cfg.role;
-    if (this.role === 'badger') this.ability = 'fire';
+    if (['badger', 'gate', 'cache'].includes(this.role)) this.ability = 'fire';
     this.extra = [];
     this.seen = this.role !== 'seal';
     // leaving — предмет уходит со сцены (анимация), пока хранилище уже сказало «шаг закрыт»: прятать нельзя;
@@ -44,6 +44,7 @@ export class StoryObject extends InteractiveObject {
     if (this.role === 'briar') this.buildBriar();
     if (this.role === 'herb') this.buildHerb();
     if (this.role === 'gate') this.buildGate();
+    if (this.role === 'cache' || this.role === 'gate') this.buildLock();
     if (this.role === 'oven') this.buildOven();
     this.wasShown = this.view().show;
     this.applyLook();
@@ -69,17 +70,17 @@ export class StoryObject extends InteractiveObject {
     if (this.role === 'briar') return 'Сразиться';
     if (this.role === 'seal') return 'Осмотреть';
     if (this.role === 'herb') return 'Сорвать';
-    if (this.role === 'gate') return 'Открыть';
+    if (this.role === 'gate' || this.role === 'cache') return this.game.powerLevel('fire') >= 2 ? 'Огонь II' : 'Нужен Огонь II';
     if (this.role === 'oven') return this.ovenLabel();
     return 'Осмотреть';
   }
   get title() { return this.role === 'oven' ? 'Печь Тихона' : this.cfg.hint || ''; }
   get markerIcon() {
-    const icon = { badger: 'icon_fire', briar: 'icon_fight', gate: 'icon_talk', herb: 'icon_res_lunar_herb' }[this.role];
+    const icon = { badger: 'icon_fire', briar: 'icon_fight', gate: 'icon_fire', cache: 'icon_fire', herb: 'icon_res_lunar_herb' }[this.role];
     return icon && this.scene.textures.exists(icon) ? icon : 'icon_hand';
   }
   get markerColor() {
-    return { badger: COLORS.fire, briar: COLORS.danger, seal: VIOLET, herb: GOLD, gate: 0xe8c56a, oven: EMBER }[this.role] || COLORS.neutral;
+    return { badger: COLORS.fire, briar: COLORS.danger, seal: VIOLET, herb: GOLD, gate: EMBER, cache: FROST, oven: EMBER }[this.role] || COLORS.neutral;
   }
   get markerY() { return this.baseY - Math.min(this.sprite.displayHeight, 200) - 22; }
 
@@ -119,6 +120,13 @@ export class StoryObject extends InteractiveObject {
       if (fade) { this.sprite.setAlpha(0); this.scene.tweens.add({ targets: this.sprite, alpha: a, duration: 650 }); } else this.sprite.setAlpha(a);
     }
     if (this.role === 'oven') this.ovenLook();
+    if (this.role === 'cache') {
+      const opened = this.game.story.yardCache;
+      const key = opened ? 'prop_chest_open' : this.cfg.texture;
+      if (this.sprite.texture.key !== key) this.sprite.setTexture(key).setDisplaySize(...this.cfg.size);
+      this.lock.setVisible(vis && !opened);
+      if (opened) this.sprite.clearTint(); else this.sprite.setTint(0x9dcdfc);
+    }
   }
 
   /** Предмет только что появился (прошлый шаг закрыт): короткое «вот я». */
@@ -135,7 +143,8 @@ export class StoryObject extends InteractiveObject {
     this.t -= dt;
     if (this.t > 0) return;
     if (this.role === 'badger') { this.t = 2.6 + Math.random(); this.whimper(); }
-    else if (this.role === 'gate') { this.t = 3.2; this.knock(); }
+    else if (this.role === 'gate') { this.t = 6.5; if (this.scene.player && Math.hypot(this.x - this.scene.player.x, this.baseY - this.scene.player.y) < 510) this.knock(); }
+    else if (this.role === 'cache' && this.view().active) { this.t = 1.7; this.scene.twinkle?.(this.x, this.baseY - 38, FROST); }
     else if (this.role === 'herb') { this.t = 0.9 + Math.random() * 0.6; this.scene.twinkle?.(this.x + (Math.random() - 0.5) * 40, this.baseY - 20 - Math.random() * 40, GOLD); }
     else if (this.role === 'oven') { this.t = ovenState(this.game) === 'lit' ? 0.5 : 1.3; this.ovenSpark(); }
     else this.t = 2;
@@ -168,7 +177,7 @@ export class StoryObject extends InteractiveObject {
     if (this.role === 'briar') return this.scene.prologue?.startPorchFight();
     if (this.role === 'seal') return this.inspectSeal();
     if (this.role === 'herb') return this.pick();
-    if (this.role === 'gate') return this.openGate();
+    if (this.role === 'gate' || this.role === 'cache') return this.thawLock(abilityId);
     if (this.role === 'oven') return this.touchOven();
     return undefined;
   }
@@ -265,21 +274,25 @@ export class StoryObject extends InteractiveObject {
     if (!r) { this.applyLook(); return; }
     services.audio.play('quest_update');
     sc.burst(this.x, this.baseY - 10, VIOLET, 22);
-    sc.floatText(this.x, this.baseY - 70, 'Улика: чужая печать', VIOLET, UI.type.small, 1700);
+    sc.floatText(this.x, this.baseY - 70, 'Печать на пороге · +12 опыта', VIOLET, UI.type.small, 1700);
     this.trail();
     this.applyLook();
     this.later(380, () => {
-      if (this.game.storyStep?.id === 'p7_well' && !services.modalOpen) catSay(PROLOGUE_LINES.seal, 'alarm');
+      if (this.game.storyStep?.id === 'p8_book' && !services.modalOpen) catSay(PROLOGUE_LINES.seal, 'alarm');
     });
   }
 
-  /** След мотылька: цепочка лиловых огоньков убегает от порога к Лунному колодцу. */
+  /** След мотылька: цепочка лиловых огоньков убегает от порога к Книге Ясны. */
   trail() {
     const sc = this.scene;
-    const well = sc.objects.find((o) => o.id === 'hub_well');
-    if (!well) return;
-    flyMoth(sc, sealPoint, { x: well.x, y: well.baseY - 62 });
-    const pts = [[PORCH.x, PORCH.y - 20], [936, 4782], [992, 4750], [1060, 4780], [well.x, well.baseY - 62]];
+    const book = sc.objects.find((o) => o.id === 'magic_book');
+    if (!book) return;
+    flyMoth(sc, sealPoint, { x: book.x, y: book.baseY - 62 });
+    this.later(1350, () => book.thaw?.());
+    this.later(4650, () => {
+      if (this.game.storyStep?.id === 'p8_book' && !services.modalOpen && services.mode === 'exploration') catSay(PROLOGUE_LINES.book);
+    });
+    const pts = [[PORCH.x, PORCH.y - 20], [PORCH.x, PORCH.y + 38], [book.x, book.baseY - 62]];
     let delay = 200;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
@@ -314,6 +327,60 @@ export class StoryObject extends InteractiveObject {
     sc.tweens.add({ targets: this.sprite, alpha: 0, scaleY: this.sprite.scaleY * 0.2, duration: 380, onComplete: () => { this.gone = true; this.leaving = false; this.refresh(); } });
   }
 
+  // Один ледяной замок на засове и сундучке: знакомая форма и цвет
+  // подсказывают, где ещё пригодится новый уровень Огня.
+  buildLock() {
+    const gate = this.role === 'gate';
+    const lock = this.scene.add.graphics().setPosition(this.x - (gate ? 47 : 0), this.baseY - (gate ? 36 : 29))
+      .setDepth(this.sprite.depth + 1);
+    if (gate) {
+      lock.fillStyle(0x244764, 0.9).fillRoundedRect(-38, -7, 76, 15, 5);
+      lock.fillStyle(0x9cd6f9).fillRoundedRect(-35, -6, 70, 5, 2);
+    }
+    lock.lineStyle(5, 0x3e668e).strokeCircle(0, -8, 10);
+    lock.lineStyle(3, 0xb9edff).strokeCircle(0, -8, 10);
+    lock.fillStyle(0x315278).fillRoundedRect(-15, -5, 30, 23, 5);
+    lock.fillStyle(0x92d8ff).fillRoundedRect(-13, -4, 26, 19, 4);
+    lock.fillStyle(0xf0ffff).fillRoundedRect(-12, -3, 24, 4, 2);
+    lock.fillStyle(0x34537a).fillCircle(0, 5, 3).fillRect(-1.5, 5, 3, 6);
+    this.lock = lock;
+    this.extra.push(lock);
+  }
+
+  thawLock(abilityId) {
+    const sc = this.scene;
+    if (this.game.powerLevel('fire') < 2) {
+      if (this.game.storyFlag('brew_done')) services.bus.emit(MSG.OPEN_BOOK_TAB, 'powers');
+      else sc.toast('Замок подо льдом. Сюда стоит вернуться с Огнём II.', FROST);
+      return;
+    }
+    if (abilityId !== 'fire') {
+      sc.scene.get('UIScene')?.flashButton('fire');
+      sc.toast('Примени Огонь II к ледяному замку.', EMBER);
+      return;
+    }
+    sc.player.face(this.x - sc.player.x, this.baseY - sc.player.y);
+    sc.player.castAt?.(this.lock.x, this.lock.y, 'fire');
+    sc.castFx(this.lock.x, this.lock.y, COLORS.fire);
+    sc.burst(this.lock.x, this.lock.y, FROST, 18);
+    services.audio.play('thaw');
+    if (this.role === 'gate') {
+      this.busy = true;
+      this.lock.setVisible(false);
+      this.later(480, () => {
+        this.busy = false;
+        if (this.view().active && !services.modalOpen) this.openGate();
+        else this.applyLook();
+      });
+      return;
+    }
+    const result = this.game.act('thaw_yard_cache');
+    if (!result?.ok) return;
+    this.applyLook();
+    services.audio.play('gather_done');
+    sc.floatText(this.x, this.baseY - 92, '+' + result.reward.coins + ' монет · +1 рунная пыль', GOLD, UI.type.small, 1800);
+  }
+
   // ------------------------------------------------------------------ Тихон у калитки
   buildGate() {
     this.sprite.setFlipX(true);   // смотрит во двор
@@ -335,7 +402,7 @@ export class StoryObject extends InteractiveObject {
     sc.dialog({
       title: 'Пекарь Тихон', portrait: 'portrait_tikhon', color: 0xe8c56a,
       text: `«${PROLOGUE_LINES.tikhon}»`,
-      buttons: [{ label: 'Помогу', primary: true, onClick: () => this.answer() }],
+      buttons: [{ label: 'Покажи мне печь', primary: true, onClick: () => this.answer() }],
     });
   }
 

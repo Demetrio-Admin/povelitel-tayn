@@ -22,22 +22,22 @@ export const CONTENT_INTERACTIVES = [
   // Новая версия, этап 6 — Дом-хаб (config/hub.js, objects/HubObject.js; дизайн, раздел 6). Хижина: Книга Ясны на
   // пюпитре у стола (world.layout.js), котёл у печи, печь с котом Варфоломеем (подсказки), карта края на столе, кровать,
   // сундук, полка трофеев над печью. Двор: Лунный колодец и дух Селена (призыв). reveal — предмет под инеем, пока не нужен.
-  { id: 'house_cauldron', kind: 'alchemy', x: 990, y: 5135, texture: 'cauldron_01', collide: { w: 66, h: 26 }, radius: 110,
+  { id: 'house_cauldron', kind: 'alchemy', x: 1040, y: 5210, markerDist: 152, texture: 'cauldron_01', collide: { w: 66, h: 26 }, radius: 110,
     hint: 'Котёл у печи' },
-  { id: 'hub_stove', kind: 'hub', role: 'stove', x: 1078, y: 5092, texture: 'prop_baker_hearth_lit', size: [104, 135],
-    collide: { w: 92, h: 26 }, radius: 105, hint: 'Печь, на ней кот Варфоломей', cat: { texture: 'npc_cat_keeper', size: [34, 63], dx: -14, dy: -98 } },
-  { id: 'hub_map', kind: 'hub', role: 'map', x: 737, y: 5012, texture: 'hub_map_table', size: [132, 74], collide: { w: 120, h: 22 },
+  { id: 'hub_stove', kind: 'hub', role: 'stove', x: 1122, y: 5100, markerDist: 148, texture: 'prop_baker_hearth_lit', size: [104, 135],
+    collide: { w: 92, h: 26 }, radius: 105, hint: 'Печь, на ней кот Варфоломей', cat: { texture: 'npc_cat_keeper', size: [40, 74], dx: -9, dy: -96 } },
+  { id: 'hub_map', kind: 'hub', role: 'map', x: 655, y: 5080, markerDist: 130, texture: 'hub_map_table', size: [132, 74], collide: { w: 120, h: 22 },
     radius: 105, hint: 'Карта края' },
-  { id: 'hub_bed', kind: 'hub', role: 'bed', reveal: 'bed', x: 735, y: 5250, texture: 'bed_01', collide: { w: 92, h: 70 }, radius: 100,
+  { id: 'hub_bed', kind: 'hub', role: 'bed', reveal: 'bed', x: 661, y: 5316, markerDist: 132, texture: 'bed_01', collide: { w: 92, h: 70 }, radius: 100,
     hint: 'Кровать' },
-  { id: 'hub_trophies', kind: 'hub', role: 'trophies', reveal: 'trophies', x: 1030, y: 4946, ghost: { w: 136, h: 60 }, shelf: { w: 136 },
+  { id: 'hub_trophies', kind: 'hub', role: 'trophies', reveal: 'trophies', x: 1050, y: 4978, markerDist: 132, ghost: { w: 136, h: 60 }, shelf: { w: 136 },
     radius: 110, hint: 'Полка трофеев' },
-  { id: 'hub_well', kind: 'hub', role: 'well', reveal: 'well', x: 1150, y: 4840, texture: 'prop_moon_well', frost: 'prop_moon_well_frost',
+  { id: 'hub_well', kind: 'hub', role: 'well', reveal: 'well', x: 1150, y: 4794, texture: 'prop_moon_well', frost: 'prop_moon_well_frost',
     size: [120, 158], collide: { w: 96, h: 30 }, radius: 120, hint: 'Лунный колодец', selena: { dx: 92, dy: -4 } },
   // v0.38.0: в конце квеста 12 главы III Мирра уходит в Безымянную рощу и возвращается домой после финала главы
-  { id: 'npc_mirra', kind: 'npc', npc: 'mirra', x: 825, y: 5110, texture: 'npc_mirra', collide: { w: 30, h: 14 }, radius: 115, hideEvent: 'ch3_needle_3', returnEvent: 'chapter_3_complete' },
+  { id: 'npc_mirra', kind: 'npc', npc: 'mirra', x: 605, y: 5198, texture: 'npc_mirra', collide: { w: 30, h: 14 }, radius: 115, hideEvent: 'ch3_needle_3', returnEvent: 'chapter_3_complete' },
   // этап 5 новой версии: сундук дома — хранилище (Сумка → «Сундук»); первая находка — как раньше
-  { id: 'house_trunk', kind: 'inspect', storage: 'chest', x: 985, y: 5255, texture: 'trunk_01', collide: { w: 76, h: 22 }, radius: 100, markerDist: 150,
+  { id: 'house_trunk', kind: 'inspect', storage: 'chest', x: 1148, y: 5324, texture: 'trunk_01', collide: { w: 76, h: 22 }, radius: 100, markerDist: 150,
     first: { items: { forest_mushroom: 1, tree_resin: 1 }, text: 'В сундуке — запасы Мирры: гриб и кусочек смолы. «Бери, не жалко», — шепчет записка.' },
     lines: ['Сундук с припасами. Сушёные травы, свечные огарки, мотки верёвки.', 'Здесь лежит всё, что Мирра «на всякий случай» не выбрасывает.'] },
 
@@ -125,9 +125,9 @@ export const CACHE_RESOURCE_REWARDS = {
 
 // Неинтерактивные украшения (рисуются сценой, depth по Y). k — ключ текстуры, floor: true — на полу под ногами.
 export const CONTENT_DECOR = [
-  { id: 'dc_rug', k: 'rug_01', x: 905, y: 5222, floor: true },
-  { id: 'dc_herbs_l', k: 'herb_bundle_01', x: 866, y: 4918 },
-  { id: 'dc_herbs_r', k: 'herb_bundle_01', x: 936, y: 4918, flip: true },
+  { id: 'dc_rug', k: 'rug_01', x: 856, y: 5262, floor: true },
+  { id: 'dc_herbs_l', k: 'herb_bundle_01', x: 574, y: 4977 },
+  { id: 'dc_herbs_r', k: 'herb_bundle_01', x: 1226, y: 4977, flip: true },
   { id: 'dc_campfire', k: 'campfire_01', x: 1462, y: 3978, fire: true },
   ...CITY_DECOR,   // v0.20.0: город
   ...EXP_DECOR,    // v0.24.0: вылазки
@@ -135,7 +135,7 @@ export const CONTENT_DECOR = [
 
 // Живые мелочи: мерцание свечей, пылинки в воздухе дома. Рисуются сценой.
 export const AMBIENT = [
-  { id: 'house_motes', kind: 'motes', rect: { x: 680, y: 4930, w: 440, h: 330 }, color: 0xffe9b0, quantity: 1, frequency: 700 },
+  { id: 'house_motes', kind: 'motes', rect: { x: 604, y: 4980, w: 592, h: 362 }, color: 0xffe9b0, quantity: 1, frequency: 700 },
   { id: 'glade_fireflies', kind: 'motes', rect: { x: 380, y: 4280, w: 420, h: 360 }, color: 0xbff7ff, quantity: 1, frequency: 900 },
   // v0.28.0: светлячки у ручья
   { id: 'creek_fireflies_n', kind: 'motes', rect: { x: 640, y: 1500, w: 300, h: 520 }, color: 0xbff7ff, quantity: 1, frequency: 1100 },

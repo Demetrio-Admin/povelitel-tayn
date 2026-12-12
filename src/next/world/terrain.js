@@ -12,11 +12,13 @@ export function buildRoad(r, index = 0) {
   const nL = valueNoise(100 + index * 7), nR = valueNoise(300 + index * 11), nW = valueNoise(500 + index * 13);
   const center = catmullRom(r.pts, 10);
   const hw = r.w / 2;
-  const left = (s) => hw * (0.86 + 0.28 * nL(s / 95) + 0.12 * (nW(s / 260) - 0.5));
-  const right = (s) => hw * (0.86 + 0.28 * nR(s / 95) + 0.12 * (nW(s / 260) - 0.5));
+  // Уложенный вручную сельский камень слегка гуляет по кромке, но не пережимает улицу.
+  const wear = r.verge ? .42 : 1;
+  const edge = (noise) => (s) => hw * (1 + wear * (.28 * (noise(s / 95) - .5) + .12 * (nW(s / 260) - .5)));
+  const left = edge(nL), right = edge(nR);
   const poly = ribbon(center, urban ? () => hw : left, urban ? () => hw : right, { step: 10, taper: urban ? 0 : r.w * 0.55, roundCaps: seamless });
   return { id: r.id, kind: r.kind, seamless, borderless, urban, n: index, poly, bounds: polygonBounds(poly),
-    ...(r.texture?{texture:r.texture}:{}),...(r.tileScale?{tileScale:r.tileScale}:{}) };
+    ...(r.verge?{verge:true}:{}),...(r.texture?{texture:r.texture}:{}),...(r.tileScale?{tileScale:r.tileScale}:{}) };
 }
 
 /** Только контур (без прямоугольников коллизии) — для быстрого показа в редакторе. */

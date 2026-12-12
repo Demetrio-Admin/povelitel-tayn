@@ -44,7 +44,10 @@ export function buildSettingsPanel(scene, { onDone, depth = 10000, extra = [] } 
 
   // громкости
   for (const [key, label] of [['music', 'Музыка'], ['sfx', 'Эффекты'], ['voice', 'Голоса']]) {
-    rowLabel(label);
+    if (key === 'voice') {
+      c.add(scene.add.text(left + 40, y - 10, label, { fontFamily: FONT, fontSize: UI.type.body, color: COLORS.text, shadow: SH }).setOrigin(0, 0.5));
+      c.add(scene.add.text(left + 40, y + 20, 'Синтез · TeraTTSv2', { fontFamily: FONT, fontSize: 20, color: COLORS.textDim }).setOrigin(0, 0.5));
+    } else rowLabel(label);
     const value = scene.add.text(left + 460, y, pct(settings.get(key)), { fontFamily: FONT, fontSize: UI.type.small, fontStyle: 'bold', color: COLORS.textGold, shadow: SH }).setOrigin(0.5);
     c.add(value);
     smallBtn(left + 364, y, 88, '−', () => { value.setText(pct(settings.stepVolume(key, -1))); audio.play('ui_click'); });

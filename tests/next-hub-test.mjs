@@ -96,13 +96,15 @@ test('Под инеем, пока не нужно: колодец — после
     assert.ok(hubHidden(id, gs), `${id} под инеем в начале`);
     assert.equal(gs.hubRevealed(id), false);
     assert.equal(HUB_REVEALS[id].when(gs, { data: { defeatedEnemies: [] } }), false, `${id}: ещё не нужен`);
-    assert.ok(HUB_REVEALS[id].line.text && HUB_REVEALS[id].away, `${id}: кот говорит одну строку`);
+    assert.ok(HUB_REVEALS[id].line.text && (id === 'well' || HUB_REVEALS[id].away), `${id}: кот говорит одну строку`);
   }
   assert.equal(gs.hubRevealed('stove'), true, 'печь, карта, Книга, котёл и сундук открыты с начала');
   gs.data.victories = 1;
   assert.equal(HUB_REVEALS.well.when(gs, null), false, 'этап 8: колодец ждёт крыльцо пролога, а не победу');
   gs.act('rescue_badger'); gs.completeTutorialCombat(); gs.act('inspect_seal');
-  assert.ok(HUB_REVEALS.well.when(gs, null), 'после чужой печати на пороге колодец проступает');
+  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'после печати колодец ещё молчит');
+  gs.data.story.clues.push('clue_frost_in_oven');
+  assert.ok(HUB_REVEALS.well.when(gs, null), 'ледяная зола будит Селену');
   gs.addItem('trophy_thorn', 1);
   assert.ok(HUB_REVEALS.trophies.when(gs));
   gs.data.story.flags.session_end_line = true;   // этап 8: кот зовёт спать в конце первой сессии — сны открыты
@@ -120,7 +122,7 @@ test('Под инеем, пока не нужно: колодец — после
   off();
 });
 
-test('Победа в бою считается, поражение — нет; колодец ждёт печать на пороге, а не победу (этап 8)', () => {
+test('Победа в бою считается, поражение — нет; колодец ждёт улику Тихона, а не победу (этап 8)', () => {
   const gs = fresh();
   gs.act('rescue_badger');
   assert.equal(gs.data.victories, 0);
@@ -133,7 +135,7 @@ test('Победа в бою считается, поражение — нет; 
   gs.completeTutorialCombat();
   assert.equal(HUB_REVEALS.well.when(gs, null), false, 'учебный бой у крыльца — ещё не всё');
   gs.act('inspect_seal');
-  assert.ok(HUB_REVEALS.well.when(gs, null));
+  assert.equal(HUB_REVEALS.well.when(gs, null), false);
 });
 
 test('Кот на печи: одна строка по самому важному, иначе — по очереди', () => {

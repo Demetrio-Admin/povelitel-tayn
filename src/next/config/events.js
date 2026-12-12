@@ -92,7 +92,7 @@ export const QUEST_STEPS = [
   // действия хранилища отряда. Шаг «Кем ты будешь?» закрыт выбором героя в меню. После деревни — корни у двора.
   ...STORY_STEPS_CH1.flatMap((st) => [
     { id: st.id, text: STORY_TEXT[st.id] || st.goal, story: true, progress: STORY_PROGRESS[st.id], done: s => storyStepDone(st) || ch1Passed(s) },
-    ...(st.id === 'v1_village' ? [{ id: 'roots', text: 'Сожги Огнём чёрные корни за двором — тропа на Светлячковую опушку',
+    ...(st.id === 'p7_well' ? [{ id: 'roots', text: 'Сожги Огнём чёрные корни за двором — тропа на Светлячковую опушку',
       done: s => has(s, EV.FIRE_GATE_OPEN) || ch1Passed(s) }] : []),
   ]),
   // Лестница открытий (этап 9) — не главная цель: её ступени идут вперемешку с делами главы и живут в журнале

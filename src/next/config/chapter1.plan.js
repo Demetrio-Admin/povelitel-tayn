@@ -247,16 +247,17 @@ function fillTrees(c, keys, rnd, idp, out) {
 }
 
 // ------------------------------------------------------------------------------------------------ деревня
-/** Дома Светлого Брода (картинки прототипа — дома города первой версии, грузятся в фоне: CH1_LAZY_ART). */
+// У каждого дома есть свободная площадка перед дверью. lane — точка примыкания
+// дорожки к улице; длина и угол дорожки зависят от положения фасада.
 export const CH1_HOUSES = [
-  { id: 'house_bakery', k: 'world_house_bakery', x: 2120, y: 4470, owner: 'tikhon', label: 'Пекарня Тихона' },
-  { id: 'house_tall', k: 'world_house_tall', x: 2500, y: 4440, owner: 'starosta', label: 'Дом старосты' },
-  { id: 'house_agafya', k: 'world_house_agafya', x: 2070, y: 5040, owner: 'agafya', label: 'Изба Агафьи' },
-  { id: 'house_savva', k: 'world_house_savva', x: 2500, y: 5110, owner: 'savva', label: 'Дом паромщика Саввы' },
-  { id: 'house_gordey', k: 'world_house_gordey', x: 2920, y: 5150, owner: 'gordey', label: 'Амбар мельника Гордея' },
-  { id: 'house_frol', k: 'world_house_frol', x: 3060, y: 4500, owner: 'frol', label: 'Лавка Фрола' },
+  { id: 'house_bakery', k: 'world_house_bakery', x: 2082, y: 4454, lane: [2100, 4630], owner: 'tikhon', label: 'Пекарня Тихона' },
+  { id: 'house_tall', k: 'world_house_tall', x: 2520, y: 4438, lane: [2500, 4686], owner: 'starosta', label: 'Дом старосты' },
+  { id: 'house_agafya', k: 'world_house_agafya', x: 2034, y: 5050, lane: [2046, 5205], owner: 'agafya', label: 'Изба Агафьи' },
+  { id: 'house_savva', k: 'world_house_savva', x: 2476, y: 5140, lane: [2466, 5280], owner: 'savva', label: 'Дом паромщика Саввы' },
+  { id: 'house_gordey', k: 'world_house_gordey', x: 2940, y: 5142, lane: [2950, 5270], owner: 'gordey', label: 'Амбар мельника Гордея' },
+  { id: 'house_frol', k: 'world_house_frol', x: 3154, y: 4488, lane: [3090, 4698], owner: 'frol', label: 'Лавка Фрола' },
 ];
-const HOUSE_SCALE = 0.72;
+const HOUSE_SCALE = 0.59;
 export const CH1_LAZY_ART = ['world_house_bakery', 'world_house_tall', 'world_house_agafya', 'world_house_savva', 'world_house_gordey', 'world_house_frol'];
 
 /** Мельница у плотины (4в) — само Сердце поляны 4 («Мельничное колесо», chapter1.content.js); отдельного дома нет. */
@@ -318,11 +319,18 @@ export function chapter1MapData() {
     const body = g === 'glade_4' ? pts.slice(2) : pts.slice(1);
     roadOf(`ch1_r_${g}`, [...head, ...body.filter((p, i) => i > 0 || p.y < (head.at(-1).y - 40) || g === 'glade_4')]);
   }
-  // --- двор → стена инея Поляны 2, двор → деревня, улицы деревни
-  roadOf('ch1_r_yard_gate', [{ x: 1625, y: 4580 }, { x: 1700, y: 4520 }, { x: 1790, y: 4400 }, { x: 1800, y: 4250 }, { x: 1800, y: 4150 }], 100);
-  roadOf('ch1_r_village', [{ x: 1620, y: 4585 }, { x: 1820, y: 4560 }, { x: 2050, y: 4600 }, { x: 2320, y: 4640 }, { x: 2600, y: 4650 }, { x: 2850, y: 4700 }, { x: 3120, y: 4780 }, { x: 3230, y: 4960 }, { x: 3250, y: 5200 }, { x: 3260, y: 5460 }], 120);
-  roadOf('ch1_r_village_north', [{ x: 2600, y: 4650 }, { x: 2760, y: 4500 }, { x: 2930, y: 4330 }, { x: 2975, y: 4150 }], 104);
-  roadOf('ch1_r_village_square', [{ x: 2320, y: 4640 }, { x: 2380, y: 4800 }, { x: 2560, y: 4880 }, { x: 2800, y: 4900 }, { x: 3000, y: 4860 }, { x: 3120, y: 4780 }], 96);
+  // Подъезд от хижины и петля вдоль дворов, а не срез через крыши южного ряда.
+  // Основание дороги то же, что у двора (cross / rd001…rd003 в world.edits.js).
+  const lane = (id, w, pts) => roads.push({ id: 'ch1_r_' + id, kind: 'stone', w, pts,
+    texture: 'city_archive_worn_paving', tileScale: .245, seamless: true, verge: true });
+  lane('village', 116, [[1625,4576], [1810,4576], [2100,4630], [2296,4670], [2500,4686],
+    [2720,4710], [2910,4688], [3090,4698], [3240,4825], [3280,5085], [3260,5280], [3260,5470]]);
+  lane('yard_gate', 82, [[1810,4576], [1854,4450], [1852,4300], [1824,4160], [1800,4118]]);
+  lane('village_north', 82, [[2842,4697], [2840,4518], [2874,4360], [2975,4140]]);
+  lane('village_square', 86, [[1902,4588], [1844,4732], [1828,4972], [1890,5140], [2046,5205],
+    [2250,5230], [2466,5280], [2710,5306], [2950,5270], [3130,5254], [3260,5280]]);
+  lane('market', 74, [[2296,4670], [2266,4800], [2240,4970], [2250,5230]]);
+  for (const h of CH1_HOUSES) lane(h.id, 66, [[h.x, h.y - 12], [h.x, h.y + 52], h.lane]);
 
   // --- вода: река у деревни уходит на юг к мельнице и течёт на запад к плотине
   waters.push({ id: 'ch1_w_river', type: 'river', base: 40, extra: 16, pts: [
@@ -391,22 +399,53 @@ export function chapter1MapData() {
   const wallKeys = ['tree_dark_01', 'tree_dark_02', 'tree_autumn_01', 'tree_autumn_02', 'birch_01', 'tree_dark_01'];
   for (const c of colliders.filter((c) => c.kind === 'trees' && !c.forestUnderlay)) fillTrees(c, wallKeys, rndWalls, `ch1_f${c.id}_`, props);
 
+  // На нижнем краю дома — молодые деревья за бортиком пола. Высокие ели старой
+  // границы закрывали кровать и сундук. Идентификаторы заполнителя не меняем.
+  for (const tree of props) {
+    if (!tree.fill || tree.x < 510 || tree.x > 1290 || tree.y < 5400 || tree.y >= 5560) continue;
+    tree.s = tree.y < 5500 ? .42 + Math.sin(tree.x) * .1 : .79 + Math.cos(tree.x) * .09;
+  }
+
+  // Второй ряд со смещением прячет просвет под брёвнами, не заслоняя пол.
+  for (let i = 0; i < 11; i++) props.push({ id: 'ch1_sill_' + i,
+    k: i % 3 === 1 ? 'tree_autumn_01' : 'tree_dark_02', x: 544 + 73 * i, y: 5542 + i % 4 * 3,
+    fill: 1, s: .85 + Math.sin(i * 5) * .09, f: i % 2 });
+
   // --- деревня
   for (const h of CH1_HOUSES) {
     const [w, hh] = protoSize(h.k, HOUSE_SCALE);
-    props.push({ id: `ch1_${h.id}`, k: h.k, x: h.x, y: h.y, w, h: hh, solid: { w: round(w * 0.86), h: 64 }, lazy: 1 });
+    props.push({ id: `ch1_${h.id}`, k: h.k, x: h.x, y: h.y, w, h: hh, solid: { w: round(w * .86), h: 82 }, lazy: 1 });
   }
+  // Нумерацию первых 28 предметов читают старые карты. Прилавки стоят в один
+  // ряд у площади, дрова и мешки — не у ног жителей, а у хозяйственных построек.
   const V = [
-    ['market_stall_01', 2680, 4840], ['market_stall_01', 2920, 4960], ['notice_board_01', 2470, 4720], ['campfire_01', 2800, 4980],
-    ['lantern_02', 1960, 4640, 150], ['lantern_02', 2380, 4560, 150], ['lantern_02', 2860, 4580, 150], ['lantern_01', 3180, 5080, 130], ['lantern_01', 2240, 4960, 130],
-    ['barrel_01', 2290, 4410], ['barrel_01', 2330, 4430], ['crate_01', 3220, 4470], ['barrel_01', 2700, 5170], ['crate_01', 2760, 5190],
-    ['signpost_01', 1880, 4490], ['signpost_01', 3330, 5420], ['signpost_01', 2900, 4210], ['wooden_bridge_01', 3330, 5260],
-    ['bush_01', 1880, 4880], ['bush_02', 2240, 5200], ['flower_white_01', 1990, 4700], ['flower_purple_01', 2620, 4980], ['flower_white_01', 3100, 5260],
-    ['birch_01', 1890, 5330], ['tree_autumn_01', 2290, 5380], ['tree_autumn_02', 3000, 5390], ['birch_01', 3330, 4300], ['tree_autumn_01', 2700, 4300],
+    ['market_stall_01', 2716, 4900], ['market_stall_01', 2938, 4910], ['notice_board_01', 2402, 4866], ['city_walk_pumpkins', 2808, 4930],
+    ['lantern_02', 1960, 4510, 150], ['lantern_02', 2372, 4530, 150], ['lantern_02', 2958, 4578, 150], ['lantern_01', 3176, 5140, 120], ['lantern_01', 2172, 5076, 120],
+    ['city_walk_sacks', 2340, 4860], ['city_walk_woodpile', 2328, 4520], ['crate_01', 3262, 4544], ['barrel_01', 2652, 5190], ['crate_01', 2702, 5210],
+    ['signpost_01', 1770, 4416], ['signpost_01', 3350, 5410], ['signpost_01', 2790, 4288], ['wooden_bridge_01', 3416, 5260],
+    ['bush_01', 1928, 5070], ['bush_02', 1920, 5140], ['flower_white_01', 2010, 4514], ['flower_purple_01', 2410, 4956], ['flower_white_01', 3150, 5150],
+    ['birch_01', 1824, 5320], ['tree_autumn_01', 2260, 5438], ['tree_autumn_02', 2816, 5440], ['birch_01', 3360, 4310], ['tree_autumn_01', 2750, 4320],
   ];
-  V.forEach(([k, x, y, light], i) => { const p = { id: `ch1_v_${i}`, k, x, y }; if (light) p.light = light; if (k === 'wooden_bridge_01') p.l = 'floor'; props.push(p); });
-  // двор: калитка к деревне — два фонаря
-  props.push({ id: 'ch1_gate_lamp_1', k: 'lantern_01', x: 1690, y: 4335, light: 140 }, { id: 'ch1_gate_lamp_2', k: 'lantern_01', x: 1690, y: 4770, light: 140 });
+  V.forEach(([k, x, y, light], i) => {
+    const p = { id: `ch1_v_${i}`, k, x, y };
+    if (light) p.light = light;
+    if (k === 'market_stall_01') { p.s = .85; p.solid = { w: 168, h: 40 }; }
+    if (k === 'wooden_bridge_01') p.l = 'floor';
+    props.push(p);
+  });
+
+  // Невысокие посадки обрамляют входы, не сужая подходы. Слева у Агафьи травы,
+  // у мельника тележка и мешки, у Саввы дрова. У пекарни оставлено место для печи.
+  const gardens = [
+    ['flowerbed', 2004, 4485], ['hedge', 2168, 4492], ['porch_pots', 2420, 4470], ['flowerbed', 2612, 4478],
+    ['porch_pots', 3054, 4512], ['sacks', 3220, 4504], ['herbbed', 1950, 5104], ['porch_pots', 2120, 5088],
+    ['woodpile', 2358, 5178], ['flowerbed', 2570, 5178], ['cart', 3150, 5198], ['sacks', 3048, 5172],
+    ['herbbed', 210, 4718], ['flowerbed', 565, 4838], ['porch_pots', 1058, 4820], ['woodpile', 1542, 4836],
+    ['hedge', 1688, 4390], ['hedge', 1708, 4794],
+  ];
+  gardens.forEach(([key, x, y], i) => props.push({ id: 'ch1_yard_' + i, k: 'city_walk_' + key, x, y, s: .84, f: i % 2, solid: null }));
+  props.push({ id: 'ch1_gate_lamp_1', k: 'lantern_01', x: 1706, y: 4478, light: 140 },
+    { id: 'ch1_gate_lamp_2', k: 'lantern_01', x: 1706, y: 4714, light: 140 });
 
   CACHE = { colliders, props, roads, waters, grounds, gladePath };
   return CACHE;
@@ -421,4 +460,5 @@ export const LEGACY_FOREST_TERRAIN = new Set(['main', 'west', 'circle', 'gate', 
 export const legacyForestPoint = (p) => !!p && p.x >= 0 && p.x < 1800 && p.y < 5900
   && !(p.x >= CH1_KEEP.x && p.y >= CH1_KEEP.y && p.y <= CH1_KEEP.y + CH1_KEEP.h);
 /** Декор старого леса: лес под домом (y > 5420) тоже уходит — там теперь мельница. */
-export const legacyForestProp = (p) => !!p && !String(p.id).startsWith('ch1_') && (legacyForestPoint(p) || (p.x < 1800 && p.y > 5420 && p.y < 5960));
+export const legacyForestProp = (p) => !!p && !String(p.id).startsWith('ch1_') && (legacyForestPoint(p) || (p.fill && p.x >= 480 && p.x <= 1320 && p.y >= 4880 && p.y < 5420)
+    || (p.x < 1800 && p.y > 5420 && p.y < 5960));

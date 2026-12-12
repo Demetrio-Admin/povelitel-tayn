@@ -140,7 +140,7 @@ test('Шаги главы: пролог → деревня → корни → П
   const world = new GameState(memStorage());
   const cur = () => QUEST_STEPS.find((s) => !s.done(world)).id;
   const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
-  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village', 'roots',
+  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'p7_well', 'roots',
     'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
     // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
     'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_verdict', 'g2_close',
@@ -154,14 +154,17 @@ test('Шаги главы: пролог → деревня → корни → П
   assert.equal(cur(), 'p4_fight');
   gs.completeTutorialCombat();
   gs.act('inspect_seal');
-  assert.equal(cur(), 'p7_well');
-  gs.act('story_reveal_well');
-  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  assert.equal(cur(), 'p8_book');
   for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) gs.act('story_brew_step', { step });
+  assert.equal(cur(), 'p8_fire');
+  assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok);
   assert.equal(cur(), 'p9_tikhon');
   gs.act('story_answer_gate');
   assert.equal(cur(), 'v1_village');
   gs.act('collect_clue', { clueId: 'clue_frost_in_oven' });
+  assert.equal(cur(), 'p7_well');
+  gs.act('story_reveal_well');
+  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
   assert.equal(cur(), 'roots');
   world.markEvent('fire_gate_open');
   assert.equal(cur(), 'g1_cocoon');

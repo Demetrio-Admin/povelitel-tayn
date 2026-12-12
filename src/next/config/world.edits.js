@@ -273,8 +273,8 @@ export const EDITS = {
       "y": 4053
     },
     "s127": {
-      "x": 803,
-      "y": 4749
+      "x": 680,
+      "y": 4800
     },
     "s134": {
       "x": 272,
@@ -317,8 +317,8 @@ export const EDITS = {
       "y": 2080
     },
     "s180": {
-      "x": 720,
-      "y": 4677
+      "x": 690,
+      "y": 4666
     },
     "s196": {
       "x": 1088,
@@ -609,7 +609,31 @@ export const EDITS = {
     "city_room_14": null,
     "city_room_15": null,
     "d01": null,
-    "s274": null
+    "s274": null,
+    "d02": {
+      "x": 739,
+      "y": 5304
+    },
+    "d03": {
+      "x": 812,
+      "y": 4672
+    },
+    "s168": {
+      "x": 1540,
+      "y": 4775
+    },
+    "s126": {
+      "x": 1388,
+      "y": 4830
+    },
+    "s025": {
+      "x": 1259,
+      "y": 4819
+    },
+    "s254": {
+      "x": 1085,
+      "y": 4668
+    }
   },
   "add": [
     {
@@ -1015,10 +1039,6 @@ export const EDITS = {
       "x": 580,
       "y": 4698
     },
-    "house_trunk": {
-      "x": 1080,
-      "y": 5252
-    },
     "npc_goran": {
       "x": 1404,
       "y": 3964
@@ -1170,47 +1190,43 @@ export const EDITS = {
   "roads": {
     "cross": {
       "id": "cross",
-      "kind": "dirt",
-      "w": 100,
+      "kind": "stone",
+      "w": 110,
       "pts": [
         [
-          283,
-          4591
+          304,
+          4568
         ],
         [
-          419,
-          4590
+          428,
+          4582
         ],
         [
-          610,
-          4578
+          612,
+          4574
         ],
         [
-          790,
-          4552
-        ],
-        [
-          960,
-          4580
+          896,
+          4555
         ],
         [
           1130,
-          4545
+          4565
         ],
         [
-          1267,
-          4560
-        ],
-        [
-          1450,
-          4552
+          1340,
+          4586
         ],
         [
           1625,
-          4580
+          4576
         ]
       ],
-      "n": 1
+      "n": 1,
+      "seamless": true,
+      "texture": "city_archive_worn_paving",
+      "tileScale": 0.245,
+      "verge": true
     },
     "main": {
       "id": "main",
@@ -1398,69 +1414,86 @@ export const EDITS = {
     },
     "rd001": {
       "id": "rd001",
-      "kind": "dirt",
+      "kind": "stone",
       "seamless": true,
       "borderless": false,
-      "w": 100,
+      "w": 86,
       "n": 7,
       "pts": [
         [
-          419,
-          4590
+          430,
+          4580
         ],
         [
-          425,
-          4203
+          402,
+          4462
         ],
         [
-          434,
-          4062
+          386,
+          4295
+        ],
+        [
+          404,
+          4120
         ]
-      ]
+      ],
+      "texture": "city_archive_worn_paving",
+      "tileScale": 0.245,
+      "verge": true
     },
     "rd002": {
       "id": "rd002",
-      "kind": "dirt",
+      "kind": "stone",
       "seamless": true,
       "borderless": false,
-      "w": 100,
+      "w": 94,
       "n": 8,
       "pts": [
         [
-          894,
-          4571
+          896,
+          4555
         ],
         [
-          884,
-          4718
+          900,
+          4660
         ],
         [
-          895,
-          4833
+          900,
+          4805
+        ],
+        [
+          900,
+          4904
         ]
-      ]
+      ],
+      "texture": "city_archive_worn_paving",
+      "tileScale": 0.245,
+      "verge": true
     },
     "rd003": {
       "id": "rd003",
-      "kind": "dirt",
+      "kind": "stone",
       "seamless": true,
       "borderless": false,
-      "w": 100,
+      "w": 64,
       "n": 9,
       "pts": [
         [
-          1069,
-          4556
+          1200,
+          4576
         ],
         [
-          1348,
-          4545
+          1171,
+          4630
         ],
         [
-          1625,
-          4580
+          1150,
+          4738
         ]
-      ]
+      ],
+      "texture": "city_archive_worn_paving",
+      "tileScale": 0.245,
+      "verge": true
     },
     "door": null,
     "roots": null

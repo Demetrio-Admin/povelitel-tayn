@@ -81,7 +81,8 @@ export class OnboardingSystem {
   }
 
   completeTutorialCombat() {
-    const loot = this.cfg.worldAndEnergy.tutorialStarterLoot;
+    // У Куста только монеты и пыль. Живую траву для первой варки ищем сами.
+    const { lunar_herb, ...loot } = this.cfg.worldAndEnergy.tutorialStarterLoot;
     if (this.data.onboardingStep < 2) {
       this.data.coins += loot.coins || 0;
       for (const [k, v] of Object.entries(loot)) {
@@ -94,12 +95,13 @@ export class OnboardingSystem {
   }
 
   completeInspectAlienSeal() {
-    if (this.data.onboardingStep < 3) {
+    if (this.data.onboardingStep === 2) {
       this.data.onboardingStep = 3;
       if (!this.data.worldState.alienSealsFound.includes('seal_porch_01')) {
         this.data.worldState.alienSealsFound.push('seal_porch_01');
       }
-      this._emit('onboarding', { step: 3 });
+      this.addHeroXp(12);
+      this._emit('onboarding', { step: 3, xp: 12 });
       return true;
     }
     return false;

@@ -144,6 +144,7 @@ function paintRoadBase(ctx, r) {
   ctx.shadowBlur = 24;
   ctx.fillStyle = 'rgba(40,28,14,0.8)'; ctx.fill();
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+  if (r.verge) { ctx.restore(); return; }
   if(r.urban){
     ctx.strokeStyle='rgba(62,53,40,0.8)';ctx.lineWidth=14;ctx.stroke();
     ctx.restore();return;
@@ -159,6 +160,11 @@ function paintRoadFill(ctx, r, img) {
   ctx.lineJoin = 'round';
   pathPoly(ctx, r.poly);
   ctx.fillStyle = pattern(ctx, img, r.kind === 'stone' ? '#5d6068' : '#7b5a3a',r.tileScale||1); ctx.fill();
+  if (r.verge) {
+    // Общая тёплая охра для всей площади, но не столь светлая, как городская плитка.
+    ctx.fillStyle = 'rgba(57,42,37,.28)';
+    ctx.fill();
+  }
   // Urban paving has its own restrained palette; no muddy green veil over the painted limestone.
   ctx.restore();
 }
@@ -186,6 +192,18 @@ function paintRoadEdge(ctx, r, roads, chunk, index) {
   ctx.clip();
   ctx.lineJoin = 'round';
   const stone = r.kind === 'stone';
+  if (r.verge) {
+    // Полупрозрачный мох на краях вместо жёсткой чёрной обводки.
+    for (const [width, alpha] of [[32, .14], [20, .21], [10, .33], [5, .42]]) {
+      ctx.strokeStyle = `rgba(46,57,33,${alpha})`;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    ctx.restore();
+    fringe(ctx, r.poly, 3000 + index * 31, 'dirt');
+    ctx.restore();
+    return;
+  }
   if(r.urban){
     ctx.strokeStyle='#6e6250';ctx.lineWidth=19;ctx.stroke();
     ctx.strokeStyle='#c4b391';ctx.lineWidth=13;ctx.stroke();

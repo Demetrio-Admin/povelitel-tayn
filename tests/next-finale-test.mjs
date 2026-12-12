@@ -39,7 +39,7 @@ const test = (name, fn) => { fn(); passed += 1; console.log(`  ✓ ${name}`); };
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const fresh = () => { const gs = new GameStateStore(); gs.init(null, { reset: true }); return gs; };
 const byId = new Map([...INTERACTIVES, ...ENEMY_SPAWNS].map((o) => [o.id, o]));   // стражи — в ENEMY_SPAWNS
-const G1_END = storyConfig.steps.findIndex((st) => st.id === 'g1_oven') + 1;
+const G1_END = CHAPTER_ROUTE.findIndex((st) => st.id === 'g1_oven') + 1;
 const GLADE_STEPS = CHAPTER_ROUTE.slice(G1_END).map((st) => st.id);
 const win = (gs, gladeId, guardId) => gs.act('combat_result', { meta: { mode: 'glade', gladeId, guardId }, result: { victory: true, enemiesDefeated: 1 } });
 const events = (gs) => { const list = []; gs.subscribe((_, ev, p) => list.push([ev, p])); return list; };
@@ -51,11 +51,12 @@ function afterLadder(gs) {
   gs.act('rescue_badger');
   gs.completeTutorialCombat();
   gs.act('inspect_seal');
-  gs.act('story_reveal_well');
-  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
   for (const s of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) gs.act('story_brew_step', { step: s });
+  assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok);
   gs.act('story_answer_gate');
   gs.act('collect_clue', { clueId: 'clue_frost_in_oven' });
+  gs.act('story_reveal_well');
+  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
   gs.data.units.fam_hedgehog = { ...(gs.data.units.fam_hedgehog || {}), unlocked: true };
   gs.data.story.clues.push('clue_seal_stone', 'clue_thorns_soot');
   gs.data.worldState.defeatedGuards = { glade_1: { guard_1: true } };

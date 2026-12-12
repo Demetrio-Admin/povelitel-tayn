@@ -24,6 +24,7 @@ export const ACTIONS = {
   story_reveal_well: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.revealWell() },
   story_well_choose: { rpc: 'altar_summon', op: 'well_prologue', run: (s, p) => s.chooseWellFamiliar(p.familiarId) },
   story_brew_step: { rpc: 'cauldron_craft_and_ascend', op: 'first_brew', run: (s, p) => s.brewStep(p.step) },
+  thaw_yard_cache: { rpc: null, op: null, run: (s) => s.thawYardCache() },
   story_answer_gate: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s) => s.answerGate() },
   // Свободно ставятся только отметки «был там / слышал строку»; шаги сюжета — своими действиями
   story_flag: { rpc: 'claim_world_and_case', op: 'story_flag', run: (s, p) => (['village_visited', 'glade_entered', 'session_end_line'].includes(p.flag) ? s.setStoryFlag(p.flag) : { ok: false, reason: 'unknown_flag' }) },

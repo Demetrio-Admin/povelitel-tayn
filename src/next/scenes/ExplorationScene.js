@@ -299,7 +299,8 @@ export class ExplorationScene extends Phaser.Scene {
     if (this.editor || services.state.hasEvent('mig_v10')) return;
     const tryRun = async () => {
       if (!this.scene.isActive() || services.state.hasEvent('mig_v10')) return;
-      if (services.actions.busy || services.mode !== 'exploration') { this.time.delayedCall(1500, tryRun); return; }
+      // Миграция на кадр блокирует ввод. Дождёмся конца пути, иначе update() сбросит первое касание.
+      if (this.player?.moveTarget || services.actions.busy || services.mode !== 'exploration') { this.time.delayedCall(1500, tryRun); return; }
       const r = await services.actions.migrateV10();
       if (r.ok && r.core) this.toast('Мирра сохранила ядро Стража — оно в сумке: из него можно сделать Целебный сбор.', COLORS.gold);
     };
@@ -626,7 +627,7 @@ export class ExplorationScene extends Phaser.Scene {
           break;
         case 'wall': {
           // Коллизии оставляем. Для стен у крыльца есть свой рисунок в yasnaHut.js.
-          if (!services.edit && c.x >= 640 && c.x + c.w <= 1160 && c.y >= 4880 && c.y + c.h <= 5300) break;
+          if (!services.edit && c.hut) break;
           const city = locationAt(c.x+c.w/2,c.y+c.h/2).id === 'city';
           const wall = keep(this.add.tileSprite(c.x, c.y - 40, c.w, c.h + 40, c.tex || (city ? 'city_timber' : 'wall_wood_01')).setOrigin(0).setTileScale(city ? 0.25 : 1).setDepth(bottomDepth));
           this.colliderViews.set(c.id,{c,img:wall});
@@ -1051,6 +1052,7 @@ export class ExplorationScene extends Phaser.Scene {
     let path = this.path && this.time.now < this.path.until ? this.path : null;
     if (path?.goalId.startsWith('main:') && path.goalId !== `main:${g.step().id}`) path = null;   // цель сменилась
     if (path?.target && this.targetDone(path.target)) path = null;
+    if (path?.pin && path.pin !== services.game.data.personalGoal) path = null;
     const id = path ? path.target || this.pathTarget(path.goalId) : this.guideTarget();
     const pos = id ? this.targetPos(id) : null;
     const focused = this.interaction.focus && this.interaction.focus.id === id;

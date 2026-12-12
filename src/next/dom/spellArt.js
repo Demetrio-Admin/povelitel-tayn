@@ -13,7 +13,7 @@ const BOLTS = {
   vfx_bolt_stage10: '#ff985f',
   vfx_bolt_stage30_homing: '#c4a4ff',
 };
-const FX = ['vfx_telegraph_circle', 'vfx_sight_wave', 'vfx_reaction_burst', 'vfx_summon_flash', 'prop_spirit_tracks'];
+const FX = ['vfx_telegraph_circle', 'vfx_sight_wave', 'vfx_reaction_burst', 'vfx_summon_flash'];
 export const SPELL_ART_KEYS = new Set([...Object.keys(TAGS), ...Object.keys(BOLTS), ...FX]);
 
 function line(ctx, points) {
@@ -70,56 +70,109 @@ function tag(ctx, color, glyph) {
     line(ctx, [[2, -13], [-5, -2]]);
   }
 }
-function fx(ctx, key) {
-  if (key === 'prop_spirit_tracks') {
-    ctx.rotate(-0.45);
-    for (let i = 0; i < 5; i++) {
-      const x = (i % 2 ? 11 : -11);
-      const y = 31 - i * 15;
-      ctx.globalAlpha = 0.53 + i * 0.1;
-      glow(ctx, '#a98aed', x, y, 8);
-    }
-    return;
+// Подписи интерфейса остаются текстом, а не частью спрайта. Отдаём DOM
+// тот же рисунок метки, что над противником, без повторного рисования.
+const tagUrls = new Map();
+export const spellTagUrl = key => tagUrls.get(key);
+
+function glint(ctx, x, y, size, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -size);
+  for (let i = 0; i < 4; i++) {
+    ctx.quadraticCurveTo(size * .12, -size * .12, size, 0);
+    ctx.rotate(Math.PI / 2);
   }
-  if (key === 'vfx_reaction_burst' || key === 'vfx_summon_flash') {
-    const color = key.endsWith('flash') ? '#b286ff' : '#ffae62';
-    glow(ctx, color, 0, 0, 45);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = color;
-    for (let i = 0; i < 12; i++) {
-      line(ctx, [[0, -21], [0, i % 2 ? -32 : -44]]);
-      ctx.rotate(Math.PI / 6);
-    }
-    return;
+  ctx.fill();
+  ctx.restore();
+}
+
+function bolt(ctx, color) {
+  const trail = ctx.createLinearGradient(-46, 0, 20, 0);
+  trail.addColorStop(0, color + '00');
+  trail.addColorStop(.64, color);
+  trail.addColorStop(1, '#fffbea');
+  ctx.fillStyle = trail;
+  ctx.beginPath();
+  ctx.moveTo(-47, -6);
+  ctx.bezierCurveTo(-15, 5, 6, -23, 30, -4);
+  ctx.quadraticCurveTo(25, 16, -24, 11);
+  ctx.quadraticCurveTo(0, 7, 3, 3);
+  ctx.quadraticCurveTo(-27, 8, -47, -6);
+  ctx.fill();
+  glow(ctx, color, 19, 0, 27);
+  glint(ctx, 19, 0, 16, '#fffbea');
+  glint(ctx, -8, -13, 4, color);
+  glint(ctx, -27, 4, 3, color);
+}
+
+function burst(ctx, color) {
+  glow(ctx, color, 0, 0, 34);
+  glint(ctx, 0, 0, 33, '#fff7dd');
+  const ray = ctx.createLinearGradient(0, -11, 0, -45);
+  ray.addColorStop(0, '#fffbee');
+  ray.addColorStop(1, color + '35');
+  ctx.fillStyle = ray;
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(-2, -18);
+    ctx.lineTo(1, i % 2 ? -32 : -47);
+    ctx.lineTo(2, -18);
+    ctx.fill();
+    glint(ctx, 8, i % 2 ? -38 : -27, i % 2 ? 3 : 1.5, color);
   }
-  const alert = key === 'vfx_telegraph_circle';
-  const color = alert ? '#ff775d' : '#b8a2ff';
-  ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 7;
-  ctx.lineWidth = 2;
-  ring(ctx, 43); ring(ctx, alert ? 36 : 39);
+}
+
+function wave(ctx, alert) {
+  const color = alert ? '#ff775d' : '#bfafff';
+  // Середина прозрачная: даже в момент раскрытия волна не прячет улику.
+  const halo = ctx.createRadialGradient(0, 0, 26, 0, 0, 49);
+  halo.addColorStop(0, color + '00');
+  halo.addColorStop(.67, color + '80');
+  halo.addColorStop(.75, '#fff8e4ba');
+  halo.addColorStop(1, color + '00');
+  ctx.fillStyle = halo;
+  ctx.fillRect(-50, -50, 100, 100);
+  ctx.strokeStyle = alert ? color : '#efeaff';
+  ctx.lineWidth = .55;
+  ring(ctx, 43.5);
   for (let i = 0; i < 8; i++) {
-    line(ctx, [[-3, -34], [0, -30], [3, -34]]);
+    ctx.lineWidth = .85;
+    ctx.beginPath();
+    ctx.arc(0, 0, 39, .07, Math.PI / 4 - .07);
+    ctx.stroke();
+    ctx.lineWidth = .5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 35, .19, Math.PI / 4 - .19);
+    ctx.stroke();
+    glint(ctx, 39, 0, i % 2 ? 4 : 7, '#fffbea');
     ctx.rotate(Math.PI / 4);
   }
 }
+
 export function installSpellArt(textures) {
   for (const key of SPELL_ART_KEYS) {
-    if (textures.exists(key)) continue;
-    const texture = textures.createCanvas(key, 128, 128);
+    // В ранней сборке эти имена тоже были в preload: не оставить
+    // текстовую заглушку, даже если пакет загружен раньше сцены.
+    if (textures.exists(key)) textures.remove(key);
+    const size = key === 'vfx_sight_wave' ? 512 : 128;
+    const texture = textures.createCanvas(key, size, size);
     const ctx = texture.getContext();
-    ctx.scale(1.28, 1.28);
+    ctx.scale(size / 100, size / 100);
     ctx.translate(50, 50);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (key in TAGS) tag(ctx, ...TAGS[key]);
-    else if (key in BOLTS) {
-      ctx.scale(1, 0.55);
-      glow(ctx, BOLTS[key], -19, 0, 24);
-      glow(ctx, BOLTS[key], 2, 0, 32);
-      glow(ctx, BOLTS[key], 15, 0, 24);
-    } else fx(ctx, key);
+    if (key in TAGS) {
+      tag(ctx, ...TAGS[key]);
+      tagUrls.set(key, ctx.canvas.toDataURL());
+    } else if (key in BOLTS) bolt(ctx, BOLTS[key]);
+    else if (key === 'vfx_reaction_burst') burst(ctx, '#fff1c1');
+    else if (key === 'vfx_summon_flash') burst(ctx, '#b286ff');
+    else wave(ctx, key === 'vfx_telegraph_circle');
     texture.refresh();
   }
 }

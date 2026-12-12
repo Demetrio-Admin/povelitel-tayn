@@ -95,6 +95,11 @@ async function closeGlade1(page) {
     const g = window.__witch.game;
     g.data.worldState.masteredGlades.push('glade_1');
     (g.data.worldState.awakenedGlades ||= []).push('glade_1');
+    // Регрессия старого сохранения после калитки: там Огонь ещё I,
+    // поэтому сохраняем подсказку и проверку прежней ступени. Новую
+    // первую прокачку до деревни проверяет next-prologue.mjs.
+    g.data.powers.fire = 1;
+    g._syncPowerSpells();
     g.data.heroLevel = 6;
     g.data.coins = 400;
     g.addItem('rune_dust', 6);

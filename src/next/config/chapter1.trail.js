@@ -3,6 +3,8 @@
 import story from '../../../config/chapter1/story.json' with { type: 'json' };
 
 const GOAL = {
+  p9_tikhon: 'Отогрей засов на калитке Огнём II',
+  p7_well: 'Выбери спутника у Лунного колодца',
   v1_village: 'Тихон клянётся, что печь не остыла',
   g1_cocoon: 'Кто чихает у ручья на опушке?',
   g1_seal: 'Крыло мотылька на камне у ручья',
@@ -37,7 +39,17 @@ export const DETOURS = [
     hint: 'Вихрь разгонит споры над тайником на Грибной тропе.' },
 ];
 
+// Не меняем общие шаги и флаги сохранений. Барсук остаётся единственным
+// спутником, пока в деревне не появится настоящее дело для отряда.
+const well = story.steps.find(st => st.id === 'p7_well');
+const fireLesson = { id: 'p8_fire', goal: 'Усиль Огонь до II в Книге', done: { power: 'fire', level: 2 } };
 export const CHAPTER_ROUTE = story.steps
+  .flatMap(st => {
+    if (st.id === 'p7_well') return [];
+    if (st.id === 'p8_brew') return [st, fireLesson];
+    if (st.id === 'v1_village') return [st, well];
+    return [st];
+  })
   .filter(st => !DETOURS.some(d => d.id === st.id))
   .map(st => GOAL[st.id] ? { ...st, goal: GOAL[st.id] } : st);
 

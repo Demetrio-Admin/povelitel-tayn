@@ -1121,7 +1121,8 @@ export class Villager extends InteractiveObject {
     }
     const lines = this.cfg.lines || [];
     if (!lines.length) return;
-    const text = lines[this.line++ % lines.length];
+    const oven = services.game?.data?.casesCompleted?.includes(storyConfig.case.id);
+    const text = this.cfg.who === 'tikhon' && oven ? 'Только из печи! Отломи горбушку, пока хрустит.' : lines[this.line++ % lines.length];
     this.sprite.setFlipX(this.scene.player.x < this.sprite.x);
     services.audio.play('talk_blip');
     this.say(text);

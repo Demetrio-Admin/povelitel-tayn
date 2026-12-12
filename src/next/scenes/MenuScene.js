@@ -94,6 +94,8 @@ export class MenuScene extends Phaser.Scene {
       if (this.newGameMode) this.link(SECOND_Y, 'Назад', () => this.scene.restart({}));
     }
 
+    this.line('Озвучка синтезирована', COLORS.textDim, 1254, 21);
+
     const kb = this.input.keyboard;
     const enter = () => { if (this.overlay || this.choice || this.htmlDlg) return; if (isNew) this.startNew(); else this.begin(); };
     kb.on('keydown-ENTER', enter);

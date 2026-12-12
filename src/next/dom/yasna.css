@@ -187,3 +187,28 @@
 #v2-ui .nx-brew button { flex-shrink: 0; }
 #v2-ui .nx-journal-head { font-size: 17px; }
 .is-night .v2-so-title { animation-duration: 2.1s; animation-delay: 5.25s; }
+
+/* Сюжет и личная закладка делят одну строку HUD. Бирюза повторяет цвет рецептов. */
+#v2-ui .nx-pin { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--nx-line); padding-top: 7px; }
+#v2-ui .nx-pin span { flex: 1; min-width: 0; color: var(--nx-muted); font: 14px/1.26 var(--font-body); }
+#v2-ui .nx-pin button { min-height: 44px; flex-shrink: 0; }
+#v2-ui .nx-pin [aria-pressed="true"], #v2-ui .nx-objective.is-personal, #v2-ui .nx-personal { border-color: #7ab8a3; }
+#v2-ui .nx-objective.is-personal .nx-objective-text b, #v2-ui .nx-personal .nx-goal-kicker { color: #b6e4cc; }
+
+#v2-ui .nx-gate-lesson { border-top: 1px solid var(--nx-line); padding-top: 10px; }
+#v2-ui .nx-gate-lesson strong { color: #ffda92; font: 700 17px/1.2 var(--font-head); }
+#v2-ui .nx-gate-lesson p { margin: 5px 0 10px; font-size: 15px; line-height: 1.3; }
+#v2-ui .nx-gate-lesson button { width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .nx-power.just-up[data-power="fire"] .nx-power-icon { position: relative; }
+  .nx-power.just-up[data-power="fire"] .nx-power-icon::after {
+    content: ""; position: absolute; inset: -5px; pointer-events: none; border: 1px solid #fff3af;
+    box-shadow: inset 0 0 9px #ffa22c, 0 0 7px #f6813c; border-radius: 50%;
+    outline: 2px dotted #ffc361; outline-offset: 3px; animation: nx-ember 1.1s ease-out both;
+  }
+}
+@keyframes nx-ember {
+  0% { opacity: 0; transform: scale(.64); }
+  28% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.48) rotate(37deg); }
+}

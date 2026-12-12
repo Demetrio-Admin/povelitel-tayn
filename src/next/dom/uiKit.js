@@ -2,6 +2,7 @@
  * src/v2/ui/uiKit.js — общие подписи и помощники HTML-интерфейса v2 (экраны, Книга Ясны, HUD).
  */
 
+import { spellTagUrl } from './spellArt.js';
 import manifest from '../config/prototypeArt.js';
 import { ASSET_FILES as WORLD_ART } from '../config/assets.manifest.js';
 import { LOOT, TROPHIES } from '../config/items.js';
@@ -98,6 +99,8 @@ export const TRIGGER_SKU_MAP = {
 export const HERB_LIST = ['lunar_herb', 'glow_mushroom', 'amber_resin', 'silver_dew', 'lunar_shard', 'mill_pollen'];
 
 export function assetUrl(key) {
+  const tag = spellTagUrl(key);
+  if (tag) return tag;
   const a = manifest.assets[key];
   if (a) return `./${a.path}`;
   if (NEXT_ART[key]) return `./${NEXT_ART[key]}`;

@@ -19,7 +19,7 @@ import { playColdOpen, coldOpenActive } from '../dom/story/coldOpen.js';
 import storyConfig from '../../../config/chapter1/story.json' with { type: 'json' };
 
 /** События хранилища, после которых меняется сюжет (шаг, предметы пролога, журнал). */
-const STORY_EVENTS = new Set(['story_flag', 'onboarding', 'story_clue', 'cocoon', 'glade_awakened', 'familiar_freed', 'case_completed', 'hero_gender', 'change', 'bag_discard', 'world_items']);
+const STORY_EVENTS = new Set(['story_flag', 'onboarding', 'story_clue', 'cocoon', 'glade_awakened', 'familiar_freed', 'case_completed', 'hero_gender', 'power_up', 'change', 'bag_discard', 'world_items']);
 const HOME_ZONES = new Set(['A', 'B', 'village']);
 export function createPrologue(scene) {
   const g = () => services.game;
@@ -56,7 +56,7 @@ export function createPrologue(scene) {
         dir.night();   // сразу: мир не мелькает до ночи
         return;
       }
-      scene.time.delayedCall(900, () => dir.stepLine(true));
+      scene.time.delayedCall(900, () => { dir.stepLine(true); dir.showYasnaNote(); });
     },
 
     queueSync() {
@@ -180,13 +180,13 @@ export function createPrologue(scene) {
     openWellChoice() {
       const game = g(), ui = scene.registry.get('ui');
       if (!ui) return false;
-      if (!game.storyFlag('well_revealed')) game.act('story_reveal_well');
+      if (!game.storyFlag('well_revealed') && !game.act('story_reveal_well').ok) return false;
       ui.openModal('well_choice', {
         onPick: () => { services.audio.play('unlock_magic'); scene.registry.get('ui') && scene.objects.find((o) => o.role === 'well')?.summonFlash(true); },
         onClose: () => {
           if (!game.storyFlag('well_chosen')) return;
           sayWhenFree(PROLOGUE_LINES.wellPick, 'grumpy', 600);
-          scene.time.delayedCall(2400, () => { obj('magic_book')?.thaw?.(); });
+          if (!services.state.hasEvent('fire_gate_open')) pulse('corrupted_roots');
         },
       });
       return true;
@@ -208,11 +208,11 @@ export function createPrologue(scene) {
       return true;
     },
 
-    /** Одно осознанное действие запускает варку. После перезагрузки продолжаем с сохранённого шага. */
+    /** Игрок разжигает огонь, кладёт травы и сам помешивает отвар. После перезагрузки продолжаем с сохранённого шага. */
     brewLabel: () => {
       const next = brewNext(g());
       if (next === 'need_herbs') return 'Проверить';
-      return BREW_LABEL[next] ? (next === 'brew_cauldron' ? 'Сварить отвар' : 'Завершить') : null;
+      return BREW_LABEL[next] || null;
     },
 
     brewTouch(cauldron) {
@@ -222,11 +222,11 @@ export function createPrologue(scene) {
       const cx = cauldron.x, cy = cauldron.baseY;
       if (next === 'need_herbs') { say(PROLOGUE_LINES.herbs, 'grumpy'); cauldron.react?.(0x9fe8a0, 1.04); return true; }
       if (cauldron.busy) return true;
-      const resume = (ms) => {
+      const animate = (ms) => {
         cauldron.busy = true;
         scene.time.delayedCall(ms, () => {
           cauldron.busy = false;
-          if (!cauldron.removed && brewNext(game)) dir.brewTouch(cauldron);
+          cauldron.refreshFocus?.();
         });
       };
       if (next === 'brew_stirred') {
@@ -240,7 +240,8 @@ export function createPrologue(scene) {
           ring.destroy(); steam.remove(false);
           cauldron.busy = false;
           game.act('story_brew_step', { step: 'brew_stirred' });
-          resume(180);
+          // Разливаем готовый отвар без четвёртого холостого нажатия.
+          if (!cauldron.removed && brewNext(game) === 'brew_done') dir.brewTouch(cauldron);
           cauldron.refreshFocus?.();
         });
         return true;
@@ -251,7 +252,7 @@ export function createPrologue(scene) {
         services.audio.play('fire_cast');
         scene.burst(cx, cy - 8, COLORS.fire, 18);
         cauldron.lightFire?.();
-        resume(590);
+        animate(590);
       } else if (next === 'brew_herbs_in') {
         services.audio.play('gather');
         const p = scene.player;
@@ -260,19 +261,38 @@ export function createPrologue(scene) {
           scene.tweens.add({ targets: leaf, x: cx, y: cy - 60, duration: 520, delay: i * 180, ease: 'Sine.easeIn', onComplete: () => { leaf.destroy(); scene.burst(cx, cy - 50, 0x9fe8a0, 10); } });
         }
         scene.floatText(cx, cy - 110, 'Лунная трава −2', 0x9fe8a0, UI.type.small, 1200);
-        resume(750);
+        animate(750);
       } else if (next === 'brew_done') {
         services.audio.play('potion');
         const icon = scene.textures.exists('icon_det_warmth') ? 'icon_det_warmth' : 'fx_dot';
         scene.floatIcon?.(cx, cy - 80, icon, '+1 Отвар тепла', 0xffd38a);
         scene.addFlash?.(cx, cy - 50, 0xffd38a);
         scene.burst(cx, cy - 50, 0xffd38a, 24);
-        sayWhenFree(PROLOGUE_LINES.knock, 'alarm', 1300);
-        scene.time.delayedCall(3400, () => { if (!g().prologueDone) pulse('yard_tikhon'); });
+        scene.time.delayedCall(850, () => dir.showYasnaNote());
       }
       cauldron.react?.(0x9fe8a0, 1.06);
       cauldron.refreshFocus?.();
       return true;
+    },
+
+    // На стекле при нагревании проступает короткая записка. Не заменяет
+    // письмо у мельницы и ни на одном из шагов не расходует Отвар тепла.
+    showYasnaNote() {
+      const game = g();
+      if (!game.storyFlag('brew_done') || game.prologueDone || game.story.seenLines.yasna_glass) return;
+      if (!canShow()) { scene.time.delayedCall(400, () => dir.showYasnaNote()); return; }
+      game.takeStoryLine('yasna_glass');
+      const needsFire = game.powerLevel('fire') < 2;
+      services.audio.play('knock');
+      scene.dialog({
+        title: 'Почерк Ясны на стекле', color: 0xffd38a,
+        text: '«' + PROLOGUE_LINES.yasnaNote + '»\n\nЗа калиткой стучит пекарь. Засов сковало льдом.'
+          + (needsFire ? ' Огонь II растопит его.' : ''),
+        buttons: needsFire ? [
+          { label: 'К Силам', primary: true, onClick: () => scene.registry.get('ui')?.openBook('powers') },
+          { label: 'Позже', cancel: true },
+        ] : [{ label: 'К калитке', primary: true, onClick: () => pulse('yard_tikhon') }],
+      });
     },
 
     // ------------------------------------------------------------------ калитка и деревня
@@ -283,7 +303,7 @@ export function createPrologue(scene) {
     },
 
     onOvenClue() {
-      if (services.settings?.get('hints') !== false) pulse('corrupted_roots');
+      if (services.settings?.get('hints') !== false) pulse(g().storyFlag('well_chosen') ? 'corrupted_roots' : 'hub_well');
     },
 
     /** Уголёк вернулся в печь: Тихон счастлив, дело закрыто; Тень Ткача говорит одну строку. */
@@ -385,12 +405,15 @@ export function createPrologue(scene) {
     skipToVillage(familiarId = storyConfig.well.choices[0]) {
       const game = g();
       dir.skipPorch();
+      // Стенд поднимает прежнее сохранение у калитки с уже выбранным спутником.
+      if (!game.hubRevealed('well')) game.act('hub_reveal', { id: 'well' });
       if (!game.storyFlag('well_revealed')) game.act('story_reveal_well');
       if (!game.storyFlag('well_chosen')) game.act('story_well_choose', { familiarId });
       for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) {
         if (!game.storyFlag(step)) game.act('story_brew_step', { step });
       }
-      if (!game.storyFlag('tikhon_knocked')) game.act('story_answer_gate');
+      if (!game.prologueDone && game.powerLevel('fire') < 2) game.act('power_upgrade', { power: 'fire' });
+      if (!game.prologueDone) game.act('story_answer_gate');
       lastStep = game.storyStep?.id || null;
       dir.sync();
       dir.settle();

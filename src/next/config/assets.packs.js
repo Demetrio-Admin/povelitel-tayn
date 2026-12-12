@@ -32,7 +32,9 @@ const CH1_SHARED_KEYS = ['frost_patch_01', 'water_patch_01', 'market_stall_01', 
   'glass_jar_flower', 'glass_jar_empty', 'grove_rift',
   // Заречье: используем готовую живопись, не загружаем ради неё весь город и главу 2.
   'city_walk_lawn', 'city_archive_garden_ground', 'city_final_home_wall', 'city_final_wood_floor',
-  'city_walk_porch_pots', 'city_crate', 'city_barrel'];
+  'city_walk_porch_pots', 'city_crate', 'city_barrel',
+  'city_walk_hedge', 'city_walk_woodpile', 'city_walk_flowerbed', 'city_walk_herbbed',
+  'city_walk_cart', 'city_walk_sacks', 'city_walk_pumpkins'];
 
 const ALWAYS_CORE = /^(icon_|portrait_|npc_|companion_|enemy_|ui_)/;
 

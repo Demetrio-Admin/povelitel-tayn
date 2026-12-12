@@ -46,6 +46,12 @@ export class PowersSystem {
     const cost = powerUpgradeCost(level);
     const dust = this.itemQty('rune_dust');
     const coins = this.data.coins || 0;
+    // Если старый запас потрачен или выброшен, Ясна покрывает недостающее
+    // только для первого урока. Нельзя забрать сдачу или повторить урок.
+    if (id === 'fire' && level === 1 && this.storyFlag('brew_done') && !this.prologueDone) {
+      cost.rune_dust = Math.min(dust, cost.rune_dust);
+      cost.coins = Math.min(coins, cost.coins);
+    }
     const reason = level >= this.heroLevel ? 'hero_level' : dust < cost.rune_dust ? 'rune_dust' : coins < cost.coins ? 'coins' : null;
     return { ok: !reason, reason, level, next: level + 1, cost, have: { rune_dust: dust, coins }, technique: nextTechnique(id, level) };
   }

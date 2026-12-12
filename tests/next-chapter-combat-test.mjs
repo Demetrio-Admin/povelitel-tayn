@@ -109,10 +109,15 @@ test('Каждый из трёх спутников проходит четыр�
     assert.ok(intro.victory && intro.stats.reactionCounts.finishing_blow > 0);
     g.applyCombatOutcome({ mode: 'tutorial' }, intro);
     g.act('inspect_seal');
-    g.act('story_reveal_well');
-    assert.ok(g.act('story_well_choose', { familiarId: ally }).ok);
-    for (const step of ['book_opened', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) assert.ok(g.act('story_brew_step', { step }).ok);
+    assert.equal(g.itemQty('lunar_herb'), 0);
+    for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) assert.ok(g.act('story_brew_step', { step }).ok);
+    assert.equal(g.heroLevel, 2);
+    assert.deepEqual(g.powerUpgradeInfo('fire').cost, { rune_dust: 4, coins: 60 });
+    assert.ok(g.act('power_upgrade', { power: 'fire' }).ok);
     assert.ok(g.act('story_answer_gate').ok);
+    assert.ok(g.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
+    assert.ok(g.act('story_reveal_well').ok);
+    assert.ok(g.act('story_well_choose', { familiarId: ally }).ok);
     assert.ok(g.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }).ok);
     for (let i = 1; i <= 4; i++) {
       const meta = boss(i);
@@ -153,7 +158,7 @@ test('Каждый из трёх спутников проходит четыр�
       assert.ok(g.itemQty('rune_dust') >= rewards.rune_dust);
       const task = content.noticeBoardCases.find((c) => c.glade === meta.gladeId);
       const mystery = [story.case, ...story.moreCases].find(c => c.id === task.id);
-      for (const clueId of mystery.clues) assert.ok(g.act('collect_clue', { clueId }).ok);
+      for (const clueId of mystery.clues) if (clueId !== 'clue_frost_in_oven') assert.ok(g.act('collect_clue', { clueId }).ok);
       assert.ok(g.act('choose_suspect', { caseId: task.id, suspectId: mystery.suspects.find(s => s.correct).id }).correct);
       if (i === 2) assert.ok(g.act('lift_story_slab', { slabId: 'g2c_stone' }).ok);
       if (i === 4) assert.ok(g.act('mill_moral_choice', { choice: 'pact' }).ok);
@@ -162,7 +167,7 @@ test('Каждый из трёх спутников проходит четыр�
       const potionId = task.requiresPotion;
       if (potionId) assert.ok(g.act('queue_potion', { potionId }).ok, potionId);
       assert.ok(g.act('complete_case', { caseId: task.id }).ok);
-      if (i < 4) assert.ok(g.upgradePower('fire').ok);
+      if (i > 1 && i < 4) assert.ok(g.upgradePower('fire').ok);
     }
     assert.equal(g.powerLevel('fire'), 4);
   }

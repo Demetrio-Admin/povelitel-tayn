@@ -8,6 +8,7 @@ import { services } from '../services.js';
 import { showLoadingScreen, setLoadingProgress, hideLoadingScreen } from '../ui/loadingScreen.js';
 import { installCityWitchSprites } from '../world/cityWitchArt.js';
 import { WALK_SHEET_FILES, WALK_FRAME } from '../config/hero.walk.js';
+import { installSpellArt } from '../dom/spellArt.js';
 import { nextHudArtFiles } from '../config/nextArt.js';
 
 // PreloadScene — загружает реальные PNG из манифеста (если указаны) и генерирует
@@ -37,6 +38,7 @@ export class PreloadScene extends Phaser.Scene {
     markPackLoaded('core');
     if (services.edit) for (const id of PACK_IDS) markPackLoaded(id);
     installCityWitchSprites(this.textures);
+    installSpellArt(this.textures); // сразу в общий кэш Phaser, до первого Взгляда и первого боя
     for (const [key, draw] of Object.entries(DRAWERS)) {
       if (this.textures.exists(key) || LAZY_KEYS.has(key)) continue;   // ключи отложенных пакетов получат картинку при загрузке пакета
       const [w, h] = DISPLAY_SIZE[key] || draw.size || [64, 64];

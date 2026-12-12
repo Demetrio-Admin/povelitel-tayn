@@ -206,7 +206,7 @@ export class InteractiveObject {
 // после первого чтения остаётся на месте — касание открывает Книгу (журнал, силы, фамильяры, травник, бестиарий).
 export class BookObject extends InteractiveObject {
   /**
-   * Книга Ясны (этап 8): в прологе она под инеем, пока колодец не выбрал зверя; затем оттаивает и открывает рецепт
+   * Книга Ясны (этап 8): в прологе она под инеем, пока не изучена печать; затем оттаивает и открывает рецепт
    * первой варки (две лунные травы + котёл = Отвар тепла). Прочитанная — журнал (дела, сны, травник).
    * Телекинез книга больше не даёт: его вернёт Поляна 2 (дизайн, раздел 10.3).
    */
@@ -265,7 +265,7 @@ export class BookObject extends InteractiveObject {
     if (this.sparkT <= 0) { this.sparkT = 1.3 + Math.random(); this.scene.twinkle?.(this.x + (Math.random() - 0.5) * 50, this.baseY - Math.random() * 80, 0xcfe6ff); }
   }
 
-  /** Колодец выбрал зверя — иней сходит с Книги на глазах у игрока, по страницам бежит бирюзовая спираль. */
+  /** Мотылёк прилетел к Книге — иней сходит с Книги на глазах у игрока, по страницам бежит бирюзовая спираль. */
   thaw() {
     this.thawPending = false; this.thawWait = null;
     if (!this.frostShown || this.thawing || !this.sprite.active) { if (!this.thawing) this.lookNow(); return; }
@@ -288,8 +288,7 @@ export class BookObject extends InteractiveObject {
       this.lookNow();
       sc.sparkleShower?.(this.x, cy, COLORS.telekinesis);
       this.react(COLORS.telekinesis, 1.08);
-      services.bus.emit(MSG.CAT_SAY, PROLOGUE_LINES.book, 'proud');   // «Книга Ясны светится. Сама открылась — значит, пора.»
-      sc.pulseTarget?.(this.id);
+      if (!this.isRead() && !services.modalOpen) sc.pulseTarget?.(this.id);
     });
   }
 
@@ -314,7 +313,7 @@ export class BookObject extends InteractiveObject {
     this.react(COLORS.gold, 1.05);
     // этап 9: первая ступень лестницы — Книга открывается на «Силах» (поднять Огонь до 2-го)
     const g = chapterGame();
-    if (g?.ladderOpen?.('powers') && !g.ladderDone('powers')) { services.bus.emit(MSG.OPEN_BOOK_TAB, 'powers'); return; }
+    if (g?.storyStep?.id === 'p8_fire' || (g?.ladderOpen?.('powers') && !g.ladderDone('powers'))) { services.bus.emit(MSG.OPEN_BOOK_TAB, 'powers'); return; }
     services.bus.emit(MSG.OPEN_JOURNAL);
   }
 }

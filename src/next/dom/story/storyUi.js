@@ -4,6 +4,7 @@
  * Дизайн v3.3, разделы 8.0–8.1: история — картинкой и действием, без чтения.
  */
 
+import { followObjective } from '../objective.js';
 import { gameState } from '../../game/GameState.js';
 import { EVIDENCE } from '../../config/chapter1.trail.js';
 import { STORY, caseById, STORY_CASES } from '../../game/systems/story.js';
@@ -47,10 +48,10 @@ export function brewRecipeHtml() {
         <small>Из записей Ясны</small>
         <h2>Отвар тепла</h2>
         <div class="v2-recipe-row"><img src="${assetUrl('icon_res_lunar_herb')}" alt="Лунная трава" />×${need} <span>+</span><img src="${assetUrl('prop_cauldron')}" alt="Котёл" /><span>→</span><img src="${assetUrl('icon_' + STORY.brew.potion)}" alt="Отвар" /></div>
-        <p>«Если увидишь в лесу ледяной кокон, капни на него отваром. Внутри кто-то живой».</p>
+        <p>Ясна обвела рецепт. На полях тот же мотылёк, что и на пороге.</p>
         <b>Лунная трава · есть ${have}, нужно ${need}</b>
-        <div>${!missing ? 'Всё готово. Осталось подойти к котлу.' : 'Собери у забора ещё ' + missing + ' шт.'}</div>
-        <button class="nx-join">Закрыть книгу</button>
+        <div>${!missing ? 'Всё готово. Осталось подойти к котлу.' : 'Собери во дворе ещё ' + (missing === 1 ? 'один пучок.' : 'два пучка.')}</div>
+        <button class="nx-join" data-recipe-path>${missing ? 'К травам' : 'К котлу'}</button>
       </div>
     </div>`;
 }
@@ -114,6 +115,12 @@ export function caseStoryHtml(ui, caseId = STORY.case.id) {
 }
 
 export function bindStoryUi(ui) {
+  ui.root.querySelector('[data-recipe-path]')?.addEventListener('click', event => {
+    event.stopPropagation();
+    const goal = ui.worldCtx?.objective?.();
+    if (goal?.action === 'Путь' && ['p8_herbs', 'p8_brew'].includes(goal.stepId)) followObjective(ui);
+    else ui.closeModal();
+  });
   ui.root.querySelectorAll('[data-well-pick]').forEach((el) => {
     el.addEventListener('click', () => {
       if (ui.modal?.name !== 'well_choice') return;

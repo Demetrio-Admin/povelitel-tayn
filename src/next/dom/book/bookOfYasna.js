@@ -16,6 +16,8 @@ import { ITEM_NAMES, assetUrl, esc, isStandIn } from '../uiKit.js';
 import { bindFamiliarCard, elementBadge, familiarCardHtml } from './familiarCard.js';
 import { groupTabs } from '../hud.js';
 import { BOOK_TITLE } from './tabs.js';
+import { followObjective } from '../objective.js';
+import { pinControl } from './personalGoalUi.js';
 import { levelProgress } from './progress.js';
 import { bindJournal, journalAlert, journalHtml } from './journalPage.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
@@ -157,14 +159,17 @@ const MILESTONES = [1, 5, 10, 15, 20];
 
 const WHY_NOT = {
   hero_level: (info) => `Доступно с уровня ${info.next}.`,
-  rune_dust: (info) => `Не хватает рунной пыли: есть ${info.have.rune_dust} из ${info.cost.rune_dust}. Она падает с кошмаров и печатей`,
-  coins: (info) => `Не хватает монет. Побеждай кошмары или продай добычу Фролу.`,
+  rune_dust: (info) => `Нужно ещё ${info.cost.rune_dust - info.have.rune_dust} рунной пыли.`,
+  coins: (info) => `Нужно ещё ${info.cost.coins - info.have.coins} монет.`,
 };
 
 function techLine(t, cls = '') {
   return `<li class="${cls}"><b>${cls === 'is-next' ? `Ур. ${t.level} · ` : ''}${esc(t.name)}</b>
     <span>Бой: ${esc(t.combat)}</span>${t.world ? `<span>Мир: ${esc(t.world)}</span>` : ''}</li>`;
 }
+
+const fireLesson = () => gameState.storyFlag('brew_done') && !gameState.prologueDone;
+const fireBonus = Math.round(100 * POWER_RULES.spellPerLevelPct);
 
 function powerCard(ui, id) {
   const p = POWERS[id];
@@ -187,13 +192,19 @@ function powerCard(ui, id) {
   const have = info.have || { rune_dust: 0, coins: 0 };
   const why = info.ok ? '' : WHY_NOT[info.reason]?.(info) || '';
   const just = ui.justUpPower === id ? ' just-up' : '';
+  const learned = id === 'fire' && lvl === 2 && fireLesson();
+  const gate = learned ? `<div class="nx-gate-lesson" role="status">
+    <strong>Огонь II · +${fireBonus}% к урону</strong>
+    <p>Теперь ты можешь растопить лёд на засове и впустить пекаря.</p>
+    <button class="v2-btn emerald" data-to-gate>К калитке</button>
+  </div>` : '';
   return `<div class="v2-card nx-power${just}" data-power="${id}" style="--pc:${p.css}">
     <div class="nx-power-head">
       <div class="nx-power-icon"><img src="${assetUrl(p.icon)}" alt="" /></div>
       <div class="nx-power-name"><b>${esc(p.name)}</b><span>${esc(open.at(-1)?.name || '')}</span></div>
       <div class="nx-power-lvl" aria-label="Уровень ${lvl}">${lvl}</div>
     </div>
-    <div class="nx-power-up">
+    ${gate || `<div class="nx-power-up">
       <div class="nx-cost">
         <span class="${have.rune_dust >= cost.rune_dust ? '' : 'short'}" title="Рунная пыль: есть ${have.rune_dust}"><img src="${assetUrl('icon_res_rune_dust')}" alt="Рунная пыль" />${have.rune_dust}/${cost.rune_dust}</span>
         <span class="${have.coins >= cost.coins ? '' : 'short'}" title="Монеты: есть ${have.coins}"><img src="${assetUrl('icon_cur_coins')}" alt="Монеты" />${have.coins}/${cost.coins}</span>
@@ -201,6 +212,7 @@ function powerCard(ui, id) {
       <button class="v2-btn ${info.ok ? 'emerald' : ''}" data-power-up="${id}" ${info.ok ? '' : 'disabled'}>Усилить до ${info.next}</button>
     </div>
     ${why ? `<div class="nx-power-why">${esc(why)}</div>` : ''}
+    ${!info.ok ? pinControl('power', id) : ''}`}
     <details data-fold="power-${id}"><summary>${next ? `На ур. ${next.level} · ${esc(next.name)}` : 'Все приёмы открыты'}</summary>
       <div class="nx-power-track" aria-hidden="true">${track}</div>
       <ul class="nx-techs">${open.slice().reverse().map((t) => techLine(t)).join('')}
@@ -224,7 +236,7 @@ function powersHtml(ui) {
   return `
     <div class="nx-powers">
       ${levelProgress()}
-      <p class="nx-powers-help">Каждый уровень силы даёт +${Math.round(100 * POWER_RULES.spellPerLevelPct)}% к базовой мощи заклинания. Сила растёт до уровня героя. Пыль и монеты: есть / нужно.</p>
+      ${fireLesson() ? '' : `<p class="nx-powers-help">Каждый уровень силы даёт +${fireBonus}% к базовой мощи заклинания. Сила растёт до уровня героя. Пыль и монеты: есть / нужно.</p>`}
       ${open.map(id => powerCard(ui, id)).join('')}
       ${locked.length ? `<details class="v2-card" data-fold="coming"><summary>Как открыть другие силы · ${locked.length}</summary>
         ${locked.map(id => powerCard(ui, id)).join('')}</details>` : ''}
@@ -315,15 +327,22 @@ export function bindBook(ui) {
       fn?.();   // сразу, в том же касании: иначе в паузу между окнами успевает вклиниться сюжетный разговор
     });
   });
+  ui.root.querySelector('[data-to-gate]')?.addEventListener('click', () => {
+    const goal = ui.worldCtx?.objective?.();
+    if (goal?.stepId === 'p9_tikhon' && goal.action === 'Путь') followObjective(ui);
+    else ui.closeModal();
+  });
   // этап 3: подъём силы
   ui.root.querySelectorAll('[data-power-up]').forEach((el) => {
     el.addEventListener('click', () => {
       const id = el.dataset.powerUp;
       const r = gameState.act('power_upgrade', { power: id });
       if (r.ok) {
-        audioAnchors.playSummonFlash();
+        const firstFire = id === 'fire' && r.level === 2 && fireLesson();
+        if (firstFire) audioAnchors.playFireLesson();
+        else audioAnchors.playSummonFlash();
         ui.justUpPower = id;
-        ui.showToast(r.technique ? `${POWERS[id].name} ${r.level}: новый приём «${r.technique.name}»!` : `${POWERS[id].name} — уровень ${r.level}`);
+        if (!firstFire) ui.showToast(r.technique ? `${POWERS[id].name} ${r.level}: новый приём «${r.technique.name}»!` : `${POWERS[id].name} — уровень ${r.level}`);
         setTimeout(() => { if (ui.justUpPower === id) ui.justUpPower = null; }, 1200);
       }
       ui.render();

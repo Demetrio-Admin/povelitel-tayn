@@ -226,16 +226,17 @@ export class HubObject extends InteractiveObject {
       sc.floatText?.(this.cat.x, this.cat.y - this.cat.displayHeight - 4, '♥', 0xff8fb0, 30, 1100);
       sc.tweens.add({ targets: this.cat, scaleX: this.catScale.x * 1.08, scaleY: this.catScale.y * 0.94, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
     }
-    if (!g.prologueDone) {
+    if (!g.prologueDone || g.storyStep?.id === 'p7_well') {
       const hints = {
         p3_badger: 'Терновник у крыльца боится Огня. Подойди поближе и попробуй.',
         p4_fight: 'За спиной! Куст-воришка!',
         p5_seal: 'Примени Взгляд у порога. Видишь лиловый знак? Коснись его.',
-        p7_well: 'Вон куда улетел мотылёк! Загляни в колодец справа от крыльца.',
+        p7_well: 'Селена зовёт тебя к колодцу. Знаешь, я бы тоже взял с собой в лес помощника.',
         p8_book: 'Слышишь шелест? Это книга Ясны сама листает страницы.',
         p8_herbs: 'Поищи лунную траву у забора или загляни в сундук.',
         p8_brew: 'Котёл тут, у печки. Сюда и положи травы.',
-        p9_tikhon: 'Кто-то стучит в калитку на востоке. Слышишь?',
+        p8_fire: 'Ясна держала рунную пыль между страницами Книги. Загляни в раздел «Силы».',
+        p9_tikhon: 'Отогрей засов на калитке Огнём. Только целься пониже, там с той стороны у пекаря нос!',
       };
       const hint = hints[g.storyStep?.id];
       if (hint) { services.bus.emit(MSG.CAT_SAY, hint, 'proud'); return; }
@@ -344,6 +345,9 @@ export class HubObject extends InteractiveObject {
         }
       });
     }
+    // В расписной хижине полки уже есть на задней стене. До первого трофея
+    // видна только тонкая корка инея, а не белая полоса поперёк банок.
+    if (fr && sc.textures.exists('yasna_hut_cutaway')) c.setAlpha(.26);
     this.shelf = c;
   }
 

@@ -28,16 +28,16 @@ async function run(viewport, tag) {
     await page.evaluate(() => { window.__witch.state.markEvent('prologue_seen'); const u = window.__game.scene.getScene('UIScene'); if (u.dlg) u.closeDialogue(true); });
     await page.waitForTimeout(800);
 
-    // Начало: только Огонь 1-го уровня, HUD без полосы здоровья
+    // После калитки: только Огонь 2-го уровня, HUD без полосы здоровья
     const start = await page.evaluate(() => {
       const u = window.__game.scene.getScene('UIScene');
       return { dock: u.dockIds(), badge: u.buttons.fire?.badge?.levelText?.text, hp: !!u.hpBar, mana: !!u.manaBar, sight: !!u.sightBtn };
     });
     assert.deepEqual(start.dock, ['fire']);
-    assert.equal(start.badge, '1');
+    assert.equal(start.badge, '2');
     assert.equal(start.hp, false, 'полосы здоровья в мире нет');
     assert.ok(start.mana && start.sight, 'мана и «Взгляд» на месте');
-    console.log(`  ✓ [${tag}] старт: Огонь 1 в доке, мана, «Взгляд», без здоровья`);
+    console.log(`  ✓ [${tag}] после урока: Огонь II в доке, мана, «Взгляд», без здоровья`);
 
     // «Взгляд» с клавиши V: волна, подсветка и строка героини
     await page.keyboard.press('v');
@@ -73,10 +73,10 @@ async function run(viewport, tag) {
     assert.equal(await page.locator('.nx-power.is-locked').count(), 0);
     await shot(`next-powers-book-${tag}`);
     await page.locator('[data-power-up="fire"]').click();
-    await page.waitForFunction(() => window.__witch.game.powerLevel('fire') === 2, null, { timeout: 15000 });
-    assert.equal(await page.locator('.nx-power[data-power="fire"] .nx-power-lvl').innerText(), '2');
-    assert.equal(await page.evaluate(() => window.__witch.state.abilityLevel('fire')), 2, 'мир видит новый уровень');
-    console.log(`  ✓ [${tag}] Книга «Силы»: Огонь поднят до 2, мир видит уровень`);
+    await page.waitForFunction(() => window.__witch.game.powerLevel('fire') === 3, null, { timeout: 15000 });
+    assert.equal(await page.locator('.nx-power[data-power="fire"] .nx-power-lvl').innerText(), '3');
+    assert.equal(await page.evaluate(() => window.__witch.state.abilityLevel('fire')), 3, 'мир видит новый уровень');
+    console.log(`  ✓ [${tag}] Книга «Силы»: Огонь поднят до 3, мир видит уровень`);
     // карточки не шире страницы
     const overflow = await page.evaluate(() => {
       const page = document.querySelector('.v2-book-page');
@@ -98,7 +98,7 @@ async function run(viewport, tag) {
       return { spell: b.dataset.spell || b.dataset.act, lvl: b.querySelector('.v2-cast-lvl')?.textContent || '', left: r.left, right: r.right, w: r.width, h: r.height };
     }));
     assert.deepEqual(deck.filter((d) => d.spell?.startsWith('spell_')).map((d) => d.spell), ['spell_fire', 'spell_telekinesis', 'spell_ice', 'spell_whirlwind', 'spell_astral']);
-    assert.equal(deck.find((d) => d.spell === 'spell_fire').lvl, '2');
+    assert.equal(deck.find((d) => d.spell === 'spell_fire').lvl, '3');
     assert.ok(deck.some((d) => d.spell === 'charms'), '«Чары» в том же ряду');
     for (const d of deck) {
       assert.ok(d.left >= 0 && d.right <= W + 0.5, `${d.spell} в пределах экрана (${d.left}…${d.right})`);

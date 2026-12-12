@@ -41,6 +41,16 @@ await withNextBrowser(async ({open,page})=>{
   assert.ok(files.includes('bread.mp3'));
   await page.evaluate(()=>window.__game.scene.getScene('UIScene').closeModal());
   assert.equal(await page.evaluate(()=>window.__witch.audio.voice),null);
+  for (const [file,line] of [
+    ['yasna-note.mp3', 'Не жги нити, если внутри кто-то дышит. Согрей его отваром. И присмотрись к золе в пекарне. Ясна.'],
+    ['baker.mp3', 'Я к Ясне. У меня хлеб в печи заледенел! А на золе отпечаталось крыло, будто мотылёк там спал.'],
+  ]) {
+    await page.evaluate(line=>window.__game.scene.getScene('UIScene').openModal({title:'Запись',text:'«'+line+'»\n\nРемарка.'}),line);
+    await until(()=>window.__witch.audio.voice?.source?.buffer);
+    assert.ok(files.includes(file));
+    await page.evaluate(()=>window.__game.scene.getScene('UIScene').closeModal());
+    assert.equal(await page.evaluate(()=>window.__witch.audio.voice),null);
+  }
   await page.evaluate(()=>window.__nextUi.openModal('yasna_letter'));
   await until(()=>window.__witch.audio.voice?.source?.buffer);
   assert.ok(files.includes('letter.mp3'));
@@ -59,15 +69,15 @@ await withNextBrowser(async ({open,page})=>{
   const stale=await page.evaluate(async()=>{
     const a=window.__witch.audio;
     const say1=a.speak('Одна нить оборвалась. Ничего. У меня их тысячи.');
-    const say2=a.speak('Печать изнутри. Как же Ясна вышла?');
+    const say2=a.speak('Странно. Печать стоит изнутри. Как же Ясна вышла?');
     say1();
     await new Promise(r=>setTimeout(r,370));
     const duration=a.voice?.source?.buffer?.duration;
     window.__witch.settings.set('voice',0);
-    return {duration,cancelled:!a.voice,subtitlesOnly:!a.speak('Печать изнутри. Как же Ясна вышла?')};
+    return {duration,cancelled:!a.voice,subtitlesOnly:!a.speak('Странно. Печать стоит изнутри. Как же Ясна вышла?')};
   });
   console.log('Cancel / voice mute',stale);
-  assert.ok(stale.duration>2.6&&stale.duration<2.9&&stale.cancelled&&stale.subtitlesOnly);
+  assert.ok(stale.duration>3.7&&stale.duration<3.95&&stale.cancelled&&stale.subtitlesOnly);
   await page.evaluate(()=>{window.__witch.settings.set('music',0); window.__witch.settings.set('sfx',0);});
   await until(()=>!window.__witch.audio.track&&window.__witch.audio.musicBus.gain.value<.0005&&window.__witch.audio.sfxBus.gain.value<.0005);
   await page.evaluate(()=>window.__witch.settings.set('music',.5));

@@ -13,6 +13,8 @@
 import storyConfig from '../../../../config/chapter1/story.json' with { type: 'json' };
 import { YASNA_LETTER } from '../../config/chapter1.finale.js';
 import { CHAPTER_ROUTE, scrollReady } from '../../config/chapter1.trail.js';
+import { xpToNext } from './familiars.js';
+import { HUB_REVEALS } from '../../config/hub.js';
 import { brewHasHerbs } from '../../config/prologue.js';
 
 export const STORY = storyConfig;
@@ -75,6 +77,7 @@ export class StorySystem {
   _stepDone(step) {
     const c = step.done || {};
     const d = this.data;
+    if (c.power) return this.prologueDone || this.powerLevel(c.power) >= c.level;
     if (step.id === 'p8_herbs') return brewHasHerbs(this);
     if (c.onboarding != null) return d.onboardingStep >= c.onboarding;
     if (c.flag) return this.storyFlag(c.flag);
@@ -135,7 +138,7 @@ export class StorySystem {
   // --- П7: Лунный колодец, выбор одного из трёх редких ---
 
   revealWell() {
-    if (!this.storyFlag('hero_picked')) return { ok: false, reason: 'order' };
+    if (!this.storyFlag('hero_picked') || !HUB_REVEALS.well.when(this)) return { ok: false, reason: 'order' };
     return this.setStoryFlag('well_revealed');
   }
 
@@ -145,7 +148,7 @@ export class StorySystem {
     if (!storyConfig.well.choices.includes(familiarId)) return { ok: false, reason: 'bad_choice' };
     this.unlockFamiliar(familiarId);
     this.data.squadFamiliarCap = Math.max(2, this.data.squadFamiliarCap);
-    if (!this.data.squadSlots.includes(familiarId)) this.data.squadSlots.push(familiarId);
+    if (!this.data.squadSlots.includes(familiarId) && this.data.squadSlots.length < this.data.squadFamiliarCap) this.data.squadSlots.push(familiarId);
     this.data.habitChecklist.firstSummon = true;
     // Первый призыв Колодца уже случился (выбор из трёх): дальше обычные шансы
     this.data.altars.lunarPulls = Math.max(1, this.data.altars.lunarPulls || 0);
@@ -160,7 +163,7 @@ export class StorySystem {
     const order = ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done'];
     const idx = order.indexOf(step);
     if (idx < 0) return { ok: false, reason: 'unknown_step' };
-    if (!this.storyFlag('well_chosen')) return { ok: false, reason: 'order' };
+    if (this.data.onboardingStep < 3 && !this.storyFlag('well_chosen') && !this.storyFlag('book_opened')) return { ok: false, reason: 'order' };
     // Если обе травы выбросили или потратили, у забора снова можно собрать ровно недостающее.
     const refill = step === 'brew_herb_2' && this.storyFlag(step) && !brewHasHerbs(this);
     if (this.storyFlag(step) && !refill) return { ok: false, reason: 'already' };
@@ -176,13 +179,42 @@ export class StorySystem {
     if (step === 'brew_done') {
       this.addItem(storyConfig.brew.potion, 1);
       this.data.habitChecklist.firstCauldron = true;
+      // Рецепт и награда фиксируются до hero_level: перезагрузка при повышении
+      // уровня не выдаст вторую склянку, пыль или опыт.
+      this.story.flags.brew_done = true;
+      this.finishFirstLesson();
+      this._emit('story_flag', { flag: step });
+      return { ok: true };
     }
     return this.setStoryFlag(step);
+  }
+
+  // Куст: 34 опыта. Печать: 12. Первая варка: ещё 14 и две щепотки пыли.
+  // В старом сохранении прямо перед калиткой не было двух последних наград.
+  finishFirstLesson() {
+    if (!this.storyFlag('brew_done') || this.prologueDone || this.story.firstLesson) return;
+    this.story.firstLesson = true;
+    this.addItem('rune_dust', 2);
+    const missing = this.heroLevel === 1 ? xpToNext(this.cfg, 1) - (this.data.heroXp || 0) : 0;
+    this.addHeroXp(Math.max(14, missing));
+  }
+
+  // Тайник не является шагом сюжета и не расходует единственный отвар.
+  thawYardCache() {
+    if (this.story.yardCache) return { ok: false, reason: 'already' };
+    if (this.data.onboardingStep < 3 || this.powerLevel('fire') < 2) return { ok: false, reason: 'fire' };
+    this.story.yardCache = true;
+    const reward = { coins: 25, rune_dust: 1 };
+    this.data.coins += reward.coins;
+    this.addItem('rune_dust', reward.rune_dust);
+    this._emit('world_items', reward);
+    return { ok: true, reward };
   }
 
   /** П9: Тихон стучит в калитку — пролог пройден, открывается деревня. */
   answerGate() {
     if (!this.storyFlag('brew_done')) return { ok: false, reason: 'order' };
+    if (this.powerLevel('fire') < 2) return { ok: false, reason: 'fire' };
     const r = this.setStoryFlag('tikhon_knocked');
     if (r.ok) {
       const ws = this.data.worldState;

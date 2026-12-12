@@ -53,9 +53,11 @@ export const WORLD = {
   defaultSafePoint: { x: 900, y: 4820 },
 };
 
+// Положение крытой мастерской и общей оси «порог — ковёр». Размеры в мировой сетке.
+export const HUT = { x: 540, y: 4880, w: 720, h: 520 };
 export const ZONES = [
   // этап 6–7: Хижина и её двор; зоны старого леса (C–L) ушли вместе с ним — на их месте участки полян (CH1_ZONES)
-  { id: 'A', name: 'Хижина',               x: 640, y: 4880, w: 520,  h: 420,  safePoint: { x: 900, y: 5150 }, interior: true },
+  { id: 'A', name: 'Хижина',               ...HUT, safePoint: { x: 900, y: 5150 }, interior: true },
   { id: 'B', name: 'Двор Хижины',          sub: 'Заречье', x: 0, y: 4100, w: 1800, h: 780, safePoint: { x: 900, y: 4820 } },
   ...CH1_ZONES,        // этап 7: деревня Светлый Брод и двенадцать участков полян
   ...cityZoneData(),   // v0.20.0: глава II
@@ -66,7 +68,7 @@ export const ZONES = [
 // Поверхности (Layer 1 — Ground). Базовая трава кладётся на весь мир автоматически.
 // Дороги и вода — кривые формы, они описаны в world.terrain.js. Здесь остался только пол дома.
 export const GROUND = [
-  { tex: 'wooden_floor_01', x: 640,  y: 4880, w: 520, h: 420 },
+  { tex: 'wooden_floor_01', ...HUT },
   ...CITY_GROUND,
   ...EXP_GROUND,
   ...GROVE_GROUND,
@@ -94,19 +96,19 @@ export const COLLIDERS = [
   { kind: 'trees', x: 1700, y: 3700, w: 100, h: 1180 },
   { kind: 'trees', x: 1760, y: 3550, w: 40,  h: 150 },
   { kind: 'trees', x: 100,  y: 0,    w: 1600, h: 110 },
-  // A — дом ведьмы
-  { kind: 'wall', x: 640,  y: 4880, w: 220, h: 30 },
-  { kind: 'wall', x: 940,  y: 4880, w: 220, h: 30 },
-  { kind: 'wall', x: 640,  y: 4880, w: 30,  h: 420 },
-  { kind: 'wall', x: 1130, y: 4880, w: 30,  h: 420 },
-  { kind: 'wall', x: 640,  y: 5270, w: 520, h: 30 },
+  // A — задняя стена с окном и полками. Широкий сквозной проход совпадает с нарисованным порталом.
+  { kind: 'wall', hut: true, x: HUT.x, y: HUT.y, w: 314, h: 94 },
+  { kind: 'wall', hut: true, x: 946, y: HUT.y, w: 314, h: 94 },
+  { kind: 'wall', hut: true, x: HUT.x, y: HUT.y, w: 36, h: HUT.h },
+  { kind: 'wall', hut: true, x: 1224, y: HUT.y, w: 36, h: HUT.h },
+  { kind: 'wall', hut: true, x: HUT.x, y: 5368, w: HUT.w, h: 32 },
   // v0.8: tex — картинка мебели (вместо прямоугольника с подписью); размер на экране — DISPLAY_SIZE
   { kind: 'furniture', x: 690,  y: 5150, w: 90,  h: 100, label: 'кровать', tex: 'bed_01' },
   { kind: 'furniture', x: 1010, y: 4960, w: 100, h: 60,  label: 'стол', tex: 'table_01' },
-  { kind: 'furniture', x: 690,  y: 4910, w: 150, h: 34,  label: 'полки', tex: 'bookshelf_01' },
+  { kind: 'furniture', x: 610,  y: 4974, w: 214, h: 16,  label: 'полки', tex: 'bookshelf_01' },
   { kind: 'furniture', x: 960,  y: 4910, w: 140, h: 34,  label: 'полки', tex: 'bookshelf_01' },
-  { kind: 'trees', x: 100,  y: 4880, w: 540, h: 520 },
-  { kind: 'trees', x: 1160, y: 4880, w: 640, h: 520 },
+  { kind: 'trees', x: 100,  y: HUT.y, w: HUT.x - 100, h: HUT.h },
+  { kind: 'trees', x: HUT.x + HUT.w, y: HUT.y, w: 1800 - HUT.x - HUT.w, h: HUT.h },
   // B — стартовая поляна: вход в западный лес закрыт корнями (проем 300–500)
   { kind: 'trees', x: 100,  y: 4030, w: 200, h: 110 },
   { kind: 'trees', x: 500,  y: 4030, w: 200, h: 110 },
@@ -180,7 +182,7 @@ export const DECOR = [
 const BASE_INTERACTIVES = [
   // A
   // новая версия, этап 6: Книга Ясны на пюпитре у стола (после первого чтения касание открывает Книгу)
-  { id: 'magic_book', kind: 'book', x: 900, y: 5040, texture: 'prop_book_lectern', size: [74, 95], collide: { w: 44, h: 22 }, hint: 'Книга Ясны' },
+  { id: 'magic_book', kind: 'book', x: 782, y: 5070, markerDist: 124, texture: 'prop_book_lectern', size: [74, 95], collide: { w: 44, h: 22 }, hint: 'Книга Ясны' },
   // B
   { id: 'glade_rock', kind: 'telekinesis', mode: 'push', x: 1150, y: 4520, texture: 'rock_medium_01',
     weight: 'medium', target: { x: 1300, y: 4590 }, collide: { w: 96, h: 40 },

@@ -17,6 +17,7 @@ import { RECIPES } from '../config/recipes.js';
 import { STORY_ITEMS } from '../config/storyItems.js';
 import { availableDetours } from '../config/chapter1.trail.js';
 import { YASNA_LETTER, MIRRA_SCROLL, millAfterword } from '../config/chapter1.finale.js';
+import { PROLOGUE_LINES } from '../config/prologue.js';
 import { HEARTS } from '../config/chapter1.magic.js';
 import { STORY_CASES, lineFor } from './systems/story.js';
 import { chapterFocus, growthLesson } from '../config/chapter1.guide.js';
@@ -111,11 +112,14 @@ export function chapterGoal(goal, game) {
 
 /** Сохранившийся след, а не новая валюта или независимая цепочка флагов. */
 export function chapterNotes(game) {
-  if (!game?.prologueDone) return [];
+  const glass = game?.data?.story?.seenLines?.yasna_glass
+    ? [{ title: 'Почерк Ясны на стекле', lines: [PROLOGUE_LINES.yasnaNote] }] : [];
+  if (!game?.prologueDone) return glass;
   const ws = game.data.worldState;
   const notes = [];
   if (game.chapterOneDone) notes.push({ title: MIRRA_SCROLL.title, lines: [...MIRRA_SCROLL.text.map(t => lineFor(t, game.data.heroGender)), MIRRA_SCROLL.sign] });
   if (game.storyFlag('yasna_letter')) notes.push({ title: YASNA_LETTER.title, lines: [YASNA_LETTER.text, YASNA_LETTER.sign] });
+  notes.push(...glass);
   const echoes = (ws.awakenedGlades || []).map(id => HEARTS[id]?.echo).filter(Boolean);
   if (ws.chapterChoice && ws.awakenedGlades?.includes('glade_4')) echoes.push(millAfterword(ws.chapterChoice));
   if (echoes.length) notes.push({ title: 'По следу мотылька', lines: echoes });

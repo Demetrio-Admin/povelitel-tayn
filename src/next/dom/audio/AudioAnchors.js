@@ -14,6 +14,7 @@ export const audioAnchors = {
   playSpellCast(id) { this.audio?.play(SPELL_SFX[id] || 'fire_cast', { minGap: 115 }); },
   playReactionHit() { this.audio?.play('reaction_hit', { minGap: 180 }); },
   playClueChime() { this.audio?.play('clue', { minGap: 350 }); },
+  playFireLesson() { this.audio?.play('kindle', { minGap: 800 }); },
   playSummonFlash() { this.audio?.play('unlock_magic', { minGap: 400 }); },
   playVictoryCoins() { this.audio?.play('coin', { minGap: 280 }); },
 };

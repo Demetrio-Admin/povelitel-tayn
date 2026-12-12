@@ -9,14 +9,14 @@
 
 /**
  * Когда предмет нужен. game — хранилище отряда (game/GameState.js), world — мир основной игры (state/GameState.js).
- * Этап 8: колодец проступает после крыльца пролога (Барсук, Куст-воришка, печать — дальше Селена и выбор одного из
+ * Этап 8: колодец проступает после осмотра печи Тихона (Селена и выбор одного из
  * трёх), полка — с первым трофеем, кровать — когда откроются сны (кот в конце первой сессии: «Ложись…»).
  */
 export const HUB_REVEALS = {
   well: {
-    when: (game) => (game?.data?.onboardingStep || 0) >= 3,
-    line: { text: 'След ведёт к колодцу. А в воде уже три огонька…', mood: 'laugh' },
-    away: 'Мур. Дома что-то оттаяло — у крыльца. Загляни.',
+    when: (game) => !!(game?.data?.story?.clues?.includes('clue_frost_in_oven')
+      || game?.data?.hub?.revealed?.well || game?.data?.story?.flags?.well_revealed || game?.data?.story?.flags?.well_chosen),
+    line: { text: 'Погляди, три огонька! Селена спрашивает, кого ты возьмёшь в лес.', mood: 'laugh' },
   },
   trophies: {
     when: (game) => (game?.data?.trophies || []).length > 0,

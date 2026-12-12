@@ -32,7 +32,11 @@ function memStorage() { const m = new Map(); return { getItem: (k) => m.get(k) ?
 const byId = new Map(INTERACTIVES.map((o) => [o.id, o]));
 const BREW = ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done'];
 const porch = (gs) => { gs.act('story_begin', { gender: 'witch' }); gs.act('rescue_badger'); gs.completeTutorialCombat(); gs.act('inspect_seal'); };
-const toGate = (gs) => { porch(gs); gs.act('story_reveal_well'); gs.act('story_well_choose', { familiarId: storyConfig.well.choices[0] }); for (const step of BREW) gs.act('story_brew_step', { step }); };
+const toGate = (gs) => {
+  porch(gs);
+  for (const step of BREW) assert.ok(gs.act('story_brew_step', { step }).ok);
+  assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok);
+};
 
 console.log('=== Новая версия, этап 8: пролог и Поляна 1 ===');
 
@@ -60,32 +64,25 @@ test('Крыльцо по одному: Барсук → Куст-воришка
   assert.deepEqual([v('porch_briar').show, v('porch_seal').show, v('porch_seal').active], [false, true, true]);
   gs.act('inspect_seal');
   assert.deepEqual(v('porch_seal'), { show: true, active: false }, 'осмотренная печать остаётся следом на пороге');
-  assert.equal(gs.storyStep.id, 'p7_well');
-  assert.ok(HUB_REVEALS.well.when(gs), 'колодец проступает после печати');
+  assert.equal(gs.storyStep.id, 'p8_book');
+  assert.ok(!HUB_REVEALS.well.when(gs), 'до печи Тихона колодец не нужен');
+  assert.equal(gs.act('story_reveal_well').reason, 'order');
 });
 
-test('Колодец, Книга и котёл: Книга в инее до выбора, котёл — до рецепта; варка строго по шагам', () => {
+test('Печать отогревает Книгу. Свежая игра требует двух сборов и ручной варки', () => {
   const gs = fresh();
-  porch(gs);
   assert.equal(bookFrozen(gs), true);
+  assert.equal(gs.brewStep('book_opened').reason, 'order');
+  porch(gs);
+  assert.equal(bookFrozen(gs), false);
   assert.equal(cauldronFrozen(gs), true);
-  assert.equal(brewNext(gs), null, 'пока Книга закрыта, котлу нечего варить');
-  assert.equal(gs.act('story_brew_step', { step: 'book_opened' }).ok, false, 'Книга не откроется до колодца');
-  gs.act('story_reveal_well');
-  assert.equal(gs.act('story_well_choose', { familiarId: 'fam_badger' }).ok, false, 'только один из трёх огоньков');
-  const r = gs.act('story_well_choose', { familiarId: 'fam_snow_ermine' });
-  assert.ok(r.ok);
-  assert.equal(gs.data.units.fam_snow_ermine.unlocked, true);
-  assert.equal(bookFrozen(gs), false, 'выбор сделан — Книга оттаивает');
-  assert.equal(gs.storyStep.id, 'p8_book');
+  assert.equal(brewNext(gs), null);
+  assert.equal(gs.itemQty('lunar_herb'), 0);
+  assert.deepEqual(gs.data.squadSlots, ['fam_badger']);
   assert.equal(prologueView(gs, 'brew_herb_1').show, false, 'травы — только после рецепта');
   gs.act('story_brew_step', { step: 'book_opened' });
   assert.equal(cauldronFrozen(gs), false);
-  assert.equal(gs.itemQty('lunar_herb'), 3, 'травы после засады');
-  assert.equal(brewNext(gs), 'brew_cauldron');
-  assert.equal(gs.storyStep.id, 'p8_brew');
-  assert.equal(gs.brewStep('brew_herb_1').ok, false, 'лишние травы не выдаются');
-  gs.addItem('lunar_herb', -3); // запасной путь при пустой сумке
+  assert.equal(gs.storyStep.id, 'p8_herbs');
   assert.equal(brewNext(gs), 'need_herbs');
   assert.deepEqual([prologueView(gs, 'brew_herb_1').active, prologueView(gs, 'brew_herb_2').active], [true, true]);
   assert.equal(gs.act('story_brew_step', { step: 'brew_cauldron' }).ok, false, 'без трав котёл не разжечь');
@@ -96,7 +93,21 @@ test('Колодец, Книга и котёл: Книга в инее до вы
   for (let i = 0; i < 4; i++) { const n = brewNext(gs); labels.push(BREW_LABEL[n]); gs.act('story_brew_step', { step: n }); }
   assert.deepEqual(labels, ['Разжечь', 'Травы в котёл', 'Помешать', 'Разлить']);
   assert.equal(brewNext(gs), null);
+  assert.equal(gs.storyStep.id, 'p8_fire');
+  assert.equal(gs.act('story_answer_gate').reason, 'fire');
+  assert.equal(gs.act('thaw_yard_cache').reason, 'fire');
+  assert.equal(gs.itemQty('rune_dust'), 4);
+  assert.equal(gs.itemQty('det_warmth'), 1);
+  assert.equal(gs.heroLevel, 2);
+  assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok);
   assert.equal(gs.storyStep.id, 'p9_tikhon');
+  assert.ok(gs.act('thaw_yard_cache').ok);
+  assert.equal(gs.act('thaw_yard_cache').reason, 'already');
+  assert.equal(gs.itemQty('rune_dust'), 1);
+  assert.equal(gs.data.coins, 25);
+  assert.equal(gs.itemQty('det_warmth'), 1, 'первый Отвар остаётся для Ежа');
+  assert.equal(gs.storyFlag('yasna_letter'), false);
+  assert.equal(gs.storyStep.id, 'p9_tikhon', 'тайник не продвигает сюжет');
   assert.deepEqual(prologueView(gs, 'yard_tikhon'), { show: true, active: true }, 'Тихон стучит в калитку');
 });
 
@@ -104,8 +115,6 @@ test('Первая варка принимает добычу, списывае�
   for (const have of [0, 1, 2, 3]) {
     const gs = fresh();
     porch(gs);
-    gs.act('story_reveal_well');
-    gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
     gs.data.inventory.lunar_herb = have;
     gs.brewStep('book_opened');
     for (let i = 1; i <= 2 - have; i++) {
@@ -129,15 +138,14 @@ test('Первая варка принимает добычу, списывае�
     assert.ok(loaded.brewStep('brew_done').ok);
     assert.equal(loaded.brewStep('brew_done').ok, false);
     assert.equal(loaded.itemQty('det_warmth'), 1);
-    assert.equal(loaded.storyStep.id, 'p9_tikhon');
+    assert.equal(loaded.storyStep.id, 'p8_fire');
   }
 });
 
 test('Трава из сундука годится для варки. После потери ингредиентов можно вернуться к забору', () => {
   const gs = fresh();
   porch(gs);
-  gs.act('story_reveal_well');
-  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  gs.addItem('lunar_herb', 3);
   assert.ok(gs.chestPut('lunar_herb', 3).ok);
   gs.brewStep('book_opened');
   assert.equal(brewNext(gs), 'brew_cauldron');
@@ -180,6 +188,12 @@ test('Печь Тихона: холодная → улика (иней) → по
   assert.equal(ovenState(gs), 'cold');
   assert.ok(gs.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
   assert.equal(ovenState(gs), 'clue');
+  assert.equal(gs.storyStep.id, 'p7_well');
+  assert.ok(gs.act('story_reveal_well').ok);
+  assert.equal(gs.act('story_well_choose', { familiarId: 'fam_badger' }).ok, false);
+  assert.ok(gs.act('story_well_choose', { familiarId: 'fam_snow_ermine' }).ok);
+  assert.deepEqual(gs.data.squadSlots, ['fam_badger', 'fam_snow_ermine']);
+  assert.equal(gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' }).reason, 'already');
   assert.equal(gs.storyStep.id, 'g1_cocoon');
   assert.equal(gs.act('light_baker_oven').ok, false, 'без приговора и уголька печь не разжечь');
   assert.equal(prologueView(gs, 'village_oven').show, true);
@@ -226,12 +240,36 @@ test('Сохранение этапов 1–7 (версия 3 → 4): Барсу
   const gs = new GameStateStore();
   gs.init(null, { reset: true });
   gs.data = { ...gs.data, ...d };
-  assert.equal(gs.storyStep.id, 'p7_well', 'дальше — колодец');
+  assert.equal(gs.storyStep.id, 'p8_book', 'дальше — Книга');
+});
+
+test('Старое сохранение у калитки получает недостающий урок один раз, пройденное не откатывается', () => {
+  const gs = fresh();
+  porch(gs);
+  gs.setStoryFlag('well_revealed');
+  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  for (const step of BREW) gs.setStoryFlag(step);
+  gs.data.coins = 0;
+  gs.data.inventory.rune_dust = 0;
+  gs.data.inventory.det_warmth = 1;
+  gs.finishFirstLesson();
+  assert.equal(gs.heroLevel, 2);
+  const old = structuredClone(gs.data);
+  gs.finishFirstLesson();
+  assert.deepEqual(gs.data, old);
+  assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok, 'расходы до обновления не блокируют калитку');
+  assert.ok(gs.act('story_answer_gate').ok);
+  assert.ok(gs.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
+  assert.equal(gs.storyStep.id, 'g1_cocoon');
+  assert.deepEqual(gs.data.squadSlots, ['fam_badger', 'fam_stone_turtle']);
+  assert.equal(gs.itemQty('det_warmth'), 1);
+  gs.data.powers.fire = 1;
+  assert.equal(gs.storyStep.id, 'g1_cocoon', 'за калиткой не требуем переигрывать новый урок');
 });
 
 test('Каждый шаг пролога ведёт к предмету мира: цель, подсказка, «зачем» и строка шага', () => {
-  const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'v1_village') + 1).map((s) => s.id);
-  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p7_well', 'p8_book', 'p8_herbs', 'p8_brew', 'p9_tikhon', 'v1_village']);
+  const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'p7_well') + 1).map((s) => s.id);
+  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'p7_well']);
   const ALL = new Set([...byId.keys()]);
   for (const id of ids) {
     assert.ok(STEP_GUIDE[id]?.targets?.length, `${id}: наведение`);

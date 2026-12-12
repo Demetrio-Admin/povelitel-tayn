@@ -6,6 +6,9 @@
  * стрелку к цели. Данные — game/journal.js через ui.worldCtx.journal() (их даёт сцена мира).
  */
 import { assetUrl, esc } from '../uiKit.js';
+import { gameState } from '../../game/GameState.js';
+import { savePersonalGoal } from '../../game/personalGoal.js';
+import { personalCard } from './personalGoalUi.js';
 import { levelProgress } from './progress.js';
 import { followObjective } from '../objective.js';
 import { catJournalLine } from '../../game/journal.js';
@@ -79,11 +82,13 @@ export function journalHtml(ui) {
   const view = ui.worldCtx?.journal?.();
   if (!view) return '<div class="v2-card"><div class="v2-muted">Журнал ведётся в пути: вернись в мир.</div></div>';
   ui.journalOpen ||= new Set();
+  const objective = ui.worldCtx?.objective?.();
   const cat = catJournalLine(view, ui.journalSeed || 0);
   const opened = (id) => ui.journalOpen.has(id);
   return `
     <div class="nx-journal">
-      ${goalCard(view.main, opened(view.main.id), ui.worldCtx?.objective?.())}
+      ${personalCard(objective)}
+      ${goalCard(view.main, opened(view.main.id), objective?.personal ? null : objective)}
       ${levelProgress(true)}
       <div class="v2-card nx-cat-line">
         <img src="${assetUrl(`portrait_cat_keeper_${cat.mood}`) || assetUrl('portrait_cat_keeper')}" alt="Кот Варфоломей" />
@@ -141,6 +146,11 @@ export function bindJournal(ui) {
   ui.root.querySelectorAll('[data-goal-path]').forEach((el) => {
     el.addEventListener('click', () => {
       if (el.hasAttribute('data-objective-action')) return followObjective(ui);
+      // Вернуться в сюжет одним касанием, не показывая путь от другой закладки.
+      if (el.closest('.nx-goal.is-main') && ui.worldCtx?.objective?.()?.personal) {
+        savePersonalGoal(gameState, null);
+        return followObjective(ui);
+      }
       const r = ui.worldCtx?.showPath?.(el.dataset.goalPath);
       ui.playClick();
       if (r?.ok) {

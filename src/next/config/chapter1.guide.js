@@ -1,6 +1,7 @@
 // Одна цель на экране. Первая строка — действие, вторая — его смысл.
 // Только представление: все переходы и расходы по-прежнему проверяет игровой движок.
 import story from '../../../config/chapter1/story.json' with { type: 'json' };
+import { brewNext, BREW_LABEL } from './prologue.js';
 import { xpToNext } from '../game/systems/familiars.js';
 import { POWER_RULES } from './powers.js';
 import { itemInfo } from './items.js';
@@ -9,11 +10,12 @@ const GOALS = {
   p3_badger: ['Спаси Барсука у двери', 'Коснись терновника, чтобы подойти.'],
   p4_fight: ['Прогони Куст-воришку', 'Когда Барсук собьёт Куст, ударь Огнём.'],
   p5_seal: ['Проверь порог Взглядом', 'Здесь исчез мотылёк Ясны.'],
-  p7_well: ['Загляни в Лунный колодец', 'Спутник поможет искать Ясну.'],
+  p7_well: ['Выбери спутника у колодца', 'В лес лучше идти втроём. Колодец у дома.'],
   p8_book: ['Открой Книгу Ясны в доме', 'Нужен рецепт против инея.'],
   p8_herbs: ['Собери лунную траву', 'У забора светятся листья для отвара.'],
-  p8_brew: ['Свари Отвар тепла в доме', 'Он растопит ледяные нити.'],
-  p9_tikhon: ['Открой калитку пекарю', 'Может, Тихон видел Ясну?'],
+  p8_brew: ['Свари Отвар тепла в доме', 'Тепло снимет иней с живых существ.'],
+  p8_fire: ['Усиль Огонь до II', 'Засов во льду. Уже хватает опыта и пыли.'],
+  p9_tikhon: ['Отогрей калитку Огнём II', 'За ней стучится пекарь из записки Ясны.'],
   v1_village: ['Осмотри печь Тихона', 'На золе отпечаток крыла.'],
   roots: ['Сожги корни за двором', 'След из печи ведёт на опушку.'],
   g1_cocoon: ['Согрей кокон у ручья', 'Кто-то внутри чихнул! Нужен Отвар тепла.'],
@@ -80,6 +82,12 @@ export function chapterFocus(game, stepId) {
   const base = GOALS[stepId];
   if (!base) return null;
   const [title, why] = base;
+  if (stepId === 'p8_fire') return { stepId, title, why, tab: 'powers', action: 'Силы' };
+  if (stepId === 'p8_brew') {
+    const next = brewNext(game);
+    const task = { brew_cauldron: 'Разожги огонь под котлом', brew_herbs_in: 'Опусти в котёл два пучка', brew_stirred: 'Помешай отвар в котле', brew_done: 'Наполни склянку' };
+    return { stepId, title: task[next] || title, why, brewAction: BREW_LABEL[next] };
+  }
   if (stepId === 'p8_herbs') return { stepId, title: title + ' · ' + (game.itemQty('lunar_herb') || 0) + '/2', why };
   return { stepId, title, why, ...chapterRecipe(game, stepId) };
 }

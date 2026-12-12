@@ -60,6 +60,12 @@ async function touch(page, id, ability = null) {
   }, [id, ability]);
 }
 
+// При телепортации между точками тест не тратит время ходьбы, поэтому ждём откат Взгляда.
+async function sight(page) {
+  await page.waitForFunction(() => { const s = window.__game.scene.getScene('ExplorationScene'); return s.time.now >= (s.sightReadyAt || 0) && s.canAct(); }, null, { timeout: 90000 });
+  await page.evaluate(() => window.__game.scene.getScene('UIScene').pressSight());
+}
+
 async function fits(page, sel) {
   return page.evaluate((s) => {
     const el = document.querySelector(s);
@@ -149,7 +155,7 @@ async function session1(page, shot, tag) {
   // печать на пороге: видна только Взглядом
   await go(page, 900, 4790);
   assert.equal(await page.evaluate(`${obj('porch_seal')}.isAvailable()`), false, 'печать под пеленой — без Взгляда не коснуться');
-  await page.evaluate(() => window.__game.scene.getScene('UIScene').pressSight());
+  await sight(page);
   await until(page, '${obj(\'porch_seal\')}.seen === true', `${obj('porch_seal')}.seen === true`, null);
   await page.waitForTimeout(500);
   await shot(`next-prologue-seal-${tag}`);
@@ -244,7 +250,7 @@ async function session1(page, shot, tag) {
   await until(page, '() => window.__witch.game.data.units.fam_hedgehog?.unlocked', () => window.__witch.game.data.units.fam_hedgehog?.unlocked, null);
   await free(page);
   await go(page, 868, 3580);
-  await page.evaluate(() => window.__game.scene.getScene('UIScene').pressSight());
+  await sight(page);
   await touch(page, 'seal_glade_1');
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_seal_stone\')', () => window.__witch.game.data.story.clues.includes('clue_seal_stone'), null);
   await free(page);
@@ -277,7 +283,7 @@ async function session1(page, shot, tag) {
 
 async function session2(page, shot, tag) {
   await go(page, 633, 430);
-  await page.evaluate(() => window.__game.scene.getScene('UIScene').pressSight());
+  await sight(page);
   await touch(page, 'clue_thorns_soot');
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_thorns_soot\')', () => window.__witch.game.data.story.clues.includes('clue_thorns_soot'), null);
   await free(page);

@@ -11,6 +11,7 @@
  * сцена мира после боя только показывает его (ExplorationScene.zoneWake). Контракт для сцены — как у EnemyTrigger:
  * update() → true начинает бой; после поражения враг ждёт «Сразиться снова» (worldObjects 'enc:<id>').
  */
+import { BUD_BUSH } from '../config/chapter1.trail.js';
 import { UI } from '../config/ui.config.js';
 import { COLORS, DEPTH } from '../config/game.config.js';
 import { VITALS } from '../config/balance.hero.js';
@@ -31,7 +32,7 @@ export class ZoneEnemy {
     // На опушке игрок сам решает, идти ли к кошмару за опытом.
     this.manual = this.veteran || (!this.guard && cfg.glade === 'glade_1');
     // Уголёк виден на груди стража: можно нажать на него или войти в круг.
-    this.tappable = cfg.id === 'guard_1';
+    this.tappable = cfg.id === 'guard_1' || cfg.id === BUD_BUSH;
     this.grace = 0;
     this.mustLeave = false;
     this.checkT = 1 + Math.random() * 2;
@@ -39,7 +40,7 @@ export class ZoneEnemy {
     this.target = null;
     this.wanderT = 1 + Math.random() * 3;
 
-    const color = this.guard ? GUARD : this.veteran ? VET : COLORS.danger;
+    const color = this.id === BUD_BUSH ? 0x86efac : this.guard ? GUARD : this.veteran ? VET : COLORS.danger;
     const r = this.manual && cfg.glade === 'glade_1' ? cfg.radius * .56 : cfg.radius;
     this.ring = scene.add.ellipse(cfg.x, cfg.y, r * 2, r * 1.1)
       .setStrokeStyle(2, color, this.guard ? 0.5 : 0.32).setFillStyle(color, this.guard ? 0.07 : 0.04).setDepth(DEPTH.path + 1);
@@ -53,7 +54,7 @@ export class ZoneEnemy {
     if (this.veteran) this.sprite.setTint(0xffe6c0);
     this.visH = (cfg.view?.visH || h) * size;
     this.nameText = scene.add.text(cfg.x, cfg.y - this.visH - 10, this.caption(), {
-      fontFamily: UI.font, fontSize: '24px', align: 'center', color: this.guard ? '#ffd98a' : this.veteran ? '#ffb070' : '#ffc5b0',
+      fontFamily: UI.font, fontSize: '24px', align: 'center', color: this.id === BUD_BUSH ? '#abf5b0' : this.guard ? '#ffd98a' : this.veteran ? '#ffb070' : '#ffc5b0',
       stroke: '#1c1015', strokeThickness: 5,
     }).setOrigin(0.5, 1).setDepth(DEPTH.markers - 3);
     this.baseScaleY = this.sprite.scaleY;
@@ -79,6 +80,7 @@ export class ZoneEnemy {
 
   caption() {
     const lvl = this.level();
+    if (this.id === BUD_BUSH) return 'Лечащий бутон · ур. ' + lvl;
     if (this.guard) return `Страж: ${this.cfg.label}\nур. ${lvl}`;
     if (this.veteran) return `◆ Матёрый · ур. ${lvl}`;
     const n = this.cfg.enemies?.length || 1;
@@ -196,7 +198,7 @@ export class ZoneEnemy {
       const margin = this.nameText.width / 2 + 8;
       const fits = this.pos.x > rect.x + margin && this.pos.x < rect.right - margin
         && this.nameText.y - this.nameText.height > rect.y + rect.height * .24;
-      this.nameText.setVisible(fits && (this.guard || near < 208));
+      this.nameText.setVisible(fits && (this.guard || this.id === BUD_BUSH || near < 208));
     } else {
       this.nameText.setVisible(this.guard || this.manual || this.awaitingRetry || (this.scene.sightUntil || 0) > this.scene.time.now || near < 360);
     }

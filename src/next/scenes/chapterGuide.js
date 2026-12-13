@@ -1,4 +1,5 @@
 import { personalGoal } from '../game/personalGoal.js';
+import { BUD_BUSH } from '../config/chapter1.trail.js';
 import { chapterFocus } from '../config/chapter1.guide.js';
 import { STEP_GUIDE } from '../config/guidance.js';
 import { gladeStatus } from '../config/chapter1.content.js';
@@ -7,7 +8,7 @@ import { SIGHT } from '../config/powers.js';
 // Текст кнопки описывает ровно то, что произойдёт при этом нажатии.
 // Никакой автопокупки, автоматического выбора виновника или движения героя.
 const TOUCH = {
-  p3_badger: 'Огонь', p4_fight: 'В бой', p5_seal: 'Изучить', p7_well: 'Выбрать', p8_book: 'Читать',
+  p3_badger: 'Огонь', p4_fight: 'В бой', p5_seal: 'Изучить', p8_book: 'Читать',
   p8_herbs: 'Собрать', p8_brew: 'Сварить', p9_tikhon: 'Огонь', roots: 'Огонь',
   g1_cocoon: 'Согреть', g1_oven: 'Зажечь', g2_free: 'Согреть', g2_lift: 'Поднять',
   g3_free: 'Спасти', g4_free: 'Разбить', g4_choice: 'Решить', g4_letter: 'Читать',
@@ -50,6 +51,15 @@ function hearthApproach(scene, game, goal) {
   const { stepId } = goal;
   const zone = scene.zone?.id;
   const here = (route, target) => ({ ...goal, why: chapterFocus(game, route).why, target });
+  // На юге ручья нить ведёт от печати к живой ветке. Если игрок уже прошёл
+  // развилку на север, не разворачиваем его за факультативным боем.
+  if (stepId === 'g1_tracks' && zone === 'glade_1_a' && !game.hasIgnition && !game.storyFlag('budLesson')) {
+    const stone = scene.objects.find(o => o.id === 'seal_glade_1');
+    const bush = scene.enemies.find(e => e.id === BUD_BUSH && !e.defeated);
+    if (stone && bush && scene.player.y > stone.baseY - stone.radius) {
+      return { ...goal, target: BUD_BUSH, why: 'Узнай, как остановить лечение куста.' };
+    }
+  }
   if (stepId === 'g1_seal' && zone === 'glade_1_c') {
     if (!game.story.clues.includes('clue_thorns_soot')) return here('g1_tracks', 'clue_thorns_soot');
     if (!scene.targetDone('guard_1')) return here('g1_guard', 'guard_1');
@@ -100,7 +110,8 @@ export function worldObjective(scene, services) {
   const o = scene.objects.find(o => o.id === id) || scene.enemies.find(e => e.id === id);
   const target = { ...goal, id, action: 'Путь' };
   if (!o) return target;
-  if (!goal.personal && o.cfg.kind === 'zone_group') target.why = 'Победи кошмар и забери добычу.';
+  if (!goal.personal && id === 'guard_1') target.why = 'Сбереги искру. Коснись бутона, чтобы сорвать лечение.';
+  if (!goal.personal && id === BUD_BUSH && distance(scene, o) <= o.radius) target.why = 'В бою коснись зелёного бутона.';
   const d = distance(scene, o);
   if (o.veiled && d <= SIGHT.radius) {
     const wait = Math.ceil(((scene.sightReadyAt || 0) - scene.time.now) / 1000);
@@ -126,7 +137,9 @@ export function followObjective(scene, services, pressed) {
   const goal = worldObjective(scene, services);
   if (!goal?.action) return { ok: false, text: goal?.why || '' };
   if (goal.tab) {
-    scene.registry.get('ui').openBook(goal.tab);
+    const ui = scene.registry.get('ui');
+    ui.openBook(goal.tab);
+    if (goal.type === 'gear') { ui.famCard = goal.id; ui.render(); }
     return { ok: true };
   }
   const { id, action, stepId } = goal;

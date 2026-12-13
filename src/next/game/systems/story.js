@@ -56,6 +56,10 @@ export function lineFor(text, gender = 'witch') {
   return String(text || '').replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (_, w, m) => (gender === 'warlock' ? m : w));
 }
 
+// Только первые находки по делу пекаря. Старые находки уже стоят в журнале,
+// поэтому загрузка, повторный осмотр и обратный порядок не дают опыт дважды.
+const HEARTH_XP = { clue_frost_in_oven: 10, clue_seal_stone: 20, clue_thorns_soot: 20, rescue: 20 };
+
 export class StorySystem {
   get story() {
     const d = this.data;
@@ -87,6 +91,7 @@ export class StorySystem {
     if (c.onboarding != null) return d.onboardingStep >= c.onboarding;
     if (c.flag) return this.storyFlag(c.flag);
     if (c.clue) return this.story.clues.includes(c.clue);
+    if (step.id === 'g1_cocoon') return this.hedgehogRescued;
     if (c.unit) return !!d.units[c.unit]?.unlocked;
     // Как у ZoneEnemy.present: старые сохранения иногда помнят только освоенную поляну.
     if (c.guard === 'guard_1') return !!d.worldState.defeatedGuards?.glade_1?.guard_1 || d.worldState.masteredGlades.includes('glade_1');
@@ -150,7 +155,7 @@ export class StorySystem {
   }
 
   chooseWellFamiliar(familiarId) {
-    if (!this.storyFlag('well_revealed')) return { ok: false, reason: 'well_hidden' };
+    if (!HUB_REVEALS.well.when(this) || !this.storyFlag('well_revealed')) return { ok: false, reason: 'well_hidden' };
     if (this.storyFlag('well_chosen')) return { ok: false, reason: 'already' };
     if (!storyConfig.well.choices.includes(familiarId)) return { ok: false, reason: 'bad_choice' };
     this.unlockFamiliar(familiarId);
@@ -242,10 +247,12 @@ export class StorySystem {
     if (opener?.no > 1 && !this.storyFlag(caseOpenFlag(opener))) this.setStoryFlag(caseOpenFlag(opener));
     const seal = storyConfig.clues[clueId].seal;
     if (seal && !this.data.worldState.alienSealsFound.includes(seal)) this.data.worldState.alienSealsFound.push(seal);
-    this._emit('story_clue', { clueId });
+    const xp = HEARTH_XP[clueId] || 0;
+    if (xp) this.addHeroXp(xp);
+    this._emit('story_clue', { clueId, xp });
     const c = caseOfClue(clueId);
     const count = c ? c.clues.filter((x) => this.story.clues.includes(x)).length : this.story.clues.length;
-    return { ok: true, clueId, count, total: c ? c.clues.length : storyConfig.case.clues.length };
+    return { ok: true, clueId, xp, count, total: c ? c.clues.length : storyConfig.case.clues.length };
   }
 
   /** Улики дела (по умолчанию — дело пекаря). */
@@ -373,21 +380,35 @@ export class StorySystem {
 
   // --- Поляна 1: кокон, ритуал ---
 
-  /** Кокон в зоне 1А: Отвар тепла освобождает Спорика. */
+  // В старых сохранениях спасение и вступление были одним событием.
+  get hedgehogRescued() {
+    return this.storyFlag('hedgehogRescued') || !!this.data.units.fam_hedgehog?.unlocked;
+  }
+
+  /** Второе место — за спасение И победу, в любом порядке. Не снимаем старый отряд. */
+  joinRescuedHedgehog() {
+    const id = 'fam_hedgehog', d = this.data;
+    const won = d.worldState.defeatedGuards?.glade_1?.guard_1 || d.worldState.masteredGlades.includes('glade_1');
+    if (!won || d.units[id]?.unlocked || !this.hedgehogRescued || !this.unlockFamiliar(id)) return false;
+    d.squadFamiliarCap = Math.max(2, d.squadFamiliarCap);
+    if (!d.squadSlots.includes(id) && d.squadSlots.length < d.squadFamiliarCap) d.squadSlots.push(id);
+    return true;
+  }
+
+  /** Кокон в зоне 1А: Отвар тепла освобождает Спорика, но не снимает чары стража. */
   freeCocoon(zoneId, familiarId) {
     const cocoon = this.zoneDef(zoneId)?.story;
     if (cocoon?.kind !== 'cocoon' || familiarId !== cocoon.familiar) return { ok: false, reason: 'unknown' };
-    if (this.data.units[familiarId]?.unlocked) return { ok: false, reason: 'freed' };
+    if (this.hedgehogRescued) return { ok: false, reason: 'freed' };
     const pot = storyConfig.brew.potion;
     if (this.itemQty(pot) < 1) return { ok: false, reason: 'need_potion' };
     this.addItem(pot, -1);
-    this.unlockFamiliar(familiarId);
-    this.data.squadFamiliarCap = Math.max(3, this.data.squadFamiliarCap);
-    if (!this.data.squadSlots.includes(familiarId) && this.data.squadSlots.length < this.data.squadFamiliarCap) {
-      this.data.squadSlots.push(familiarId);
-    }
-    this._emit('cocoon', { zoneId, familiarId });
-    return { ok: true, familiarId };
+    this.story.flags.hedgehogRescued = true;
+    const joined = this.joinRescuedHedgehog();
+    const xp = HEARTH_XP.rescue;
+    this.addHeroXp(xp);
+    this._emit('cocoon', { zoneId, familiarId, joined, xp });
+    return { ok: true, familiarId, joined, xp };
   }
 
   /** Ритуал пробуждения у Сердца поляны: только после победы над стражем. */

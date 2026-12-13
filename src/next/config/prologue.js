@@ -3,7 +3,7 @@
 // Сессия 1 (~40 минут): ночь и голос Ясны → кот будит героя → Барсук в терне у крыльца (Огонь) → Куст-воришка (первый
 // бой) → чужая печать на двери (Взгляд) → Книга оживает (рецепт) →
 // две лунные травы → первая варка и Огонь II → обледенелая калитка → печь Тихона в деревне (первая
-// улика) → Лунный колодец → корни → Поляна 1, участки а и б (кокон Ежа, печать на камне) → дома: «Ложись. Сегодня ночью тебе приснится
+// улика) → корни → Поляна 1, участки а и б (кокон Ежа, печать на камне) → дома: «Ложись. Сегодня ночью тебе приснится
 // что-то важное». Сессия 2: сон Ясны → Матушка-Терновница → ритуал у Сердца → выбор виновника в Книге → уголёк в печь.
 //
 // Шаги и флаги — движок сцен прототипа (config/chapter1/story.json, game/systems/story.js): каждый шаг закрывает
@@ -109,9 +109,11 @@ export function ovenState(g) {
   return (g?.data?.story?.clues || []).includes('clue_frost_in_oven') ? 'clue' : 'cold';
 }
 
-/** Конец первой сессии: Поляна 1 исследована (кокон открыт, второй участок пройден) — кот зовёт спать. */
-export const sessionEndDue = (g, visitedB) => !flag(g, 'session_end_line') && !!g?.data?.units?.fam_hedgehog?.unlocked && !!visitedB
-  && !(g?.data?.worldState?.masteredGlades || []).includes('glade_1');
+/** Сон доступен и без спасения: при возвращении с разведки или после развязки дела. */
+export const sessionEndDue = (g, visitedB) => !flag(g, 'session_end_line') && (
+  g?.data?.casesCompleted?.includes('case_hearth_ember')
+  || (!!visitedB && (flag(g, 'hedgehogRescued') || flag(g, 'budLesson') || !!g?.data?.units?.fam_hedgehog?.unlocked)
+    && !(g?.data?.worldState?.masteredGlades || []).includes('glade_1')));
 
 /** Реплики пролога (кот — Варфоломей; mood — его портрет). Пары { witch, warlock } — для двух форм героя. */
 export const PROLOGUE_LINES = {
@@ -160,7 +162,6 @@ export const STORY_TARGETS = {
   p3_badger: ['porch_badger'],
   p4_fight: ['porch_briar'],
   p5_seal: ['porch_seal'],
-  p7_well: ['hub_well'],
   p8_book: ['magic_book'],
   p8_herbs: ['brew_herb_1', 'brew_herb_2'],
   p8_brew: ['house_cauldron'],

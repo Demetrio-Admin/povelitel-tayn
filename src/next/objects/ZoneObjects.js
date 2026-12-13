@@ -31,7 +31,7 @@ import { itemInfo, takesSpace } from '../config/items.js';
 import { protoView } from '../config/chapter1.plan.js';
 import { CH1_LOCK_VERB, frostOpen, gladeTitle, guardOf } from '../config/chapter1.content.js';
 import { MAGIC, HEARTS } from '../config/chapter1.magic.js';
-import { EVIDENCE } from '../config/chapter1.trail.js';
+import { BUD_BUSH, EVIDENCE } from '../config/chapter1.trail.js';
 import { lineOf } from '../config/prologue.js';
 import { tryMagic } from './tryMagic.js';
 import { SLAB_LINES, caseTalk } from '../config/chapter1.finale.js';
@@ -546,7 +546,7 @@ export class ZoneCocoon extends ZoneObject {
     this.applyLook();
   }
 
-  freed() { return !!this.game.data.units?.[this.cfg.familiar]?.unlocked; }
+  freed() { return this.game.hedgehogRescued; }
   isDone() { return this.freed(); }
 
   get label() { return 'Кокон'; }
@@ -554,7 +554,8 @@ export class ZoneCocoon extends ZoneObject {
   get markerColor() { return FROST; }
 
   applyLook(fade = false) {
-    this.setTex(this.freed() ? 'prop_cocoon_burrow_open' : 'prop_cocoon_burrow');
+    const waiting = this.freed() && !this.game.data.units.fam_hedgehog?.unlocked;
+    this.setTex(waiting ? 'fam_hedgehog_idle' : this.freed() ? 'prop_cocoon_burrow_open' : 'prop_cocoon_burrow');
     this.setHalo(this.freed() ? null : FROST, 0.3, 1);
     this.applyVeil(fade);
   }
@@ -579,7 +580,11 @@ export class ZoneCocoon extends ZoneObject {
     sc.burst(this.x, this.baseY - 40, 0xffd38a, 26);
     this.applyLook();
     this.react(0xffd38a, 1.12);
-    companionCard(sc, this.cfg.familiar, storyConfig.glade1Lines?.sporik || 'Теперь я с тобой!');
+    sc.floatText(this.x, this.baseY - 94, 'Спорик согрелся · +' + r.xp + ' опыта', HERB, UI.type.small, 1900);
+    if (r.joined) companionCard(sc, this.cfg.familiar, 'Теперь я с тобой! Видишь лаз под корнями у ручья? Я туда пролезу.');
+    else {
+      sc.toast('«Пока Терновница держит корни, мне не пройти. Сними её чары, и я тебя догоню!»', HERB);
+    }
   }
 }
 
@@ -890,11 +895,22 @@ export class ZoneClue extends ZoneObject {
     if (r?.ok) {
       services.audio.play('quest_update');
       sc.burst(this.x, this.baseY - 16, VIOLET, 20);
-      sc.floatText(this.x, this.baseY - 60, `Улика ${r.count} из ${r.total}`, VIOLET, UI.type.small, 1500);
+      sc.floatText(this.x, this.baseY - 60, `Улика ${r.count} из ${r.total}${r.xp ? ' · +' + r.xp + ' опыта' : ''}`, VIOLET, UI.type.small, 1500);
       sc.toast(EVIDENCE[this.cfg.clue] || this.cfg.label, VIOLET);
-      if (this.cfg.clue === 'clue_seal_stone' && !this.game.data.units.fam_hedgehog?.unlocked && services.settings?.get('hints') !== false) {
-        const nest = sc.objects.find(o => o.id === 'g1a_cocoon');
-        if (nest) sc.floatText(nest.x, nest.baseY - 94, 'Апчхи!', FROST, UI.type.small, 2800);
+      if (this.cfg.clue === 'clue_seal_stone' && services.settings?.get('hints') !== false) {
+        const bush = sc.enemies.find(e => e.id === BUD_BUSH && !e.defeated);
+        if (bush && !this.game.hasIgnition && !this.game.storyFlag('budLesson')) {
+          // Свет проходит по нити от отпечатка к живой ветке. Сражение только по нажатию.
+          for (let n = 1; n <= 12; n++) sc.time.delayedCall(n * 80, () => {
+            if (bush.defeated || sc.inTransition) return;
+            const t = n / 12;
+            sc.twinkle(this.x + (bush.x - this.x) * t, this.baseY + (bush.y - this.baseY) * t - 40 * Math.sin(Math.PI * t), HERB);
+            if (n === 12) sc.burst(bush.x, bush.y - 36, HERB, 15);
+          });
+        } else if (!this.game.hedgehogRescued) {
+          const nest = sc.objects.find(o => o.id === 'g1a_cocoon');
+          if (nest) sc.floatText(nest.x, nest.baseY - 94, 'Апчхи!', FROST, UI.type.small, 2800);
+        }
       }
       this.applyLook();
       return;

@@ -86,7 +86,7 @@ async function full(viewport, tag) {
     console.log(`  ✓ [${tag}] участок «Ручей у опушки»: подпись поляны, визит, трава в сумке`);
 
     // Страж опушки: бой отряда (итог — как после «Победа!»), шаг ведёт к Сердцу
-    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const g = s.enemies.find((e) => e.id === 'guard_1'); window.__witch.game.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }); s.player.setPosition(g.x, g.y + 200); s.combatBlockedUntil = 0; s.startCombat(g); });
+    await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const g = s.enemies.find((e) => e.id === 'guard_1'); const gs = window.__witch.game; gs.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }); /* prepared fixture for map and ritual, not a balance playthrough */ gs.addHeroXp(300); gs.data.powers.fire = 3; gs.data.units.fam_badger.level = 2; gs.data.units.fam_badger.cauldronSlots[0] = true; s.player.setPosition(g.x, g.y + 200); s.combatBlockedUntil = 0; s.startCombat(g); });
     await page.waitForFunction(() => window.__game.scene.isActive('CombatScene'), null, { timeout: T });
     await page.locator('#v2-ui >> text=В бой!').waitFor({ timeout: T });
     assert.match(await page.locator('#v2-ui').innerText(), /Сборы: Матушка-Терновница|Терновница/);
@@ -97,9 +97,10 @@ async function full(viewport, tag) {
     await page.evaluate(() => {
       const cs = window.__game.scene.getScene('CombatScene'), e = cs.engine;
       for (let n = 0; !e.finished && n < 1200; n++) {
-        if (e.pendingCard) { e.chooseCard((e.pendingCard.options.find(o => o.risk === 'safe') || e.pendingCard.options[0]).id); cs.cardShown = false; }
-        if (e.charms >= 10) e.queueAction({ type: 'charms' });
-        else if (e.playerSparks) e.queueAction({ type: 'spell', id: 'spell_fire' });
+        if (e.pendingCard) { const c = e.pendingCard, id = c.kind === 'low' ? 'shield_all' : c.kind === 'wave' ? 'focus_back' : 'interrupt'; e.chooseCard((c.options.find(o => o.id === id && !o.disabled) || c.options.find(o => o.risk === 'safe') || c.options[0]).id); cs.cardShown = false; }
+        if (e.openBud && e.playerSparks) e.queueAction({ type: 'spell', id: 'spell_fire_bud', targetIdx: e.openBud.slotIdx });
+        else if (n % 5 === 0 && e.charms >= 10) e.queueAction({ type: 'charms' });
+        else if (n % 5 === 0 && e.playerSparks) { const foes=e.enemies.filter(u=>u.alive), target=foes.find(u=>e._findReaction('spell_fire',u))||foes.find(u=>u.id==='enemy_dream_moth')||foes[0]; if(target && (e._findReaction('spell_fire',target)||e.playerSparks>=2))e.queueAction({ type: 'spell', id: 'spell_fire', targetIdx: target.slotIdx }); }
         e.step();
       }
     });
@@ -113,6 +114,7 @@ async function full(viewport, tag) {
     }));
     assert.deepEqual(g1, { mastered: true, gone: true });
     assert.ok(await page.evaluate(() => window.__witch.game.itemQty('baker_ember') > 0), 'уголёк пекаря — у героини');
+    assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger', 'fam_hedgehog'], 'спасённый ёж вступает только после победы');
     console.log(`  ✓ [${tag}] Терновница повержена, уголёк пекаря в сумке`);
 
     // Ритуал у Старого дуба: поляна просыпается, фонарь горит, иней сходит, стена инея к Грибной тропе тает

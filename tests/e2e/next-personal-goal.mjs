@@ -8,6 +8,7 @@ for (const width of [360, 390]) {
     await skipPrologue(page);
     const story = await page.evaluate(() => {
       const w = window.__witch, g = w.game;
+      g.act('collect_clue', { clueId: 'clue_frost_in_oven' });
       w.state.markEvent('fire_gate_open');
       g.data.heroLevel = 3;
       g.data.coins = 400;

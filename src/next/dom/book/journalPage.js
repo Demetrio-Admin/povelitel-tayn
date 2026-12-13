@@ -96,12 +96,15 @@ function brookOptions(view) {
       <div class="nx-goal-acts">${pin('rescue', 'fam_hedgehog', 'Помочь ежу')}</div>
     </div>` : '';
   const fight = ['g1_seal', 'g1_tracks', 'g1_guard'].includes(view.main.stepId) && !gameState.data.worldState.masteredGlades.includes('glade_1');
+  const gear = fight && personalGoal(gameState, { type: 'gear', id: 'fam_badger' });
   const upgrade = fight && personalGoal(gameState, { type: 'power', id: 'fire' });
   const potion = fight && personalGoal(gameState, { type: 'recipe', id: 'pot_smoke' });
-  if (!cache && !upgrade && !potion) return side;
+  if (!cache && !upgrade && !potion && !gear) return side;
   return side + `
     <details class="v2-card nx-brook-prep" data-fold="brook-prep">
       <summary><b>${fight ? 'Подготовиться к бою' : 'Тайник у ручья'}</b></summary>
+      ${fight && gameState.storyFlag('budLesson') ? '<p class="nx-goal-line">Как у куста у ручья: прибереги искру и коснись зелёного бутона, чтобы Терновница не исцелилась.</p>' : ''}
+      ${gear ? '<div class="nx-pin"><span>Моховая подушка: +' + gear.bonus + ' здоровья Барсуку. ' + esc(gear.item ? gear.title : gear.why) + '</span>' + pin('gear', 'fam_badger', 'К подушке') + '</div>' : ''}
       ${cache ? `<div class="nx-pin"><span>${esc(cache.hint)}</span><button class="v2-mini-btn" data-goal-path="grow:${esc(cache.target)}">К тайнику</button></div>` : ''}
       ${upgrade ? `<div class="nx-pin"><span>${esc(upgrade.title)}. ${esc(upgrade.where || upgrade.why)}</span>${pin('power', 'fire', upgrade.name)}</div>` : ''}
       ${potion ? `<div class="nx-pin"><span>Дымовая склянка прикроет отряд. ${esc(potion.item ? potion.title : potion.why)}</span>${pin('recipe', 'pot_smoke', 'К склянке')}</div>` : ''}

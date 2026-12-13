@@ -7,6 +7,7 @@
 
 import zonesConfig from '../../../../config/chapter1/zones.json' with { type: 'json' };
 import { calcEnemyStats } from '../../../../engine/combatSim.js';
+import { GLADE_REWARDS, isFirstGladeFight } from '../../config/chapterCombat.js';
 import { mskDateInfo } from '../time.js';
 
 const H = 3600 * 1000;
@@ -138,10 +139,20 @@ export class ZoneSystem {
     return [meta.enemies.map((eid, i) => calcEnemyStats(this.cfg, eid, { level: meta.enemyLevel, tier: i === 0 ? meta.tier || 'common' : 'common' }))];
   }
 
+  firstGladeReward(meta) {
+    if (!isFirstGladeFight(meta)) return null;
+    if (meta.guardId === 'guard_1') return GLADE_REWARDS.guard;
+    if (this.depthLevelBonus?.(meta.gladeId)) return null;
+    const g = this.groupDef(meta.zoneId, meta.groupId);
+    return g ? GLADE_REWARDS[g.tier || 'common'] : null;
+  }
+
   /** До проверки вместимости сумки. Один расчёт для «Сборов» и выдачи. */
   zoneGroupRewards(meta) {
     const g = this.groupDef(meta.zoneId, meta.groupId);
     if (!g) return null;
+    const trial = this.firstGladeReward(meta);
+    if (trial) return { coins: trial.coins, rune_dust: trial.rune_dust };
     const lvl = g.level || 1;
     const rewards = { coins: 20 + 8 * lvl * g.enemies.length, rune_dust: 1 + Math.floor(lvl / 3) };
     if (g.tier === 'veteran') {

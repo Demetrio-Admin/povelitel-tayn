@@ -87,13 +87,13 @@ function familiarsHtml(ui) {
           ${u.unlocked ? `<span class="v2-muted">Ур. ${u.level || 1}</span>` : ''}
           ${u.unlocked
             ? `<span class="v2-fam-stars">${'★'.repeat(u.stars)}<i>${'★'.repeat(6 - u.stars)}</i></span><span class="v2-muted">${esc(getRankDef(balanceConfig, u.rank).name)} ранг</span>`
-            : `<span class="v2-muted">Осколки ${u.shards}/${needShards}</span>`}
+            : `<span class="v2-muted">Осколки ${u.shards}/${needShards ?? '—'}</span>`}
         </div>
         <div class="v2-fam-card-acts">
           ${u.unlocked ? `<button class="v2-mini-btn ${inSquad ? 'emerald' : ''}" data-toggle-fam="${fid}">${inSquad ? 'В отряде' : 'Взять'}</button>` : ''}
           ${needShards != null
             ? `<button class="v2-mini-btn ${canPromote ? 'accent' : ''}" data-promote-star="${fid}" ${canPromote ? '' : 'disabled'}>${u.unlocked ? `★ ${u.shards}/${needShards}` : 'Собрать'}</button>`
-            : '<span class="v2-tag-chip">6★</span>'}
+            : u.unlocked ? '<span class="v2-tag-chip">6★</span>' : '<span class="v2-muted">По сюжету</span>'}
         </div>
       </div>`;
   }).join('');

@@ -16,8 +16,8 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const prep = await page.locator('#v2-ui').innerText();
   assert.match(prep, /Сборы: Ручей у опушки/);
   assert.match(prep, /Колючий куст-воришка/);
-  assert.match(prep, /Опыт \+34 · Рунная пыль \+1 · Монеты \+28/);
-  assert.match(prep, /Отряд \(2\/2\)/);   // этап 8: Барсук с крыльца и зверь из Лунного колодца
+  assert.match(prep, /Опыт \+30 · Рунная пыль \+1 · Монеты \+20/);
+  assert.match(prep, /Отряд \(1\/1\)/);   // До Терновницы — только Барсук.
   assert.equal(await page.evaluate(() => window.__game.scene.isSleeping('UIScene')), true, 'интерфейс мира спит во время боя');
   console.log('  ✓ «Сборы»: враги прототипа, отряд с Барсуком, интерфейс мира спрятан');
   await shot('next-combat-prep');
@@ -40,9 +40,9 @@ await withNextBrowser(async ({ page, open, shot }) => {
   assert.match(res, /Монеты/);
   assert.match(res, /Опыт/);
   const progress = await page.locator('.nx-fire-progress').innerText();
-  assert.match(progress, /Опыт 34\/240/);
+  assert.match(progress, /Опыт 30\/240/);
   assert.match(progress, /Пыль 1\/6/);
-  assert.match(progress, /Монеты 28\/120/);
+  assert.match(progress, /Монеты 20\/120/);
   console.log('  ✓ бой прототипа доигран: «Победа!», монеты и опыт');
   await shot('next-combat-victory');
   await page.locator('#v2-ui button', { hasText: 'Продолжить' }).click();

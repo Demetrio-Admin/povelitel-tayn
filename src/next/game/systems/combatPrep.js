@@ -5,7 +5,7 @@
  */
 
 import { combatXp } from './familiars.js';
-import { CHAPTER_FOES, isFirstGladeFight } from '../../config/chapterCombat.js';
+import { BUD_LESSON, CHAPTER_FOES, isFirstGladeFight } from '../../config/chapterCombat.js';
 import { chapterBattle } from '../../combat/chapterBattles.js';
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
@@ -63,7 +63,7 @@ export class CombatPrepSystem {
     const seen = new Map();
     for (const [waveIndex, w] of waves.entries()) {
       for (const e of w) {
-        const key = `${e.id}:${e.tier}:${e.level}:${encounter?.route ? waveIndex : ''}`;
+        const key = `${e.id}:${e.tier}:${e.level}:${encounter?.route ? waveIndex : ''}:${encounter?.firstGlade ? e.traits.join() : ''}`;
         if (seen.has(key)) {
           if (isFirstGladeFight(meta)) seen.get(key).count++;
           continue;
@@ -77,8 +77,9 @@ export class CombatPrepSystem {
           tierName: tiers[e.tier]?.name || 'обычный',
           boss: !!e.isBoss,
           wave: waveIndex + 1,
-          rule: encounter ? CHAPTER_FOES[e.id]?.rule || encounter.route?.rule : rules[e.id] || '',
-          traits: (e.traits || []).map((t) => ({ id: t, name: T[t]?.name || t, text: T[t]?.text || '', counter: T[t]?.counter || '' })),
+          rule: encounter?.firstGlade && !meta.guardId && e.traits.includes('healing') ? 'Бутон возвращает здоровье каждые 8 секунд.'
+            : encounter ? CHAPTER_FOES[e.id]?.rule || encounter.route?.rule : rules[e.id] || '',
+          traits: (e.traits || []).map((t) => ({ id: t, name: T[t]?.name || t, text: T[t]?.text || '', counter: encounter?.firstGlade && t === 'healing' ? 'Нажми на бутон, чтобы сжечь его Огнём' : T[t]?.counter || '' })),
         };
         seen.set(key, enemy);
         enemies.push(enemy);
@@ -87,7 +88,7 @@ export class CombatPrepSystem {
     const R = this.cfg.monsters?.recommend || { greenAt: 1.2, yellowAt: 0.85, quickWinAt: 1.5 };
     const recommended = encounter?.recommended ?? calcTowerTargetPower(this.cfg, this._curveLevel(meta));
     const loot = isFirstGladeFight(meta) && meta.groupId && this.zoneGroupRewards(meta);
-    if (loot) loot.xp = combatXp(this.cfg, this.heroLevel, this.combatEnemyLevel(meta), meta.enemies.length);
+    if (loot) loot.xp = this.firstGladeReward(meta)?.xp ?? combatXp(this.cfg, this.heroLevel, this.combatEnemyLevel(meta), meta.enemies.length);
     const power = this.squadPower;
     const ratio = power / Math.max(1, recommended);
     const color = ratio >= R.greenAt ? 'green' : ratio >= R.yellowAt ? 'yellow' : 'red';
@@ -98,7 +99,7 @@ export class CombatPrepSystem {
       power,
       ratio: +ratio.toFixed(2),
       color,
-      quickWin: !meta.guardId && ratio >= R.quickWinAt && this.usesDecisions(meta),
+      quickWin: !meta.guardId && !encounter?.firstGlade && ratio >= R.quickWinAt && this.usesDecisions(meta),
       prize: encounter?.route?.prize,
       loot: loot || null,
       advice: encounter ? this.chapterAdvice(meta, encounter.route) : this.catAdvice(enemies, color),
@@ -112,8 +113,8 @@ export class CombatPrepSystem {
       return 'В отряде есть свободное место. Коснись портрета внизу, чтобы взять спутника.';
     }
     if (!route) {
-      if (meta.gladeId === 'glade_1' && slots.includes('fam_hedgehog')) {
-        return 'Когда Спорик рассыплет споры, бей Огнём. Этот приём помешает Терновнице лечиться.';
+      if (meta.gladeId === 'glade_1' && (meta.groupId === BUD_LESSON || meta.tier === 'veteran')) {
+        return 'Сбереги одну искру. Нажми на зелёный бутон, чтобы сжечь его Огнём и прервать лечение.';
       }
       if (meta.enemies.includes('enemy_golem')) return 'Оставь одну искру. Когда голем замахнётся, ударь Телекинезом.';
       if (meta.enemies.includes('enemy_wisp')) return 'Коснись огонька, чтобы выбрать его целью. Не дай ему поднять щит.';
@@ -121,11 +122,6 @@ export class CombatPrepSystem {
       if (slots.includes('fam_ember_salamander')) return 'Дождись метки жара и ударь Огнём. Вспышка заденет всех.';
       if (slots.includes('fam_badger')) return 'Барсук повалит врага. Ударь Огнём по метке, как у крыльца.';
       return 'Коснись врага, чтобы выбрать цель для заклинания.';
-    }
-    if (meta.gladeId === 'glade_1' && !slots.includes('fam_hedgehog')) {
-      return this.data.units.fam_hedgehog.unlocked
-        ? 'Выбери Спорика ниже. Огонь по его спорам срывает лечение. Без него бей Огнём по меткам.'
-        : 'Бей Огнём по меткам и выпускай «Чары». Если трудно, спаси ежа у ручья или усиль Огонь в Книге.';
     }
     if (meta.gladeId === 'glade_2' && slots.includes('fam_snow_ermine')) {
       return 'Когда Горностай оставит иней, ударь Огнём. Треснет панцирь Медведя.';
@@ -163,6 +159,7 @@ export class CombatPrepSystem {
       gladeId: meta.gladeId,
       floor: meta.floor,
       ...this.combatSpecFor(meta),
+      ...(encounter?.firstGlade ? { firstGlade: true } : {}),
       ...(encounter ? { waves: encounter.waves } : meta.enemies ? { waves: this.zoneGroupWaves(meta) } : {}),
       ...(meta.mode === 'rift' ? { riftLevel: meta.riftLevel || 1, riftTraits: meta.riftTraits || [] } : {}),
       decisions: this.usesDecisions(meta),

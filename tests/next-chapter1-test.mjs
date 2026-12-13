@@ -140,14 +140,14 @@ test('Шаги главы: пролог → деревня → корни → П
   const world = new GameState(memStorage());
   const cur = () => QUEST_STEPS.find((s) => !s.done(world)).id;
   const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
-  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'p7_well', 'roots',
+  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'roots',
     'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
     // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
     'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_verdict', 'g2_close',
     'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_verdict', 'g3_close',
     'g4_open', 'g4_enter', 'g4_free', 'g4_ledger', 'g4_seal', 'g4_guard', 'g4_choice', 'g4_ritual', 'g4_letter', 'g4_verdict', 'g4_close',
     'ch1_scroll', 'end']);
-  // пролог (этап 8): крыльцо, колодец, Книга, варка, калитка, печь Тихона
+  // Пролог: крыльцо, Книга, варка, калитка, печь Тихона; колодец только после дела.
   assert.equal(cur(), 'p3_badger');
   gs.act('story_begin', { gender: 'witch' });
   gs.act('rescue_badger');
@@ -162,10 +162,11 @@ test('Шаги главы: пролог → деревня → корни → П
   gs.act('story_answer_gate');
   assert.equal(cur(), 'v1_village');
   gs.act('collect_clue', { clueId: 'clue_frost_in_oven' });
-  assert.equal(cur(), 'p7_well');
-  gs.act('story_reveal_well');
-  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
   assert.equal(cur(), 'roots');
+  assert.equal(gs.act('story_reveal_well').ok, false, 'колодец закрыт до конца дела Тихона');
+  assert.equal(gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' }).ok, false);
+  assert.deepEqual(gs.data.squadSlots, ['fam_badger']);
+  assert.equal(gs.data.squadFamiliarCap, 1);
   world.markEvent('fire_gate_open');
   assert.equal(cur(), 'g1_seal');
   // Поляна 1 закрыта делом пекаря — дальше поляны 2–4: страж и Сердце

@@ -3,7 +3,7 @@
  *
  * Шаги и флаги хранит отряд (движок сцен прототипа, game/systems/story.js): каждый шаг закрывает действие
  * gameState.act. Режиссёр только ставит сцены: ночь и голос Ясны, кот будит героя, засада Куста-воришки и учебный бой,
- * выбор у Лунного колодца, рецепт в Книге, первая варка по шагам, Тихон у калитки, деревня, конец первой сессии,
+ * рецепт в Книге, первая варка по шагам, Тихон у калитки, деревня, конец первой сессии,
  * сон Ясны в кровати и утро, уголёк в печи и строка Тени Ткача. На каждый новый шаг — кольцо у нужного предмета и
  * одна строка кота (раздел 10: «обучение — кольцо на нужном предмете и одна строка кота, без окон с текстом»).
  */
@@ -172,8 +172,8 @@ export function createPrologue(scene) {
     },
 
     // ------------------------------------------------------------------ Лунный колодец
-    /** Колодец ещё не выбирал (пролог): Селена и три огонька — один зверь из трёх. */
-    wellChoicePending: () => !g().storyFlag('well_chosen') && g().storyFlag('hero_picked'),
+    /** Позднее знакомство с Селеной: один зверь из трёх, вне главного пути. */
+    wellChoicePending: () => g().hubRevealed('well') && !g().storyFlag('well_chosen') && g().storyFlag('hero_picked'),
 
     openWellChoice() {
       const game = g(), ui = scene.registry.get('ui');
@@ -301,13 +301,18 @@ export function createPrologue(scene) {
     },
 
     onOvenClue() {
-      if (services.settings?.get('hints') !== false) pulse(g().storyFlag('well_chosen') ? 'corrupted_roots' : 'hub_well');
+      if (services.settings?.get('hints') !== false && !services.state.hasEvent('fire_gate_open')) {
+        scene.showPath('main:roots', 'corrupted_roots');
+      }
     },
 
     /** Уголёк вернулся в печь: Тихон счастлив, дело закрыто; Тень Ткача говорит одну строку. */
     onOvenLit() {
       const tikhon = storyConfig.speakers.tikhon?.name || 'Пекарь Тихон';
-      scene.time.delayedCall(900, () => scene.dialog({ title: tikhon, portrait: 'portrait_tikhon', color: 0xe8c56a, text: `«${PROLOGUE_LINES.ovenLit}»\n\nДело №1 «Погасший очаг пекаря» закрыто.`,
+      const share = g().data.squadSlots.includes('fam_hedgehog')
+        ? 'Тихон отламывает две горячие горбушки. Спорик уносит свою на иголках, а Барсук уже просит добавки.'
+        : 'Тихон протягивает тебе первую горбушку. Барсук встаёт на задние лапы. Кажется, придётся делиться.';
+      scene.time.delayedCall(900, () => scene.dialog({ title: tikhon, portrait: 'portrait_tikhon', color: 0xe8c56a, text: `«${PROLOGUE_LINES.ovenLit}»\n\n${share}\n\nДело №1 закрыто. Огонь вернулся в пекарню.`,
         buttons: [{ label: 'Дальше', primary: true, onClick: () => scene.time.delayedCall(500, () => dir.weaverLine()) }] }));
     },
 
@@ -339,6 +344,7 @@ export function createPrologue(scene) {
       if (!game || game.storyFlag('session_end_line')) return;
       // Предложение переночевать — только если игрок сам вернулся домой.
       if (!HOME_ZONES.has(scene.zone?.id)) return;
+      if (scene.zone.id === 'village' && game.data.casesCompleted.includes('case_hearth_ember')) return;
       const visitedB = !!game.data.story.seenLines?.g1b_visit;
       if (!sessionEndDue(game, visitedB) || !canShow()) return;
       game.act('story_flag', { flag: 'session_end_line' });
@@ -400,14 +406,10 @@ export function createPrologue(scene) {
       for (const o of scene.objects || []) if (o.thawPending) { o.thawPending = false; o.thawWait = null; o.lookNow?.(); }
     },
 
-    /** Тесты: весь пролог до калитки (колодец, Книга, варка, Тихон) — двор, деревня и карта края открыты. */
-    skipToVillage(familiarId = storyConfig.well.choices[0]) {
+    /** Тесты: весь пролог до калитки. У героя только Барсук, Отвар тепла и Огонь II. */
+    skipToVillage() {
       const game = g();
       dir.skipPorch();
-      // Стенд поднимает прежнее сохранение у калитки с уже выбранным спутником.
-      if (!game.hubRevealed('well')) game.act('hub_reveal', { id: 'well' });
-      if (!game.storyFlag('well_revealed')) game.act('story_reveal_well');
-      if (!game.storyFlag('well_chosen')) game.act('story_well_choose', { familiarId });
       for (const step of ['book_opened', 'brew_herb_1', 'brew_herb_2', 'brew_cauldron', 'brew_herbs_in', 'brew_stirred', 'brew_done']) {
         if (!game.storyFlag(step)) game.act('story_brew_step', { step });
       }

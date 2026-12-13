@@ -90,7 +90,7 @@ const firstSentence = (s) => {
 // прямо из журнала. Поход за запасами может предшествовать варке или следовать за ней.
 export function chapterGoal(goal, game) {
   if (!game?.prologueDone) return goal;
-  const no = ['p7_well', 'roots'].includes(goal.stepId) ? '1' : /^g([1-4])_/.exec(goal.stepId)?.[1];
+  const no = goal.stepId === 'roots' ? '1' : /^g([1-4])_/.exec(goal.stepId)?.[1];
   const c = STORY_CASES.find(c => c.no === Number(no));
   if (!c) return goal;
   const found = game.caseCluesOf(c.id).filter(x => x.found).length;

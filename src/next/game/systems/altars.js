@@ -2,7 +2,7 @@
  * src/v2/state/systems/altars.js — Лунный и Звёздный алтари, лавка звёздной пыли.
  * Методы подмешиваются в GameStateStore (см. GameState.js); `this` — хранилище состояния.
  */
-
+import { HUB_REVEALS } from '../../config/hub.js';
 
 export class AltarsSystem {
   // --- Спринт 3: Лунный и Звёздный Алтари (×1 / ×10, гаранты 10 / 50, лавка Звёздной пыли) ---
@@ -11,6 +11,7 @@ export class AltarsSystem {
     if (!['lunar', 'star'].includes(altarType) || ![1, 10].includes(count)) {
       return { ok: false, reason: 'invalid_args' };
     }
+    if (!HUB_REVEALS.well.when(this)) return { ok: false, reason: 'well_hidden' };
     const isLunar = altarType === 'lunar';
     const cfgAltar = isLunar ? this.cfg.altars.lunar : this.cfg.altars.star;
     const tokenKey = isLunar ? 'lunar_token' : 'star_token';

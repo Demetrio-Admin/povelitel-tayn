@@ -5,14 +5,15 @@
  * Предметы Хижины и двора скрыты под инеем, пока не нужны (config/hub.js HUB_REVEALS). Когда условие выполнено и
  * игрок видит предмет, иней тает — сцена вызывает действие hub_reveal, и предмет остаётся оттаявшим навсегда.
  */
-import { HUB_REVEALS } from '../../config/hub.js';
+import { HUB_REVEALS, hubHidden } from '../../config/hub.js';
 
 export class HubSystem {
-  hubRevealed(id) { return !HUB_REVEALS[id] || !!this.data.hub?.revealed?.[id]; }
+  hubRevealed(id) { return !hubHidden(id, this); }
 
   /** Иней растаял на глазах у игрока. Повторно — ничего не меняет. */
   revealHub(id) {
     if (!HUB_REVEALS[id]) return { ok: false, reason: 'unknown' };
+    if (id === 'well' && !HUB_REVEALS.well.when(this)) return { ok: false, reason: 'order' };
     const hub = (this.data.hub ||= { revealed: {} });
     hub.revealed ||= {};
     if (hub.revealed[id]) return { ok: true, already: true };

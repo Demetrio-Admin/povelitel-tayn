@@ -6,8 +6,7 @@
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import { lootFor, TROPHY_BY_WORLD_ENEMY, TROPHIES } from '../../config/items.js';
-import { CHAPTER_BATTLES, isFirstGladeFight } from '../../config/chapterCombat.js';
-import { powerUpgradeCost } from '../../config/powers.js';
+import { BUD_LESSON, CHAPTER_BATTLES, isFirstGladeFight } from '../../config/chapterCombat.js';
 
 export class CombatOutcomeSystem {
   /** Уровень кошмаров боя: поляны — по главе 1 (страж — свой уровень), Башня — по этажу. */
@@ -54,6 +53,8 @@ export class CombatOutcomeSystem {
     if (guard && (this.data.worldState.defeatedGuards?.[meta.gladeId]?.[meta.guardId] ||
         (meta.guardId === 'guard_1' && this.hasIgnition))) return {};
     if (meta.mode === 'tutorial' && this.data.onboardingStep >= 2) return {};
+    const trial = this.firstGladeReward(meta);
+    if (trial && meta.groupId && !this.groupReady(meta.zoneId, meta.groupId)) return {};
     if (result?.actionsLog) {
       for (const act of result.actionsLog) {
         if (act.type === 'potion') this.addItem(act.id, -1);
@@ -87,6 +88,7 @@ export class CombatOutcomeSystem {
     } else if (meta.mode === 'glade' && meta.zoneId && meta.groupId) {
       // Этап 4: группа кошмаров зоны — добыча и возвращение через 30 минут, поляну не пробуждает
       rewards = this.resolveZoneGroup(meta);
+      if (trial && meta.groupId === BUD_LESSON) this.story.flags.budLesson = true;
     } else if (meta.mode === 'glade') {
       const gladeIdx = this.cfg.worldAndEnergy.glades.findIndex((g) => g.id === meta.gladeId);
       const glade = this.cfg.worldAndEnergy.glades[gladeIdx];
@@ -98,7 +100,7 @@ export class CombatOutcomeSystem {
         if (guard) {
           rewards.rune_dust = guard.dust;
           bagBefore.rune_dust = (bagBefore.rune_dust || 0) + guard.dust;
-          if (meta.gladeId === 'glade_1') rewards.coins = Math.max(rewards.coins, powerUpgradeCost(1).coins);
+          if (trial) rewards.coins = trial.coins;
         }
         gMap[meta.guardId] = true;
         // Этап 7: страж сюжета идёт в «Лучшую победу»
@@ -115,7 +117,7 @@ export class CombatOutcomeSystem {
         this.unlockFamiliar(rewardFamiliar);
         this.activateTriggerOffer('boost');
       }
-      if (glade?.squadFamiliarCap && glade.squadFamiliarCap > this.data.squadFamiliarCap) {
+      if (!trial && glade?.squadFamiliarCap && glade.squadFamiliarCap > this.data.squadFamiliarCap) {
         this.data.squadFamiliarCap = glade.squadFamiliarCap;
         if (rewardFamiliar && !this.data.squadSlots.includes(rewardFamiliar)) {
           this.data.squadSlots.push(rewardFamiliar);
@@ -154,9 +156,12 @@ export class CombatOutcomeSystem {
     }
     // Опыт за победу (этап 2): по уровню кошмаров, слабые враги дают 10%
     if (meta.mode !== 'mythic_trial') {
-      const xp = this.grantCombatXp(this.combatEnemyLevel(meta), result?.enemiesDefeated || result?.totalWaves || 1);
+      const xp = this.grantCombatXp(this.combatEnemyLevel(meta), result?.enemiesDefeated || result?.totalWaves || 1, trial?.xp);
       rewards = { ...rewards, xp: xp.xp };
     }
+
+    // Опыт получают только участники боя, до присоединения спасённого ежа.
+    if (trial && meta.guardId === 'guard_1') this.joinRescuedHedgehog?.();
 
     // этап 5: трофей стража прототипа (шип Терновницы и др.) — на полку, а не строкой награды
     for (const id of Object.keys(rewards)) {

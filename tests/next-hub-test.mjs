@@ -90,7 +90,7 @@ test('Арт Хижины грузится: картинки прототипа 
   for (const t of Object.values(TROPHIES)) assert.ok(t.icon, 'у трофея есть значок');
 });
 
-test('Под инеем, пока не нужно: колодец — после крыльца пролога (печать на пороге), полка — с первым трофеем, кровать — когда откроются сны', () => {
+test('Под инеем, пока не нужно: колодец — после Грибной тропы, полка — с первым трофеем, кровать — когда откроются сны', () => {
   const gs = fresh();
   for (const id of Object.keys(HUB_REVEALS)) {
     assert.ok(hubHidden(id, gs), `${id} под инеем в начале`);
@@ -100,11 +100,18 @@ test('Под инеем, пока не нужно: колодец — после
   }
   assert.equal(gs.hubRevealed('stove'), true, 'печь, карта, Книга, котёл и сундук открыты с начала');
   gs.data.victories = 1;
-  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'этап 8: колодец ждёт крыльцо пролога, а не победу');
+  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'Колодец не открывается от первой победы');
   gs.act('rescue_badger'); gs.completeTutorialCombat(); gs.act('inspect_seal');
   assert.equal(HUB_REVEALS.well.when(gs, null), false, 'после печати колодец ещё молчит');
   gs.data.story.clues.push('clue_frost_in_oven');
-  assert.ok(HUB_REVEALS.well.when(gs, null), 'ледяная зола будит Селену');
+  assert.equal(HUB_REVEALS.well.when(gs, null), false, 'осмотр печи не будит Селену');
+  assert.equal(gs.act('hub_reveal', { id: 'well' }).reason, 'order');
+  assert.equal(gs.act('summon', { altar: 'lunar', count: 1 }).reason, 'well_hidden');
+  assert.equal(gs.data.wellSongs, 1, 'ранний призыв не расходует песню');
+  gs.data.worldState.masteredGlades.push('glade_1');
+  assert.equal(HUB_REVEALS.well.when(gs, null), false);
+  gs.data.worldState.masteredGlades.push('glade_2');
+  assert.ok(HUB_REVEALS.well.when(gs, null), 'после Грибной тропы Колодец доступен');
   gs.addItem('trophy_thorn', 1);
   assert.ok(HUB_REVEALS.trophies.when(gs));
   gs.data.story.flags.session_end_line = true;   // этап 8: кот зовёт спать в конце первой сессии — сны открыты
@@ -122,7 +129,7 @@ test('Под инеем, пока не нужно: колодец — после
   off();
 });
 
-test('Победа в бою считается, поражение — нет; колодец ждёт улику Тихона, а не победу (этап 8)', () => {
+test('Победа в бою считается, поражение — нет; первые победы не открывают колодец', () => {
   const gs = fresh();
   gs.act('rescue_badger');
   assert.equal(gs.data.victories, 0);
@@ -165,6 +172,7 @@ test('Полка трофеев растёт: полочка над печью �
 
 test('Колодец: первый отклик — новый друг, даже если Ёж уже пришёл от стража', () => {
   const gs = fresh();
+  gs.data.worldState.masteredGlades.push('glade_1', 'glade_2');
   assert.equal(gs.data.wellSongs, 1, 'первая песня — с начала');
   gs.unlockFamiliar('fam_hedgehog');
   const owned = Object.values(gs.data.units).filter((u) => u.unlocked).length;
@@ -181,6 +189,7 @@ test('Колодец: первый отклик — новый друг, даж�
 
 test('Колодец: раз в день даром, потом песни, без песен — сапфиры; нечем — отказ', () => {
   const gs = fresh();
+  gs.data.worldState.masteredGlades.push('glade_1', 'glade_2');
   gs.act('summon', { altar: 'lunar', count: 1 });   // первый отклик — песней
   const songs = gs.data.wellSongs, gems = gs.data.sapphires;
   assert.ok(gs.act('summon', { altar: 'lunar', count: 1 }).ok, 'второй ×1 — даром (раз в день)');
@@ -199,6 +208,7 @@ test('Колодец: раз в день даром, потом песни, бе
 
 test('Колодец: каждый десятый отклик верный — целый зверь, по возможности новый; амулетов нет', () => {
   const gs = fresh();
+  gs.data.worldState.masteredGlades.push('glade_1', 'glade_2');
   gs.data.wellSongs = 200;
   gs.data.altars.lastFreeLunarAt = Date.now();
   gs.act('summon', { altar: 'lunar', count: 1 });

@@ -69,6 +69,8 @@ export class ProgressionSystem {
     const rarity = this.cfg.familiars?.units?.[unitId]?.rarity;
     const tableKey = this.cfg.familiars?.rarities?.[rarity]?.shardTable || (def.rarity === 'mythic' ? 'mythicShards' : 'baseShards');
     const table = this.cfg.stars[tableKey];
+    // Найденные до победы осколки сохраняются, но не дают обойти спасение у ручья.
+    if (!u.unlocked && (!this.hasIgnition || (unitId === 'fam_hedgehog' && !this.hedgehogRescued))) return null;
     if (!u.unlocked) return table[0];
     if (u.stars >= 6) return null;
     return table[u.stars];

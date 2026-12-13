@@ -14,6 +14,8 @@ import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
 import { ensurePacks } from '../systems/assetPacks.js';
 import { LAZY_KEYS } from '../config/assets.packs.js';
+import { BUD_BUSH } from '../config/chapter1.trail.js';
+import { personalGoal, savePersonalGoal } from '../game/personalGoal.js';
 import { POWERS, powerOfSpell } from '../config/powers.js';
 import { findPath } from '../world/nav.js';
 import { encKey } from '../objects/EnemyTrigger.js';
@@ -173,6 +175,7 @@ export function zoneWake(scene, trig, data) {
     st.save();
     trig.clear(true);
     if (trig.guard) guardDown(scene, trig);
+    if (trig.id === BUD_BUSH) scene.time.delayedCall(500, () => budChoice(scene));
     announceGains(scene);
   } else if (data.result === 'retreat') {
     delete st.data.worldObjects[encKey(trig.id)];
@@ -192,10 +195,37 @@ export function zoneWake(scene, trig, data) {
   scene.preCombat = null;
 }
 
+// Лишь указываем, что собрать. Ни одно решение не тратит ресурсы за игрока.
+function budChoice(scene) {
+  const g = services.game;
+  if (!scene.canAct() || !g.storyFlag('budLesson') || g.hasIgnition || g.data.personalGoal
+    || !g.story.clues.includes('clue_frost_in_oven') || !g.takeStoryLine('budChoice')) return;
+  const power = g.powerLevel('fire') === 2 && personalGoal(g, { type: 'power', id: 'fire' });
+  const gear = personalGoal(g, { type: 'gear', id: 'fam_badger' });
+  const buttons = [];
+  const aim = (goal, label) => buttons.push({ label, primary: !buttons.length, onClick() {
+    savePersonalGoal(g, { type: goal.type, id: goal.id, hearth: true });
+    const target = scene.registry.get('ui')?.worldCtx?.objective?.();
+    if (target?.personal && target.action === 'Путь' && scene.showPath('main:' + target.stepId, target.id).ok) {
+      scene.path.pin = g.data.personalGoal;
+    }
+  } });
+  if (power) aim(power, 'К Огню III · сильнее удар');
+  if (gear) aim(gear, 'Подушка Барсуку · +' + gear.bonus + ' здоровья');
+  if (!buttons.length) return;
+  buttons.push({ label: 'Сразу по следу сажи', cancel: true });
+  scene.dialog({ title: 'На шипах та же сажа', color: 0x9fe8a0, vertical: true,
+    text: 'У Терновницы такие же бутоны. Прибереги для них искру Огня.\n\nМожно пойти в чащу сейчас или выбрать, что собрать по дороге. Сменить цель можно в Журнале.',
+    buttons });
+}
+
 /** Страж побеждён: слово кота, камера к Сердцу поляны — теперь его можно пробудить. */
 function guardDown(scene, trig) {
   const glade = trig.cfg.glade;
-  const line = glade === 'glade_1' ? { who: 'cat', text: storyConfig.glade1Lines?.guardDown } : storyConfig.gladeLines?.[glade]?.guardDown;
+  const line = glade === 'glade_1'
+    ? { who: 'cat', text: 'Уголёк стынет! Подожги корни. За ними короткий путь к старому дубу.' }
+    : storyConfig.gladeLines?.[glade]?.guardDown;
+  if (glade === 'glade_1') scene.objects.find(o => o.id === 'g1a_cocoon')?.applyLook();
   scene.time.delayedCall(700, () => storyLine(scene, line));
   // этап 11: на Грибной тропе к Сердцу ведёт камень, который поднимет Телекинез Медведя — камера показывает его
   const stone = glade === 'glade_2' && !services.game?.storyFlag?.('g2_stone_lifted') ? scene.objects.find((o) => o.id === 'g2c_stone' && !o.removed) : null;
@@ -223,6 +253,10 @@ function announceGains(scene) {
   fams.forEach((fam, i) => {
     const def = g.cfg.units?.[fam], meta = g.cfg.familiars?.units?.[fam];
     const card = { icon: `${fam}_icon`, line: 'Страж ушёл — и кто-то вышел из его тени.', name: def?.name || fam, role: meta?.special?.name ? `Теперь с тобой • ${meta.special.name}` : 'Теперь с тобой' };
+    if (fam === 'fam_hedgehog') {
+      card.line = 'Я же обещал догнать! Знаю лаз под корнями у ручья. Будем рядом, покажу.';
+      if (!g.data.squadSlots.includes(fam)) card.role = 'Новый друг · в запасе';
+    }
     scene.time.delayedCall(2400 + i * 4800, () => ui?.showCompanionCard(card, 4600));
   });
   const spells = (g.data.unlockedSpells || []).filter((s) => !before.spells.includes(s));

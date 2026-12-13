@@ -2,9 +2,11 @@
 // Исходные id общие с прототипом. Здесь меняется маршрут только /next.html.
 import story from '../../../config/chapter1/story.json' with { type: 'json' };
 
+// Куст связан с печатью у ручья, но не закрывает тропу к стражу.
+export const BUD_BUSH = 'g1a_group_2';
+
 const GOAL = {
   p9_tikhon: 'Отогрей засов на калитке Огнём II',
-  p7_well: 'Выбери спутника у Лунного колодца',
   v1_village: 'Тихон клянётся, что печь не остыла',
   g1_seal: 'Отыщи Взглядом след у ручья',
   g1_tracks: 'Проследи за сажей до логова в чаще',
@@ -32,7 +34,7 @@ const GOAL = {
 
 export const DETOURS = [
   { id: 'g1_cocoon', target: 'g1a_cocoon', title: 'Ёж у ручья',
-    hint: 'На рисунке Ясны был этот ёж! Отвар тепла освободит его из кокона. Он может пойти с тобой.' },
+    hint: 'Согрей ежа Отваром тепла. Когда падут шипы Терновницы, он сможет пойти с тобой.' },
   { id: 'g2_slab', power: 'telekinesis', target: 'g1_slab', title: 'Плита Ясны',
     hint: 'На опушке под рунами что-то звенит. Теперь Телекинезу хватит силы поднять плиту.' },
   { id: 'g3_ice', power: 'ice', target: 'hot_spring_1', title: 'За горячим ключом',
@@ -41,15 +43,12 @@ export const DETOURS = [
     hint: 'Вихрь разгонит споры над тайником на Грибной тропе.' },
 ];
 
-// Не меняем общие шаги и флаги сохранений. Барсук остаётся единственным
-// спутником, пока в деревне не появится настоящее дело для отряда.
-const well = story.steps.find(st => st.id === 'p7_well');
+// Колодец — необязательное знакомство позже. Старые флаги остаются в сохранениях.
 const fireLesson = { id: 'p8_fire', goal: 'Усиль Огонь до II в Книге', done: { power: 'fire', level: 2 } };
 export const CHAPTER_ROUTE = story.steps
   .flatMap(st => {
     if (st.id === 'p7_well') return [];
     if (st.id === 'p8_brew') return [st, fireLesson];
-    if (st.id === 'v1_village') return [st, well];
     return [st];
   })
   .filter(st => !DETOURS.some(d => d.id === st.id))
@@ -58,7 +57,7 @@ export const CHAPTER_ROUTE = story.steps
 export function availableDetours(g) {
   if (!g?.prologueDone) return [];
   return DETOURS.filter(d => {
-    if (d.id === 'g1_cocoon' && !g.storyFlag('well_chosen')) return false;
+    if (d.id === 'g1_cocoon' && !g.story.clues.includes('clue_frost_in_oven') && !g.storyFlag('well_chosen')) return false;
     if (d.power && !g.powerLevel?.(d.power)) return false;
     return d.id ? !g._stepDone(story.steps.find(st => st.id === d.id)) : !g.data.worldState.openedSecrets?.glade_2;
   });
@@ -81,7 +80,7 @@ export function brookCache(game) {
 // До находки не раскрываем её текст. Игрок может прийти к уликам в любом порядке.
 export const EVIDENCE = {
   clue_frost_in_oven: 'Кирпичи обжигают пальцы. Только на месте уголька белый иней.',
-  clue_seal_stone: 'На камне отпечаталось крыло, как на пороге Ясны. Из него тянется чёрная нить.',
+  clue_seal_stone: 'На камне отпечаток крыла, как на пороге Ясны. Сажа тянется к кусту. На сломанной ветке распустился бутон, и ветка срослась.',
   clue_thorns_soot: 'В саже отпечатались босые пятки. Следы ведут в деревню, а тень бежит в другую сторону, под шипы.',
   clue_basket_tracks: 'Под корзиной вмятины от крошечных пяток. Ни коготка, ни следа хвоста.',
   clue_spore_trail: 'Споры оседают в воздухе на чьих-то плечах. Одни несут шляпку гриба, другие держат ножку.',

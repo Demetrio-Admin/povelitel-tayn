@@ -24,11 +24,22 @@ function missing(item, need, have, purpose) {
 export function personalGoal(game, choice = game.data.personalGoal) {
   if (!choice) return null;
   const { type, id } = choice;
-  // Не подменяем первые шаги обучения или обязательного спутника маршрутом за закрытые ворота.
-  const base = { personal: true, enabled: !!(game.prologueDone && game.storyFlag('well_chosen')), type, id };
-  if (type === 'rescue' && id === 'fam_hedgehog' && base.enabled && !game.data.units[id]?.unlocked) {
+  // После осмотра печи можно выбрать подготовку к вылазке. Старые закладки сохраняются.
+  const enabled = !!(game.prologueDone && (game.story.clues.includes('clue_frost_in_oven') || game.storyFlag('well_chosen')));
+  const base = { personal: true, enabled, type, id };
+  if (type === 'rescue' && id === 'fam_hedgehog' && base.enabled && !game.hedgehogRescued) {
     const goal = chapterFocus(game, 'g1_cocoon');
     return { ...base, ...goal, name: 'Согреть ежа у ручья', target: goal.recipe ? goal.target : 'g1a_cocoon' };
+  }
+  if (type === 'gear' && id === 'fam_badger' && enabled && game.data.units[id]?.unlocked) {
+    const info = game.rankSlotInfo(id, 0);
+    if (!info || info.done || info.itemId !== 'moss_pillow_t1') return null;
+    const name = info.item.name + ' для Барсука';
+    const common = { ...base, name, bonus: info.slot.bonus.hp };
+    const lack = info.missing[0];
+    if (lack) return { ...common, ...missing(lack.id, lack.need, lack.have, name) };
+    if (info.coinsShort) return { ...common, ...missing('coins', info.slot.coins, game.data.coins, name) };
+    return { ...common, title: name, why: 'Всё собрано. Свари подушку в карточке Барсука.', tab: 'familiars', action: 'Отряд' };
   }
   if (type === 'power' && Object.hasOwn(POWERS, id)) {
     const info = game.powerUpgradeInfo(id);
@@ -58,6 +69,7 @@ export function savePersonalGoal(game, choice) {
   if (goal) {
     game.data.personalGoal = { type: goal.type, id: goal.id };
     if (goal.next) game.data.personalGoal.next = goal.next;
+    if (choice.hearth && !game.hasIgnition) game.data.personalGoal.hearth = true;
   } else delete game.data.personalGoal;
   game.save();
   return goal;
@@ -70,5 +82,8 @@ export function finishPersonalGoal(data, event, result) {
   const upgraded = pin.type === 'power' && event === 'power_up' && result?.power === pin.id && result.level >= pin.next;
   const brewed = pin.type === 'recipe' && ['potion_brewed', 'potion_queued'].includes(event) && result?.potionId === pin.id;
   const rescued = pin.type === 'rescue' && event === 'cocoon' && result?.familiarId === pin.id;
-  if (upgraded || brewed || rescued) delete data.personalGoal;
+  const equipped = pin.type === 'gear' && event === 'cauldron_slot' && result?.unitId === pin.id && result.slotIdx === 0;
+  // Если игрок передумал и победил без подготовки, не заслоняем ритуал старой подсказкой.
+  const defeated = pin.hearth && event === 'combat_victory' && result?.meta?.guardId === 'guard_1';
+  if (upgraded || brewed || rescued || equipped || defeated) delete data.personalGoal;
 }

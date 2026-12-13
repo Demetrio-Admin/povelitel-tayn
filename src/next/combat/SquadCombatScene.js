@@ -9,7 +9,7 @@
  *   - честный переключатель «Авто» (скрыт в учебном бою) и «×2»;
  *   - читаемый бой: намерения врагов с отсчётом, все метки «пасов» с таймерами, кольцо готовой
  *     реакции под врагом, луч паса от спутника к цели, вспышки и числа урона на самой цели;
- *   - автоматическую сверку записанного actionsLog через verifyCombatReplay по итогам боя.
+ *   - автоматическую сверку записанного actionsLog через replayEncounter по итогам боя.
  *
  * Сцена только показывает бой: всё, что она рисует, выводится из состояния движка и его событий
  * и не влияет на расчёт (digest боя не зависит от показа).
@@ -19,9 +19,9 @@ import Phaser from 'phaser';
 import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
 import manifest from '../config/prototypeArt.js';
-import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
-import { gladeCue } from './gladeCue.js';
-import { isFirstGladeFight } from '../config/chapterCombat.js';
+import { BUD_FIRE, startEncounter, replayEncounter } from './firstGladeEngine.js';
+import { gladeCue, firstGladeDefeat } from './gladeCue.js';
+import { BUD_LESSON, isFirstGladeFight } from '../config/chapterCombat.js';
 import { gameState } from '../game/GameState.js';
 import { audioAnchors } from '../dom/audio/AudioAnchors.js';
 const WORLD_W = 540, WORLD_H = 960;   // раскладка поля боя прототипа (540×960), растягивается fitView
@@ -230,7 +230,8 @@ export class CombatScene extends Phaser.Scene {
 
     // Этап 3: числа боя на этот бой — заклинания открытых сил на их уровнях, с приёмами (gameState.combatCfg)
     this.combatCfg = gameState.combatCfg(this.meta);
-    this.engine = new CombatEngine(this.combatCfg, this.engineSpec);
+    this.engine = startEncounter(this.combatCfg, this.engineSpec);
+    this.budLesson = this.engineSpec.firstGlade && this.meta.groupId === BUD_LESSON && !gameState.storyFlag('budLesson');
 
     this.playerViews = [];
     this.enemyViews = [];
@@ -564,17 +565,25 @@ export class CombatScene extends Phaser.Scene {
       // Подзарядка паса спутника: тёплое свечение у ног
       const charge = keep(this.add.ellipse(px, py - 4, dw * 0.95, 26, 0xffd36e, 0).setDepth(14));
 
-      // Три бутона раскрываются перед лечением. Свечение не перекрывает HP, метки и красный замах.
-      const buds = this.meta.guardId === 'guard_1' && u.id === 'guardian_thornmother'
-        ? [-1, 0, 1].map((dir) => {
-          const bud = keep(this.add.graphics().setPosition(px + dir * dw * 0.39, py - dh * (dir ? 0.33 : 0.14))
-            .setDepth(505).setVisible(false));
-          bud.fillStyle(0x43dc99, 0.26).fillCircle(0, 0, 23);
-          bud.fillStyle(0x183e37, 1).fillCircle(0, 0, 14);
-          bud.fillStyle(0x63e994, 1).fillEllipse(-6, 1, 9, 15).fillEllipse(6, 1, 9, 15);
-          bud.fillStyle(0xfff0a2, 1).fillEllipse(0, -4, 8, 17);
-          return bud;
-        }) : [];
+      // Тот же зелёный бутон в уроке, у матёрых и у Терновницы. Область касания
+      // чуть шире венчика; при закрытом бутоне она не перехватывает выбор врага.
+      let bud = null;
+      if (this.engineSpec.firstGlade && !isPlayer && u.traits.includes('healing')) {
+        const flower = this.add.graphics();
+        flower.fillStyle(0x43dc99, 0.26).fillCircle(0, 0, 41);
+        flower.fillStyle(0x103631, 0.94).fillCircle(0, 0, 32);
+        flower.lineStyle(2, 0xf3da8c, 1).strokeCircle(0, 0, 31);
+        flower.fillStyle(0x389370, 1).fillEllipse(-11, 6, 19, 28).fillEllipse(11, 6, 19, 28);
+        flower.fillStyle(0xa6ffb1, 1).fillEllipse(-11, 2, 15, 23).fillEllipse(11, 2, 15, 23);
+        flower.fillStyle(0xffed9f, 1).fillEllipse(0, -6, 14, 33);
+        flower.fillStyle(0xfffee4, 1).fillEllipse(0, -10, 7, 18);
+        bud = keep(this.add.container(px, py - dh * 0.43, [flower]).setDepth(902).setVisible(false));
+        bud.setInteractive(new Phaser.Geom.Circle(0, 0, 47), Phaser.Geom.Circle.Contains);
+        bud.input.cursor = 'pointer';
+        bud.on('pointerdown', () => {
+          if (this.engine.openBud === u) this._handlePlayerSpell('spell_fire', true);
+        });
+      }
       const flame = !isPlayer && this.combatCfg.spells.spell_fire?.burnSec
         ? keep(this.add.image(px - dw * 0.34, py - dh * 0.24, 'tag_heat').setDisplaySize(31, 31).setDepth(506).setVisible(false)) : null;
 
@@ -680,7 +689,7 @@ export class CombatScene extends Phaser.Scene {
         tgRing,
         tgFill,
         charge,
-        buds,
+        bud,
         flame,
         barBg,
         hpFill,
@@ -710,14 +719,19 @@ export class CombatScene extends Phaser.Scene {
     return list[slot] || null;
   }
 
-  _handlePlayerSpell(spellId) {
-    if (this.engine.finished) return;
+  _handlePlayerSpell(spellId, burnBud = false) {
+    if (this.engine.finished || this.paused || this.engine.pendingCard) return;
+    if (this.coachPhase === 'bud') {
+      if (spellId !== 'spell_fire') return;
+      burnBud = true; // Только на первой учебной паузе помогаем прицелиться.
+    }
+    if (burnBud && !this.engine.openBud) return;
     if (this.coachPhase === 'wait' || this.coachPhase === 'casting') return;
     const sp = balanceConfig.spells[spellId];
     if (!sp || this.engine.playerSparks < sp.sparkCost) return;
 
     const enemies = this.engine.enemies;
-    let tgtIdx = this.selectedEnemyIdx;
+    let tgtIdx = burnBud ? this.engine.openBud.slotIdx : this.selectedEnemyIdx;
     if (!enemies[tgtIdx]?.alive) {
       const tagged = enemies.find((e) => e.alive && this.engine._findReaction(spellId, e));
       const firstAlive = enemies.find((e) => e.alive);
@@ -726,7 +740,8 @@ export class CombatScene extends Phaser.Scene {
     }
 
     if (this.coachPhase === 'now') { this.coachPhase = 'casting'; services.audio?.holdCombat(false); }
-    this.engine.queueAction({ type: 'spell', id: spellId, targetIdx: tgtIdx });
+    if (this.coachPhase === 'bud') { this.coachPhase = 'free'; services.audio?.holdCombat(false); }
+    this.engine.queueAction({ type: 'spell', id: burnBud ? BUD_FIRE : spellId, targetIdx: tgtIdx });
     audioAnchors.playSpellCast(spellId);
 
     const heroV = this.playerViews[0];
@@ -824,6 +839,17 @@ export class CombatScene extends Phaser.Scene {
       if (staleEnemy && ev.type !== 'pass') continue;
 
       if (ev.type === 'summon') { this._renderSide('enemy'); continue; }
+      if (ev.type === 'bud_healed' || ev.type === 'bud_burned') {
+        const v = this._viewFor('enemy', ev.slot);
+        if (!v) continue;
+        if (ev.type === 'bud_healed') {
+          this._spawnFloatingText(v.baseX, v.headY + 28, '+' + ev.amount, '#aaffb0', 24, { rise: 35, duration: 900 });
+        } else if (v.bud) {
+          const heat = this.add.image(v.bud.x, v.bud.y, 'tag_heat').setDisplaySize(52, 52).setDepth(903);
+          this.tweens.add({ targets: heat, y: heat.y - 36, alpha: 0, duration: 620, onComplete: () => heat.destroy() });
+        }
+        continue;
+      }
       if (ev.type === 'dmg') {
         const v = this._viewFor(ev.side, ev.slot);
         if (!v) continue;
@@ -1107,11 +1133,9 @@ export class CombatScene extends Phaser.Scene {
       for (const v of list) {
         const u = v.unit;
         if (v.flame) v.flame.setVisible(u.alive && u.debuffs.burnSec > 0).setAlpha(0.82 + 0.18 * Math.sin(this.time.now / 115));
-        if (v.buds.length) {
-          const remaining = u.traitTimers?.healing;
-          const blocked = u.debuffs.healReduceSec > 0 && u.debuffs.healReducePct >= 1;
-          v.buds.forEach((bud, i) => bud.setVisible(u.alive && !blocked && remaining <= 3 - i * 0.75)
-            .setScale(1 - remaining * 0.1 + Math.sin(this.time.now / 155 + i) * 0.1));
+        if (v.bud) {
+          v.bud.setVisible(e.openBud === u).setAlpha(e.playerSparks ? 1 : 0.52)
+            .setScale(1 + Math.sin(this.time.now / 125) * 0.055);
         }
         if (!u.alive) {
           if (!v.deathFx && u.side === 'enemy') {
@@ -1251,8 +1275,14 @@ export class CombatScene extends Phaser.Scene {
   }
 
   _updateCoach() {
-    if (this.coachPhase === 'free') return;
     const e = this.engine;
+    if (this.budLesson && e.openBud && e.playerSparks >= 1 && !e.pendingCard) {
+      this.budLesson = false;
+      this.coachPhase = 'bud';
+      services.audio?.holdCombat(true);
+      this.selectedEnemyIdx = e.openBud.slotIdx;
+    }
+    if (this.coachPhase === 'free') return;
     const target = e.enemies.find((x) => x.alive && x.tags?.knockdown);
     if (this.coachPhase === 'wait' && target && e.playerSparks >= 1) {
       this.coachPhase = 'now';
@@ -1268,7 +1298,10 @@ export class CombatScene extends Phaser.Scene {
     if (this.coachPhase === 'now') {
       return { text: 'Барсук сбил врага с ног! Жми «Огонь»', spell: 'spell_fire', locked: false };
     }
-    if (this.firstGlade) {
+    if (this.coachPhase === 'bud') {
+      return { signal: 'heal', text: 'Бутон лечит куст. Нажми на него, чтобы сжечь!', locked: false };
+    }
+    if (this.engineSpec.firstGlade) {
       const cue = gladeCue(this.engine, this.selectedEnemyIdx);
       if (cue) return cue;
     }
@@ -1333,12 +1366,7 @@ export class CombatScene extends Phaser.Scene {
 
   /** Подсказка после поражения: по тому, что реально случилось в бою. */
   _pickDefeatHint(result) {
-    if (this.meta.guardId === 'guard_1') {
-      if (!gameState.data.squadSlots.includes('fam_hedgehog')) return gameState.prepInfo(this.meta).advice;
-      if (!result.stats.reactionCounts.spore_scorch) return 'Оставь одну искру для Спорика. Когда на Терновнице появятся споры, нажми «Огонь». Это сорвёт лечение.';
-      if (!result.stats.charmsUsed && this.engine.charms >= balanceConfig.charms.max) return 'Споры сработали. В следующий раз выпусти полные «Чары», чтобы оглушить врагов.';
-      return 'Сначала выбери моль в заднем ряду. Или набери опыт и пыль на опушке и усиль Огонь в Книге.';
-    }
+    if (this.engineSpec.firstGlade) return firstGladeDefeat(gameState, result, this.meta);
     if (this.meta.guardId) {
       if (!result.stats.sparksSpent) return 'Коснись цели с меткой, затем нажми подсвеченное заклинание. Когда «Чары» полны, выпусти их по всем врагам.';
       if (!result.stats.charmsUsed && this.engine.charms >= balanceConfig.charms.max) return '«Чары» накопились. Нажми на них, чтобы оглушить всех врагов сразу.';
@@ -1382,7 +1410,9 @@ export class CombatScene extends Phaser.Scene {
       shield_all: `Каждому щит на ${pct(options.shield_all.shieldHpPct)} здоровья. Удар не отменится.`,
       slow: `Враг бьёт на ${pct(options.slow.slowPct)} медленнее ${options.slow.sec} с. Замах продолжится.`,
       heal: `Вернёт ${pct(options.heal.healPct)} здоровья.`,
-      retreat: `Отойдёт в задний ряд. Не погибнет ${options.retreat.immortalSec} с.`,
+      retreat: this.engineSpec.firstGlade && unit && !unit.isHero
+        ? `Отойдёт назад на весь бой. Маг примет удары.`
+        : `Отойдёт в задний ряд. Не погибнет ${options.retreat.immortalSec} с.`,
       wake: 'Все спящие сразу вернутся в бой.',
       burn: 'Оставит метку жара для Огня, но союзник продолжит спать.',
     };
@@ -1408,7 +1438,7 @@ export class CombatScene extends Phaser.Scene {
     services.audio?.play(result.victory ? 'victory' : 'defeat');
 
     // Локальная сверка детерминированного реплея (прототип серверной проверки start_and_verify_combat)
-    const verified = verifyCombatReplay(this.combatCfg, this.engineSpec, result.actionsLog);
+    const verified = replayEncounter(this.combatCfg, this.engineSpec, result.actionsLog);
     const replayMatched = verified.digest === result.digest;
 
     const rewards = gameState.applyCombatOutcome(this.meta, result);
@@ -1466,8 +1496,9 @@ export class CombatScene extends Phaser.Scene {
     this._breathe(realDt);
     this._updateCoach();
     // Пауза только в сцене. Время и метка движка не расходуются, повтор боя не меняется.
-    if (this.coachPhase !== 'now') this.simAccum += realDt * this.speedMult;
-    while (this.coachPhase !== 'now' && this.simAccum >= this.engine.tickSec && !this.engine.finished) {
+    const waiting = () => this.coachPhase === 'now' || this.coachPhase === 'bud';
+    if (!waiting()) this.simAccum += realDt * this.speedMult;
+    while (!waiting() && this.simAccum >= this.engine.tickSec && !this.engine.finished) {
       this.simAccum -= this.engine.tickSec;
       this.engine.step();
       this._updateCoach();

@@ -7,14 +7,23 @@ import { THORN_DUST } from './ladder.js';
 
 export const isFirstGladeFight = (meta) => meta?.mode === 'glade' && meta.gladeId === 'glade_1' && !!(meta.guardId || meta.groupId);
 
+export const BUD_LESSON = 'g1a_group_2';
+
+// Награда за схватку, не за каждую цель. Не касается обучения на крыльце и глубин.
+export const GLADE_REWARDS = {
+  common: { xp: 30, coins: 20, rune_dust: 1 },
+  veteran: { xp: 50, coins: 40, rune_dust: 1 },
+  guard: { xp: 80, coins: 60, rune_dust: THORN_DUST },
+};
+
 export const CHAPTER_BATTLES = {
   glade_1: {
-    level: 1, power: 265, guardPower: 390,
+    level: 1, power: 180, guardPower: 232,
     scouts: ['enemy_briar', 'enemy_briar'], helper: 'enemy_dream_moth',
-    hp: 1740, atk: 44, def: 14, dust: THORN_DUST,
-    prize: 'Уголёк Тихона и «Поджог»', rule: 'Раз в 6 секунд лечит себя или моль.',
+    hp: 1350, atk: 31, def: 14, dust: THORN_DUST,
+    prize: 'Уголёк Тихона и «Поджог»', rule: 'Бутон лечит её или моль каждые 8 секунд.',
     after: '«Поджог» усилил Огонь. Враг горит ещё 4 секунды. Теперь можно сжечь чёрные корни и срезать путь к пекарне.',
-    advice: 'Зелёные бутоны предвещают лечение. Ударь Огнём по спорам Спорика, чтобы его сорвать.',
+    advice: 'Оставь одну искру. Когда появится зелёный бутон, нажми прямо на него: Огонь сорвёт лечение.',
   },
   glade_2: {
     level: 6, power: 342, guardPower: 445,

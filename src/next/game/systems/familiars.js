@@ -83,8 +83,8 @@ export class FamiliarSystem {
   }
 
   /** Опыт за бой: герой и все фамильяры отряда. */
-  grantCombatXp(enemyLevel, enemies = 1) {
-    const xp = combatXp(this.cfg, this.heroLevel, enemyLevel, enemies);
+  grantCombatXp(enemyLevel, enemies = 1, encounterXp = null) {
+    const xp = encounterXp ?? combatXp(this.cfg, this.heroLevel, enemyLevel, enemies);
     const heroLevels = this.addHeroXp(xp);
     for (const f of this.squadSpec.familiars) this.addFamiliarXp(f.id, xp);
     return { xp, heroLevels, weak: this.heroLevel - enemyLevel >= this.cfg.levels.weakEnemyLevelGap };

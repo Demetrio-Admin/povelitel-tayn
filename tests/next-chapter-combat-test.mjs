@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /** Проверка боевого маршрута без покупок, заданного уровня, ручной выдачи побед и опыта. */
 import assert from 'node:assert/strict';
-import { CombatEngine, simulateCombat, verifyCombatReplay } from '../engine/combatSim.js';
+import { BUD_FIRE, startEncounter, replayEncounter } from '../src/next/combat/firstGladeEngine.js';
 import { GameStateStore } from '../src/next/game/GameState.js';
-import { gladeCue } from '../src/next/combat/gladeCue.js';
+import { gladeCue, firstGladeDefeat } from '../src/next/combat/gladeCue.js';
 import { combatXp } from '../src/next/game/systems/familiars.js';
 import { THORN_DUST } from '../src/next/config/ladder.js';
 import { CHAPTER_BATTLES } from '../src/next/config/chapterCombat.js';
@@ -72,12 +72,13 @@ test('Стражи не меняют выбранный отряд и не пр�
 });
 
 // Реальные нажатия с паузой в полсекунды: метки, замахи, «Чары». Не используем «идеальный» ИИ.
-function play(cfg, spec, { everySec = 0, observe } = {}) {
-  const e = new CombatEngine(cfg, spec);
+function play(cfg, spec, { everySec = 0, back = true, skipFirst = false, observe } = {}) {
+  const e = startEncounter(cfg, spec);
+  let missed = false;
   for (let tick = 0; !e.finished && tick < 1200; tick++) {
     if (e.pendingCard) {
       const c = e.pendingCard;
-      const choice = c.kind === 'wave' && e.enemies.some((u) => u.id === 'enemy_wisp') ? 'focus_back' :
+      const choice = c.kind === 'wave' && ((spec.firstGlade && back) || e.enemies.some((u) => u.id === 'enemy_wisp')) ? 'focus_back' :
         (c.options.find((o) => o.risk === 'safe') || c.options[0]).id;
       e.chooseCard(choice);
     }
@@ -89,8 +90,10 @@ function play(cfg, spec, { everySec = 0, observe } = {}) {
       const foes = e.enemies.filter((u) => u.alive);
       const threat = foes.find((u) => u.telegraphRemaining > 0);
       const tag = foes.find((u) => e._findReaction('spell_fire', u));
-      const target = tag || foes.find((u) => u.id === 'enemy_wisp') || foes[0];
-      if (e.charms >= cfg.charms.max) e.queueAction({ type: 'charms' });
+      const target = tag || (spec.firstGlade && back && foes.find(u => u.row === 'back')) || foes.find((u) => u.id === 'enemy_wisp') || foes[0];
+      if (skipFirst && e.openBud && !missed) missed = e.openBud.traitTimers.healing < 0.6;
+      else if (e.openBud && e.playerSparks) e.queueAction({ type: 'spell', id: BUD_FIRE, targetIdx: e.openBud.slotIdx });
+      else if (e.charms >= cfg.charms.max) e.queueAction({ type: 'charms' });
       else if (threat && e.playerSpells.includes('spell_telekinesis') && e.playerSparks) {
         e.queueAction({ type: 'spell', id: 'spell_telekinesis', targetIdx: threat.slotIdx });
       } else if (target && e.playerSparks && (tag || e.playerSparks >= 2)) {
@@ -103,7 +106,7 @@ function play(cfg, spec, { everySec = 0, observe } = {}) {
   return e.getResult();
 }
 
-function toGlade(ally, rescue) {
+function toGlade() {
   const g = fresh();
   g.act('story_begin', { gender: 'witch' });
   g.act('rescue_badger');
@@ -119,16 +122,43 @@ function toGlade(ally, rescue) {
   assert.ok(g.act('power_upgrade', { power: 'fire' }).ok);
   assert.ok(g.act('story_answer_gate').ok);
   assert.ok(g.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
-  assert.ok(g.act('story_reveal_well').ok);
-  assert.ok(g.act('story_well_choose', { familiarId: ally }).ok);
-  if (rescue) assert.ok(g.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }).ok);
+  assert.deepEqual(g.data.squadSlots, ['fam_badger']);
+  assert.equal(g.data.squadFamiliarCap, 1);
   return g;
 }
 
-test('Каждый из трёх спутников проходит четырёх стражей без фарма, подняв Огонь на добыче и сварив зелья дел', () => {
+function earn(g, id, observe) {
+  const meta = g.zoneGroupMeta('glade_1_' + id[2], id);
+  const old = JSON.stringify(g.data);
+  const preview = g.prepInfo(meta);
+  assert.equal(JSON.stringify(g.data), old);
+  assert.equal(preview.enemies.reduce((n, foe) => n + foe.count, 0), meta.enemies.length);
+  assert.equal(preview.quickWin, false);
+  const veteran = meta.tier === 'veteran';
+  assert.deepEqual(preview.loot, { xp: veteran ? 50 : 30, coins: veteran ? 40 : 20, rune_dust: 1 });
+  const spec = g.engineSpecFor(meta, { seed: 871, controlMode: 'interactive' });
+  const cfg = g.combatCfg(meta);
+  const r = play(cfg, spec, { observe });
+  assert.ok(r.victory);
+  assert.equal(replayEncounter(cfg, spec, r.actionsLog).digest, r.digest);
+  assert.deepEqual(g.applyCombatOutcome(meta, r), preview.loot);
+  const after = JSON.stringify(g.data);
+  assert.deepEqual(g.applyCombatOutcome(meta, r), {});
+  assert.equal(JSON.stringify(g.data), after);
+  return r;
+}
+
+function equip(g) {
+  assert.ok(g.act('harvest_zone_node', { zoneId: 'glade_1_a', nodeId: 'g1a_herb_1' }).ok);
+  assert.ok(g.act('brew_slot', { unitId: 'fam_badger', slotIdx: 0 }).ok);
+}
+
+test('Варианты Колодца после второй поляны: 4 стража, 14 групп на каждой поляне и повторы', () => {
   let total = 0, groups = 0, idleDefeats = 0;
   for (const ally of story.well.choices) {
-    const g = toGlade(ally, true);
+    const g = toGlade();
+    earn(g, 'g1a_group_2');
+    equip(g);
     for (let i = 1; i <= 4; i++) {
       const meta = boss(i);
       if (i > 1) assert.ok(g.act('free_zone_familiar', { zoneId: meta.gladeId + '_b' }).ok);
@@ -157,14 +187,24 @@ test('Каждый из трёх спутников проходит четыр�
         assert.ok(win.victory, label);
         assert.ok(win.stats.cards.some((c) => c.kind === 'wave'), label);
         assert.ok(win.stats.reactionsTriggered > 0, label);
-        assert.equal(verifyCombatReplay(cfg, spec, win.actionsLog).digest, win.digest, label);
+        assert.equal(replayEncounter(cfg, spec, win.actionsLog).digest, win.digest, label);
         total++;
         if (i === 4) {
-          const idle = simulateCombat(cfg, { ...spec, controlMode: 'replay', actionsLog: [] });
+          const idle = replayEncounter(cfg, spec, []);
           if (!idle.victory) idleDefeats++;
         }
       }
       const rewards = g.applyCombatOutcome(meta, win);
+      if (i === 1) assert.ok(g.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }).ok);
+      if (i === 2) {
+        assert.ok(g.act('story_reveal_well').ok);
+        assert.ok(g.act('story_well_choose', { familiarId: ally }).ok);
+        if (!g.data.squadSlots.includes(ally)) {
+          // Ключевой выбор позднего набора: оставляем Барсука на передней линии.
+          if (g.data.squadSlots.includes('fam_fox')) g.toggleSquadFamiliar('fam_fox');
+          g.toggleSquadFamiliar(ally);
+        }
+      }
       assert.ok(g.itemQty('rune_dust') >= rewards.rune_dust);
       const task = content.noticeBoardCases.find((c) => c.glade === meta.gladeId);
       const mystery = [story.case, ...story.moreCases].find(c => c.id === task.id);
@@ -185,103 +225,126 @@ test('Каждый из трёх спутников проходит четыр�
   assert.ok(idleDefeats >= 9);
 });
 
-test('Поляна 1: каждому спутнику доступны тактика без фарма и помощь Спорика. Без магии вдвоём не пройти', () => {
-  const meta = boss(1);
-  let tactics = 0, noSpells = 0, seenSpores = 0;
-  for (const ally of story.well.choices) for (const rescue of [false, true]) {
-    const g = toGlade(ally, rescue);
-    assert.equal(g.hasIgnition, false);
-    assert.equal(g.powerLevel('fire'), 2);
-    const cfg = g.combatCfg(meta);
-    assert.ok(!cfg.spells.spell_fire.burnSec);
-    assert.equal(g.prepInfo(meta).quickWin, false);
-    assert.equal(g.quickWin(meta).ok, false);
-    assert.equal(cfg.reactions[0].id, 'spore_scorch');
-    assert.equal(g.combatCfg(boss(2)).reactions, g.cfg.reactions);
-    let cues = 0, blocked = 0, win, spec;
-    for (const seed of [7, 52013, 135701, 809277, 1234, 1251357, 87695, 9331]) {
-      spec = g.engineSpecFor(meta, { seed, controlMode: 'interactive' });
-      win = play(cfg, spec, { observe(e) {
-        const signal = gladeCue(e, 0);
-        if (signal?.signal === 'heal' && signal.spell && signal.text.includes('Споры')) {
-          assert.equal(e._findReaction(signal.spell, e.enemies[0]).reaction.id, 'spore_scorch');
-          cues++;
-        }
-        if (signal?.signal === 'scorched') blocked++;
-      } });
-      assert.ok(win.victory, [ally, rescue, seed].join(' / '));
-      assert.equal(verifyCombatReplay(cfg, spec, win.actionsLog).digest, win.digest);
-      tactics++;
-      if (!rescue) {
-        const idle = simulateCombat(cfg, { ...spec, controlMode: 'replay', actionsLog: [] });
-        assert.ok(!idle.victory);
-        noSpells++;
-      }
+test('Зелёный бутон: точное окно, одна искра, запрет повторного каста, действенная подсказка и повтор без Спорика', () => {
+  const g = toGlade();
+  const meta = g.zoneGroupMeta('glade_1_a', 'g1a_group_2');
+  const spec = g.engineSpecFor(meta, { seed: 871, controlMode: 'interactive' });
+  const cfg = g.combatCfg(meta);
+  const e = startEncounter(cfg, spec);
+  const sparks = e.playerSparks;
+  assert.equal(e.castHeroSpell('player', BUD_FIRE, 0), false);
+  assert.equal(e.playerSparks, sparks);
+  while (!e.openBud && !e.finished && !e.pendingCard) e.step();
+  assert.ok(e.openBud);
+  assert.equal(e.castHeroSpell('player', BUD_FIRE, 1), false);
+  const before = e.playerSparks;
+  assert.equal(e.castHeroSpell('player', BUD_FIRE, 0), true);
+  assert.ok(!e.openBud);
+  assert.equal(e.castHeroSpell('player', BUD_FIRE, 0), false);
+  assert.equal(e.playerSparks, before - 1);
+  assert.equal(e.stats.budsBurned, 1);
+  assert.equal(gladeCue(e, 0).signal, 'scorched');
+
+  let cues = 0, blocked = 0;
+  const r = earn(g, 'g1a_group_2', engine => {
+    const cue = gladeCue(engine, 0);
+    if (cue?.signal === 'heal') {
+      assert.ok(engine.openBud && engine.openBud.traitTimers.healing <= 3.00001);
+      cues++;
     }
-    if (rescue) {
-      assert.ok(cues && blocked, 'подсказка по настоящей метке и обратная связь о запрете лечения: ' + ally);
-      seenSpores += cues;
-    } else assert.equal(cues + blocked, 0);
-    const rewards = g.applyCombatOutcome(meta, win);
-    assert.ok(g.hasIgnition);
-    assert.equal(rewards.baker_ember, 1);
-    assert.equal(g.powerLevel('fire'), 2);
-    assert.equal(g.powerUpgradeInfo('fire').technique.level, 10);
-    assert.equal(g.combatCfg().spells.spell_fire.burnSec, 4);
-    // Приём из победы не проникает в повтор только что завершённого боя.
-    assert.equal(verifyCombatReplay(cfg, spec, win.actionsLog).digest, win.digest);
-    const restored = fresh();
-    restored.data = JSON.parse(JSON.stringify(g.data));
-    delete restored.data.worldState.defeatedGuards.glade_1;
-    assert.ok(restored.hasIgnition, 'старое сохранение помнит только освоенную поляну');
-    assert.deepEqual(restored.applyCombatOutcome(meta, win), {});
-    const next = g.zoneGroupMeta('glade_1_a', 'g1a_group_1');
-    const e = new CombatEngine(g.combatCfg(next), g.engineSpecFor(next, { seed: 932, controlMode: 'interactive' }));
-    e.queueAction({ type: 'spell', id: 'spell_fire', targetIdx: 0 });
-    e.step();
-    assert.ok(e.enemies[0].debuffs.burnSec > 3 && e.enemies[0].debuffs.burnDps > 0);
-  }
-  console.log(`  Тактика: ${tactics} побед и повторов. Без Огня и Спорика: ${noSpells} поражения. Окно для спор: ${seenSpores} тиков.`);
+    if (cue?.signal === 'scorched') blocked++;
+  });
+  assert.ok(cues && blocked && r.stats.budsBurned >= 1);
+  assert.equal(r.stats.budsHealed, 0);
+  assert.ok(g.storyFlag('budLesson'));
+  assert.ok(!g.hasIgnition && !g.combatCfg().spells.spell_fire.burnSec);
+  assert.equal(g.quickWin(meta).ok, false);
+  const m = boss(1);
+  const loss = play(g.combatCfg(m), g.engineSpecFor(m, { seed: 72917, controlMode: 'interactive' }), { everySec: 0.1 });
+  assert.ok(!loss.victory && loss.stats.budsHealed > 0);
+  assert.match(firstGladeDefeat(g, loss, m), /бутон.*Моховая подушка.*монеты ×10/);
+  assert.equal(g.applyCombatOutcome(m, loss), null);
+  assert.ok(!g.hasIgnition);
+  equip(g);
+  assert.match(firstGladeDefeat(g, loss, m), /опыта/);
 });
 
-test('Шесть необязательных групп: из показанной добычи Огонь III, можно победить без точного выбора момента и без ежа', () => {
-  const g = toGlade('fam_snow_ermine', false);
+test('Поляна 1: обычная игра, одна ошибка, подготовка и спам на одинаковых 100 семенах', () => {
+  const g = toGlade();
   const meta = boss(1);
-  const before = g.squadPower;
-  const slow = (everySec) => (seed) => {
-    const spec = g.engineSpecFor(meta, { seed, controlMode: 'interactive' });
+  earn(g, 'g1a_group_2');
+  assert.equal(g.quickWin(meta).ok, false);
+  assert.equal(g.prepInfo(meta).quickWin, false);
+  assert.ok(!g.hasIgnition && !g.data.units.fam_hedgehog.unlocked);
+  const sample = (label) => {
     const cfg = g.combatCfg(meta);
-    const r = play(cfg, spec, { everySec });
-    assert.equal(verifyCombatReplay(cfg, spec, r.actionsLog).digest, r.digest);
-    return r.victory;
-  };
-  const seeds = [7, 52013, 135701, 809277, 1234, 1251357, 87695, 9331];
-  const weak = [3, 4].map((interval) => seeds.filter(slow(interval)).length);
-  let count = 0;
-  for (const id of ['glade_1_a', 'glade_1_b']) {
-    const zone = g.zoneDef(id);
-    for (const group of [...zone.groups, zone.veteran]) {
-      if (count === 6) break;
-      const m = g.zoneGroupMeta(id, group.id);
-      const old = JSON.stringify(g.data);
-      const prep = g.prepInfo(m);
-      assert.equal(JSON.stringify(g.data), old);
-      assert.equal(prep.enemies.reduce((n, foe) => n + foe.count, 0), m.enemies.length);
-      const r = play(g.combatCfg(m), g.engineSpecFor(m, { seed: 1234, controlMode: 'interactive' }));
-      assert.ok(r.victory);
-      assert.deepEqual(g.applyCombatOutcome(m, r), prep.loot);
-      count++;
+    const wins = { idle: 0, spam: 0, miss: 0, front: 0, tactics: 0 };
+    let elapsed = 0, mage = 0, spells = 0;
+    for (let i = 0; i < 100; i++) {
+      const spec = g.engineSpecFor(meta, { seed: 72917 + 7919 * i, controlMode: 'interactive' });
+      assert.deepEqual(spec.playerSquad.familiars.map(f => f.id), ['fam_badger']);
+      const rs = {
+        idle: replayEncounter(cfg, spec, []),
+        spam: play(cfg, spec, { everySec: 0.1, back: false }),
+        miss: play(cfg, spec, { skipFirst: true, back: false }),
+        front: play(cfg, spec, { back: false }),
+        tactics: play(cfg, spec),
+      };
+      for (const [style, r] of Object.entries(rs)) {
+        if (r.victory) wins[style]++;
+        if (style === 'tactics' || i < 3) assert.equal(replayEncounter(cfg, spec, r.actionsLog).digest, r.digest, style + '/' + i);
+      }
+      const r = rs.tactics;
+      elapsed += r.elapsedSec;
+      mage += r.stats.mageDamage / r.stats.totalPlayerDamage;
+      spells += r.stats.magicDamage / r.stats.totalPlayerDamage;
     }
-  }
-  assert.equal(count, 6);
+    console.log('  ' + label + ':', wins, Math.round(elapsed / 100) + ' c, маг ' + Math.round(mage) + '%, ручная магия ' + Math.round(spells) + '%');
+    assert.equal(wins.idle, 0);
+    assert.ok(wins.spam <= 20);
+    assert.ok(mage >= 70 && spells >= 35 && elapsed > 3500 && elapsed < 9000);
+    return wins;
+  };
+  const raw = sample('Огонь II');
+  equip(g);
+  const prepared = sample('Огонь II + Моховая подушка');
+  assert.ok(raw.tactics > raw.front && raw.tactics >= 60 && raw.miss < raw.front);
+  assert.ok(prepared.miss > raw.miss && prepared.front > raw.front);
+  // Пять обычных стычек, включая урок, и две с матёрыми. Ни ожидания возрождения, ни выданной вручную добычи.
+  for (const id of ['g1a_group_1', 'g1a_group_3', 'g1a_veteran', 'g1b_group_1', 'g1b_group_2', 'g1b_veteran']) earn(g, id);
+  assert.equal(g.heroLevel, 3);
   assert.ok(g.upgradePower('fire').ok);
-  assert.ok(g.squadPower > before);
   assert.equal(g.powerLevel('fire'), 3);
-  assert.ok(!g.hasIgnition && !g.combatCfg().spells.spell_fire.burnSec);
-  const strong = [3, 4].map((interval) => seeds.filter(slow(interval)).length);
-  for (const [i, interval] of [3, 4].entries()) {
-    console.log(`  Огонь раз в ${interval} с, без Спорика и Чар: ${weak[i]} → ${strong[i]} побед из ${seeds.length}`);
-    assert.ok(strong[i] > seeds.length / 2 && strong[i] > weak[i]);
-  }
-  assert.equal(strong[0], seeds.length);
+  assert.ok(!g.hasIgnition);
+  const strong = sample('Огонь III + Моховая подушка');
+  assert.ok(strong.miss >= 60 && strong.miss >= raw.miss + 30);
+  assert.ok(strong.tactics >= 90);
+});
+
+test('Огонь II: «Поджог» даёт победа, а не повышение уровня. Пыль стража и 80 опыта выдаются один раз', () => {
+  const g = toGlade();
+  const meta = boss(1);
+  earn(g, 'g1a_group_2');
+  const cfg = g.combatCfg(meta);
+  const spec = g.engineSpecFor(meta, { seed: 72917, controlMode: 'interactive' });
+  const win = play(cfg, spec);
+  assert.ok(win.victory && win.stats.budsBurned > 0);
+  const rewards = g.applyCombatOutcome(meta, win);
+  assert.equal(rewards.xp, 80);
+  assert.equal(rewards.rune_dust, THORN_DUST);
+  assert.equal(rewards.baker_ember, 1);
+  assert.equal(g.powerLevel('fire'), 2);
+  assert.equal(g.powerUpgradeInfo('fire').technique.level, 10);
+  assert.equal(g.combatCfg().spells.spell_fire.burnSec, 4);
+  assert.equal(replayEncounter(cfg, spec, win.actionsLog).digest, win.digest);
+  const restored = fresh();
+  restored.data = JSON.parse(JSON.stringify(g.data));
+  delete restored.data.worldState.defeatedGuards.glade_1;
+  assert.ok(restored.hasIgnition, 'старое сохранение помнит только освоенную поляну');
+  assert.deepEqual(restored.applyCombatOutcome(meta, win), {});
+  const next = g.zoneGroupMeta('glade_1_a', 'g1a_group_1');
+  const e = startEncounter(g.combatCfg(next), g.engineSpecFor(next, { seed: 932, controlMode: 'interactive' }));
+  e.queueAction({ type: 'spell', id: 'spell_fire', targetIdx: 0 });
+  e.step();
+  assert.ok(e.enemies[0].debuffs.burnSec > 3 && e.enemies[0].debuffs.burnDps > 0);
 });

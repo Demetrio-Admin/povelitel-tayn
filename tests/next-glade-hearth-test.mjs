@@ -16,7 +16,7 @@ const rescue = g => g.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam
 const win = g => g.act('combat_result', { meta: { mode: 'glade', gladeId: 'glade_1', guardId: 'guard_1' }, result: { victory: true, enemiesDefeated: 4 } });
 const reload = g => migrateSave(structuredClone(g.data), fresh().data);
 
-function start(familiarId = 'fam_stone_turtle') {
+function start(familiarId = null) {
   const g = fresh();
   assert.ok(g.act('story_begin', { gender: 'witch' }).ok);
   assert.equal(g.act('rescue_badger'), true);
@@ -27,10 +27,21 @@ function start(familiarId = 'fam_stone_turtle') {
   }
   assert.ok(g.act('power_upgrade', { power: 'fire' }).ok);
   assert.ok(g.act('story_answer_gate').ok);
-  assert.ok(clue(g, 'clue_frost_in_oven').ok);
   assert.equal(availableDetours(g).length, 0);
-  assert.ok(g.act('story_reveal_well').ok);
-  assert.ok(g.act('story_well_choose', { familiarId }).ok);
+  const xp = g.data.heroXp;
+  assert.equal(clue(g, 'clue_frost_in_oven').xp, 10);
+  assert.equal(g.data.heroXp, xp + 10);
+  assert.equal(g.act('story_reveal_well').reason, 'order');
+  assert.equal(g.act('story_well_choose', { familiarId: 'fam_stone_turtle' }).reason, 'well_hidden');
+  assert.deepEqual(g.data.squadSlots, ['fam_badger']);
+  if (familiarId) {
+    // Только для фикстуры старого сохранения; на новом пути колодца нет.
+    g.data.story.flags.well_revealed = true;
+    g.data.story.flags.well_chosen = true;
+    g.unlockFamiliar(familiarId);
+    g.data.squadSlots.push(familiarId);
+    g.data.squadFamiliarCap = 2;
+  }
   assert.equal(g.storyStep.id, 'g1_seal');
   assert.equal(g.itemQty(story.brew.potion), 1);
   assert.deepEqual(availableDetours(g).map(d => d.id), ['g1_cocoon']);
@@ -41,7 +52,7 @@ assert.equal(Object.keys(EVIDENCE).length, 12);
 assert.deepEqual(Object.keys(EVIDENCE).sort(), Object.keys(story.clues).sort());
 const route = CHAPTER_ROUTE.filter(st => st.id.startsWith('g1_')).map(st => st.id);
 assert.deepEqual(route, ['g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven']);
-for (const step of ['v1_village', 'p7_well', 'roots', ...route]) {
+for (const step of ['v1_village', 'roots', ...route]) {
   assert.equal(chapterFocus(fresh(), step).title, 'Верни огонь Тихону');
 }
 
@@ -63,14 +74,30 @@ for (const early of [false, true]) {
     g.data = reload(g);
     assert.equal(personalGoal(g).target, 'g1a_cocoon');
     assert.equal(g.storyStep.id, 'g1_seal');
-    assert.ok(rescue(g).ok);
+    const before = g.data.heroXp;
+    const saved = rescue(g);
+    assert.ok(saved.ok && !saved.joined);
+    assert.equal(saved.xp, 20);
     assert.equal(personalGoal(g), null);
+    g.data = reload(g);
+    assert.equal(g.hedgehogRescued, true);
+    assert.equal(g.data.units.fam_hedgehog.unlocked, false);
+    assert.deepEqual(g.data.squadSlots, ['fam_badger']);
+    assert.equal(g.data.squadFamiliarCap, 1);
+    assert.equal(g.itemQty(story.brew.potion), 0);
+    assert.equal(rescue(g).reason, 'freed');
+    assert.equal(g.data.heroXp, before + 20);
+    assert.equal(availableDetours(g).length, 0);
+    assert.equal(brookCache(g), null);
     assert.equal(g.storyStep.id, 'g1_seal');
     assert.equal(clue(g, seal).count, 2);
     assert.equal(g.storyStep.id, 'g1_tracks');
     assert.equal(clue(g, soot).count, 3);
     assert.equal(g.storyStep.id, 'g1_guard');
+    assert.equal(g.data.heroXp, before + 60);
     win(g);
+    assert.deepEqual(g.data.squadSlots, ['fam_badger', 'fam_hedgehog']);
+    assert.equal(g.joinRescuedHedgehog(), false);
     assert.equal(g.storyStep.id, 'g1_ritual');
   } else {
     win(g);
@@ -81,7 +108,8 @@ for (const early of [false, true]) {
     assert.equal(clue(g, soot).reason, 'already');
     assert.equal(clue(g, seal).count, 3);
     assert.equal(g.storyStep.id, 'g1_ritual');
-    assert.equal(g.data.squadSlots.length, 2);
+    assert.deepEqual(g.data.squadSlots, ['fam_badger']);
+    assert.equal(g.data.squadFamiliarCap, 1);
   }
   assert.equal(g.itemQty(story.case.ember), 1);
   if (early) assert.ok(awaken(g).ok);
@@ -104,12 +132,13 @@ for (const early of [false, true]) {
   if (!early) {
     assert.equal(g.data.units.fam_hedgehog.unlocked, false);
     assert.equal(availableDetours(g)[0].id, 'g1_cocoon');
-    assert.ok(rescue(g).ok);
+    assert.equal(rescue(g).joined, true);
   }
   assert.equal(rescue(g).reason, 'freed');
   assert.equal(g.itemQty(story.brew.potion), 0);
   assert.equal(g.storyStep.id, 'g2_open');
-  assert.ok(g.data.squadSlots.includes('fam_hedgehog'));
+  assert.deepEqual(g.data.squadSlots, ['fam_badger', 'fam_hedgehog']);
+  assert.equal(g.data.squadFamiliarCap, 2);
   assert.equal(availableDetours(g).length, 0);
   const chest = { zoneId: 'glade_1_a', chestId: 'g1a_cache' };
   assert.equal(g.act('open_zone_chest', chest).reason, 'locked');
@@ -125,7 +154,8 @@ for (const early of [false, true]) {
 
 // При позднем возвращении Спорик не должен вытеснить другого друга.
 {
-  const g = start();
+  const g = start('fam_stone_turtle');
+  win(g);
   g.unlockFamiliar('fam_fox');
   g.data.squadFamiliarCap = 3;
   g.data.squadSlots = ['fam_badger', 'fam_stone_turtle', 'fam_fox'];

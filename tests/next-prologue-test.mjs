@@ -216,15 +216,26 @@ test('Печь Тихона: холодная → улика (иней) → по
   assert.equal(ovenState(gs), 'cold');
   assert.ok(gs.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
   assert.equal(ovenState(gs), 'clue');
-  assert.equal(gs.storyStep.id, 'p7_well');
+  assert.equal(gs.storyStep.id, 'g1_seal');
+  assert.equal(gs.act('story_reveal_well').reason, 'order');
+  assert.deepEqual(gs.data.squadSlots, ['fam_badger']);
+  assert.equal(gs.act('light_baker_oven').ok, false, 'без приговора и уголька печь не разжечь');
+  assert.equal(prologueView(gs, 'village_oven').show, true);
+});
+
+test('Колодец после Грибной тропы: один выбор и ни одного обязательного шага', () => {
+  const gs = fresh();
+  toGate(gs);
+  gs.act('story_answer_gate');
+  gs.act('collect_clue', { clueId: 'clue_frost_in_oven' });
+  gs.data.worldState.masteredGlades.push('glade_2');
+  const step = gs.storyStep.id;
   assert.ok(gs.act('story_reveal_well').ok);
   assert.equal(gs.act('story_well_choose', { familiarId: 'fam_badger' }).ok, false);
   assert.ok(gs.act('story_well_choose', { familiarId: 'fam_snow_ermine' }).ok);
   assert.deepEqual(gs.data.squadSlots, ['fam_badger', 'fam_snow_ermine']);
   assert.equal(gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' }).reason, 'already');
-  assert.equal(gs.storyStep.id, 'g1_seal');
-  assert.equal(gs.act('light_baker_oven').ok, false, 'без приговора и уголька печь не разжечь');
-  assert.equal(prologueView(gs, 'village_oven').show, true);
+  assert.equal(gs.storyStep.id, step);
 });
 
 test('Конец первой сессии: Ёж освобождён и опушка пройдена — кот зовёт спать; сны открываются, кровать оттаивает', () => {
@@ -233,7 +244,8 @@ test('Конец первой сессии: Ёж освобождён и опу�
   gs.act('story_answer_gate');
   assert.equal(gs.dreamsOpen, false);
   assert.equal(sessionEndDue(gs, true), false, 'Ёж ещё в коконе');
-  gs.unlockFamiliar('fam_hedgehog');
+  assert.equal(gs.act('free_cocoon', { zoneId: 'glade_1_a', familiarId: 'fam_hedgehog' }).joined, false);
+  assert.equal(gs.data.units.fam_hedgehog.unlocked, false);
   assert.equal(sessionEndDue(gs, false), false, 'участок б ещё не видели');
   assert.equal(sessionEndDue(gs, true), true);
   assert.equal(gs.act('story_flag', { flag: 'bogus' }).ok, false);
@@ -274,8 +286,13 @@ test('Сохранение этапов 1–7 (версия 3 → 4): Барсу
 test('Старое сохранение у калитки получает недостающий урок один раз, пройденное не откатывается', () => {
   const gs = fresh();
   porch(gs);
+  // В старой версии к этому моменту колодец уже был пройден.
   gs.setStoryFlag('well_revealed');
-  gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
+  gs.setStoryFlag('well_chosen');
+  gs.unlockFamiliar('fam_stone_turtle');
+  gs.data.squadFamiliarCap = 2;
+  gs.data.squadSlots.push('fam_stone_turtle');
+  gs.data = migrateSave(structuredClone(gs.data), fresh().data);
   for (const step of BREW) gs.setStoryFlag(step);
   gs.data.coins = 0;
   gs.data.inventory.rune_dust = 0;
@@ -296,8 +313,9 @@ test('Старое сохранение у калитки получает не�
 });
 
 test('Каждый шаг пролога ведёт к предмету мира: цель, подсказка, «зачем» и строка шага', () => {
-  const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'p7_well') + 1).map((s) => s.id);
-  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'p7_well']);
+  const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'v1_village') + 1).map((s) => s.id);
+  assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village']);
+  assert.ok(!QUEST_STEPS.some(s => s.id === 'p7_well'));
   const ALL = new Set([...byId.keys()]);
   for (const id of ids) {
     assert.ok(STEP_GUIDE[id]?.targets?.length, `${id}: наведение`);

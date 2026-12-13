@@ -480,7 +480,7 @@ export class StoryObject extends InteractiveObject {
     if (!r?.ok) { this.applyLook(); return; }
     services.audio.play('thaw');
     sc.burst(this.x, this.baseY - 50, FROST, 24);
-    sc.floatText(this.x, this.baseY - 140, `Улика ${r.count} из ${r.total}`, VIOLET, UI.type.small, 1600);
+    sc.floatText(this.x, this.baseY - 140, `Улика ${r.count} из ${r.total}${r.xp ? ' · +' + r.xp + ' опыта' : ''}`, VIOLET, UI.type.small, 1600);
     sc.toast(`Улика: ${storyConfig.clues.clue_frost_in_oven.label}`, VIOLET);
     this.react(FROST, 1.08);
     sc.time.delayedCall(600, () => catSay(PROLOGUE_LINES.oven, 'alarm'));

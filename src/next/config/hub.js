@@ -9,13 +9,14 @@
 
 /**
  * Когда предмет нужен. game — хранилище отряда (game/GameState.js), world — мир основной игры (state/GameState.js).
- * Этап 8: колодец проступает после осмотра печи Тихона (Селена и выбор одного из
+ * Колодец проступает после Грибной тропы (Селена и выбор одного из
  * трёх), полка — с первым трофеем, кровать — когда откроются сны (кот в конце первой сессии: «Ложись…»).
  */
 export const HUB_REVEALS = {
   well: {
-    when: (game) => !!(game?.data?.story?.clues?.includes('clue_frost_in_oven')
-      || game?.data?.hub?.revealed?.well || game?.data?.story?.flags?.well_revealed || game?.data?.story?.flags?.well_chosen),
+    // Не отнимаем выбор у тех, кто уже призывал спутника в прежней версии.
+    when: (game) => !!(game?.data?.worldState?.masteredGlades?.includes('glade_2')
+      || game?.data?.casesCompleted?.includes('case_invisible_thief') || game?.data?.story?.flags?.well_chosen),
     line: { text: 'Погляди, три огонька! Селена спрашивает, кого ты возьмёшь в лес.', mood: 'laugh' },
   },
   trophies: {
@@ -31,7 +32,8 @@ export const HUB_REVEALS = {
 };
 
 /** Предмет скрыт под инеем: условие ещё не выполнено или иней ещё не растаял на глазах у игрока. */
-export const hubHidden = (id, game) => !!HUB_REVEALS[id] && !game?.data?.hub?.revealed?.[id];
+export const hubHidden = (id, game) => !!HUB_REVEALS[id]
+  && (!game?.data?.hub?.revealed?.[id] || (id === 'well' && !HUB_REVEALS.well.when(game)));
 
 /** Полка трофеев растёт: полочка над печью, потом стеллаж, потом стена трофеев (раздел 6). */
 export const TROPHY_TIERS = [

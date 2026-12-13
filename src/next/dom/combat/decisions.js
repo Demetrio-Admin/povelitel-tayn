@@ -71,6 +71,7 @@ export function prepHtml(ui) {
   const s = gameState.data;
   const first = isFirstGladeFight(meta);
   const owned = balanceConfig.familiars.order.filter((id) => s.units[id]?.unlocked);
+  const solo = first && s.squadFamiliarCap === 1 && owned.length === 1 && s.squadSlots[0] === 'fam_badger';
   // в бой — только то, что в сумке (сундук остаётся дома)
   const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.bagQty(pid) > 0);
   const enemies = info.prize ? guardPreview(info) : info.enemies.map((e) => `
@@ -95,10 +96,10 @@ export function prepHtml(ui) {
           ${lootPreview(info.loot)}
           <div class="v2-prep-enemies">${enemies}</div>
           <div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(info.advice)}</span></div>
-          <div class="v2-muted">Отряд (${s.squadSlots.length}/${s.squadFamiliarCap}):</div>
-          <div class="v2-prep-fams">${owned.map((id) => `
+          <div class="v2-muted">Отряд (${s.squadSlots.length}/${s.squadFamiliarCap})${solo ? ' · Барсук прикрывает мага' : ':'}</div>
+          ${solo ? '' : `<div class="v2-prep-fams">${owned.map((id) => `
             <button class="v2-prep-fam ${s.squadSlots.includes(id) ? 'on' : ''}" data-prep-fam="${id}" aria-pressed="${s.squadSlots.includes(id)}" aria-label="${esc(balanceConfig.units[id].name)}" title="${esc(balanceConfig.units[id].name)}">
-              <img src="${assetUrl(`${id}_icon`)}" alt="" /></button>`).join('')}</div>
+              <img src="${assetUrl(`${id}_icon`)}" alt="" /></button>`).join('')}</div>`}
           ${first && !pots.length ? '' : `<div class="v2-muted">Зелье в дорогу (сработает само):</div>
           <div class="v2-subtabs">
             <button class="v2-mini-btn ${!info.travelPotion ? 'accent' : ''}" data-prep-potion="">Без зелья</button>
@@ -169,6 +170,7 @@ export function whatWorkedHtml(result) {
   if (!w) return '';
   const W = contentConfig.whatWorked;
   const lines = [];
+  if (result.stats?.budsBurned) lines.push('Огонь сорвал лечение ×' + result.stats.budsBurned);
   if (w.bestReaction?.[1] > 0) {
     const rx = balanceConfig.reactions.find((r) => r.id === w.bestReaction[0]);
     lines.push(W.best.replace('{name}', rx?.name || w.bestReaction[0]).replace('{n}', w.bestReaction[1]));

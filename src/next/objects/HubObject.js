@@ -229,12 +229,11 @@ export class HubObject extends InteractiveObject {
       sc.floatText?.(this.cat.x, this.cat.y - this.cat.displayHeight - 4, '♥', 0xff8fb0, 30, 1100);
       sc.tweens.add({ targets: this.cat, scaleX: this.catScale.x * 1.08, scaleY: this.catScale.y * 0.94, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
     }
-    if (!g.prologueDone || g.storyStep?.id === 'p7_well') {
+    if (!g.prologueDone) {
       const hints = {
         p3_badger: 'Терновник у крыльца боится Огня. Подойди поближе и попробуй.',
         p4_fight: 'За спиной! Куст-воришка!',
         p5_seal: 'Примени Взгляд у порога. Видишь лиловый знак? Коснись его.',
-        p7_well: 'Селена зовёт тебя к колодцу. Знаешь, я бы тоже взял с собой в лес помощника.',
         p8_book: 'Слышишь шелест? Это книга Ясны сама листает страницы.',
         p8_herbs: 'Поищи лунную траву у забора или загляни в сундук.',
         p8_brew: 'Котёл тут, у печки. Сюда и положи травы.',

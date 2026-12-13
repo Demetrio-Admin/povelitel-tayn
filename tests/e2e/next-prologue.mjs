@@ -4,9 +4,9 @@
  * Сессия 1: ночь и голос Ясны → кот будит → Огонь жжёт терн, Барсук в отряде → засада Куста-воришки и учебный бой →
  * кнопка Взгляда зовёт, печать на пороге → Книга оттаяла, рецепт картинками →
  * две лунные травы → варка по шагам → записка, Огонь II → Тихон в калитке, появляется «Карта» →
- * печь Тихона: иней — первая улика → колодец, один зверь из трёх → корни → кокон Ежа (Отвар тепла), печать на камне → «Ложись…» → сон Ясны и утро.
+ * печь Тихона: иней — первая улика → корни → кокон Ежа (Отвар тепла), печать на камне → «Ложись…» → сон Ясны и утро.
  * Сессия 2: следы в чаще → Терновница → ритуал у Сердца → виновник в Книге («Дела») → уголёк в печь, дело закрыто,
- * Тень Ткача. Полный путь — на 390×844; на 360×640 — ночь, крыльцо, бой, окна колодца и рецепта.
+ * Тень Ткача. Полный путь — на 390×844; на 360×640 — ночь, крыльцо, бой, рецепт и печь.
  *   npm run build && node tests/e2e/next-prologue.mjs
  */
 import assert from 'node:assert/strict';
@@ -91,10 +91,21 @@ async function finishFight(page) {
   await page.evaluate(() => {
     const cs = window.__game.scene.getScene('CombatScene');
     for (let n = 0; !cs.engine.finished && n < 20000; n++) {
-      const c = cs.engine.pendingCard;
-      if (c) { cs.engine.chooseCard((c.options.find((o) => o.risk === 'safe') || c.options[0]).id); cs.cardShown = false; }
-      if (cs.engine.charms >= 10) cs.engine.queueAction({ type: 'charms' });
-      else if (cs.engine.playerSparks) cs.engine.queueAction({ type: 'spell', id: 'spell_fire' });
+      const e = cs.engine;
+      const c = e.pendingCard;
+      if (c) {
+        const id = c.kind === 'low' ? 'shield_all' : c.kind === 'wave' ? 'focus_back' : 'interrupt';
+        e.chooseCard(c.options.find(o => o.id === id)?.id || c.options[0].id);
+        cs.cardShown = false;
+      }
+      if (n % 5 === 0) {
+        const alive = e.enemies.filter(u => u.alive);
+        const tag = alive.find(u => e._findReaction('spell_fire', u));
+        const target = tag || alive.find(u => u.row === 'back') || alive[0];
+        if (e.openBud && e.playerSparks) e.queueAction({ type: 'spell', id: 'spell_fire_bud', targetIdx: e.openBud.slotIdx });
+        else if (e.charms >= 10) e.queueAction({ type: 'charms' });
+        else if (target && e.playerSparks && (tag || e.playerSparks >= 2)) e.queueAction({ type: 'spell', id: 'spell_fire', targetIdx: target.slotIdx });
+      }
       cs.engine.step();
     }
   });
@@ -271,30 +282,10 @@ async function session1(page, shot, tag) {
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_frost_in_oven\')', () => window.__witch.game.data.story.clues.includes('clue_frost_in_oven'), null);
   await page.waitForTimeout(700);
   await shot(`next-prologue-oven-${tag}`);
-  assert.equal(await quest(page), 'p7_well');
   assert.equal(await page.evaluate(() => window.__witch.game.itemQty('det_warmth')), 1, 'берегли отвар для Ежа');
-  // колодец оттаял на глазах; три огонька — один зверь
-  await approach(page, 'hub_well', 0, 80);
-  await until(page, '() => window.__witch.game.data.hub.revealed.well === true', () => window.__witch.game.data.hub.revealed.well === true, null);
-  await until(page, '${obj(\'hub_well\')}.melting !== true', `${obj('hub_well')}.melting !== true`, null);
-  await touch(page, 'hub_well');
-  await page.locator('.v2-well-choice').waitFor({ timeout: T });
-  assert.equal(await page.locator('[data-well-pick]').count(), 3);
-  fit = await fits(page, '.v2-well-in');
-  assert.ok(fit.ok, `выбор у колодца в экране: ${fit.why}`);
-  await shot(`next-prologue-well-${tag}`);
-  await page.locator('[data-well-pick]').nth(2).click();
-  assert.equal(await step(page), 'p7_well', 'просмотр не делает выбор');
-  await page.locator('[data-well-pick]').first().click();
-  assert.equal(await page.locator('[data-well-pick][aria-pressed=true]').count(), 1);
-  await page.locator('[data-well-confirm]').click();
-  await page.locator('[data-act="reveal-take"]').click({ timeout: T });
-  await free(page);
-  assert.equal(await page.evaluate(() => window.__witch.game.data.squadSlots.length), 2, 'зверь из колодца — в отряде');
-  await until(page, '() => /Ладно, потеснюсь/.test(window.__game.scene.getScene(\'UIScene\').goalBanner?.bannerText |', () => /Ладно, потеснюсь/.test(window.__game.scene.getScene('UIScene').goalBanner?.bannerText || ''), null);
+  assert.equal(await page.evaluate(() => window.__witch.game.hubRevealed('well')), false);
+  assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger']);
   await dropBanner(page);
-  console.log(`  ✓ [${tag}] Лунный колодец: один зверь из трёх — в отряде`);
-
   assert.equal(await quest(page), 'roots');
   if (tag === '360') return;
   console.log(`  ✓ [${tag}] Печь Тихона: иней — улика 1 из 3; цель: корни`);
@@ -322,7 +313,9 @@ async function session1(page, shot, tag) {
   await touch(page, 'g1a_cocoon');
   await until(page, 'окно кокона', () => !!window.__game.scene.getScene('UIScene').modal?.buttons, null);
   await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons[0]); });   // «Отвар тепла»
-  await until(page, '() => window.__witch.game.data.units.fam_hedgehog?.unlocked', () => window.__witch.game.data.units.fam_hedgehog?.unlocked, null);
+  await until(page, 'Спорик согрелся', () => window.__witch.game.hedgehogRescued, null);
+  assert.equal(await page.evaluate(() => window.__witch.game.data.units.fam_hedgehog.unlocked), false);
+  assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger']);
   await free(page);
   assert.equal(await page.evaluate(() => window.__witch.game.data.personalGoal), undefined);
   assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective().id), 'seal_glade_1', 'нить дела вернулась сама');
@@ -332,7 +325,57 @@ async function session1(page, shot, tag) {
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_seal_stone\')', () => window.__witch.game.data.story.clues.includes('clue_seal_stone'), null);
   await free(page);
   assert.equal(await step(page), 'g1_tracks');
-  console.log(`  ✓ [${tag}] Опушка: Отвар тепла открыл кокон — Ёж в отряде; печать на камне — улика 2 из 3`);
+  console.log(`  ✓ [${tag}] Опушка: Отвар тепла открыл кокон — Ёж греется у ручья; печать на камне — улика 2 из 3`);
+
+  // На юге ручья нить ведёт к кусту. Запускаем бой именно по цели, а не через вызов startCombat.
+  const goal = () => page.evaluate(() => window.__nextUi.worldCtx.objective());
+  assert.equal((await goal()).id, 'g1a_group_2');
+  assert.ok(await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Путь').ok));
+  await until(page, 'тропа к бутону', () => window.__game.scene.getScene('ExplorationScene').trailMemo?.id === 'g1a_group_2', null);
+  await shot('next-bud-trail-' + tag);
+  await go(page, 804, 3890);
+  assert.equal((await goal()).action, 'В бой');
+  assert.ok(await page.evaluate(() => {
+    window.__game.scene.getScene('ExplorationScene').combatBlockedUntil = 0;
+    return window.__nextUi.worldCtx.followObjective('В бой').ok;
+  }));
+  await page.locator('[data-act=prep-go]').tap({ timeout: T });
+  await until(page, 'первая пауза для удара по бутону', () => window.__game.scene.getScene('CombatScene').coachPhase === 'bud', null);
+  await page.locator('[data-spell="spell_fire"]').tap();
+  await until(page, 'лечение сорвано', () => window.__game.scene.getScene('CombatScene').engine.stats.budsBurned === 1, null);
+  await finishFight(page);
+  await until(page, 'выбор подготовки к Терновнице', () => window.__game.scene.getScene('UIScene').modal?.buttons?.some(b => /подушка/i.test(b.label)), null);
+  await shot('next-bud-choice-' + tag);
+  await page.evaluate(() => {
+    const u = window.__game.scene.getScene('UIScene');
+    u.closeModal(u.modal.buttons.find(b => /подушка/i.test(b.label)));
+  });
+  await free(page);
+  assert.equal((await goal()).type, 'gear');
+  assert.equal(await step(page), 'g1_tracks');
+  // Ускоряем только промежуточные встречи, не подменяем кошелёк, опыт или уровни.
+  await page.evaluate(() => {
+    const g = window.__witch.game;
+    for (const nodeId of ['g1a_herb_1', 'g1a_herb_2']) g.act('harvest_zone_node', { zoneId: 'glade_1_a', nodeId });
+    for (const group of ['g1a_group_1', 'g1a_group_3', 'g1b_group_1', 'g1b_group_2', 'g1b_group_3', 'g1b_group_4']) {
+      const zone = 'glade_1_' + group[2];
+      const meta = g.zoneGroupMeta(zone, group);
+      g.act('combat_result', { meta, result: { victory: true, enemiesDefeated: meta.enemies.length } });
+    }
+  });
+  assert.equal((await goal()).action, 'Отряд');
+  await page.evaluate(() => window.__nextUi.worldCtx.followObjective('Отряд'));
+  await page.locator('[data-fam-detail="fam_badger"] [data-fam-brew="0"]').tap();
+  assert.equal(await page.evaluate(() => window.__witch.game.data.personalGoal), undefined);
+  await page.locator('.v2-book .v2-close-btn').click();
+  await free(page);
+  await page.evaluate(() => window.__nextUi.openBook('powers'));
+  await page.locator('[data-power-up="fire"]').tap();
+  assert.equal(await page.evaluate(() => window.__witch.game.powerLevel('fire')), 3);
+  await page.locator('.v2-book .v2-close-btn').click();
+  await free(page);
+  assert.equal((await goal()).id, 'clue_thorns_soot');
+  console.log('  ✓ Живой урок у куста, сбор и 6 ускоренных исходов, подушка Барсуку + Огонь III, возврат к следу');
 
   // участок б, потом домой — кот зовёт спать, кровать оттаивает, сон Ясны и утро
   await go(page, 620, 2200);
@@ -379,6 +422,7 @@ async function session2(page, shot, tag) {
   }
   await free(page);
   assert.ok(await page.evaluate(() => window.__witch.game.itemQty('baker_ember') > 0), 'уголёк пекаря');
+  assert.deepEqual(await page.evaluate(() => window.__witch.game.data.squadSlots), ['fam_badger', 'fam_hedgehog']);
   assert.equal(await step(page), 'g1_ritual');
   console.log(`  ✓ [${tag}] Следы в чаще — улика 3 из 3; Матушка-Терновница повержена, уголёк у героини`);
 

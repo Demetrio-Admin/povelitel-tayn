@@ -1,5 +1,6 @@
 /** Закладка в журнале, не квест. Храним только выбор, не копируем цены, опыт или координаты. */
 import { POWERS } from '../config/powers.js';
+import { chapterFocus } from '../config/chapter1.guide.js';
 import { itemInfo } from '../config/items.js';
 import { CH1_INTERACTIVES, CH1_ZONES } from '../config/chapter1.content.js';
 import { xpToNext } from './systems/familiars.js';
@@ -25,6 +26,10 @@ export function personalGoal(game, choice = game.data.personalGoal) {
   const { type, id } = choice;
   // Не подменяем первые шаги обучения или обязательного спутника маршрутом за закрытые ворота.
   const base = { personal: true, enabled: !!(game.prologueDone && game.storyFlag('well_chosen')), type, id };
+  if (type === 'rescue' && id === 'fam_hedgehog' && base.enabled && !game.data.units[id]?.unlocked) {
+    const goal = chapterFocus(game, 'g1_cocoon');
+    return { ...base, ...goal, name: 'Согреть ежа у ручья', target: goal.recipe ? goal.target : 'g1a_cocoon' };
+  }
   if (type === 'power' && Object.hasOwn(POWERS, id)) {
     const info = game.powerUpgradeInfo(id);
     if (!info.cost || (choice.next && info.next !== choice.next)) return null;
@@ -64,5 +69,6 @@ export function finishPersonalGoal(data, event, result) {
   if (!pin) return;
   const upgraded = pin.type === 'power' && event === 'power_up' && result?.power === pin.id && result.level >= pin.next;
   const brewed = pin.type === 'recipe' && ['potion_brewed', 'potion_queued'].includes(event) && result?.potionId === pin.id;
-  if (upgraded || brewed) delete data.personalGoal;
+  const rescued = pin.type === 'rescue' && event === 'cocoon' && result?.familiarId === pin.id;
+  if (upgraded || brewed || rescued) delete data.personalGoal;
 }

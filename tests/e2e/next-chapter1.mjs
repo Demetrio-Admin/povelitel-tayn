@@ -63,8 +63,8 @@ async function full(viewport, tag) {
     await page.evaluate(() => { const s = window.__game.scene.getScene('ExplorationScene'); const o = s.objects.find((x) => x.id === 'corrupted_roots'); s.interaction.setFocus(o); s.interaction.act('fire'); });
     await page.waitForFunction(() => window.__witch.state.hasEvent('fire_gate_open'), null, { timeout: T });
     await settle(page);
-    assert.equal(await step(page), 'g1_cocoon');
-    console.log(`  ✓ [${tag}] Огонь сжёг корни — цель: кокон у ручья (сюжет Поляны 1)`);
+    assert.equal(await step(page), 'g1_seal');
+    console.log(`  ✓ [${tag}] Огонь сжёг корни — цель: печать у ручья; ёж ждёт на боковой тропе`);
 
     // Участок опушки: подпись поляны, визит, сбор травы
     await moveTo(page, 625, 3880);

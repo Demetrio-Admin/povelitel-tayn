@@ -119,7 +119,7 @@ export function greenhouseHtml() {
   const locked = GREENHOUSE_SLOTS.glades.filter((g) => !awake.includes(g))
     .map((g) => `<div class="v2-card nx-jar is-locked"><div class="nx-jar-head"><img src="${assetUrl('glass_jar_empty')}" alt="" /><div><b>Колпак во льду</b><span class="v2-muted">Оттает, когда проснётся «${esc(gladeTitle(g))}»</span></div></div></div>`).join('');
   const line = !planted.length ? 'Колпаки Ясны. Посади семечко Агафьи — Барсук давно чешет спину.'
-    : gameState.greenhouseHarvestReady ? 'Под стеклом созрело. Собери, пока Спорик не добрался.'
+    : gameState.greenhouseHarvestReady ? 'Под стеклом созрел урожай. Можно собирать.'
       : 'Растения растут медленно, зато сила от них — навсегда.';
   const seeds = Object.keys(PLANTS).filter((p) => gameState.seedQty(p) > 0);
   return modal('Оранжерея Ясны', `

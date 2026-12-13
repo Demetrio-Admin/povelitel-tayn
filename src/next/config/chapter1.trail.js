@@ -6,10 +6,10 @@ const GOAL = {
   p9_tikhon: 'Отогрей засов на калитке Огнём II',
   p7_well: 'Выбери спутника у Лунного колодца',
   v1_village: 'Тихон клянётся, что печь не остыла',
-  g1_cocoon: 'Кто чихает у ручья на опушке?',
-  g1_seal: 'Крыло мотылька на камне у ручья',
-  g1_tracks: 'Куда ведёт полоса сажи в чащу?',
-  g1_ritual: 'У старого дуба погасли светлячки',
+  g1_seal: 'Отыщи Взглядом след у ручья',
+  g1_tracks: 'Проследи за сажей до логова в чаще',
+  g1_guard: 'Отбери уголёк у Матушки-Терновницы',
+  g1_ritual: 'У старого дуба согрей светлячков',
   g2_enter: 'Кто опустошил корзину на Грибной тропе?',
   g2_free: 'В янтаре бьётся лисий хвост',
   g2_spores: 'В лощине след то есть, то нет',
@@ -31,6 +31,8 @@ const GOAL = {
 };
 
 export const DETOURS = [
+  { id: 'g1_cocoon', target: 'g1a_cocoon', title: 'Ёж у ручья',
+    hint: 'На рисунке Ясны был этот ёж! Отвар тепла освободит его из кокона. Он может пойти с тобой.' },
   { id: 'g2_slab', power: 'telekinesis', target: 'g1_slab', title: 'Плита Ясны',
     hint: 'На опушке под рунами что-то звенит. Теперь Телекинезу хватит силы поднять плиту.' },
   { id: 'g3_ice', power: 'ice', target: 'hot_spring_1', title: 'За горячим ключом',
@@ -56,9 +58,23 @@ export const CHAPTER_ROUTE = story.steps
 export function availableDetours(g) {
   if (!g?.prologueDone) return [];
   return DETOURS.filter(d => {
-    if (!g.powerLevel?.(d.power)) return false;
+    if (d.id === 'g1_cocoon' && !g.storyFlag('well_chosen')) return false;
+    if (d.power && !g.powerLevel?.(d.power)) return false;
     return d.id ? !g._stepDone(story.steps.find(st => st.id === d.id)) : !g.data.worldState.openedSecrets?.glade_2;
   });
+}
+
+// Подсказка ведёт к действующей преграде, затем — к самому тайнику. Проверки
+// помощника, открытия и выдачи добычи остаются в ZonesSystem.
+export function brookCache(game) {
+  const zone = game.zoneDef('glade_1_a');
+  const found = game.data.worldState.zones?.[zone.id];
+  const lock = zone.puzzles.find(p => p.id === 'g1a_lock');
+  if (!lock || found?.chests?.[lock.opens]) return null;
+  if (found?.puzzles?.[lock.id]) return { target: lock.opens, hint: 'Лаз открыт. Забери светогрибы и рунную пыль.' };
+  if (!game.puzzleSolvable(lock)) return null;
+  const who = game.data.units.fam_hedgehog?.unlocked ? 'Спорик' : 'Горностайка';
+  return { target: lock.id, hint: who + ' пролезет под корнями. За ними спрятаны светогрибы и рунная пыль.' };
 }
 
 // В каждом деле есть наблюдение, по которому можно исключить ложную версию.
@@ -66,7 +82,7 @@ export function availableDetours(g) {
 export const EVIDENCE = {
   clue_frost_in_oven: 'Кирпичи обжигают пальцы. Только на месте уголька белый иней.',
   clue_seal_stone: 'На камне отпечаталось крыло, как на пороге Ясны. Из него тянется чёрная нить.',
-  clue_thorns_soot: 'В саже от печи остались следы босых ног. Шипы шагают дальше, а тень поворачивает назад.',
+  clue_thorns_soot: 'В саже отпечатались босые пятки. Следы ведут в деревню, а тень бежит в другую сторону, под шипы.',
   clue_basket_tracks: 'Под корзиной вмятины от крошечных пяток. Ни коготка, ни следа хвоста.',
   clue_spore_trail: 'Споры оседают в воздухе на чьих-то плечах. Одни несут шляпку гриба, другие держат ножку.',
   clue_seal_mushroom: 'Из печати сыплется белая пыль. Она садится на ладонь, и пальцы пропадают.',

@@ -141,7 +141,7 @@ test('Шаги главы: пролог → деревня → корни → П
   const cur = () => QUEST_STEPS.find((s) => !s.done(world)).id;
   const ids = QUEST_STEPS.slice(0, QUEST_STEPS.findIndex((s) => s.id === 'end') + 1).map((s) => s.id);
   assert.deepEqual(ids, ['p3_badger', 'p4_fight', 'p5_seal', 'p8_book', 'p8_herbs', 'p8_brew', 'p8_fire', 'p9_tikhon', 'v1_village', 'p7_well', 'roots',
-    'g1_cocoon', 'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
+    'g1_seal', 'g1_tracks', 'g1_guard', 'g1_ritual', 'g1_verdict', 'g1_oven',
     // этап 11: поляны 2–4 и финал — шаги движка сцен (весь путь проверяет next-finale-test.mjs)
     'g2_open', 'g2_enter', 'g2_free', 'g2_spores', 'g2_seal', 'g2_guard', 'g2_lift', 'g2_ritual', 'g2_verdict', 'g2_close',
     'g3_open', 'g3_enter', 'g3_free', 'g3_boat', 'g3_flour', 'g3_guard', 'g3_ritual', 'g3_verdict', 'g3_close',
@@ -167,7 +167,7 @@ test('Шаги главы: пролог → деревня → корни → П
   gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' });
   assert.equal(cur(), 'roots');
   world.markEvent('fire_gate_open');
-  assert.equal(cur(), 'g1_cocoon');
+  assert.equal(cur(), 'g1_seal');
   // Поляна 1 закрыта делом пекаря — дальше поляны 2–4: страж и Сердце
   gs.data.casesCompleted.push('case_hearth_ember');
   gs.data.units.fam_hedgehog = { ...(gs.data.units.fam_hedgehog || {}), unlocked: true };

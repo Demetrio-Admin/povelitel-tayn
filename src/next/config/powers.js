@@ -35,7 +35,7 @@ export const POWERS = {
     source: 'Пролог: Барсук вмёрз в терновник',
     techniques: [
       { level: 1, name: 'Огненный удар', combat: 'Удар огнём по одному кошмару.', world: 'Сжигает терновник и сухие кусты.' },
-      { level: 5, name: 'Поджог', combat: 'Кошмар горит ещё 4 секунды.', world: 'Сжигает чёрные корни.', spell: { burnSec: 4 } },
+      { level: 5, gift: 'ignition', name: 'Поджог', combat: 'Кошмар горит ещё 4 секунды.', world: 'После победы над Терновницей открывает короткий путь через корни.', spell: { burnSec: 4 } },
       { level: 10, name: 'Огненный шар', combat: 'Огонь бьёт всю группу, соседей — вполсилы.', world: 'Растапливает ледяные глыбы.', spell: { target: 'all', splashMult: 0.5 } },
       { level: 15, name: 'Неугасимое пламя', combat: 'Горение держится 7 секунд.', spell: { burnSec: 7 } },
       { level: 20, name: 'Жар сердца', combat: 'Реакция с Огнём возвращает искру.', spell: { sparkOnReaction: 1 } },
@@ -103,13 +103,13 @@ export const powerOfSpell = (spellId) => POWER_ORDER.find((id) => POWERS[id].spe
 export const powerOfWorld = (worldId) => POWER_ORDER.find((id) => POWERS[id].world === worldId) || null;
 
 /** Открытые приёмы силы на уровне level (по возрастанию). */
-export function techniquesAt(powerId, level) {
-  return (POWERS[powerId]?.techniques || []).filter((t) => t.level <= level);
+export function techniquesAt(powerId, level, hasIgnition = false) {
+  return (POWERS[powerId]?.techniques || []).filter((t) => t.level <= level || (level > 0 && hasIgnition && t.gift === 'ignition'));
 }
 
 /** Следующий приём после уровня level или null. */
-export function nextTechnique(powerId, level) {
-  return (POWERS[powerId]?.techniques || []).find((t) => t.level > level) || null;
+export function nextTechnique(powerId, level, hasIgnition = false) {
+  return (POWERS[powerId]?.techniques || []).find((t) => t.level > level && !(hasIgnition && t.gift === 'ignition')) || null;
 }
 
 /** Множитель силы заклинания на уровне level. */
@@ -119,9 +119,9 @@ export const spellLevelMult = (level) => 1 + POWER_RULES.spellPerLevelPct * (Mat
  * Заклинание силы для боя на уровне level: база + приёмы по порядку + рост урона.
  * baseSpell — запись config spells (или SPELL_TELEKINESIS). Возвращает новый объект; база не меняется.
  */
-export function powerSpellDef(powerId, baseSpell, level) {
+export function powerSpellDef(powerId, baseSpell, level, hasIgnition = false) {
   const out = { ...baseSpell, power: powerId, powerLevel: Math.max(1, Math.floor(level)) };
-  for (const t of techniquesAt(powerId, level)) if (t.spell) Object.assign(out, t.spell);
+  for (const t of techniquesAt(powerId, level, hasIgnition)) if (t.spell) Object.assign(out, t.spell);
   out.skillMult = +(baseSpell.skillMult * spellLevelMult(level)).toFixed(3);
   return out;
 }

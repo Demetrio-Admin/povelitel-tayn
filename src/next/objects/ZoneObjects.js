@@ -97,6 +97,10 @@ function companionCard(scene, fam, line) {
   const def = g.cfg.units?.[fam];
   const meta = g.cfg.familiars?.units?.[fam];
   const card = { icon: `${fam}_icon`, line, name: def?.name || fam, role: meta?.special?.name ? `Теперь с тобой • ${meta.special.name}` : 'Теперь с тобой' };
+  if (fam === 'fam_hedgehog' && !g.data.squadSlots.includes(fam)) {
+    card.role = 'Новый друг · в запасе';
+    card.line = 'Тепло! Если понадоблюсь, зови. Найдёшь меня в Книге на странице «Отряд».';
+  }
   scene.time.delayedCall(600, () => scene.registry.get('ui')?.showCompanionCard(card, 4600));
 }
 
@@ -661,8 +665,15 @@ export class ZoneHeart extends ZoneObject {
     this.applyVeil(fade);
   }
 
-  update(dt) {
+  update(dt, player) {
     if (this.removed || !this.sprite.visible) return;
+    // Ствол и ветви на фоне не должны полностью прятать мага.
+    if (this.glade === 'glade_1' && player) {
+      const dy = this.baseY - player.y;
+      const behind = dy > 0 && dy < this.sprite.displayHeight - 22 && Math.abs(player.x - this.x) < this.sprite.displayWidth * .42;
+      const alpha = behind ? .47 : 1;
+      if (this.sprite.alpha !== alpha) this.sprite.setAlpha(this.sprite.alpha + (alpha - this.sprite.alpha) * Math.min(1, dt * 13));
+    }
     this.moteT = (this.moteT ?? 1) - dt;
     if (this.moteT > 0) return;
     const awake = this.awake();
@@ -850,7 +861,13 @@ export class ZoneClue extends ZoneObject {
   unveiled() { return this.found(); }
 
   get sightKind() { return this.found() ? null : 'clue'; }
-  get label() { return 'Улика'; }
+  // Первый след подсказывает действие тем же глазом, что и кнопка Взгляда.
+  // Нажатие на него проявляет улику, но не подбирает её автоматически.
+  get study() { return this.glade === 'glade_1' && this.veiled; }
+  isAvailable() { return this.study ? !this.removed && !this.busy && this.requirementsMet() : super.isAvailable(); }
+  get markerIcon() { return this.study ? 'icon_sight_sense' : 'icon_hand'; }
+  get markerY() { return this.study ? this.baseY - 26 : super.markerY; }
+  get label() { return this.study ? 'Взгляд' : 'Улика'; }
   get title() { return this.cfg.label; }
   get markerColor() { return VIOLET; }
 
@@ -861,6 +878,12 @@ export class ZoneClue extends ZoneObject {
   }
 
   interact() {
+    if (this.study) {
+      const wait = Math.ceil(((this.scene.sightReadyAt || 0) - this.scene.time.now) / 1000);
+      if (wait > 0) this.scene.toast('Взгляд восстановится через ' + wait + ' с.');
+      else this.scene.castSight();
+      return;
+    }
     if (this.found() || this.veiled) return;
     const sc = this.scene;
     const r = this.game.act('collect_clue', { clueId: this.cfg.clue });
@@ -869,6 +892,10 @@ export class ZoneClue extends ZoneObject {
       sc.burst(this.x, this.baseY - 16, VIOLET, 20);
       sc.floatText(this.x, this.baseY - 60, `Улика ${r.count} из ${r.total}`, VIOLET, UI.type.small, 1500);
       sc.toast(EVIDENCE[this.cfg.clue] || this.cfg.label, VIOLET);
+      if (this.cfg.clue === 'clue_seal_stone' && !this.game.data.units.fam_hedgehog?.unlocked && services.settings?.get('hints') !== false) {
+        const nest = sc.objects.find(o => o.id === 'g1a_cocoon');
+        if (nest) sc.floatText(nest.x, nest.baseY - 94, 'Апчхи!', FROST, UI.type.small, 2800);
+      }
       this.applyLook();
       return;
     }

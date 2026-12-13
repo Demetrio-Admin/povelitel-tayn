@@ -40,7 +40,7 @@ export { CLEARINGS } from './world.content.js';
  */
 export const CH1_RELOCATED = {
   npc_goran: { x: 1430, y: 4700 },
-  scavenger_02: { x: 600, y: 3740 },
+  scavenger_02: { x: 201, y: 2969 },
 };
 const relocate = (o) => (CH1_RELOCATED[o.id] ? { ...o, ...CH1_RELOCATED[o.id] } : o);
 /** Объект старого леса, которого больше нет (кроме переехавших). */

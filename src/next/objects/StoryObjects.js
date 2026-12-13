@@ -403,7 +403,7 @@ export class StoryObject extends InteractiveObject {
     services.audio.play('talk_open');
     sc.dialog({
       title: 'Пекарь Тихон', portrait: 'portrait_tikhon', color: 0xe8c56a,
-      text: `«${PROLOGUE_LINES.tikhon}»`,
+      text: `«${PROLOGUE_LINES.tikhon}»\n\nТихон протягивает булочку. На изломе вместо мякиша хрустят льдинки.`,
       buttons: [{ label: 'Покажи мне печь', primary: true, onClick: () => this.answer() }],
     });
   }
@@ -446,7 +446,7 @@ export class StoryObject extends InteractiveObject {
     if (st === 'lit') return 'Печь';
     if (!prologueDone(g)) return 'Печь';
     if (st === 'cold') return 'Заглянуть';
-    return g.caseVerdict(storyConfig.case.id) && g.itemQty(storyConfig.case.ember) > 0 ? 'Вернуть уголёк' : 'Печь';
+    return g.storyFlag('ritual_done') && g.caseVerdict(storyConfig.case.id) && g.itemQty(storyConfig.case.ember) > 0 ? 'Вернуть уголёк' : 'Печь';
   }
 
   touchOven() {
@@ -466,6 +466,11 @@ export class StoryObject extends InteractiveObject {
       return;
     }
     if (g.itemQty(storyConfig.case.ember) < 1) { catSay(PROLOGUE_LINES.emberNeed, 'grumpy'); this.react(FROST, 1.03); return; }
+    if (!g.storyFlag('ritual_done')) {
+      catSay('Опять иней! Сначала согрей светлячков у старого дуба. Они не дадут угольку погаснуть.', 'alarm');
+      this.react(FROST, 1.03);
+      return;
+    }
     this.lightOven();
   }
 

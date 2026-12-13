@@ -7,6 +7,7 @@
 // Без Phaser и DOM: список читают сцена мира, редактор карты, наведение и тесты.
 
 import { DAILY_ART } from './ladder.js';
+import { placeOnGlade } from './emberTrail.js';
 import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json' };
 import chapterConfig from '../../../config/chapter1/chapter.json' with { type: 'json' };
 import manifest from './prototypeArt.js';
@@ -173,7 +174,7 @@ export const CH1_LANTERNS = GLADE_IDS.map((g) => {
   const p = protoPoint(h.zoneId, h.x + 260, h.y + 240);
   return { id: `lantern_${g}`, kind: 'ch1_lantern', glade: g, zoneId: h.zoneId, x: p.x, y: p.y, texture: 'world_lantern_dark', ...sized('world_lantern_dark'),
     radius: 130, collide: { w: 26, h: 14 } };
-});
+}).map(placeOnGlade);
 
 /** Жители Светлого Брода (этап 7 — короткие строки; дела и Лавка — этапы 8, 9 и 11). */
 export const CH1_VILLAGERS = [
@@ -196,14 +197,19 @@ export const CH1_ZONE_IDS = Object.keys(CH1_AREAS);
 
 /** Все интерактивные объекты главы 1 (по порядку участков). */
 export const CH1_INTERACTIVES = [
-  ...CH1_ZONE_IDS.flatMap(zoneInteractives),
+  ...CH1_ZONE_IDS.flatMap(zoneInteractives).map(placeOnGlade),
+  ...['g1_ember_pass', 'g1_oak_pass'].map((id, i) => placeOnGlade({
+    id, kind: 'ch1_ember_pass', glade: 'glade_1', zoneId: i ? 'glade_1_b' : 'glade_1_c',
+    texture: 'prop_bramble_cursed', ...sized('prop_bramble_cursed', 1.25), radius: 145,
+    collide: i ? null : { w: 98, h: 34 },
+  })),
   ...CH1_FROST_GATES,
   ...CH1_LANTERNS,
   ...CH1_VILLAGERS,
 ];
 
 /** Все кошмары и стражи главы 1. */
-export const CH1_ENEMY_SPAWNS = CH1_ZONE_IDS.flatMap(zoneEnemies);
+export const CH1_ENEMY_SPAWNS = CH1_ZONE_IDS.flatMap(zoneEnemies).map(placeOnGlade);
 
 /** Зоны мира для смены зоны (подпись, безопасная точка): деревня и двенадцать участков. Двор и дом — прежние (A, B). */
 export const CH1_ZONES = [

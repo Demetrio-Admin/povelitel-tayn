@@ -21,7 +21,7 @@ import { pinControl } from './personalGoalUi.js';
 import { levelProgress } from './progress.js';
 import { bindJournal, journalAlert, journalHtml } from './journalPage.js';
 import { audioAnchors } from '../audio/AudioAnchors.js';
-import { POWERS, POWER_ORDER, POWER_RULES, SIGHT, techniquesAt, nextTechnique } from '../../config/powers.js';
+import { POWERS, POWER_ORDER, POWER_RULES, SIGHT, techniquesAt } from '../../config/powers.js';
 
 const BOOK = contentConfig.bookOfYasna;
 /** Закладки новой версии: «Силы» (этап 3) вместо «Ступеней героя», «Журнал» целей (этап 4). */
@@ -185,8 +185,9 @@ function powerCard(ui, id) {
     </div>`;
   }
   const info = gameState.powerUpgradeInfo(id);
-  const next = nextTechnique(id, lvl);
-  const open = techniquesAt(id, lvl);
+  const next = info.technique;
+  const open = techniquesAt(id, lvl, gameState.hasIgnition);
+  const fromGuard = next?.gift === 'ignition';
   const track = MILESTONES.map((m) => `<span class="${lvl >= m ? 'on' : ''}${next?.level === m ? ' next' : ''}">${m}</span>`).join('<i></i>');
   const cost = info.cost;
   const have = info.have || { rune_dust: 0, coins: 0 };
@@ -213,7 +214,7 @@ function powerCard(ui, id) {
     </div>
     ${why ? `<div class="nx-power-why">${esc(why)}</div>` : ''}
     ${!info.ok ? pinControl('power', id) : ''}`}
-    <details data-fold="power-${id}"><summary>${next ? `На ур. ${next.level} · ${esc(next.name)}` : 'Все приёмы открыты'}</summary>
+    <details data-fold="power-${id}"><summary>${next ? `${fromGuard ? 'За Терновницу или на' : 'На'} ур. ${next.level} · ${esc(next.name)}` : 'Все приёмы открыты'}</summary>
       <div class="nx-power-track" aria-hidden="true">${track}</div>
       <ul class="nx-techs">${open.slice().reverse().map((t) => techLine(t)).join('')}
       ${next ? techLine(next, 'is-next') : ''}</ul>

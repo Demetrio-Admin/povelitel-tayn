@@ -107,6 +107,17 @@ function settleChapterOne(out) {
   }
   const clues = Array.isArray(story.clues) ? story.clues : [];
   const done = Array.isArray(out.casesCompleted) ? out.casesCompleted : [];
+  // В ранних сборках победу над Терновницей могли помнить без отдельного
+  // guard_1 или без уголька. Страж уже ушёл навсегда. Восстанавливаем только
+  // недостающий сюжетный предмет, не выдавая опыт, валюту, улики или выбор.
+  const glade = 'glade_1', { id: hearth, ember } = storyConfig.case;
+  const mastered = ws.masteredGlades || [];
+  if (!mastered.includes(glade) && (ws.defeatedGuards?.glade_1?.guard_1 || ws.awakenedGlades?.includes(glade))) {
+    ws.masteredGlades = [...mastered, glade];
+  }
+  if (ws.masteredGlades?.includes(glade) && !done.includes(hearth) && !(out.inventory[ember] > 0)) {
+    out.inventory[ember] = 1;
+  }
   for (const c of storyConfig.moreCases || []) {
     if (done.includes(c.id) || c.clues.some((x) => clues.includes(x))) flags[`case_${c.no}_opened`] = true;
   }

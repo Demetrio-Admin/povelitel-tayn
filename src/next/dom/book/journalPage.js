@@ -7,7 +7,8 @@
  */
 import { assetUrl, esc } from '../uiKit.js';
 import { gameState } from '../../game/GameState.js';
-import { savePersonalGoal } from '../../game/personalGoal.js';
+import { personalGoal, savePersonalGoal } from '../../game/personalGoal.js';
+import { brookCache } from '../../config/chapter1.trail.js';
 import { personalCard } from './personalGoalUi.js';
 import { levelProgress } from './progress.js';
 import { followObjective } from '../objective.js';
@@ -70,11 +71,41 @@ function goalCard(g, open, objective = null) {
       ${open ? (main ? mainMoreHtml(g) : sideMoreHtml(g)) : ''}
       <div class="nx-goal-acts">
         <button class="v2-mini-btn" data-goal-more="${esc(g.id)}" aria-expanded="${open}">${open ? 'Свернуть' : 'Подробнее'}</button>
-        ${g.caseLabel ? `<button class="v2-mini-btn" data-goal-case="${esc(g.caseId)}">${esc(g.caseLabel)}</button>` : ''}
+        ${g.caseLabel && objective?.tab !== 'cases' ? `<button class="v2-mini-btn" data-goal-case="${esc(g.caseId)}">${esc(g.caseLabel)}</button>` : ''}
         ${objective?.action ? `<button class="v2-mini-btn emerald" data-objective-action data-goal-path="${esc(g.pathId || g.id)}">${objective.tab ? esc(objective.action) : 'Показать путь'}</button>`
           : g.path ? `<button class="v2-mini-btn emerald" data-goal-path="${esc(g.pathId || g.id)}">${esc(g.pathLabel || 'Показать путь')}</button>` : ''}
       </div>
     </article>`;
+}
+
+// Не превращаем ответвления в ещё четыре обязательных шага. Закладка
+// заменяет текущую подсказку на время и снимается после выбранного действия.
+function brookOptions(view) {
+  if (!view.main.stepId.startsWith('g1_')) return '';
+  const rescue = view.detours.find(d => d.id === 'g1_cocoon');
+  const cache = brookCache(gameState);
+  const saved = gameState.data.personalGoal;
+  const pin = (type, id, label) => {
+    const on = type === saved?.type && id === saved.id;
+    return `<button class="v2-mini-btn" data-pin-type="${type}" data-pin-id="${id}" aria-pressed="${on}">${on ? 'Снять цель' : esc(label)}</button>`;
+  };
+  const side = rescue && saved?.type !== 'rescue' ? `
+    <div class="v2-card nx-goal" data-brook-rescue>
+      <div class="nx-goal-kicker">По желанию · ${esc(rescue.title)}</div>
+      <div class="nx-brook-row"><img src="${assetUrl('fam_hedgehog_idle')}" alt="" /><p class="nx-goal-line">${esc(rescue.hint)}</p></div>
+      <div class="nx-goal-acts">${pin('rescue', 'fam_hedgehog', 'Помочь ежу')}</div>
+    </div>` : '';
+  const fight = ['g1_seal', 'g1_tracks', 'g1_guard'].includes(view.main.stepId) && !gameState.data.worldState.masteredGlades.includes('glade_1');
+  const upgrade = fight && personalGoal(gameState, { type: 'power', id: 'fire' });
+  const potion = fight && personalGoal(gameState, { type: 'recipe', id: 'pot_smoke' });
+  if (!cache && !upgrade && !potion) return side;
+  return side + `
+    <details class="v2-card nx-brook-prep" data-fold="brook-prep">
+      <summary><b>${fight ? 'Подготовиться к бою' : 'Тайник у ручья'}</b></summary>
+      ${cache ? `<div class="nx-pin"><span>${esc(cache.hint)}</span><button class="v2-mini-btn" data-goal-path="grow:${esc(cache.target)}">К тайнику</button></div>` : ''}
+      ${upgrade ? `<div class="nx-pin"><span>${esc(upgrade.title)}. ${esc(upgrade.where || upgrade.why)}</span>${pin('power', 'fire', upgrade.name)}</div>` : ''}
+      ${potion ? `<div class="nx-pin"><span>Дымовая склянка прикроет отряд. ${esc(potion.item ? potion.title : potion.why)}</span>${pin('recipe', 'pot_smoke', 'К склянке')}</div>` : ''}
+    </details>`;
 }
 
 /** Страница «Журнал». */
@@ -83,12 +114,16 @@ export function journalHtml(ui) {
   if (!view) return '<div class="v2-card"><div class="v2-muted">Журнал ведётся в пути: вернись в мир.</div></div>';
   ui.journalOpen ||= new Set();
   const objective = ui.worldCtx?.objective?.();
+  const detours = (view.detours || []).filter(d => d.id !== 'g1_cocoon' || !view.main.stepId.startsWith('g1_'));
+  const main = !objective?.personal && objective?.target && view.main.stepId.startsWith('g1_')
+    ? { ...view.main, line: objective.why } : view.main;
   const cat = catJournalLine(view, ui.journalSeed || 0);
   const opened = (id) => ui.journalOpen.has(id);
   return `
     <div class="nx-journal">
       ${personalCard(objective)}
-      ${goalCard(view.main, opened(view.main.id), objective?.personal ? null : objective)}
+      ${goalCard(main, opened(main.id), objective?.personal ? null : objective)}
+      ${brookOptions(view)}
       ${levelProgress(true)}
       <div class="v2-card nx-cat-line">
         <img src="${assetUrl(`portrait_cat_keeper_${cat.mood}`) || assetUrl('portrait_cat_keeper')}" alt="Кот Варфоломей" />
@@ -100,11 +135,13 @@ export function journalHtml(ui) {
           ${n.lines.map(line => `<p class="nx-goal-full">${esc(line)}</p>`).join('')}
         </details>`).join('')}
       </section>` : ''}
-      ${view.detours?.length ? `<details class="v2-card" data-fold="detours" data-chapter-detours>
-        <summary><b>Необязательные тропы · ${view.detours.length}</b></summary>
-        ${view.detours.map(d => `<section class="nx-goal-sec"><b>${esc(d.title)}</b>
+      ${detours.length ? `<details class="v2-card" data-fold="detours" data-chapter-detours>
+        <summary><b>Необязательные тропы · ${detours.length}</b></summary>
+        ${detours.map(d => `<section class="nx-goal-sec"><b>${esc(d.title)}</b>
           <p class="nx-goal-line">${esc(d.hint)}</p>
-          <button class="v2-mini-btn" data-goal-path="grow:${esc(d.target)}">Показать путь</button>
+          ${d.id === 'g1_cocoon'
+            ? '<button class="v2-mini-btn" data-pin-type="rescue" data-pin-id="fam_hedgehog">Помочь ежу</button>'
+            : `<button class="v2-mini-btn" data-goal-path="grow:${esc(d.target)}">Показать путь</button>`}
         </section>`).join('')}
       </details>` : ''}
       ${growthJournalHtml()}

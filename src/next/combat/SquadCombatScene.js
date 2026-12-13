@@ -20,6 +20,8 @@ import balanceConfig from '../game/config.js';
 import contentConfig from '../../../config/content.config.json';
 import manifest from '../config/prototypeArt.js';
 import { CombatEngine, verifyCombatReplay } from '../../../engine/combatSim.js';
+import { gladeCue } from './gladeCue.js';
+import { isFirstGladeFight } from '../config/chapterCombat.js';
 import { gameState } from '../game/GameState.js';
 import { audioAnchors } from '../dom/audio/AudioAnchors.js';
 const WORLD_W = 540, WORLD_H = 960;   // раскладка поля боя прототипа (540×960), растягивается fitView
@@ -157,6 +159,7 @@ export class CombatScene extends Phaser.Scene {
     this.coachPhase = this.meta.mode === 'tutorial' ? 'wait' : 'free';
     this.coachFlashText = null;
     this.telegraphHits = 0;
+    this.firstGlade = isFirstGladeFight(this.meta);
 
     // Музыку ведёт AudioManager основной игры; интерфейс мира спит, пока идёт бой (HUD боя — DOM прототипа)
     services.mode = 'combat';
@@ -226,7 +229,7 @@ export class CombatScene extends Phaser.Scene {
       };
 
     // Этап 3: числа боя на этот бой — заклинания открытых сил на их уровнях, с приёмами (gameState.combatCfg)
-    this.combatCfg = gameState.combatCfg();
+    this.combatCfg = gameState.combatCfg(this.meta);
     this.engine = new CombatEngine(this.combatCfg, this.engineSpec);
 
     this.playerViews = [];
@@ -254,6 +257,7 @@ export class CombatScene extends Phaser.Scene {
     ui?.setMode('combat', {
       title: this.meta.title,
       isTutorial,
+      firstGlade: this.firstGlade,
       spells: this.engine.playerSpells,
       potions: isTutorial ? {} : this.engine.playerPotions,
       onCastSpell: (spellId) => this._handlePlayerSpell(spellId),
@@ -560,6 +564,20 @@ export class CombatScene extends Phaser.Scene {
       // Подзарядка паса спутника: тёплое свечение у ног
       const charge = keep(this.add.ellipse(px, py - 4, dw * 0.95, 26, 0xffd36e, 0).setDepth(14));
 
+      // Три бутона раскрываются перед лечением. Свечение не перекрывает HP, метки и красный замах.
+      const buds = this.meta.guardId === 'guard_1' && u.id === 'guardian_thornmother'
+        ? [-1, 0, 1].map((dir) => {
+          const bud = keep(this.add.graphics().setPosition(px + dir * dw * 0.39, py - dh * (dir ? 0.33 : 0.14))
+            .setDepth(505).setVisible(false));
+          bud.fillStyle(0x43dc99, 0.26).fillCircle(0, 0, 23);
+          bud.fillStyle(0x183e37, 1).fillCircle(0, 0, 14);
+          bud.fillStyle(0x63e994, 1).fillEllipse(-6, 1, 9, 15).fillEllipse(6, 1, 9, 15);
+          bud.fillStyle(0xfff0a2, 1).fillEllipse(0, -4, 8, 17);
+          return bud;
+        }) : [];
+      const flame = !isPlayer && this.combatCfg.spells.spell_fire?.burnSec
+        ? keep(this.add.image(px - dw * 0.34, py - dh * 0.24, 'tag_heat').setDisplaySize(31, 31).setDepth(506).setVisible(false)) : null;
+
       const sprite = keep(this.add.image(px, py, tex)
         .setOrigin(0.5, 1)
         .setDisplaySize(dw, dh)
@@ -662,6 +680,8 @@ export class CombatScene extends Phaser.Scene {
         tgRing,
         tgFill,
         charge,
+        buds,
+        flame,
         barBg,
         hpFill,
         shieldFill,
@@ -1086,6 +1106,13 @@ export class CombatScene extends Phaser.Scene {
     const updateList = (list) => {
       for (const v of list) {
         const u = v.unit;
+        if (v.flame) v.flame.setVisible(u.alive && u.debuffs.burnSec > 0).setAlpha(0.82 + 0.18 * Math.sin(this.time.now / 115));
+        if (v.buds.length) {
+          const remaining = u.traitTimers?.healing;
+          const blocked = u.debuffs.healReduceSec > 0 && u.debuffs.healReducePct >= 1;
+          v.buds.forEach((bud, i) => bud.setVisible(u.alive && !blocked && remaining <= 3 - i * 0.75)
+            .setScale(1 - remaining * 0.1 + Math.sin(this.time.now / 155 + i) * 0.1));
+        }
         if (!u.alive) {
           if (!v.deathFx && u.side === 'enemy') {
             v.deathFx = true;
@@ -1241,6 +1268,10 @@ export class CombatScene extends Phaser.Scene {
     if (this.coachPhase === 'now') {
       return { text: 'Барсук сбил врага с ног! Жми «Огонь»', spell: 'spell_fire', locked: false };
     }
+    if (this.firstGlade) {
+      const cue = gladeCue(this.engine, this.selectedEnemyIdx);
+      if (cue) return cue;
+    }
     if (this.coachFlashText) return { text: this.coachFlashText, spell: null, locked: false };
     return null;
   }
@@ -1302,6 +1333,12 @@ export class CombatScene extends Phaser.Scene {
 
   /** Подсказка после поражения: по тому, что реально случилось в бою. */
   _pickDefeatHint(result) {
+    if (this.meta.guardId === 'guard_1') {
+      if (!gameState.data.squadSlots.includes('fam_hedgehog')) return gameState.prepInfo(this.meta).advice;
+      if (!result.stats.reactionCounts.spore_scorch) return 'Оставь одну искру для Спорика. Когда на Терновнице появятся споры, нажми «Огонь». Это сорвёт лечение.';
+      if (!result.stats.charmsUsed && this.engine.charms >= balanceConfig.charms.max) return 'Споры сработали. В следующий раз выпусти полные «Чары», чтобы оглушить врагов.';
+      return 'Сначала выбери моль в заднем ряду. Или набери опыт и пыль на опушке и усиль Огонь в Книге.';
+    }
     if (this.meta.guardId) {
       if (!result.stats.sparksSpent) return 'Коснись цели с меткой, затем нажми подсвеченное заклинание. Когда «Чары» полны, выпусти их по всем врагам.';
       if (!result.stats.charmsUsed && this.engine.charms >= balanceConfig.charms.max) return '«Чары» накопились. Нажми на них, чтобы оглушить всех врагов сразу.';

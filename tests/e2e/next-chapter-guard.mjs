@@ -18,7 +18,9 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const ui = page.locator('#v2-ui');
   await ui.locator('[data-act=prep-go]').waitFor({ timeout: 30000 });
   assert.equal(await ui.locator('[data-act=prep-quick]').count(),0);
-  assert.match(await ui.innerText(),/Уголёк Тихона/);
+  assert.match(await ui.innerText(), /Уголёк Тихона и «Поджог»/);
+  assert.match(await ui.innerText(), /Огнём по спорам/);
+  assert.equal(await page.evaluate(() => window.__witch.game.hasIgnition), false);
   await shot('next-combat-guardian-prep');
   await ui.locator('[data-act=prep-go]').click();
   await page.waitForFunction(() => { const cs = window.__game.scene.getScene('CombatScene'); return cs?.engine && !cs.paused; });
@@ -42,6 +44,11 @@ await withNextBrowser(async ({ page, open, shot }) => {
   await ui.locator('[data-act=combat-continue]').waitFor({ timeout: 20000 });
   await shot('next-combat-guardian-end');
   assert.match(await ui.innerText(), /Пыль стража сохранена сверх лимита/);
+  assert.match(await ui.innerText(), /Враг горит ещё 4 секунды/);
+  assert.deepEqual(await page.evaluate(() => {
+    const g = window.__witch.game;
+    return [g.hasIgnition, g.powerLevel('fire'), g.combatCfg().spells.spell_fire.burnSec];
+  }), [true, 2, 4]);
   const cta = await ui.locator('[data-act=combat-continue]').boundingBox();
   assert.ok(cta && cta.y >= 0 && cta.y + cta.height <= 640, 'кнопка продолжения не должна уходить за край');
   assert.equal(await ui.locator('[data-replay]').getAttribute('data-replay'), 'verified');

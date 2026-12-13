@@ -7,6 +7,8 @@ import './chapterCombat.css';
 import balanceConfig from '../../game/config.js';
 import contentConfig from '../../../../config/content.config.json';
 import { gameState } from '../../game/GameState.js';
+import { xpToNext } from '../../game/systems/familiars.js';
+import { isFirstGladeFight } from '../../config/chapterCombat.js';
 import { assetUrl, esc } from '../uiKit.js';
 
 const COLOR_LABEL = { green: 'легко', yellow: 'на равных', red: 'рано' };
@@ -26,10 +28,40 @@ function guardPreview(info) {
         <b>${esc(guard.name)} · ур. ${guard.level}</b>
         <span>${esc(guard.rule)}</span>
         <span>Рядом: ${esc(helper.name)}</span>
-        <span class="v2-muted">${guard.traits.map((t) => esc(t.name)).join(' · ')}</span>
+        <span class="v2-muted">${guard.id === 'guardian_thornmother' ? 'Ниже половины здоровья бьёт сильнее.' : guard.traits.map((t) => esc(t.name)).join(' · ')}</span>
       </div>
     </div>
     <div class="nx-guard-prize">За победу: ${esc(info.prize)}</div>`;
+}
+
+// Для рядового боя показываем, что именно он даёт. Никаких прогнозов «ещё N боёв»:
+// состав групп, опыт за слабых врагов и место в сумке меняются независимо.
+function lootPreview(loot) {
+  if (!loot) return '';
+  const extra = loot.sapphires ? `<span>Лунная трава +${loot.lunar_herb} · Сапфиры +${loot.sapphires}</span>` : '';
+  const space = gameState.bagFree() < loot.rune_dust + (loot.lunar_herb || 0);
+  return `<div class="nx-fight-loot">
+    <strong>Опыт +${loot.xp} · Рунная пыль +${loot.rune_dust} · Монеты +${loot.coins}</strong>
+    ${extra}
+    <span>${space ? 'Мало места в сумке. Часть добычи может пропасть.' : 'Опыт повышает уровень мага. Пыль и монеты нужны для усиления Огня.'}</span>
+  </div>`;
+}
+
+/** Прогресс берём из сохранения уже после опыта, потерь при переполнении и повышения уровня. */
+export function fireProgressHtml() {
+  const g = gameState;
+  const info = g.powerUpgradeInfo('fire');
+  if (!info.next) return '';
+  if (info.ok) return `<div class="nx-fire-progress ready">Можно усилить Огонь до ур. ${info.next} · Книга → Силы</div>`;
+  const resources = [
+    ...(g.heroLevel < info.next ? [['Опыт', g.data.heroXp || 0, xpToNext(g.cfg, g.heroLevel)]] : []),
+    ['Пыль', info.have.rune_dust, info.cost.rune_dust],
+    ['Монеты', info.have.coins, info.cost.coins],
+  ];
+  return `<div class="nx-fire-progress">
+    <b>До Огня ур. ${info.next}</b><span>Маг · ур. ${g.heroLevel}</span>
+    <div>${resources.map(([label, have, need]) => `<span class="${have >= need ? 'ready' : ''}">${label} ${Math.min(have, need)}/${need}<i style="--pct:${100 * Math.min(have / need, 1)}%"></i></span>`).join('')}</div>
+  </div>`;
 }
 
 /** «Сборы»: враги со значками правил, сила и цвет, совет кота, отряд и одно зелье в дорогу. */
@@ -37,6 +69,7 @@ export function prepHtml(ui) {
   const meta = ui.modal.opts.meta;
   const info = gameState.prepInfo(meta);
   const s = gameState.data;
+  const first = isFirstGladeFight(meta);
   const owned = balanceConfig.familiars.order.filter((id) => s.units[id]?.unlocked);
   // в бой — только то, что в сумке (сундук остаётся дома)
   const pots = Object.keys(balanceConfig.potions).filter((pid) => balanceConfig.potions[pid].type === 'combat' && gameState.bagQty(pid) > 0);
@@ -44,7 +77,7 @@ export function prepHtml(ui) {
     <div class="v2-prep-enemy tier-${e.tier}">
       <img src="${assetUrl(`${e.id}_idle`)}" alt="" />
       <div>
-        <b>${e.tier === 'leader' ? '♛ ' : e.tier === 'veteran' ? '◆ ' : ''}${esc(e.name)}</b>
+        <b>${e.tier === 'leader' ? '♛ ' : e.tier === 'veteran' ? '◆ ' : ''}${esc(e.name)}${e.count > 1 ? ' ×' + e.count : ''}</b>
         <span class="v2-muted">${e.level != null ? `ур. ${e.level}` : ''}${e.tier !== 'common' ? `, ${esc(e.tierName)}` : ''}</span>
         ${e.rule ? `<span class="v2-prep-rule">${esc(e.rule)}</span>` : ''}
         ${e.traits.map((t) => `<span class="v2-tag-chip" title="${esc(t.text)}. ${esc(t.counter)}">${esc(t.name)}</span>`).join(' ')}
@@ -57,19 +90,20 @@ export function prepHtml(ui) {
           <button class="v2-close-btn" data-act="prep-back" aria-label="Назад">✕</button></div>
         <div class="v2-modal-body">
           <div class="v2-prep-power color-${info.color}" data-prep-color="${info.color}">
-            <span>Сила отряда <b>${info.power}</b></span><span>нужно ~${info.recommended}</span><b>${COLOR_LABEL[info.color]}</b>
+            <span>Сила отряда <b>${info.power}</b></span><span>${first ? 'ориентир' : 'нужно ~'} ${info.recommended}</span><b>${first && info.color === 'red' ? 'трудно' : COLOR_LABEL[info.color]}</b>
           </div>
+          ${lootPreview(info.loot)}
           <div class="v2-prep-enemies">${enemies}</div>
           <div class="v2-prep-cat"><img src="${assetUrl('portrait_cat_keeper')}" alt="" /><span>${esc(info.advice)}</span></div>
           <div class="v2-muted">Отряд (${s.squadSlots.length}/${s.squadFamiliarCap}):</div>
           <div class="v2-prep-fams">${owned.map((id) => `
             <button class="v2-prep-fam ${s.squadSlots.includes(id) ? 'on' : ''}" data-prep-fam="${id}" aria-pressed="${s.squadSlots.includes(id)}" aria-label="${esc(balanceConfig.units[id].name)}" title="${esc(balanceConfig.units[id].name)}">
               <img src="${assetUrl(`${id}_icon`)}" alt="" /></button>`).join('')}</div>
-          <div class="v2-muted">Зелье в дорогу (сработает само):</div>
+          ${first && !pots.length ? '' : `<div class="v2-muted">Зелье в дорогу (сработает само):</div>
           <div class="v2-subtabs">
             <button class="v2-mini-btn ${!info.travelPotion ? 'accent' : ''}" data-prep-potion="">Без зелья</button>
             ${pots.map((pid) => `<button class="v2-mini-btn ${info.travelPotion === pid ? 'accent' : ''}" data-prep-potion="${pid}">${esc(balanceConfig.potions[pid].name)} ×${gameState.bagQty(pid)}</button>`).join('')}
-          </div>
+          </div>`}
         </div>
         <div class="v2-modal-foot v2-row">
           ${info.quickWin ? '<button class="v2-btn" style="flex:1" data-act="prep-quick">Быстрая победа</button>' : ''}

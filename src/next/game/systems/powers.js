@@ -17,6 +17,12 @@ export class PowersSystem {
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
   }
 
+  /** Приём за стража, не бесплатные уровни Огня. Для старых сохранений достаточно освоенной поляны. */
+  get hasIgnition() {
+    const world = this.data.worldState;
+    return this.powerLevel('fire') > 0 && !!(world.defeatedGuards?.glade_1?.guard_1 || world.masteredGlades?.includes('glade_1'));
+  }
+
   /** Открытые силы по порядку. */
   get openPowers() {
     return POWER_ORDER.filter((id) => this.powerLevel(id) > 0);
@@ -53,7 +59,7 @@ export class PowersSystem {
       cost.coins = Math.min(coins, cost.coins);
     }
     const reason = level >= this.heroLevel ? 'hero_level' : dust < cost.rune_dust ? 'rune_dust' : coins < cost.coins ? 'coins' : null;
-    return { ok: !reason, reason, level, next: level + 1, cost, have: { rune_dust: dust, coins }, technique: nextTechnique(id, level) };
+    return { ok: !reason, reason, level, next: level + 1, cost, have: { rune_dust: dust, coins }, technique: nextTechnique(id, level, this.hasIgnition) };
   }
 
   /** Поднять силу на уровень (Книга → «Силы»). Возвращает новый уровень и новый приём, если он открылся. */
@@ -65,7 +71,7 @@ export class PowersSystem {
     this.data.powers = { ...this.data.powers, [id]: info.next };
     this.data.habitChecklist.firstHeroAtk = true;   // шаг «Обустройства Хижины» прототипа: первая прокачка героини
     this._syncPowerSpells();
-    const technique = POWERS[id].techniques.find((t) => t.level === info.next) || null;
+    const technique = info.technique?.level === info.next ? info.technique : null;
     this._emit('power_up', { power: id, level: info.next, technique: technique?.name || null });
     return { ok: true, level: info.next, technique };
   }
@@ -76,13 +82,17 @@ export class PowersSystem {
   }
 
   /** Числа боя на этот бой: заклинания открытых сил на их уровнях с приёмами. Остальное — как в config. */
-  combatCfg() {
+  combatCfg(meta) {
     const spells = { ...this.cfg.spells };
     for (const id of this.openPowers) {
       const sid = POWERS[id].spell;
-      if (this.cfg.spells[sid]) spells[sid] = powerSpellDef(id, this.cfg.spells[sid], this.powerLevel(id));
+      if (this.cfg.spells[sid]) spells[sid] = powerSpellDef(id, this.cfg.spells[sid], this.powerLevel(id), this.hasIgnition);
     }
-    return { ...this.cfg, spells };
+    // Только у Терновницы: жар и иней спутника не должны перехватывать Огонь по спорам.
+    const reactions = meta?.mode === 'glade' && meta.guardId === 'guard_1'
+      ? [...this.cfg.reactions].sort((a, b) => Number(b.id === 'spore_scorch') - Number(a.id === 'spore_scorch'))
+      : this.cfg.reactions;
+    return { ...this.cfg, spells, reactions };
   }
 
   /** Поля прототипа, которые читают бой и сюжет: открытые заклинания, все в бою; удар героини — по лучшей силе. */

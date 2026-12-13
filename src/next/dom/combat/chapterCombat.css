@@ -47,3 +47,46 @@
 @media (max-height: 700px) {
   .v2-modal-victory:has(.nx-guard-report) .v2-victory-crest { max-height: 80px; }
 }
+
+/* Опушка: зачем нужен бой, куда пошла добыча, когда сорвать лечение. */
+.nx-fight-loot, .nx-fire-progress {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(110deg, #55382075, #2d243daa);
+  color: #f0dfc7;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.nx-fight-loot strong, .nx-fire-progress b { color: #ffda92; font-size: 14px; }
+.nx-fire-progress { margin-top: 6px; grid-template-columns: auto auto; }
+.nx-fire-progress > span { text-align: right; }
+.nx-fire-progress > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.nx-fire-progress > div > span { white-space: nowrap; flex: 1 1 auto; }
+.nx-fire-progress i {
+  display: block;
+  background: linear-gradient(to right, currentColor var(--pct), #110d17a6 var(--pct));
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 4px;
+}
+.nx-fire-progress.ready, .nx-fire-progress .ready { color: #9de8c5; }
+/* У нижней кромки на 360×640 стоит передний ряд. Уносим совет в просвет над полем. */
+.v2-coach-line.nx-glade-cue {
+  position: absolute;
+  top: max(82px, 12%);
+  inset-inline: 0;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  font-size: clamp(14px, 4.4vw, 17px);
+  pointer-events: none;
+}
+.v2-coach-line[data-signal="heal"] {
+  border-color: #84e6ae;
+  background: #102b25f7;
+  color: #dcffe2;
+  box-shadow: 0 0 14px #65ffb544;
+}
+.v2-coach-line[data-signal="scorched"] { border-color: #ff9a5c; color: #ffdbab; }

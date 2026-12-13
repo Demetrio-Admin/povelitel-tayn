@@ -30,7 +30,12 @@ function chapterCase(c) {
   return { ...c, suspects: c.suspects.map(s => ({ ...s, ...testimony[s.id] })) };
 }
 export const STORY_CASES = [
-  { ...storyConfig.case, no: 1, title: 'Погасший очаг пекаря', glade: 'glade_1', ask: 'Кто украл огонь?', verdictFlag: 'verdict_done' },
+  { ...storyConfig.case, no: 1, title: 'Погасший очаг пекаря', glade: 'glade_1', ask: 'Кто унёс огонь из пекарни?', verdictFlag: 'verdict_done',
+    suspects: storyConfig.case.suspects.map(s => ({ ...s, line: {
+      draft: 'Сквозняк не оставляет следов в саже. А кирпичи в печи всё ещё горячие.',
+      mitya: 'Пятки и правда детские. Только Митя бежал домой. А кто свернул в чащу?',
+      shadow: 'Тень шла за Митей до опушки. А потом унесла огонь в чащу, к Терновнице.',
+    }[s.id] || s.line })) },
   ...(storyConfig.moreCases || []).map(chapterCase),
 ];
 export const caseById = (id) => STORY_CASES.find((c) => c.id === id) || null;
@@ -83,6 +88,8 @@ export class StorySystem {
     if (c.flag) return this.storyFlag(c.flag);
     if (c.clue) return this.story.clues.includes(c.clue);
     if (c.unit) return !!d.units[c.unit]?.unlocked;
+    // Как у ZoneEnemy.present: старые сохранения иногда помнят только освоенную поляну.
+    if (c.guard === 'guard_1') return !!d.worldState.defeatedGuards?.glade_1?.guard_1 || d.worldState.masteredGlades.includes('glade_1');
     if (c.guard) return Object.values(d.worldState.defeatedGuards || {}).some((g) => g?.[c.guard]);
     if (c.case) return d.casesCompleted.includes(c.case);
     if (c.millChoice) return !!d.worldState.chapterChoice;
@@ -226,7 +233,7 @@ export class StorySystem {
   // --- Дело пекаря: улики и выбор виновника ---
 
   collectClue(clueId) {
-    if (!storyConfig.clues[clueId]) return { ok: false, reason: 'unknown' };
+    if (typeof clueId !== 'string' || !Object.hasOwn(storyConfig.clues, clueId)) return { ok: false, reason: 'unknown' };
     if (this.story.clues.includes(clueId)) return { ok: false, reason: 'already' };
     if (!this.prologueDone) return { ok: false, reason: 'order' };
     this.story.clues.push(clueId);
@@ -284,13 +291,9 @@ export class StorySystem {
     return r;
   }
 
-  /** Печь Тихона: уголёк Терновницы и верный виновник закрывают дело. */
+  /** И из Книги, и у печи действуют одни проверки. */
   lightBakerOven() {
-    const caseId = storyConfig.case.id;
-    if (this.data.casesCompleted.includes(caseId)) return { ok: false, reason: 'completed' };
-    if (!this.storyFlag('verdict_done')) return { ok: false, reason: 'verdict' };
-    if (this.itemQty(storyConfig.case.ember) < 1) return { ok: false, reason: 'ember' };
-    return this.completeCase(caseId);
+    return this.completeCase(storyConfig.case.id);
   }
 
   // --- Этап 11: дела 2–4, Телекинез, письмо Ясны, свиток Мирры ---

@@ -41,14 +41,16 @@ export class InteractionSystem {
 
   update(dt, player) {
     this.time += dt;
-    const sight = (this.scene.sightUntil || 0) > this.scene.time?.now;
+    const sight = (this.scene.sightUntil || 0) > this.scene.time?.now && !(this.scene.trailSightUntil > this.scene.time?.now);
     let best = null, bestD = Infinity;
     for (const obj of this.objects) {
       const mk = this.markers.get(obj);
       if (obj.removed) { if (mk) { mk.m.destroy(); mk.glow.destroy(); this.markers.delete(obj); } continue; }
       const avail = obj.isAvailable();
       const d = Math.hypot(obj.x - player.x, obj.y - player.y);
-      const reach = obj.markerDistance ?? INTERACTION.markerVisibleDistance;
+      const reach = obj.cfg?.glade === 'glade_1' && SMALL_MARKERS.has(obj.cfg.kind)
+        ? (sight ? 274 : 146)
+        : (obj.markerDistance ?? INTERACTION.markerVisibleDistance);
       const nearby = obj.zoneId && !sight && SMALL_MARKERS.has(obj.cfg?.kind);
       const show = avail && d < (nearby ? Math.min(reach, Math.max(obj.radius + 45, 215)) : reach);
       mk.m.setVisible(show); mk.glow.setVisible(show);
@@ -67,7 +69,7 @@ export class InteractionSystem {
       const mk = this.markers.get(this.focus);
       const pulse = 1.2 + Math.sin(this.time * 6) * 0.1;
       if (mk) { sizeMarker(mk.m, this.focus.markerIcon, pulse); mk.glow.setDisplaySize(84, 84); }
-      const w = Math.max(90, this.focus.sprite.displayWidth * 1.1);
+      const w = this.focus.cfg?.focusWidth ?? Math.max(90, this.focus.sprite.displayWidth * 1.1);
       this.ring.setVisible(true).setPosition(this.focus.x, this.focus.y - 4).setDisplaySize(w, w * 0.4).setTint(this.focus.markerColor).setAlpha(0.6 + Math.sin(this.time * 6) * 0.2);
     } else this.ring.setVisible(false);
   }
@@ -101,13 +103,17 @@ export class InteractionSystem {
 
   /** Тап по миру: ближайший объект в большом радиусе вокруг точки касания. */
   pick(wx, wy) {
-    const sight = (this.scene.sightUntil || 0) > this.scene.time?.now;
     let best = null, bestD = Infinity;
     for (const obj of this.objects) {
       if (!obj.isAvailable()) continue;
       const cy = obj.sprite.y - obj.sprite.displayHeight / 2;
-      const d = Math.min(Math.hypot(obj.x - wx, obj.y - wy), Math.hypot(obj.x - wx, cy - wy));
-      if (d < Math.max(CONTROLS.tapPickRadius, obj.sprite.displayWidth / 2) && d < bestD) { best = obj; bestD = d; }
+      // Знак над целью тоже нажимается, но только пока виден. Крона дуба
+      // больше не перехватывает нажатия на дорожку и соседнюю калитку.
+      const m = obj.cfg?.glade === 'glade_1' && this.markers.get(obj)?.m;
+      const mark = m?.visible ? Math.hypot(m.x - wx, m.y - wy) : Infinity;
+      const d = Math.min(mark, Math.hypot(obj.x - wx, obj.y - wy), Math.hypot(obj.x - wx, cy - wy));
+      const radius = obj.cfg?.pickRadius ?? Math.max(CONTROLS.tapPickRadius, obj.sprite.displayWidth / 2);
+      if (d < radius && d < bestD) { best = obj; bestD = d; }
     }
     return best;
   }

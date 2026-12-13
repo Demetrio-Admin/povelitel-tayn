@@ -16,6 +16,7 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const prep = await page.locator('#v2-ui').innerText();
   assert.match(prep, /Сборы: Ручей у опушки/);
   assert.match(prep, /Колючий куст-воришка/);
+  assert.match(prep, /Опыт \+34 · Рунная пыль \+1 · Монеты \+28/);
   assert.match(prep, /Отряд \(2\/2\)/);   // этап 8: Барсук с крыльца и зверь из Лунного колодца
   assert.equal(await page.evaluate(() => window.__game.scene.isSleeping('UIScene')), true, 'интерфейс мира спит во время боя');
   console.log('  ✓ «Сборы»: враги прототипа, отряд с Барсуком, интерфейс мира спрятан');
@@ -38,6 +39,10 @@ await withNextBrowser(async ({ page, open, shot }) => {
   const res = await page.locator('#v2-ui').innerText();
   assert.match(res, /Монеты/);
   assert.match(res, /Опыт/);
+  const progress = await page.locator('.nx-fire-progress').innerText();
+  assert.match(progress, /Опыт 34\/240/);
+  assert.match(progress, /Пыль 1\/6/);
+  assert.match(progress, /Монеты 28\/120/);
   console.log('  ✓ бой прототипа доигран: «Победа!», монеты и опыт');
   await shot('next-combat-victory');
   await page.locator('#v2-ui button', { hasText: 'Продолжить' }).click();
@@ -56,7 +61,9 @@ await withNextBrowser(async ({ page, open, shot }) => {
   assert.ok(st.coins > 0, 'монеты пришли');
   assert.ok(st.world, 'активен интерфейс мира, сцена боя завершилась');
   assert.equal(st.leftovers, 0, 'слой боя убран, в DOM осталась только цель мира');
-  assert.equal(await goal.locator('b').innerText(), 'Осмотри печь Тихона');
+  assert.equal(await goal.locator('b').innerText(), 'Верни огонь Тихону');
+  assert.match(await goal.locator('span').innerText(), /печь/);
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective().stepId), 'v1_village');
   assert.equal(await goal.locator('.nx-objective-act').innerText(), 'Путь');
   console.log('  ✓ снова мир: враг побеждён, монеты у героини, слой боя убран');
   await shot('next-combat-back');

@@ -28,7 +28,10 @@ export class ZoneEnemy {
     this.id = cfg.id;
     this.guard = cfg.kind === 'zone_guard';
     this.veteran = !!cfg.veteran;
-    this.manual = this.veteran;   // матёрый нападает только по кнопке
+    // На опушке игрок сам решает, идти ли к кошмару за опытом.
+    this.manual = this.veteran || (!this.guard && cfg.glade === 'glade_1');
+    // Уголёк виден на груди стража: можно нажать на него или войти в круг.
+    this.tappable = cfg.id === 'guard_1';
     this.grace = 0;
     this.mustLeave = false;
     this.checkT = 1 + Math.random() * 2;
@@ -37,7 +40,8 @@ export class ZoneEnemy {
     this.wanderT = 1 + Math.random() * 3;
 
     const color = this.guard ? GUARD : this.veteran ? VET : COLORS.danger;
-    this.ring = scene.add.ellipse(cfg.x, cfg.y, cfg.radius * 2, cfg.radius * 1.1)
+    const r = this.manual && cfg.glade === 'glade_1' ? cfg.radius * .56 : cfg.radius;
+    this.ring = scene.add.ellipse(cfg.x, cfg.y, r * 2, r * 1.1)
       .setStrokeStyle(2, color, this.guard ? 0.5 : 0.32).setFillStyle(color, this.guard ? 0.07 : 0.04).setDepth(DEPTH.path + 1);
     const [w, h] = cfg.size || [110, 110];
     // У обычных кошмаров маленький силуэт; растёт только рисунок, не зона агрессии.
@@ -154,10 +158,11 @@ export class ZoneEnemy {
   get label() { return this.awaitingRetry ? 'Сразиться снова' : 'Сразиться'; }
   get title() { return this.guard ? `Страж: ${this.cfg.label}` : this.veteran ? 'Матёрый кошмар' : 'Кошмары'; }
   get markerY() { return this.pos.y - this.visH - 56; }
-  get markerDistance() { return 560; }
+  // На опушке имя и уровень уже видны вблизи, второй значок заслонял имя.
+  get markerDistance() { return this.cfg.glade === 'glade_1' ? 0 : 560; }
   manaCost() { return 0; }
   isDone() { return false; }
-  isAvailable() { return !this.defeated && !this.scene.inTransition && (this.manual || this.awaitingRetry); }
+  isAvailable() { return !this.defeated && !this.scene.inTransition && (this.manual || this.tappable || this.awaitingRetry); }
   onFocus() {}
   focusPop() { this.scene.tweens.add({ targets: this.sprite, scaleY: this.baseScaleY * 1.1, duration: 120, yoyo: true }); }
 
@@ -185,9 +190,16 @@ export class ZoneEnemy {
       return false;
     }
     this.wander(dt);
-    this.nameText.setVisible(this.guard || this.manual || this.awaitingRetry
-      || (this.scene.sightUntil || 0) > this.scene.time.now
-      || Math.hypot(player.x - this.pos.x, player.y - this.pos.y) < Math.max(360, this.cfg.radius + 130));
+    const near = Math.hypot(player.x - this.pos.x, player.y - this.pos.y);
+    if (this.cfg.glade === 'glade_1') {
+      const rect = this.scene.cameras.main.worldView;
+      const margin = this.nameText.width / 2 + 8;
+      const fits = this.pos.x > rect.x + margin && this.pos.x < rect.right - margin
+        && this.nameText.y - this.nameText.height > rect.y + rect.height * .24;
+      this.nameText.setVisible(fits && (this.guard || near < 208));
+    } else {
+      this.nameText.setVisible(this.guard || this.manual || this.awaitingRetry || (this.scene.sightUntil || 0) > this.scene.time.now || near < 360);
+    }
     if (this.manual || this.awaitingRetry) return false;
     this.grace = Math.max(0, this.grace - dt);
     if (this.grace > 0) return false;

@@ -21,7 +21,7 @@ function source(scene, services, item) {
   const nodes = scene.objects.filter(o => o.cfg.kind === 'zone_node' && o.cfg.herb === item && reachable(o) && o.ready());
   if (nodes.length) return closest(scene, nodes);
   if (item === 'coins' || item === 'rune_dust' || item === 'xp') {
-    return closest(scene, scene.enemies.filter(e => e.cfg.kind === 'zone_group' && !e.veteran && reachable(e)));
+    return closest(scene, scene.enemies.filter(e => e.cfg.kind === 'zone_group' && !e.veteran && !e.defeated && reachable(e)));
   }
   return null;
 }
@@ -42,7 +42,35 @@ function currentTarget(scene, services, goal) {
   });
 }
 
+// На опушке можно срезать дорогу. Вместо похода за пропущенной уликой
+// через всю карту сначала предлагаем то, что рядом. Никаких автосборов:
+// stepId остаётся реальным шагом, указатель гаснет при его смене.
+function hearthApproach(scene, game, goal) {
+  if (!goal?.stepId.startsWith('g1_') || goal.personal) return goal;
+  const { stepId } = goal;
+  const zone = scene.zone?.id;
+  const here = (route, target) => ({ ...goal, why: chapterFocus(game, route).why, target });
+  if (stepId === 'g1_seal' && zone === 'glade_1_c') {
+    if (!game.story.clues.includes('clue_thorns_soot')) return here('g1_tracks', 'clue_thorns_soot');
+    if (!scene.targetDone('guard_1')) return here('g1_guard', 'guard_1');
+  }
+  if (!game.hasIgnition || !['g1_seal', 'g1_ritual', 'g1_oven'].includes(stepId)) return goal;
+  if (stepId === 'g1_seal' && zone === 'glade_1_b' && !game.storyFlag('ritual_done')) {
+    return here('g1_ritual', 'g1b_heart');
+  }
+  // Если идти пешком, не разворачиваем героя обратно у дуба или на пути в деревню.
+  const pass = closest(scene, scene.objects.filter(o => o.cfg.kind === 'ch1_ember_pass' && !o.removed
+    && (o.id === 'g1_ember_pass' || stepId === 'g1_oven') && o.isAvailable()));
+  if (!pass || distance(scene, pass) > 660) return goal;
+  const why = !pass.burned() ? 'Примени «Поджог» к чёрным корням.'
+    : pass.destination().id === 'bakery' ? 'Иди в пекарню по ходу в корнях.' : 'Ход в корнях ведёт к старому дубу.';
+  return { ...goal, target: pass.id, why };
+}
+
 function touchLabel(goal, o) {
+  if (o.cfg.kind === 'ch1_ember_pass') return o.label;
+  if (o.id === 'g1a_cocoon') return 'Согреть';
+  if (o.id === 'g1b_heart') return 'Ритуал';
   if (goal.item) return o.frosty?.() ? 'Оттаять' : 'Собрать';
   if (goal.target === 'house_cauldron') return 'Котёл';
   if (goal.stepId.endsWith('_open')) return 'Спросить';
@@ -57,7 +85,8 @@ export function worldObjective(scene, services) {
   const pin = personalGoal(services.game);
   // Нет доступного источника — закладка остаётся в журнале, но не уводит от сюжета.
   const pinnedId = pin?.enabled && !pin.tab && currentTarget(scene, services, pin);
-  const goal = (pinnedId || (pin?.enabled && pin.tab)) ? { ...pin, stepId: step } : chapterFocus(services.game, step);
+  const goal = (pinnedId || (pin?.enabled && pin.tab)) ? { ...pin, stepId: step }
+    : hearthApproach(scene, services.game, chapterFocus(services.game, step));
   if (!goal) return null;
   if (goal.tab) return goal;
   if (!goal.personal && step === 'end') return { ...goal, action: 'Отряд', tab: 'familiars' };
@@ -79,7 +108,8 @@ export function worldObjective(scene, services) {
     return { ...target, action: 'Взгляд', why: 'Нажми «Взгляд», чтобы увидеть след.' };
   }
   if (!goal.personal && step === 'p5_seal' && !o.veiled) Object.assign(target, { title: 'Осмотри печать на пороге', why: 'На ней отпечаток крыла.' });
-  if (o.cfg.kind === 'zone_clue' && !o.veiled) target.why = 'Теперь подойди и изучи улику.';
+  if (o.cfg.kind === 'zone_clue' && !o.veiled) target.why = o.id === 'seal_glade_1' ? 'Изучи отпечаток крыла на камне.'
+    : o.id === 'clue_thorns_soot' ? 'Осмотри следы в саже у логова.' : 'Теперь подойди и изучи улику.';
   if (d > o.radius || o.veiled) return target;
   if (o.cfg.kind === 'zone_guard' || o.cfg.kind === 'zone_group') {
     if (o.isAvailable()) return { ...target, action: 'В бой' };
@@ -120,7 +150,7 @@ export function followObjective(scene, services, pressed) {
   if (!o?.isAvailable() || distance(scene, o) > o.radius) return { ok: false, text: 'Нужно подойти ближе.' };
   scene.player.stop();
   scene.interaction.setFocus(o);
-  return { ok: scene.interaction.act(action === 'Огонь' ? 'fire' : null) };
+  return { ok: scene.interaction.act(action === 'Огонь' || action === 'Поджечь' ? 'fire' : null) };
 }
 
 // Из той же навигационной сетки, по которой герой проходит заборы и мебель.

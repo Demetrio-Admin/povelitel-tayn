@@ -11,7 +11,6 @@ import Phaser from 'phaser';
 import { afterFrameMs, fadeThen } from './sceneDeadline.js';
 import { buildHut, flyMoth, sealPoint } from './yasnaHut.js';
 import { COLORS } from '../config/game.config.js';
-import { growthLesson } from '../config/chapter1.guide.js';
 import { UI } from '../config/ui.config.js';
 import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
@@ -39,7 +38,6 @@ export function createPrologue(scene) {
 
   let lastStep = g()?.storyStep?.id || null;
   let pending = false;
-  let b1Timer = 0;
 
   const dir = {
     /** Новая игра: ночь и голос Ясны, затем кот будит героя. Иначе — продолжаем с текущего шага. */
@@ -315,10 +313,12 @@ export function createPrologue(scene) {
 
     weaverLine() {
       services.audio.play('night');
-      // Игрок уже узнал о странице Сил в финале дела. Не перекрываем голос Ткача вторым уроком кота.
+      // Силы уже открывались в прологе. На выходе из дела ведём за мотыльком,
+      // не перекрываем развязку новой инструкцией о ценах улучшений.
       if (g().ladderFresh?.id === 'powers') g().act('ladder_seen', { id: 'powers' });
       scene.cameras.main.flash(500, 120, 80, 200);
-      scene.dialog({ title: storyConfig.speakers.weaver?.name || 'Тень Ткача', color: 0xc9a2ff, text: `«${PROLOGUE_LINES.weaver}»\n\n${growthLesson(g())}`,
+      scene.dialog({ title: storyConfig.speakers.weaver?.name || 'Тень Ткача', color: 0xc9a2ff,
+        text: `«${PROLOGUE_LINES.weaver}»\n\nИз печной трубы вылетел белый мотылёк с пятнышком сажи на крыле. Он сел на край пустой корзины Агафьи.`,
         buttons: [{ label: 'Дальше', primary: true, cancel: true }, { label: 'К Силам', onClick: () => scene.registry.get('ui')?.openBook('powers') }] });
     },
 
@@ -331,17 +331,16 @@ export function createPrologue(scene) {
       }
       if (z.id === 'glade_1_a' && !game.storyFlag('glade_entered')) game.act('story_flag', { flag: 'glade_entered' });
       if (z.id === 'glade_1_b' && !game.data.story.seenLines?.g1b_visit) game.takeStoryLine('g1b_visit');
-      b1Timer = z.id === 'glade_1_b' ? 0 : b1Timer;
     },
 
     /** Конец первой сессии: опушка исследована — кот зовёт спать (кровать оттаивает, ночью придёт сон Ясны). */
-    update(dt) {
+    update() {
       const game = g();
       if (!game || game.storyFlag('session_end_line')) return;
-      if (scene.zone?.id === 'glade_1_b') b1Timer += dt;
+      // Предложение переночевать — только если игрок сам вернулся домой.
+      if (!HOME_ZONES.has(scene.zone?.id)) return;
       const visitedB = !!game.data.story.seenLines?.g1b_visit;
       if (!sessionEndDue(game, visitedB) || !canShow()) return;
-      if (!(HOME_ZONES.has(scene.zone?.id) || b1Timer > 90)) return;
       game.act('story_flag', { flag: 'session_end_line' });
       say(PROLOGUE_LINES.sessionEnd, 'sleepy');
     },

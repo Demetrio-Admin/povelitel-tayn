@@ -5,14 +5,16 @@
  */
 import { THORN_DUST } from './ladder.js';
 
+export const isFirstGladeFight = (meta) => meta?.mode === 'glade' && meta.gladeId === 'glade_1' && !!(meta.guardId || meta.groupId);
+
 export const CHAPTER_BATTLES = {
   glade_1: {
-    level: 1, power: 265, guardPower: 395,
+    level: 1, power: 265, guardPower: 390,
     scouts: ['enemy_briar', 'enemy_briar'], helper: 'enemy_dream_moth',
-    hp: 860, atk: 24, def: 13, dust: THORN_DUST,
-    prize: 'Уголёк Тихона', rule: 'Лечит раненых каждые 6 секунд.',
-    after: 'Уголёк Тихона у тебя. Теперь можно пробудить поляну.',
-    advice: 'Как только Спорик рассыплет споры, ударь Огнём. Терновница не сможет лечиться.',
+    hp: 1740, atk: 44, def: 14, dust: THORN_DUST,
+    prize: 'Уголёк Тихона и «Поджог»', rule: 'Раз в 6 секунд лечит себя или моль.',
+    after: '«Поджог» усилил Огонь. Враг горит ещё 4 секунды. Теперь можно сжечь чёрные корни и срезать путь к пекарне.',
+    advice: 'Зелёные бутоны предвещают лечение. Ударь Огнём по спорам Спорика, чтобы его сорвать.',
   },
   glade_2: {
     level: 6, power: 342, guardPower: 445,

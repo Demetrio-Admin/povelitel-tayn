@@ -447,7 +447,10 @@ export class ExplorationScene extends Phaser.Scene {
   onZoneLine(zone) {
     if (!services.game.prologueDone && ['A', 'B'].includes(zone.id)) return;
     const l = services.guidance.lineFor({ zone: zone.id });
-    if (l) this.time.delayedCall(900, () => this.heroSay(l.text, 3600));
+    if (l) this.time.delayedCall(900, () => {
+      if (zone.id === 'glade_1_a' && (this.zone?.id !== zone.id || this.trailSightUntil > this.time.now)) return;
+      this.heroSay(l.text, 3600);
+    });
   }
 
   setProviders() {
@@ -1178,7 +1181,7 @@ export class ExplorationScene extends Phaser.Scene {
   addEnemy(cfg) {
     const e = isZoneEnemy(cfg) ? zoneEnemy(this, cfg) : new EnemyTrigger(this, cfg);
     this.enemies.push(e);
-    if (e.manual && !e.defeated) this.interaction.add(e);   // матёрый — только по кнопке «Сразиться»
+    if ((e.manual || e.tappable) && !e.defeated) this.interaction.add(e);
     return e;
   }
 
@@ -1212,6 +1215,7 @@ export class ExplorationScene extends Phaser.Scene {
       if (blocker?.body) blocker.body.enable = img.visible;
     }
     this.cityPresentation?.refresh();
+    this.refreshEmberArt?.();
   }
 
   // ------------------------------------------------------------------ FX и UI-хелперы
@@ -1310,15 +1314,22 @@ export class ExplorationScene extends Phaser.Scene {
     this.tweens.add({ targets: wave, displayWidth: SIGHT.radius * 2, displayHeight: SIGHT.radius * 2, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => wave.destroy() });
     this.cameras.main.flash(260, 120, 90, 200);
     const kinds = { herb: 0, cache: 0, clue: 0, magic: 0 };
+    // Улики уже названы в цели. Проявляем и остальное, но оставляем один
+    // акцент: кольцо у следа вместо десятков вспышек и сводки посреди экрана.
+    const clue = this.objects.find(o => o.cfg.kind === 'zone_clue' && o.glade === 'glade_1'
+      && !o.removed && !o.found() && Math.hypot(p.x - o.x, p.y - o.baseY) <= SIGHT.radius);
+    this.trailSightUntil = clue ? this.sightUntil : 0;
+    if (clue && this.speech) this.speech.until = now;
     for (const o of this.objects) {
       if (Phaser.Math.Distance.Between(p.x, p.y, o.x, o.baseY ?? o.y) > SIGHT.radius) continue;
       o.sightReveal?.();   // этап 7: скрытые травы, улики и тайники края проявляются, мандрагора замирает
       const kind = sightKind(o);
       if (!kind) continue;
       kinds[kind] += 1;
-      this.sightMark(o, kind);
+      if (!clue || o === clue) this.sightMark(o, kind);
     }
-    if (services.game.storyStep?.id !== 'p5_seal' || !kinds.clue) this.heroSay(sightLine(kinds), 3600);
+    if (!clue && (services.game.storyStep?.id !== 'p5_seal' || !kinds.clue)) this.heroSay(sightLine(kinds), 3600);
+    if (this.interaction.focus?.cfg?.kind === 'zone_clue') this.interaction.refreshFocus();
   }
 
   /** Подсветка найденного: кольца у основания и тёплый свет на SIGHT.durationMs. */
@@ -1584,6 +1595,8 @@ export class ExplorationScene extends Phaser.Scene {
     cam.fadeOut(260, 0, 0, 0);
     cam.once('camerafadeoutcomplete', () => {
       this.player.setPosition(target.x, target.y);
+      // Короткий ход: перенести камеру ещё под затемнением, без пролёта сквозь лес.
+      if (target.snapCamera) cam.centerOn(target.x, target.y - this.followOffsetY);
       const st = services.state;
       st.data.player = { x: Math.round(target.x), y: Math.round(target.y) };
       st.data.safePoint = { x: Math.round(target.x), y: Math.round(target.y) };

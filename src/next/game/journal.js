@@ -90,7 +90,7 @@ const firstSentence = (s) => {
 // прямо из журнала. Поход за запасами может предшествовать варке или следовать за ней.
 export function chapterGoal(goal, game) {
   if (!game?.prologueDone) return goal;
-  const no = /^g([1-4])_/.exec(goal.stepId)?.[1];
+  const no = ['p7_well', 'roots'].includes(goal.stepId) ? '1' : /^g([1-4])_/.exec(goal.stepId)?.[1];
   const c = STORY_CASES.find(c => c.no === Number(no));
   if (!c) return goal;
   const found = game.caseCluesOf(c.id).filter(x => x.found).length;
@@ -139,7 +139,7 @@ export function journalView({ quests, guidance, log, state, game }) {
   }
   return {
     main,
-    detours: availableDetours(game),
+    detours: availableDetours(game).filter(d => d.id !== 'g1_cocoon' || state.hasEvent('fire_gate_open')),
     notes: chapterNotes(game),
     side: log.active().map((id) => sideGoal(log, id)),
     available: (game && !game.prologueDone && !state.hasEvent('chapter_1_complete') ? [] : log.available()).map((id) => ({ id, title: SIDE_QUESTS[id].title, giverName: NPCS[SIDE_QUESTS[id].giver]?.name || '', place: SIDE_QUESTS[id].place || '' })),

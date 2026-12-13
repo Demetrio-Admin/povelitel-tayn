@@ -14,6 +14,7 @@ import { MSG } from '../state/EventBus.js';
 import { services } from '../services.js';
 import { InteractiveObject } from './InteractiveObject.js';
 import { protoPoint } from '../config/chapter1.plan.js';
+import { DREAM_SPOTS } from '../config/emberTrail.js';
 import { itemName } from '../dom/daily/dailyUi.js';
 import { PLANTS, JAR_LAYOUT } from '../config/greenhouse.js';
 
@@ -92,7 +93,13 @@ export class DailyObject extends InteractiveObject {
     const c = this.game?.dreamCache;
     if (!c) { this.cacheAt = null; return; }
     let p = null;
-    try { p = protoPoint(c.zoneId, c.x, c.y); } catch { p = null; }
+    const spots = DREAM_SPOTS[c.zoneId];
+    if (spots) {
+      const [x, y] = spots[Math.abs(Math.round(c.x / 40) + Math.round(c.y / 70) || 0) % spots.length];
+      p = { x, y };
+    } else {
+      try { p = protoPoint(c.zoneId, c.x, c.y); } catch { p = null; }
+    }
     this.cacheAt = p;
     if (!p || (this.sprite.x === p.x && this.baseY === p.y)) return;
     this.sprite.setPosition(p.x, p.y);

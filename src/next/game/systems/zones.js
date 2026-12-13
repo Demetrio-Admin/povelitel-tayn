@@ -138,11 +138,10 @@ export class ZoneSystem {
     return [meta.enemies.map((eid, i) => calcEnemyStats(this.cfg, eid, { level: meta.enemyLevel, tier: i === 0 ? meta.tier || 'common' : 'common' }))];
   }
 
-  /** Победа над группой зоны: добыча и время возвращения. Поляну не пробуждает. */
-  resolveZoneGroup(meta, now = Date.now()) {
+  /** До проверки вместимости сумки. Один расчёт для «Сборов» и выдачи. */
+  zoneGroupRewards(meta) {
     const g = this.groupDef(meta.zoneId, meta.groupId);
-    if (!g) return {};
-    this.zoneState(meta.zoneId).groups[meta.groupId] = now;
+    if (!g) return null;
     const lvl = g.level || 1;
     const rewards = { coins: 20 + 8 * lvl * g.enemies.length, rune_dust: 1 + Math.floor(lvl / 3) };
     if (g.tier === 'veteran') {
@@ -154,6 +153,14 @@ export class ZoneSystem {
     const z = this.zoneDef(meta.zoneId);
     const mult = z ? this.depthLootMult?.(z.glade) || 1 : 1;
     if (mult !== 1) for (const k of Object.keys(rewards)) rewards[k] = Math.round(rewards[k] * mult);
+    return rewards;
+  }
+
+  /** Победа над группой зоны: добыча и время возвращения. Поляну не пробуждает. */
+  resolveZoneGroup(meta, now = Date.now()) {
+    const rewards = this.zoneGroupRewards(meta);
+    if (!rewards) return {};
+    this.zoneState(meta.zoneId).groups[meta.groupId] = now;
     for (const [k, v] of Object.entries(rewards)) {
       if (k === 'coins') this.data.coins += v;
       else if (k === 'sapphires') this.data.sapphires += v;

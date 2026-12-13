@@ -188,13 +188,14 @@ async function fullPath(page, shot) {
   assert.match(goranAfter, /лунной энергии/);
   console.log('  ✓ Ступень 2: Горан у тропы, первая охота даром, бой из окна, после боя — на том же месте и слово про энергию');
 
-  // 3. Огород: кот про Спорика, грядки на глазах, семя в грядку (ступень ждёт, пока открыто дело №2)
+  // 3. Огород: кот про первое семечко, грядки на глазах, семя в грядку (ступень ждёт, пока открыто дело №2)
   await free(page);
   assert.equal(await page.evaluate(() => !!window.__witch.game.ladder.seen.garden), false, 'огород не раньше дела №2');
   await story(page, { open: 2 });
   await advanceDaily(page, id => !!window.__witch.game.ladder.seen[id], 'garden');
   await page.waitForTimeout(300);
-  assert.match(await banner(page), /Спорик/);
+  assert.match(await banner(page), /грядки.*семечко/);
+  assert.ok(await page.evaluate(() => window.__witch.game.garden.seeds.includes('lunar_herb')), 'первое семечко выдано');
   await dropBanner(page);
   await go(page, 330, 4700);
   await touch(page, 'yard_garden');
@@ -207,7 +208,7 @@ async function fullPath(page, shot) {
   await page.waitForTimeout(600);
   assert.ok(await page.evaluate(() => window.__game.scene.getScene('ExplorationScene').objects.find((o) => o.id === 'yard_garden').sprouts.length >= 1), 'росток на грядке');
   await shot('next-daily-garden');
-  console.log('  ✓ Ступень 3: огород появился, семя Спорика в грядке, росток виден');
+  console.log('  ✓ Ступень 3: огород появился, первое семя в грядке, росток виден');
 
   // 4. Лавка Фрола: далеко — кот передаёт весть; у лавки первая покупка даром
   // (между ними — дело №2 и Башня снов, их проверяют next-finale.mjs и next-endless.mjs; Лавка ждёт дела №3)

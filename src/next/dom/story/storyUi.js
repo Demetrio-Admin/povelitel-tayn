@@ -47,8 +47,11 @@ export function brewRecipeHtml() {
       <div class="v2-recipe-page nx-first-recipe">
         <small>Из записей Ясны</small>
         <h2>Отвар тепла</h2>
+        <div class="nx-frost-sketch">
+          <img src="${assetUrl('fam_hedgehog_idle')}" alt="Замёрзший ёж у ручья" />
+          <p>Рисунок на полях оживает. У ручья в ледяном коконе дрожит ёж. <strong>Капля отвара согреет его.</strong></p>
+        </div>
         <div class="v2-recipe-row"><img src="${assetUrl('icon_res_lunar_herb')}" alt="Лунная трава" />×${need} <span>+</span><img src="${assetUrl('prop_cauldron')}" alt="Котёл" /><span>→</span><img src="${assetUrl('icon_' + STORY.brew.potion)}" alt="Отвар" /></div>
-        <p>Ясна обвела рецепт. На полях тот же мотылёк, что и на пороге.</p>
         <b>Лунная трава · есть ${have}, нужно ${need}</b>
         <div>${!missing ? 'Всё готово. Осталось подойти к котлу.' : 'Собери во дворе ещё ' + (missing === 1 ? 'один пучок.' : 'два пучка.')}</div>
         <button class="nx-join" data-recipe-path>${missing ? 'К травам' : 'К котлу'}</button>
@@ -85,10 +88,19 @@ export function caseStoryHtml(ui, caseId = STORY.case.id) {
   let travel = '';
   if (first) {
     const ember = gameState.itemQty(c.ember) > 0;
+    const warm = gameState.storyFlag('ritual_done');
     next = done ? '✓ Печь горит. Каждое утро на крыльце — каравай.'
-      : verdict ? (ember ? 'Уголёк у тебя. Верни его в печь Тихона.' : 'Огонь у Терновницы в чаще. Забери уголёк.')
-        : all ? '' : `Улики: ${clues.filter((x) => x.found).length} из ${clues.length}`;
-    travel = !done && verdict && ember ? '<button class="v2-mini-btn accent" data-hearth-travel="village">В деревню, к печи</button>' : '';
+      : !all ? `Улики: ${found.length} из ${clues.length}. ${!clues[0].found ? 'Загляни в печь Тихона.' : !clues[1].found ? 'Проверь Взглядом камень у ручья.' : 'Осмотри Взглядом сажу в Терновой чаще.'}`
+        : !verdict ? ''
+          : !ember ? 'В Терновой чаще у Терновницы тлеет уголёк Тихона.'
+            : !warm ? 'Уголёк стынет! Согрей светлячков у старого дуба, чтобы донести огонь до пекарни.'
+              : 'Теперь уголёк не погаснет. Верни его в печь Тихона.';
+    // Уголёк возвращают у настоящей печи. Не телепортируем героя в обход
+    // открытого им прохода и не выполняем действие у печи из страницы дела.
+    const goal = ui.worldCtx?.objective?.();
+    if (!done && verdict && goal?.stepId?.startsWith('g1_') && !goal.personal) {
+      travel = `<button class="v2-mini-btn accent" data-baker-route>${goal.action === 'Путь' ? 'Показать путь' : 'Закрыть Книгу'}</button>`;
+    }
   } else {
     const pot = ITEM_NAMES[c.potion] || c.potion;
     const hasPot = gameState.itemQty(c.potion) > 0;
@@ -115,6 +127,11 @@ export function caseStoryHtml(ui, caseId = STORY.case.id) {
 }
 
 export function bindStoryUi(ui) {
+  ui.root.querySelector('[data-baker-route]')?.addEventListener('click', () => {
+    const goal = ui.worldCtx?.objective?.();
+    if (!goal?.personal && goal?.action === 'Путь') followObjective(ui);
+    else ui.closeModal();
+  });
   ui.root.querySelector('[data-recipe-path]')?.addEventListener('click', event => {
     event.stopPropagation();
     const goal = ui.worldCtx?.objective?.();

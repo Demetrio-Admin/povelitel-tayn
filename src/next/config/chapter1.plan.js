@@ -24,6 +24,7 @@ import zonesConfig from '../../../config/chapter1/zones.json' with { type: 'json
 import chapterConfig from '../../../config/chapter1/chapter.json' with { type: 'json' };
 import manifest from './prototypeArt.js';
 import { mulberry32 } from '../world/geometry.js';
+import { EMBER_ROAD, dressEmberTrail } from './emberTrail.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -98,6 +99,14 @@ export function areaEnds(zoneId) {
 
 /** Тропа участка: точки прототипа, концы — ровно на границах участка (тропы соседних участков сходятся). */
 export function areaPath(zoneId) {
+  const a = CH1_AREAS[zoneId];
+  if (a.glade === 'glade_1') {
+    return EMBER_ROAD.filter(([, y]) => y >= a.y && y <= a.y + a.h).map(([x, y]) => ({ x, y }));
+  }
+  return prototypePath(zoneId);
+}
+
+function prototypePath(zoneId) {
   const z = zonesConfig.zones[zoneId];
   const pts = z.path.points.map(([x, y]) => protoPoint(zoneId, x, y));
   const { entry, exit } = areaEnds(zoneId);
@@ -344,7 +353,9 @@ export function chapter1MapData() {
   for (const a of Object.values(CH1_AREAS)) {
     const rnd = mulberry32(hashSeed(a.id));
     const content = contentPoints(a.id);
-    const path = areaPath(a.id);
+    // Сохраняем исходную нумерацию рощ и стен карты. Именные тропы и декор
+    // первой поляны заменяют старую россыпь в dressEmberTrail ниже.
+    const path = prototypePath(a.id);
     const clumps = areaClumps(a, content, path, rnd);
     const theme = THEME[a.glade];
     for (const c of clumps) fillTrees(wall(c.x, c.y, c.w, c.h, 'trees', { forestUnderlay: true }), theme.trees, rnd, `ch1_t_${a.id}_`, props);
@@ -447,7 +458,7 @@ export function chapter1MapData() {
   props.push({ id: 'ch1_gate_lamp_1', k: 'lantern_01', x: 1706, y: 4478, light: 140 },
     { id: 'ch1_gate_lamp_2', k: 'lantern_01', x: 1706, y: 4714, light: 140 });
 
-  CACHE = { colliders, props, roads, waters, grounds, gladePath };
+  CACHE = dressEmberTrail({ colliders, props, roads, waters, grounds, gladePath });
   return CACHE;
 }
 

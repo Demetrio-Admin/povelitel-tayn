@@ -4,7 +4,8 @@
  * зелье в дорогу и быстрая победа. Методы подмешиваются в GameStateStore; `this` — хранилище.
  */
 
-import { CHAPTER_FOES } from '../../config/chapterCombat.js';
+import { combatXp } from './familiars.js';
+import { CHAPTER_FOES, isFirstGladeFight } from '../../config/chapterCombat.js';
 import { chapterBattle } from '../../combat/chapterBattles.js';
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import contentConfig from '../../../../config/content.config.json' with { type: 'json' };
@@ -59,13 +60,16 @@ export class CombatPrepSystem {
     const T = this.cfg.monsters?.traits || {};
     const tiers = this.cfg.monsters?.tiers || {};
     const enemies = [];
-    const seen = new Set();
+    const seen = new Map();
     for (const [waveIndex, w] of waves.entries()) {
       for (const e of w) {
         const key = `${e.id}:${e.tier}:${e.level}:${encounter?.route ? waveIndex : ''}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        enemies.push({
+        if (seen.has(key)) {
+          if (isFirstGladeFight(meta)) seen.get(key).count++;
+          continue;
+        }
+        const enemy = {
+          count: 1,
           id: e.id,
           name: e.name,
           level: e.level ?? meta.floor ?? null,
@@ -75,11 +79,15 @@ export class CombatPrepSystem {
           wave: waveIndex + 1,
           rule: encounter ? CHAPTER_FOES[e.id]?.rule || encounter.route?.rule : rules[e.id] || '',
           traits: (e.traits || []).map((t) => ({ id: t, name: T[t]?.name || t, text: T[t]?.text || '', counter: T[t]?.counter || '' })),
-        });
+        };
+        seen.set(key, enemy);
+        enemies.push(enemy);
       }
     }
     const R = this.cfg.monsters?.recommend || { greenAt: 1.2, yellowAt: 0.85, quickWinAt: 1.5 };
     const recommended = encounter?.recommended ?? calcTowerTargetPower(this.cfg, this._curveLevel(meta));
+    const loot = isFirstGladeFight(meta) && meta.groupId && this.zoneGroupRewards(meta);
+    if (loot) loot.xp = combatXp(this.cfg, this.heroLevel, this.combatEnemyLevel(meta), meta.enemies.length);
     const power = this.squadPower;
     const ratio = power / Math.max(1, recommended);
     const color = ratio >= R.greenAt ? 'green' : ratio >= R.yellowAt ? 'yellow' : 'red';
@@ -92,6 +100,7 @@ export class CombatPrepSystem {
       color,
       quickWin: !meta.guardId && ratio >= R.quickWinAt && this.usesDecisions(meta),
       prize: encounter?.route?.prize,
+      loot: loot || null,
       advice: encounter ? this.chapterAdvice(meta, encounter.route) : this.catAdvice(enemies, color),
       travelPotion: this.data.travelPotion || null,
     };
@@ -103,6 +112,9 @@ export class CombatPrepSystem {
       return 'В отряде есть свободное место. Коснись портрета внизу, чтобы взять спутника.';
     }
     if (!route) {
+      if (meta.gladeId === 'glade_1' && slots.includes('fam_hedgehog')) {
+        return 'Когда Спорик рассыплет споры, бей Огнём. Этот приём помешает Терновнице лечиться.';
+      }
       if (meta.enemies.includes('enemy_golem')) return 'Оставь одну искру. Когда голем замахнётся, ударь Телекинезом.';
       if (meta.enemies.includes('enemy_wisp')) return 'Коснись огонька, чтобы выбрать его целью. Не дай ему поднять щит.';
       if (slots.includes('fam_snow_ermine')) return 'Видишь иней на враге? Ударь Огнём, чтобы расколоть броню.';
@@ -112,8 +124,8 @@ export class CombatPrepSystem {
     }
     if (meta.gladeId === 'glade_1' && !slots.includes('fam_hedgehog')) {
       return this.data.units.fam_hedgehog.unlocked
-        ? 'Позови Спорика. Огонь по его спорам помешает Терновнице лечиться.'
-        : 'Если Терновница успевает исцелиться, спаси ежа в коконе на опушке. Его споры остановят лечение.';
+        ? 'Выбери Спорика ниже. Огонь по его спорам срывает лечение. Без него бей Огнём по меткам.'
+        : 'Бей Огнём по меткам и выпускай «Чары». Если трудно, спаси ежа у ручья или усиль Огонь в Книге.';
     }
     if (meta.gladeId === 'glade_2' && slots.includes('fam_snow_ermine')) {
       return 'Когда Горностай оставит иней, ударь Огнём. Треснет панцирь Медведя.';

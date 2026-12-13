@@ -18,6 +18,8 @@ import { POWERS, powerOfSpell } from '../config/powers.js';
 import { findPath } from '../world/nav.js';
 import { encKey } from '../objects/EnemyTrigger.js';
 import { ZoneEnemy } from '../objects/ZoneEnemy.js';
+import { EmberPass } from '../objects/EmberPass.js';
+import { EVENT_SPOTS } from '../config/emberTrail.js';
 import {
   ZoneNode, ZoneChest, ZoneFind, ZoneLock, ZoneCocoon, ZoneFree, ZoneHeart, ZoneBarrier, ZoneSecretChest, ZoneClue,
   ZoneEventObject, FrostGate, GladeLantern, Villager, storyLine,
@@ -41,6 +43,7 @@ export const CH1_OBJECT_CLASSES = {
   ch1_frost: FrostGate,
   ch1_lantern: GladeLantern,
   ch1_villager: Villager,
+  ch1_ember_pass: EmberPass,
 };
 
 export const isZoneEnemy = (cfg) => cfg?.kind === 'zone_group' || cfg?.kind === 'zone_guard';
@@ -133,6 +136,13 @@ export function spawnZoneEvents(scene, zoneId, events) {
 export function zoneEventSpot(scene, zoneId, seed) {
   const path = areaPath(zoneId);
   const s = Math.abs(seed | 0);
+  const spots = EVENT_SPOTS[zoneId];
+  if (spots) {
+    for (let n = 0; n < spots.length; n++) {
+      const [x, y] = spots[(s + n) % spots.length];
+      if (!scene.objects.some(o => o instanceof ZoneEventObject && !o.removed && Math.hypot(x - o.x, y - o.y) < 110)) return { x, y };
+    }
+  }
   const i = 1 + (s % Math.max(1, path.length - 2));
   const a = path[i], b = path[Math.min(path.length - 1, i + 1)];
   const t = ((s >>> 4) % 100) / 100;
@@ -189,10 +199,14 @@ function guardDown(scene, trig) {
   scene.time.delayedCall(700, () => storyLine(scene, line));
   // этап 11: на Грибной тропе к Сердцу ведёт камень, который поднимет Телекинез Медведя — камера показывает его
   const stone = glade === 'glade_2' && !services.game?.storyFlag?.('g2_stone_lifted') ? scene.objects.find((o) => o.id === 'g2c_stone' && !o.removed) : null;
-  const heart = stone || scene.objects.find((o) => o instanceof ZoneHeart && o.glade === glade);
+  // После Терновницы показываем, куда применить только что полученный Поджог,
+  // вместо перелёта через две зоны мимо улик и обратно.
+  const pass = glade === 'glade_1' && scene.objects.find(o => o.id === 'g1_ember_pass' && o.isAvailable());
+  const heart = pass || stone || scene.objects.find((o) => o instanceof ZoneHeart && o.glade === glade);
   if (heart) {
     scene.time.delayedCall(1500, () => {
       if (services.mode !== 'exploration' || services.modalOpen) return;
+      if (pass && (pass.burned() || pass.busy || scene.traveling || Math.hypot(scene.player.x - pass.x, scene.player.y - pass.y) > 560)) return;
       scene.panTo(heart.x, heart.baseY - 120);
       scene.time.delayedCall(CAMERA.panDurationMs + 200, () => { heart.react?.(0xffcf5a, 1.08); scene.addFlash(heart.x, heart.baseY - 80, 0xffcf5a); });
     });

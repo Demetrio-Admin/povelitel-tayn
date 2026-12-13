@@ -6,7 +6,7 @@
 
 import chapter1 from '../../../../config/chapter1/chapter.json' with { type: 'json' };
 import { lootFor, TROPHY_BY_WORLD_ENEMY, TROPHIES } from '../../config/items.js';
-import { CHAPTER_BATTLES } from '../../config/chapterCombat.js';
+import { CHAPTER_BATTLES, isFirstGladeFight } from '../../config/chapterCombat.js';
 import { powerUpgradeCost } from '../../config/powers.js';
 
 export class CombatOutcomeSystem {
@@ -51,7 +51,8 @@ export class CombatOutcomeSystem {
   applyCombatOutcome(meta, result) {
     // Повторная доставка уже принятого результата не дублирует сюжетную награду, опыт и расход зелий.
     const guard = meta.mode === 'glade' && meta.guardId && CHAPTER_BATTLES[meta.gladeId];
-    if (guard && this.data.worldState.defeatedGuards?.[meta.gladeId]?.[meta.guardId]) return {};
+    if (guard && (this.data.worldState.defeatedGuards?.[meta.gladeId]?.[meta.guardId] ||
+        (meta.guardId === 'guard_1' && this.hasIgnition))) return {};
     if (meta.mode === 'tutorial' && this.data.onboardingStep >= 2) return {};
     if (result?.actionsLog) {
       for (const act of result.actionsLog) {
@@ -64,7 +65,7 @@ export class CombatOutcomeSystem {
       return this.resolveArenaBattle(meta.defender, result);
     }
     if (!result?.victory) {
-      if (result?.triggerRevengeOffer) this.activateTriggerOffer('revenge');
+      if (result?.triggerRevengeOffer && !isFirstGladeFight(meta)) this.activateTriggerOffer('revenge');
       this._emit('combat_defeat', { meta, result });
       return null;
     }

@@ -189,7 +189,10 @@ export class WorldSystem {
     const index = STORY_CASES.findIndex(x => x.id === caseId);
     if (index > 0 && !this.data.casesCompleted.includes(STORY_CASES[index - 1].id)) return { ok: false, reason: 'order' };
     if (index >= 0 && !this.caseVerdict(caseId)) return { ok: false, reason: 'verdict' };
-    if (caseId === STORY.case.id && !this.itemQty(STORY.case.ember)) return { ok: false, reason: 'ember' };
+    if (caseId === STORY.case.id) {
+      if (!this.itemQty(STORY.case.ember)) return { ok: false, reason: 'ember' };
+      if (!this.storyFlag('ritual_done')) return { ok: false, reason: 'ritual' };
+    }
     if (c.requiresSpell && !this.data.unlockedSpells.includes(c.requiresSpell)) {
       return { ok: false, reason: `spell:${c.requiresSpell}` };
     }

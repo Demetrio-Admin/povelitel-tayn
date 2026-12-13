@@ -222,7 +222,7 @@ test('Печь Тихона: холодная → улика (иней) → по
   assert.ok(gs.act('story_well_choose', { familiarId: 'fam_snow_ermine' }).ok);
   assert.deepEqual(gs.data.squadSlots, ['fam_badger', 'fam_snow_ermine']);
   assert.equal(gs.act('story_well_choose', { familiarId: 'fam_stone_turtle' }).reason, 'already');
-  assert.equal(gs.storyStep.id, 'g1_cocoon');
+  assert.equal(gs.storyStep.id, 'g1_seal');
   assert.equal(gs.act('light_baker_oven').ok, false, 'без приговора и уголька печь не разжечь');
   assert.equal(prologueView(gs, 'village_oven').show, true);
 });
@@ -288,11 +288,11 @@ test('Старое сохранение у калитки получает не�
   assert.ok(gs.act('power_upgrade', { power: 'fire' }).ok, 'расходы до обновления не блокируют калитку');
   assert.ok(gs.act('story_answer_gate').ok);
   assert.ok(gs.act('collect_clue', { clueId: 'clue_frost_in_oven' }).ok);
-  assert.equal(gs.storyStep.id, 'g1_cocoon');
+  assert.equal(gs.storyStep.id, 'g1_seal');
   assert.deepEqual(gs.data.squadSlots, ['fam_badger', 'fam_stone_turtle']);
   assert.equal(gs.itemQty('det_warmth'), 1);
   gs.data.powers.fire = 1;
-  assert.equal(gs.storyStep.id, 'g1_cocoon', 'за калиткой не требуем переигрывать новый урок');
+  assert.equal(gs.storyStep.id, 'g1_seal', 'за калиткой не требуем переигрывать новый урок');
 });
 
 test('Каждый шаг пролога ведёт к предмету мира: цель, подсказка, «зачем» и строка шага', () => {

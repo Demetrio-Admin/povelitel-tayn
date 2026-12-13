@@ -197,6 +197,10 @@ async function session1(page, shot, tag) {
   assert.equal(await step(page), 'p8_book');
   assert.equal(await touch(page, 'magic_book'), 'Читать');
   await page.locator('.v2-recipe').waitFor({ timeout: T });
+  const sketch = page.locator('.nx-frost-sketch');
+  await sketch.locator('img').evaluate(img => img.decode());
+  assert.match(await sketch.innerText(), /ёж.*отвара/iu, 'сначала видим, кому и зачем нужен отвар');
+  assert.equal(await page.evaluate(() => window.__witch.game.itemQty('det_warmth')), 0);
   let fit = await fits(page, '.v2-recipe-page');
   assert.ok(fit.ok, `рецепт в экране: ${fit.why}`);
   await shot(`next-prologue-recipe-${tag}`);
@@ -301,14 +305,28 @@ async function session1(page, shot, tag) {
   await touch(page, 'corrupted_roots', 'fire');
   await until(page, '() => window.__witch.state.hasEvent(\'fire_gate_open\')', () => window.__witch.state.hasEvent('fire_gate_open'), null);
   await free(page);
-  assert.equal(await step(page), 'g1_cocoon');
-  await go(page, 677, 3400);
+  assert.equal(await step(page), 'g1_seal');
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective().id), 'seal_glade_1');
+  await page.evaluate(() => window.__nextUi.openBook('journal'));
+  assert.match(await page.locator('.nx-goal.is-main').innerText(), /Верни огонь Тихону/);
+  assert.match(await page.locator('[data-brook-rescue]').innerText(), /По желанию/iu);
+  await page.locator('.nx-brook-prep summary').tap();
+  assert.ok(await page.locator('.nx-brook-prep [data-pin-id="pot_smoke"]').isVisible());
+  assert.ok(await page.locator('.nx-brook-prep [data-pin-id="fire"]').isVisible());
+  await shot(`next-prologue-fork-${tag}`);
+  await page.locator('[data-pin-type="rescue"]').tap();
+  await free(page);
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective().id), 'g1a_cocoon');
+  assert.equal(await step(page), 'g1_seal', 'закладка не меняет сюжет');
+  await approach(page, 'g1a_cocoon', 0, 78);
   await touch(page, 'g1a_cocoon');
   await until(page, 'окно кокона', () => !!window.__game.scene.getScene('UIScene').modal?.buttons, null);
   await page.evaluate(() => { const u = window.__game.scene.getScene('UIScene'); u.closeModal(u.modal.buttons[0]); });   // «Отвар тепла»
   await until(page, '() => window.__witch.game.data.units.fam_hedgehog?.unlocked', () => window.__witch.game.data.units.fam_hedgehog?.unlocked, null);
   await free(page);
-  await go(page, 868, 3580);
+  assert.equal(await page.evaluate(() => window.__witch.game.data.personalGoal), undefined);
+  assert.equal(await page.evaluate(() => window.__nextUi.worldCtx.objective().id), 'seal_glade_1', 'нить дела вернулась сама');
+  await approach(page, 'seal_glade_1', 0, 70);
   await sight(page);
   await touch(page, 'seal_glade_1');
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_seal_stone\')', () => window.__witch.game.data.story.clues.includes('clue_seal_stone'), null);
@@ -341,7 +359,7 @@ async function session1(page, shot, tag) {
 }
 
 async function session2(page, shot, tag) {
-  await go(page, 633, 430);
+  await approach(page, 'clue_thorns_soot', 0, 75);
   await sight(page);
   await touch(page, 'clue_thorns_soot');
   await until(page, '() => window.__witch.game.data.story.clues.includes(\'clue_thorns_soot\')', () => window.__witch.game.data.story.clues.includes('clue_thorns_soot'), null);

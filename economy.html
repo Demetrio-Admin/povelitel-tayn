@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24191b">
+  <title>Колдовство · Своя печать</title>
+  <link rel="icon" href="./favicon.ico">
+</head>
+<body>
+<main id="eco-app" aria-label="Колдовство · Своя печать">
+  <section id="eco-world" class="world" aria-label="Игровой мир"><div class="world-loading"><span>☽</span>Открываем старую тропу…</div></section>
+  <div id="eco-hud" hidden>
+    <header class="topbar">
+      <button id="eco-profile" class="portrait-button" type="button" data-action="book" aria-label="Герой и гримуар"><img id="eco-avatar" alt="" src="./assets/heroes/lunar-v1/hero_down.webp"></button>
+      <div class="progress-hud"><strong id="eco-level">Ур. 1</strong><div class="xp-track" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><i id="eco-xp-bar"></i></div><small><span id="eco-xp">0</span> опыта</small></div>
+      <div class="currency" aria-label="Кошелёк">
+        <span class="currency-item"><img src="./assets/sprites/icon_coin.webp" alt="Монеты"><b id="eco-coins">0</b></span>
+        <span class="currency-item"><img src="./assets/sprites/icon_sapphire.webp" alt="Сапфиры"><b id="eco-sapphires">0</b></span>
+      </div>
+      <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img src="./assets/sprites/icon_journal.webp" alt=""><span>Журнал</span></button>
+    </header>
+    <section class="quest" aria-label="Текущая цель">
+      <button id="eco-guide" class="quest-main" type="button" aria-label="К цели">
+        <span class="quest-flourish" aria-hidden="true">✦</span><span class="quest-copy"><strong id="eco-goal-title"></strong><small id="eco-goal-detail"></small></span><span class="quest-arrow" aria-hidden="true">➜</span>
+      </button>
+      <button class="medal hud-button menu-button" type="button" data-action="menu" aria-label="Меню"><img src="./assets/sprites/icon_menu.webp" alt=""><span>Меню</span></button>
+    </section>
+    <div id="eco-context" hidden><button id="eco-interact" class="medal context-button" type="button" data-action="interact" aria-label="Взаимодействовать"><img src="./assets/sprites/icon_hand.webp" alt=""><span id="eco-interact-label">Действовать</span></button></div>
+    <footer class="controls" aria-label="Управление">
+      <div id="eco-joystick" class="joystick" role="application" aria-label="Джойстик движения" tabindex="0"><span class="joy-arrows" aria-hidden="true"><i>▲</i><i>▶</i><i>▼</i><i>◀</i></span><span id="eco-joy-knob" class="joy-knob"></span></div>
+      <div id="eco-spells" class="spell-controls"></div>
+      <button class="medal bag-button" type="button" data-action="bag" aria-label="Сумка"><img src="./assets/ui/craft-bag.webp" alt=""><span>Сумка</span></button>
+    </footer>
+  </div>
+  <div id="eco-toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="eco-modal" class="modal-root" hidden></div>
+  <div id="eco-intro" class="intro-screen" hidden></div>
+</main>
+<script type="module" src="/src/economy/main.js"></script>
+</body>
+</html>

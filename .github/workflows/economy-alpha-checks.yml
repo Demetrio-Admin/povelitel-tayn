@@ -1,0 +1,39 @@
+name: Economy alpha — isolated checks
+on:
+  push:
+    branches: ['dot/economy-alpha']
+  pull_request:
+    paths:
+      - 'economy.html'
+      - 'src/economy/**'
+      - 'public/assets/economy/**'
+      - 'vite.economy.config.js'
+      - 'tests/economy-alpha-state-test.mjs'
+      - 'tests/e2e/economy-alpha.mjs'
+      - '.github/workflows/economy-alpha-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alpha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tests/economy-alpha-state-test.mjs
+      - run: npx vite build --config vite.economy.config.js
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/e2e/economy-alpha.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: economy-alpha-shots
+          path: economy-alpha-shots
+          retention-days: 7

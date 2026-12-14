@@ -1,0 +1,501 @@
+import { DISPLAY_SIZE } from '../config/assets.manifest.js';
+import { PLAYER } from '../config/game.config.js';
+import { heroById } from '../config/heroes.js';
+import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
+import { paintTerrainChunk } from '../world/terrainPaint.js';
+import { mulberry32 } from '../world/geometry.js';
+import { art, bounds, props, terrain, interior } from './worldData.js';
+
+export function loadArt() {
+  return Promise.all(Object.entries(art).map(async ([key, file]) => {
+    const img = new Image();
+    img.src = new URL(file, document.baseURI).href;
+    await img.decode();
+    return [key, img];
+  })).then(pairs => {
+    const a = Object.fromEntries(pairs);
+    // The original leaf is a tint mask. A single shared autumn palette keeps
+    // the floor litter and the windblown leaves from looking like snow.
+    const leaf = document.createElement('canvas');
+    leaf.width = a.life_leaf.width; leaf.height = a.life_leaf.height;
+    const ctx = leaf.getContext('2d');
+    ctx.drawImage(a.life_leaf, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    const gradient = ctx.createLinearGradient(0, 0, leaf.width, leaf.height);
+    gradient.addColorStop(0, '#ffb733'); gradient.addColorStop(1, '#a24513');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, leaf.width, leaf.height);
+    a.life_leaf = leaf;
+    // At a phone's 1× pixel density the fine threads otherwise disappear
+    // against the lit window. Widen their silver highlights once on load.
+    const silk = document.createElement('canvas');
+    silk.width = a.cobweb.width; silk.height = a.cobweb.height;
+    const sc = silk.getContext('2d');
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) sc.drawImage(a.cobweb, dx, dy);
+    sc.globalCompositeOperation = 'source-in';
+    sc.fillStyle = '#fff4d8'; sc.fillRect(0, 0, silk.width, silk.height);
+    a.silk = silk;
+    return a;
+  });
+}
+
+const tau = Math.PI * 2;
+const mix = (lo, hi, r) => lo + (hi - lo) * r;
+function oval(c, x, y, w, h, color) {
+  c.fillStyle = color;
+  c.beginPath(); c.ellipse(x, y, w, h, 0, 0, tau); c.fill();
+}
+function glow(c, x, y, radius, color) {
+  const g = c.createRadialGradient(x, y, 0, x, y, radius);
+  g.addColorStop(0, color); g.addColorStop(1, 'transparent');
+  c.fillStyle = g; c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+}
+// Every world prop has an independent bottom-centre anchor. Fit its natural
+// aspect inside the art box; image padding or a tall phone never widens it.
+function sprite(c, img, x, y, boxW, boxH, flipped = false, shadow = true) {
+  const scale = Math.min(boxW / img.width, boxH / img.height);
+  const w = scale * img.width, h = scale * img.height;
+  if (shadow) oval(c, x, y - h * .06, w * .4, Math.min(16, h * .10), '#150f125c');
+  c.save();
+  c.translate(x, y);
+  if (flipped) c.scale(-1, 1);
+  c.drawImage(img, -w / 2, -h, w, h);
+  c.restore();
+}
+
+function tile(c, image, targetWidth) {
+  const pattern = c.createPattern(image, 'repeat');
+  const scale = targetWidth / image.width;
+  pattern.setTransform({ a: scale, b: 0, c: 0, d: scale, e: 0, f: 0 });
+  return pattern;
+}
+
+// Feather opposite edges across a narrow strip in each axis. A simple
+// mirrored tile would leave pairs of identical leaves beside each other.
+function seamless(image) {
+  const tile = document.createElement('canvas');
+  const d = Math.floor(Math.min(image.width, image.height) * .11);
+  tile.width = image.width - d; tile.height = image.height - d;
+  const c = tile.getContext('2d');
+  c.drawImage(image, 0, 0);
+  for (const side of [true, false]) {
+    const strip = document.createElement('canvas');
+    strip.width = side ? d : tile.width; strip.height = side ? tile.height : d;
+    const sc = strip.getContext('2d');
+    sc.drawImage(image, side ? -tile.width : 0, side ? 0 : -tile.height);
+    sc.globalCompositeOperation = 'destination-in';
+    const alpha = sc.createLinearGradient(0, 0, side ? d : 0, side ? 0 : d);
+    alpha.addColorStop(0, '#fff'); alpha.addColorStop(1, 'transparent');
+    sc.fillStyle = alpha; sc.fillRect(0, 0, strip.width, strip.height);
+    c.drawImage(strip, 0, 0);
+  }
+  return tile;
+}
+
+function terrainLayer(c, a) {
+  const { w, h } = bounds;
+  // Same river silhouette, collision and bank edge as main. The meadow and
+  // road textures are separate: the painted grass never covers a path.
+  paintTerrainChunk(c, bounds, { roads: [], waters: terrain.waters }, { water: seamless(a.water) });
+  c.globalCompositeOperation = 'destination-over';
+  c.save();
+  c.translate(0, 3450 - bounds.y);
+  c.fillStyle = tile(c, seamless(a.meadow), 830);
+  c.fillRect(0, bounds.y - 3450, w, h);
+  c.restore(); c.globalCompositeOperation = 'source-over';
+  c.translate(-bounds.x, -bounds.y);
+  const rnd = mulberry32(298);
+  c.save();
+  c.globalAlpha = .68;
+  for (let i = 0; i < 95; i++) {
+    glow(c, rnd() * w, 3650 + rnd() * 1660, 58 + rnd() * 271, i % 3 ? '#28153245' : '#fdb54555');
+  }
+  c.restore();
+
+  // Feather the original Catmull–Rom roads, then overlay the main texture
+  // continuously across the junctions rather than drawing square seams.
+  const path = new Path2D();
+  for (const { poly } of terrain.roads) {
+    path.moveTo(...poly[0]);
+    for (let i = 1; i < poly.length; i++) path.lineTo(...poly[i]);
+    path.closePath();
+  }
+  const ground = tile(c, seamless(a.path), 595);
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  c.strokeStyle = ground;
+  for (const px of [48, 34, 24, 15, 8]) {
+    c.globalAlpha = .12 + (48 - px) / 140;
+    c.lineWidth = px; c.stroke(path);
+  }
+  c.fillStyle = ground; c.globalAlpha = .83; c.fill(path);
+  c.restore();
+  for (const { poly } of terrain.roads) {
+    for (const [x, y] of poly) {
+      if (y < 3390 || y > 4887 || rnd() < .32) continue;
+      const d = 3 + rnd() * 8;
+      if (rnd() < .29) {
+        sprite(c, a.life_leaf, x + rnd() * 25 - 10, y + rnd() * 14, d * 1.6, d, rnd() < .5, false);
+      } else {
+        const px = x + rnd() * 26 - 13;
+        oval(c, px, y + 1.8, d * .48, d * .34, '#23181761');
+        oval(c, px, y, d * .43, d * .32, rnd() < .5 ? '#bc957043' : '#f7cb7545');
+      }
+    }
+  }
+}
+
+function forest(c, a) {
+  const rnd = mulberry32(117);
+  const trees = ['maple', 'pine', 'red-maple', 'forest-pine', 'maple', 'gold-oak', 'pine', 'birch'];
+  const oldTrees = { tree_dark_01: 'pine', tree_dark_02: 'forest-cedar', tree_autumn_01: 'maple', tree_autumn_02: 'red-maple', birch_01: 'gold-oak' };
+  const vegetation = [];
+  function tree(x, y, size, key) {
+    vegetation.push({ x, y, k: key || trees[Math.floor(rnd() * trees.length)], w: size * .96, h: size, f: rnd() < .5 });
+  }
+  // The hero cannot walk in the forest backdrop. Clear a visible opening along
+  // the existing side trail and leave the banks and house centre unobstructed.
+  for (let y = bounds.y; y < bounds.y + bounds.h + 270; y += 86) {
+    for (let x = -50; x < bounds.w + 100; x += 103) {
+      const px = x + rnd() * 57, py = y + rnd() * 56;
+      const pocket = py >= 3530 && py <= 4145 && px >= 153 && px <= 620;
+      const yard = py > 4100 && py < 5090 && px > 95 && px < 1700;
+      const stream = py > 3200 && py < 4230 && px >= 666 && px <= 900;
+      const cottage = py >= 4820 && py <= 5490 && px > 546 && px < 1254;
+      if (pocket || yard || stream || cottage) continue;
+      tree(px, py, 209 + rnd() * 101);
+    }
+  }
+  for (const p of props) {
+    const [w, h] = DISPLAY_SIZE[p.k] || [66, 64];
+    if (p.fill) {
+      if (p.y < 4080 || (p.x > 140 && p.x < 1660 && p.y < 5010)) continue;
+      tree(p.x, p.y, h * (p.s || 1) * 1.16, oldTrees[p.k] || p.k);
+    } else {
+      const k = p.k.startsWith('flower') && rnd() < .8 ? 'flora' : p.k.startsWith('bush') ? 'bush' : p.k;
+      const s = (p.s || 1) * (k === 'flora' ? 1.67 : 1);
+      vegetation.push({ ...p, k, w: s * w, h: s * h });
+    }
+  }
+  // Small scattered wildflowers, clumps of undergrowth and grassy margins.
+  for (let i = 0; i < 115; i++) {
+    const x = 132 + rnd() * 1502, y = 4100 + rnd() * 785;
+    if (Math.abs(x - 905) < 70 && y > 4480 || Math.abs(y - 4570) < 76 ||
+        x > 970 && x < 1420 && y > 4610 && y < 4780 ||
+        Math.abs(x - 747) < 117 && y < 4255 || Math.abs(x - 410) < 76) continue;
+    const k = i % 3 ? 'flora' : 'bush';
+    const size = k === 'bush' ? 42 + rnd() * 65 : 19 + rnd() * 42;
+    vegetation.push({ x, y, k, w: size * 1.4, h: size, f: rnd() < .5 });
+  }
+  // A real pier built into the creek, with free ground on its eastern bank.
+  for (let i = 0; i < 22; i++) {
+    const x = 759 + (i % 2 ? -1 : 1) * (56 + rnd() * 27);
+    const y = 3516 + i * 27 + rnd() * 20;
+    vegetation.push({ k: i % 5 === 0 ? 'rock_medium_01' : i % 3 ? 'reeds_01' : 'flora', x, y, w: 60, h: 44 + rnd() * 48 });
+  }
+  vegetation.push({ x: 818, y: 4168, k: 'wooden_bridge_01', w: 137, h: 100 });
+  for (const p of vegetation.sort((a, b) => a.y - b.y)) {
+    sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
+    if (p.light) glow(c, p.x, p.y - p.h * .75, p.light, '#ffb2396b');
+  }
+}
+
+function paintInterior(c, a) {
+  // The actual north doorway is walkable. Lay a timber threshold between
+  // the existing road and cutaway, with the sunlit window to the east.
+  c.fillStyle = tile(c, a.floor, 216); c.fillRect(863, 4827, 74, 175);
+  const shade = c.createLinearGradient(0, 4827, 0, 4998);
+  shade.addColorStop(0, '#ffb06022'); shade.addColorStop(.55, '#130a0bb3'); shade.addColorStop(1, '#1c101147');
+  c.fillStyle = shade; c.fillRect(863, 4827, 74, 175);
+  sprite(c, a.interior, interior.x, interior.y, interior.w, interior.h, true, false);
+  sprite(c, a['bedroom-bed'], 730, 5232, 119, 144);
+  sprite(c, a.shelf, 982, 4969, 75, 96);
+  sprite(c, a.candle_group_01, 1112, 5010, 43, 61);
+  sprite(c, a.cat_01, 965, 5251, 72, 53);
+  glow(c, 1112, 4977, 99, '#ffc45f7d');
+}
+
+export function paintBase(a) {
+  const canvas = document.createElement('canvas');
+  canvas.width = bounds.w; canvas.height = bounds.h;
+  const c = canvas.getContext('2d');
+  terrainLayer(c, a);
+  forest(c, a);
+  // Keep the entire indoor layer separate. Dissolving it must hide its floor
+  // and side walls without clipping the path, the hero or the outside actors.
+  const room = document.createElement('canvas');
+  room.width = interior.w; room.height = interior.h;
+  const rc = room.getContext('2d');
+  rc.translate(interior.w / 2 - interior.x, interior.h - interior.y);
+  paintInterior(rc, a);
+  a.room = room;
+  return canvas;
+}
+
+export function paintHome(c, a, state, time, roof) {
+  if (roof >= 1) return;
+  c.save();
+  c.globalAlpha = 1 - roof;
+  c.drawImage(a.room, interior.x - interior.w / 2, interior.y - interior.h);
+  if (!state.cleaned?.includes('broom')) {
+    const rnd = mulberry32(811);
+    for (let i = 0; i < 43; i++) {
+      const x = 689 + rnd() * 408, y = 4990 + rnd() * 254, d = 9 + rnd() * 10;
+      sprite(c, a.life_leaf, x, y, d, d * .66, rnd() < .5, false);
+    }
+  }
+  if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
+  if (state.dryer) sprite(c, a.dryer, 1062, 4905, 121, 78, false, false);
+  if (state.hearthLit) glow(c, 797, 5087, 211 + Math.cos(time * 4) * 10, '#ffae4c53');
+  c.restore();
+}
+
+export function paintRoof(c, a, amount) {
+  c.save(); c.globalAlpha = amount;
+  sprite(c, a.cottage, 900, 5336, 613, 455);
+  glow(c, 809, 5164, 112, '#ffc45859');
+  c.restore();
+}
+
+export function paintHero(c, a, hero, heroId, t) {
+  const { x, y, facing, flip, moving, walked } = hero;
+  const h = PLAYER.displayHeight, w = h * WALK_FRAME.w / WALK_FRAME.h;
+  oval(c, x, y - 5, w * .36, 11, '#1d0f0b68');
+  c.save(); c.translate(x, y);
+  if (flip) c.scale(-1, 1);
+  if (moving) {
+    const img = a[walkSheetsFor(heroId)[facing]];
+    const frame = walkFrameIndex(walked / 150);
+    c.drawImage(img, frame * WALK_FRAME.w, 0, WALK_FRAME.w, WALK_FRAME.h, -w / 2, -h, w, h);
+  } else {
+    const breath = Math.sin(t * 2.4) * 1.35;
+    c.drawImage(a[heroById(heroId).textures[facing]], -w / 2, -h - breath, w, h);
+  }
+  c.restore();
+}
+
+function glints(c, p, time, size, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.4 + time * .6;
+    const x = p.x + Math.cos(angle) * size, y = p.y - p.h * .47 + Math.sin(angle) * size * .7;
+    const d = 2.3 + Math.cos(i * 5 + time * 3);
+    oval(c, x, y, d * .5, d * 1.6, '#fff3a4');
+    oval(c, x, y, d * 1.6, d * .5, '#fff3a4');
+  }
+}
+
+function timedObject(c, p, start, end, now) {
+  // The HUD does not rerender the map on every timer tick. Project elapsed
+  // wall time for the meter only; the reducer always decides claimability.
+  now = Math.max(now, Date.now());
+  const done = now >= end;
+  const progress = Math.max(0, Math.min(1, (now - start) / Math.max(1, end - start)));
+  const y = p.y + 8;
+  c.save(); c.lineCap = 'round'; c.lineWidth = 9;
+  for (const [color, f] of [['#281215da', 1], [done ? '#ffe485' : '#53d5bf', progress]]) {
+    c.strokeStyle = color; c.beginPath(); c.moveTo(p.x - 39, y); c.lineTo(p.x - 39 + 78 * f, y); c.stroke();
+  }
+  c.restore();
+  return progress;
+}
+
+export function paintEntity(c, a, p, state, t) {
+  const { x, y, w, h, id } = p;
+  if (id === 'cobweb') {
+    glow(c, x, y - 96, 95, '#170c10cf');
+    sprite(c, a.cobweb, x, y, w, h, false, false);
+    c.save(); c.shadowColor = '#1a0804'; c.shadowBlur = 2;
+    sprite(c, a.silk, x, y, w, h, false, false);
+    c.restore();
+    return;
+  }
+  if (p.plot) {
+    c.save();
+    c.fillStyle = '#2c5529ac'; c.strokeStyle = '#ffdb71'; c.lineWidth = 3;
+    c.setLineDash([12, 6]); c.beginPath(); c.ellipse(x, y - h / 2, w / 2, h / 2, 0, 0, tau); c.fill(); c.stroke();
+    c.setLineDash([]); c.lineWidth = 6; c.lineCap = 'round'; c.strokeStyle = '#fff6bc';
+    c.beginPath(); c.moveTo(x - 13, y - h / 2); c.lineTo(x + 13, y - h / 2);
+    c.moveTo(x, y - h / 2 - 13); c.lineTo(x, y - h / 2 + 13); c.stroke(); c.restore();
+    return;
+  }
+  if (id === 'hearth' && state.hearthLit) glow(c, x, y, 186, '#ff99247b');
+  if (id.startsWith('herb')) glow(c, x, y - 40, 82, '#66dcff57');
+  if (id.startsWith('mushroom')) glow(c, x, y - 37, 79, '#ffd97c4b');
+  if (id.startsWith('stone') || id.startsWith('wood')) glow(c, x, y - 34, 55, '#ffdf775f');
+  if (id === 'rare') {
+    glow(c, x, y - 72, 139 + 12 * Math.cos(t * 3), '#fbe26ba0');
+    glints(c, p, t, 65, 10);
+  }
+  if (id === 'trail' && state.trailOpen && !p.moved) {
+    sprite(c, a.mushroom_blue_01, x + 24, y + 14, 61, 58);
+    glow(c, x, y - 26, 95 + Math.sin(t * 3) * 9, '#90ffd582');
+  }
+  if (id === 'cart') sprite(c, a.city_walk_cart, x + 91, y + 29, 89, 73);
+  if (id === 'lantern') {
+    if (state.trailOpen) {
+      const child = state.stage === 'lantern' || state.stage === 'deliver';
+      sprite(c, child ? a.npc_ilaria : a.npc_duelist, x + 76, y - 24, child ? 55 : 78, child ? 100 : 127);
+    }
+    sprite(c, a[p.k], x, y, w, h);
+    if (state.lanternLit) {
+      const blink = Math.sin(t * 4) * 5;
+      glow(c, x, y - 125, 121 + blink, '#ffbd4aca');
+      glow(c, 758, 4133, state.lanternShade ? 49 : 133 + blink, state.lanternShade ? '#ffb64b4d' : '#ffcc66b5');
+      if (state.lanternShade) {
+        c.fillStyle = '#673618'; c.strokeStyle = '#f3bd65'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x - 34, y - 133); c.lineTo(x, y - 156); c.lineTo(x + 31, y - 133); c.closePath(); c.fill(); c.stroke();
+      }
+    }
+    return;
+  }
+  const hop = id === 'bird' ? Math.sin(t * 4) * 2.5 : 0;
+  sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
+  if (id === 'hearth' && state.hearthLit) {
+    glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
+  }
+  if (id === 'goran' && ['goran', 'first', 'heal'].includes(state.stage) && state.bird === 'injured') {
+    sprite(c, a.companion_robin, x + 62, y + 3, 60, 39, true);
+  }
+  if (id.startsWith('resin')) {
+    glow(c, x + 13, y - 73, 43, '#ff8e1c91');
+  }
+  if (id.startsWith('dust')) {
+    sprite(c, a.icon_dust, x + 16, y + 2, 55, 38, false, false);
+    glow(c, x + 13, y - 13, 43, '#c665ff83');
+  }
+  if (id === 'bed' && state.crop) {
+    const age = timedObject(c, p, state.crop.plantedAt, state.crop.readyAt, state.now);
+    const size = 17 + 51 * age;
+    glow(c, x, y - 37, 63 + age * 28, '#75d9f47c');
+    for (const dir of [-1, 1]) sprite(c, a.herb, x + dir * 22, y - 26, size, size, dir === 1, false);
+    if (age >= 1) glints(c, p, t, 64, 6);
+  }
+  if (id === 'cauldron' && state.brewing) {
+    const age = timedObject(c, p, state.brewing.startedAt, state.brewing.readyAt, state.now);
+    const color = state.brewing.product === 'coating' ? '#ffd16da8' : '#8ffff3af';
+    glow(c, x, y - 6, 108, '#f796337e');
+    glow(c, x, y - 72, 90, color);
+    if (age >= 1) glints(c, p, t, 52, 8);
+    else for (let i = 0; i < 8; i++) {
+      const u = (t * .52 + i * .31) % 1;
+      const px = x + 19 * Math.sin(i * 5 + t * 1.2) + u * 14;
+      c.globalAlpha = 1 - u;
+      glow(c, px, y - 73 - u * 109, 9 + 31 * u, '#d3fff2a1');
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+export function paintWeather(c, a, t, hero) {
+  // Outdoors: a few drifting amber leaves, fireflies and ripples in the creek.
+  for (let i = 0; i < 30; i++) {
+    const x = 220 + (i * 197 % 1187) + Math.sin(i + t) * 14;
+    const y = 3519 + (i * 337 % 1690) - Math.sin(i * 5 + t * .67) * 31;
+    if (Math.abs(x - hero.x) > 400 || Math.abs(y - hero.y) > 940) continue;
+    c.globalAlpha = .45 + .37 * Math.sin(i * 4 + t * 1.6);
+    oval(c, x, y, 2.3, 2.3, '#ffe592');
+  }
+  if (hero.y < 4860) for (let i = 0; i < 14; i++) {
+    const u = (t * .06 + i * .7) % 1;
+    const x = 323 + i * 93 + Math.sin(i + 7 * u) * 56;
+    const y = 3430 + i * 69 + u * 501;
+    c.globalAlpha = .6 * Math.sin(Math.PI * u);
+    sprite(c, a.life_leaf, x, y, 16, 13, true, false);
+  }
+  for (let i = 0; i < 35; i++) {
+    const x = 715 + (i * 73 % 95) + Math.sin(t + i) * 5;
+    const y = 3430 + i * 21;
+    c.globalAlpha = .3 + Math.sin(i + t * 2) * .28;
+    oval(c, x, y, 5 + Math.sin(i + t) * 2, 1.3, '#ffe785');
+  }
+  c.globalAlpha = 1;
+}
+
+export function paintEffect(c, a, effect, u) {
+  const { x, y, h, w, k } = effect.object;
+  const rise = Math.sin(Math.PI * u);
+  c.save(); c.globalAlpha = 1 - u;
+  if (effect.clean) {
+    sprite(c, a[k], x + u * 34, y - rise * 33, w * (1 - u), h * (1 - u), false, false);
+  }
+  for (let i = 0; i < 14; i++) {
+    const angle = i * 2.4;
+    const px = x + Math.cos(angle) * mix(18, 68, u);
+    const py = y - h * .38 + Math.sin(angle) * 46 * u - u * 58;
+    oval(c, px, py, 2 + i % 3, 2 + i % 3, effect.clean ? '#d5a570' : '#ffe59a');
+  }
+  c.restore();
+}
+export function paintAttunement(c, art, p, t) {
+  const fire = p.spell === 'fire';
+  const r = p.w * .58;
+  const color = fire ? '#ffd785' : '#a9fff5';
+  glow(c, p.x, p.y - p.h / 2, r * 1.6, fire ? '#f9702055' : '#48f5f049');
+  c.save();
+  c.strokeStyle = color; c.lineWidth = 3;
+  c.setLineDash([12, 8]); c.lineDashOffset = -t * 26;
+  c.beginPath(); c.ellipse(p.x, p.y - 7, r, 18, 0, 0, tau); c.stroke();
+  c.restore();
+  const x = p.x + p.w * .32, y = p.y - p.h * (fire ? .34 : .57) + Math.sin(t * 3) * 3;
+  oval(c, x, y, 25, 25, color); oval(c, x, y, 22.5, 22.5, '#152921');
+  sprite(c, art['icon_' + p.spell], x, y + 18, 36, 36, false, false);
+}
+
+// A spark leaves the witch's hand. Telekinesis then lifts, tilts and sets
+// the obstacle down; its shadow stays on the ground during the whole lift.
+export function paintCast(c, art, cast, progress) {
+  const { id, from, object } = cast;
+  const { x, y, h } = object;
+  const fire = object.spell === 'fire';
+  const color = fire ? '#ffb84e' : '#75f8e4';
+  const tx = fire ? x - 7 : x, ty = y - h * .41;
+  const p = Math.min(1, progress * 4);
+  const u = Math.max(0, (progress - .25) / .75);
+  const lift = Math.sin(Math.PI * u);
+  const easing = u * u * (3 - 2 * u);
+  c.save();
+  if (id.startsWith('resin')) {
+    c.globalAlpha = 1 - u;
+    sprite(c, art[object.k], x, y, object.w, h);
+    sprite(c, art.icon_resin, x + 17, y - 25 - 53 * u, 28 + lift * 23, 35 + lift * 29, false, false);
+    c.globalAlpha = 1;
+  }
+  if (object.to) {
+    const { k, w, to } = object;
+    const px = x + (to.x - x) * easing;
+    const py = y + (to.y - y) * easing;
+    const arc = lift * (id === 'trail' ? 100 : 63);
+    oval(c, px, py - 4, w * (.4 - lift * .14), 13, '#110c0a55');
+    c.save();
+    c.translate(px, py - arc - h / 2); c.rotate(lift * .26);
+    glow(c, 0, 0, w * .85, '#5cfdefad');
+    sprite(c, art[k], 0, h / 2, w, h, false, false);
+    c.restore();
+    if (id === 'log' && lift > 0) {
+      c.globalAlpha = lift;
+      sprite(c, art.icon_dust, x + 36, y - 25 - 85 * u, 47, 47, false, false);
+      c.globalAlpha = 1;
+    }
+  }
+  c.globalCompositeOperation = 'lighter';
+  if (p < 1) {
+    for (let i = 8; i >= 0; i--) {
+      const t = Math.max(0, p - i * .042);
+      const px = from.x + (tx - from.x) * t;
+      const py = from.y + (ty - from.y) * t - Math.sin(Math.PI * t) * 42;
+      glow(c, px, py, 26 - i * 2, color);
+      oval(c, px, py, 5 - i * .5, 5 - i * .5, '#fff3cb');
+    }
+  } else {
+    c.globalAlpha = 1 - u;
+    glow(c, tx, ty, 105 + u * 80, fire ? '#ff90349d' : '#76eeca88');
+    for (let i = 0; i < 24; i++) {
+      const a = i * 2.4;
+      const r = 9 + (48 + i * 2) * u;
+      const px = tx + Math.cos(a) * r;
+      const py = ty + Math.sin(a) * r * .65 - (fire ? 92 : 35) * u;
+      const size = 1.8 + (i % 3) * .8;
+      oval(c, px, py, size, size, color);
+    }
+  }
+  c.restore();
+}
+

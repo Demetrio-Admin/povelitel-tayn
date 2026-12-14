@@ -48,7 +48,7 @@
 @media(max-width:365px){.topbar{gap:5px;left:6px;right:6px}.quest{left:6px;right:6px;gap:6px}.controls{left:9px;right:9px;gap:5px}.spell-controls{gap:4px}.sheet{padding:15px 15px 17px}.sheet .portrait{width:46px;height:46px}.sheet p{font-size:14px}.quest-copy small{font-size:11px}.quest-copy strong{font-size:14px}}
 
 @media(max-height:650px){.intro-screen{padding:10px 12px 12px}.intro-title{margin-top:0}.intro-title .moon{font-size:26px}.hero-choice img{height:min(32dvh,210px)}.intro-start p{margin-bottom:7px}.sheet{padding:11px}.sheet h2{font-size:22px}.cutscene-card{padding:10px 12px;max-height:65%}.cutscene-card p{font-size:14px}.cutscene-card blockquote{font-size:16px}}
-@media(prefers-reduced-motion:no-preference){.toast:not([hidden]){animation:toast-in .16s ease-out}.sheet{animation:sheet-in .18s ease-out}@keyframes toast-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes sheet-in{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:no-preference){.toast:not([hidden]){animation:toast-in .16s ease-out}@keyframes toast-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}}
 /* Frame stays decorative; a raised walnut title and inner paper keep every word legible. */
 .sheet{padding:21px 22px 24px;border:2px solid #a56d34}
 .sheet-head{margin:0 0 7px;padding:8px 32px 8px 10px;background:linear-gradient(180deg,#70452d,#40251c);border:1.5px solid #dcb15f;border-radius:10px;box-shadow:0 2px 6px #57371d4d;color:#ffefc7;min-height:44px}

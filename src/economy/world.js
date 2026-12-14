@@ -1,7 +1,7 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect } from './worldArt.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife } from './worldArt.js';
 
 export const WORLD_ASSETS = [...new Set(Object.values(art))];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -80,6 +80,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   let images, base, state, goal, goalNode, badge;
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
+  // Pathfinding for walking works independently of the optional map overlay.
+  let guideVisible = false;
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
@@ -116,7 +118,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
   function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest() }); }
   function updateGuide() {
-    if (!goalNode || nearby(goalNode)) guidePath = [];
+    if (!guideVisible || !goalNode || nearby(goalNode)) guidePath = [];
     else if (pending === goalNode.id && route.length) guidePath = route;
     else guidePath = findPath(nav, hero, approach(goalNode))?.points ?? [];
   }
@@ -166,7 +168,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   function arrive(p) {
     // A conversation is a detour, not a new quest. Return the line to the
     // player's next task even if the conversation left the stage unchanged.
-    if ((p.id === 'cat' || p.id === 'bellows') && pin === p.id) {
+    if ((p.resident || ['cat', 'bellows', 'board', 'well'].includes(p.id)) && pin === p.id) {
       pin = null; goalNode = node(goal.target); updateGuide(); report();
     }
     onInteract?.(p.id);
@@ -253,12 +255,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       if (!state.potLevel && next.potLevel) catRun = { ...node('cat'), phase: 0 };
       if (['talked', 'petted', 'heat'].some(key => next.cat?.[key] && !state.cat?.[key])) reactCat();
       const id = !state.hearthLit && next.hearthLit ? 'hearth'
+        : next.gardenLevel > state.gardenLevel ? 'bed'
         : !state.logMoved && next.logMoved ? 'log'
         : !state.trailOpen && next.trailOpen ? 'trail'
         : !state.lanternLit && next.lanternLit ? 'lantern'
         : next.gathered?.find(id => id.startsWith('resin') && !state.gathered?.includes(id));
       if (id && node(id)) {
-        const object = node(id);
+        const object = id === 'bed' ? { ...node(id), spell: 'fire' } : node(id);
         const from = { x: hero.x + Math.sign(object.x - hero.x) * 23, y: hero.y - 69 };
         cast = { id, object, from, start: performance.now(), duration: object.to ? 1260 : 875 };
       }
@@ -292,9 +295,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
     c.drawImage(base, bounds.x, bounds.y);
+    paintVillageLife(c, images, state, t);
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof);
-    if (goalNode && progress >= .65) {
+    if (guideVisible && goalNode && progress >= .65) {
       const p = pose(goalNode);
       if (!p.plot) {
         c.strokeStyle = '#ffdc89b0'; c.lineWidth = 2.4;
@@ -331,7 +335,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       width / 2, height / 2, Math.hypot(width, height) / 2);
     shade.addColorStop(0, 'transparent'); shade.addColorStop(1, '#150f1a61');
     c.fillStyle = shade; c.fillRect(0, 0, width, height);
-    badge = goalNode && progress >= .65 && !inactive(state.stage)
+    badge = guideVisible && goalNode && progress >= .65 && !inactive(state.stage)
       ? drawGuide(c, goalNode, target(goalNode.id), width, height, zoom, t) : null;
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
@@ -350,11 +354,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= 19;
     if (badgeHit) return { id: pin || goal.target, focusOnly: badge.offscreen || goal.target === 'place' };
     const hits = [];
-    // The patient, the ferryman and the wagon belong to their host target.
-    // Tapping the person beside the lantern is as valid as tapping its light.
+    // Doors lead to their own resident. The lamp, its keeper and his daughter
+    // are three distinct targets: no actor changes identity with the quest.
     for (const p of nodes) {
       const pos = target(p.id);
-      if (!pos.visible) continue;
+      if (!pos.visible && !p.home && p.id !== 'ferryman') continue;
       function test(dx, dy, w, h, min = 23) {
         const u = x - pos.x - dx * zoom, v = y - pos.y - dy * zoom;
         if (Math.abs(u) <= Math.max(min, w * zoom / 2) && Math.abs(v) <= Math.max(min, h * zoom / 2)) {
@@ -362,9 +366,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
         }
       }
       test(0, 0, p.w, p.h);
+      if (p.home) {
+        test(p.home.x - p.x, p.home.y - p.y + (p.h - p.home.h) / 2, p.home.w * .92, p.home.h * .9);
+        if (state.village?.[p.id]?.accepted) test(0, -p.h / 2 - 23, 40, 40, 16);
+      }
       if (p.id === 'cat' && p.chat && !catRun && !catReaction) test(bubble.x, bubble.y, bubble.w, bubble.h, 12);
       if (p.id === 'cart') test(91, p.h / 2 - 7, 89, 73);
-      if (p.id === 'lantern' && state.trailOpen) test(76, -6, 79, 125);
+      if (p.id === 'ferryman') test(751 - p.x, 4129 - p.y + p.h / 2, 205, 107);
+      if (p.id === 'miller') test(2801 - p.x, 3599 - p.y + p.h / 2, 171, 173);
+      if (p.id === 'baker') test(2520 - p.x, 4240 - p.y + p.h / 2, 116, 144);
       if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
     return hits.sort((a, b) => a.d - b.d)[0];
@@ -376,6 +386,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     return { x: (e.clientX - r.left) * width / r.width, y: (e.clientY - r.top) * height / r.height };
   }
   canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+  // Pointer events already handle the entire gesture. A generated mouse click
+  // after pointerup could otherwise hit a *new* dialog directly under the tap.
+  canvas.addEventListener('touchstart', e => {
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false, signal });
   canvas.addEventListener('pointerdown', e => {
     if (paused || pointer || e.button !== 0 || !e.isPrimary || inactive(state?.stage)) return;
     canvas.style.outline = 'none';
@@ -459,6 +474,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat,
+    setGuideVisible(value) {
+      guideVisible = value === true;
+      badge = null;
+      updateGuide();
+      if (ready && state) draw(performance.now());
+    },
     focus: id => visit(id || goal?.target, false),
     interact: id => visit(id || closest() || goal?.target, true),
     setSpell(value) {

@@ -1,6 +1,10 @@
 import './ui.css';
-import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,TERMS,SAVE_KEY} from './state.js';
+import './sheets.css';
+import {createSheets} from './sheets.js';
+import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
 import {createWorld} from './world.js';
+import {villageUI} from './villageUI.js';
+import {playExpulsion} from './expulsion.js';
 
 const $=id=>document.getElementById(id);
 const SPRITE='./assets/sprites/', ART='./assets/economy/world/', HERO='./assets/heroes/lunar-v1/';
@@ -14,9 +18,12 @@ const ITEM={
 const SPELL={fire:['Огонь','icon_fire.webp'],telekinesis:['Телекинез','icon_telekinesis.webp']};
 const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб'};
 const modal=$('eco-modal'),intro=$('eco-intro');
-let state=loadState(), world, near=null, position=null, chosen=state.hero||'witch', cutStep=0,cutsceneEpoch=0,cutsceneTimer=null,catLine=0,cutsceneReplay=false,clipSequence=0;
-let spell=null, panel=null,panelData=null, toastTimer,lastFocus,settings={music:true};
+const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
+let state=loadState(), world, near=null, position=null, chosen=state.hero||'witch', cutscene=null,catLine=0,cutsceneReplay=false;
+let spell=null, panel=null,panelData=null, toastTimer,settings={music:true,questVisible:true,guideVisible:false};
 try{settings={...settings,...JSON.parse(localStorage.getItem('koldovstvo.economy.alpha.settings')||'{}')}}catch{}
+settings.guideVisible=settings.guideVisible===true;
+settings.questVisible=settings.questVisible!==false;
 const bgm=new Audio('./next/audio/home.mp3');bgm.loop=true;bgm.volume=.28;bgm.preload='none';
 function playMusic(){if(settings.music&&state.stage!=='select')bgm.play().catch(()=>{});}
 function saveSettings(){try{localStorage.setItem('koldovstvo.economy.alpha.settings',JSON.stringify(settings))}catch{}}
@@ -48,7 +55,7 @@ const art=(key)=>ART+key+'.webp';
 const oldPot=()=>art('pot-old'),goodPot=()=>art(state.potLevel===2?'pot-upgrade':'pot-good');
 function toast(message,warn=false){
   if(!message)return;
-  if(warn&&!modal.hidden){
+  if(warn&&panel){
     const sheet=modal.querySelector('.sheet');if(sheet){let e=sheet.querySelector('.modal-notice');
       if(!e){e=document.createElement('div');e.className='modal-notice';e.setAttribute('role','alert');(sheet.querySelector('.actions')||sheet.lastElementChild).before(e);}
       e.textContent=message;e.scrollIntoView({block:'nearest'});return;}
@@ -86,6 +93,11 @@ function drawHUD(){
   $('eco-level').textContent='Ур. '+(1+Math.floor(state.xp/60));$('eco-xp').textContent=String(state.xp);
   const prog=state.xp%60;$('eco-xp-bar').style.width=100*prog/60+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
   $('eco-goal-title').textContent=g.title;$('eco-goal-detail').textContent=g.detail;
+  $('eco-quest-banner').hidden=!settings.questVisible;
+  if(panel==='book'){
+    const detail=$('eco-journal-detail');
+    if(detail&&detail.textContent!==g.detail)detail.textContent=g.detail;
+  }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&dailyStatus(state,validNow()).claimable);
   drawSpells();drawContext();
 }
@@ -106,65 +118,34 @@ function dispatch(action,{keep=false,silent=false}={}){
 }
 function closeSheet(renderAgain=true){
   if(!panel)return;
-  modal.hidden=true;modal.innerHTML='';panel=null;panelData=null;world?.setPaused(!playing());
+  panel=null;panelData=null;world?.setPaused(!playing());
   world?.setPlacement(state.stage==='place');drawContext();
   if(renderAgain){drawHUD();renderWorld();}
-  if(lastFocus?.isConnected){try{lastFocus.focus({preventScroll:true})}catch{}}
+  sheets.hide();
 }
 function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
-  const first=modal.hidden;if(first)lastFocus=document.activeElement;
-  panel=kind;panelData=data;modal.hidden=false;
-  modal.innerHTML=`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
+  panel=kind;panelData=data;
+  sheets.show(kind,`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
       <button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>
       <header class="sheet-head">${portrait?`<img class="portrait" src="${portrait}" alt="">`:''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div></header>
-      <div class="sheet-body">${content}</div></section>`;
+      <div class="sheet-body">${content}</div></section>`,focus);
   world?.setPaused(true);world?.setPlacement(false);drawContext();
-  if(focus&&first)requestAnimationFrame(()=>modal.querySelector('.primary:not(:disabled), .sheet-close')?.focus({preventScroll:true}));
 }
 function showSelection(){
-  clearTimeout(cutsceneTimer);cutsceneEpoch=0;cutsceneReplay=false;
+  cutscene?.cancel();cutscene=null;cutsceneReplay=false;
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
     <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}</div>`;
 }
 function showExile(replay=false){
+  cutscene?.cancel();
   cutsceneReplay=replay;
-  intro.hidden=false;intro.className='intro-screen exile';world?.setPaused(true);drawHUD();
-  const gave=state.hero==='warlock'?'взял':'взяла',could=state.hero==='warlock'?'мог':'могла';
-  const lines=[
-    {title:'Перед всей гильдией',quote:'«Ты не '+gave+' ни монеты за зелье!»'},
-    {title:'Без печати',quote:'«У ребёнка не было денег. Я не '+could+' оставить его». — «Печать останется здесь!»'},
-    {title:'Изгнание',quote:'«Вон из гильдии!»'},
-    {title:'Твой собственный путь',quote:'Двери захлопнулись. На опушке остались старая хибара и Уголёк. Печать можно отнять. Магию — нет.'}
-  ];
-  clearTimeout(cutsceneTimer);cutStep=0;
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const playback=clipSequence++;
-  const source=reduced?'./assets/economy/ui/guild-exile.webp':'./assets/economy/ui/expulsion-'+state.hero+'.gif'+(playback?'?play='+Date.now().toString(36)+'-'+playback:'');
-  intro.innerHTML=`<div class="cut-top"><span>ПРОЛОГ · БЕЗ ПЕЧАТИ</span><button class="skip" data-action="skip-cutscene">Пропустить</button></div>
-    <div class="exile-stage"><img id="eco-exile-animation" class="exile-clip" data-hero="${state.hero}" data-reduced="${reduced}" src="${source}" alt="Перед гильдией у героя магией отнимают печать. Мастер изгоняет его, двери закрываются"></div>
-    <article class="cutscene-card" id="eco-cutscene-card" data-step="-1"><h2>Перед всей гильдией</h2><p>Загружаем вступление…</p></article>`;
-  const film=$('eco-exile-animation'),card=$('eco-cutscene-card');
-  let initiated=false;
-  const advance=step=>{
-    if((state.stage!=='expulsion'&&!cutsceneReplay)||!card.isConnected)return;
-    cutStep=step;card.dataset.step=String(step);
-    const line=lines[step];
-    card.innerHTML=`<div class="eyebrow">ГЛАВА I · ${step<3?'БЕЗ ПЕЧАТИ':'НОВЫЙ ДОМ'}</div><h2>${line.title}</h2><blockquote>${line.quote}</blockquote><div class="cut-scene-dots">${lines.map((_,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</div>
-      ${step===3?btn(cutsceneReplay?'Вернуться в игру':'Вернуться домой','cutscene-next'):''}`;
-    if(step<3)cutsceneTimer=setTimeout(()=>advance(step+1),Math.max(0,[2200,5800,8800][step]-(performance.now()-cutsceneEpoch)));
-  };
-  const begin=()=>{
-    if(initiated||(state.stage!=='expulsion'&&!cutsceneReplay)||!film.isConnected)return;
-    initiated=true;cutsceneEpoch=performance.now();advance(reduced?3:0);
-  };
-  film.addEventListener('load',begin,{once:true});
-  film.addEventListener('error',()=>{if(!initiated){initiated=true;advance(3);}},{once:true});
-  if(film.complete&&film.naturalWidth>0)begin();
+  intro.hidden=false;intro.className='intro-screen eco-cinematic';world?.setPaused(true);drawHUD();
+  cutscene=playExpulsion(intro,state.hero,replay,endIntro);
 }
 function endIntro(){
-  clearTimeout(cutsceneTimer);
+  cutscene?.cancel();cutscene=null;
   if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
   if(!dispatch({type:'INTRO'}))return;
   intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
@@ -214,9 +195,10 @@ function orderSheet(){
       ${selling?actions(btn('Передать заказ','sell')):actions(btn('Взять заказ','contract'))}`,
     {portrait:portrait?portraitFile(portrait):null,data:o.id});
 }
+const gardenHint=left=>left?'Трава растёт, можно заняться заказом.':'Лунная трава расцвела. Собери урожай.';
 function timerMarkup(t,type){
   const duration=t.readyAt-(t.startedAt??t.plantedAt), left=Math.max(0,t.readyAt-validNow());
-  return `<div class="timer" data-timer="${type}"><strong data-time>${left?clock(left):'Готово!'}</strong><div class="timer-track"><i style="width:${100*Math.max(0,Math.min(1,1-left/Math.max(duration,1)))}%"></i></div><small>${type==='brew'?'Поддержи жар, улучши мастерскую или вернись за готовым настоем.':'Трава растёт, можно заняться заказом.'}</small></div>`;
+  return `<div class="timer" data-timer="${type}"><strong data-time>${left?clock(left):'Готово!'}</strong><div class="timer-track"><i style="width:${100*Math.max(0,Math.min(1,1-left/Math.max(duration,1)))}%"></i></div><small>${type==='brew'?'Поддержи жар, улучши мастерскую или вернись за готовым настоем.':gardenHint(left)}</small></div>`;
 }
 function recipeIngredients(o){
   return `<div class="ingredients">${Object.entries(o.needs).map(([id,n])=>`<div class="ingredient ${owned(id,n)>=n?'ready':'missing'}">${itemImg(id)}<span>${name(id)}</span><b>${state.inventory[id]||0} / ${n}</b></div>`).join('')}</div>`;
@@ -328,7 +310,7 @@ function recipeSheet(){
 }
 function vedaSheet(){
   if(state.stage==='veda'){
-    sheet('veda','Веда','Травница',`<p>«Первый заработок? Хорошо! Зачем каждый раз бегать по лесу за травой, если она может расти у тебя под окном?»</p>
+    sheet('veda','Веда','Травница',`<p>«Зачем бегать в лес за каждой травинкой? Посади её под окном. А я покажу, как согреть корни щепоткой огня».</p>
     <div class="hero-art">${img(art('bed'))}<span>Обычная лунная трава. С одной грядки — две порции за урожай.</span></div>${reward(coin(TERMS.bed))}${actions(btn('Показать место под грядку','veda'))}`,{portrait:portraitFile('veda')});
     return;
   }
@@ -346,11 +328,38 @@ function placeSheet(pos){
   if(!pos){toast('Выбери одно из отмеченных свободных мест.',true);return;}
   sheet('place','Первая грядка','Выбранное место',`<div class="hero-art">${img(art('bed'))}<span>Деревянная грядка для лунной травы. Урожай можно собирать вручную.</span></div>${stats(row('Монеты',`${state.coins} / ${TERMS.bed}`,state.coins>=TERMS.bed?'ready':'missing'))}${actions(btn('Построить грядку','place',{disabled:state.coins<TERMS.bed}),btn('Выбрать другое место','close',{secondary:true}))}`,{data:pos});
 }
+function gardenTraining(g){
+  if(!g.nextLevel)return `<div class="upgrade-owned">✓ Тёплая земля II · ${seconds(TERMS.growMs)} → ${seconds(g.growMs)}</div>`;
+  const lesson=`Тёплая земля ${roman(g.nextLevel)}`;
+  const hint=g.available
+    ? `Нужно ${g.requiredXP} очков опыта. Они не тратятся, а чары останутся навсегда.`
+    : g.reason+(g.price?` Цена: ${g.price} монет.`:'');
+  return `<div class="workshop-card">
+    ${row(img(SPRITE+'icon_fire.webp')+lesson,seconds(g.growMs)+' → '+seconds(g.nextMs),g.available?'ready':'')}
+    <p class="small">${hint}</p>
+    ${g.available?actions(btn(g.price?'Улучшить за '+g.price+' монет':'Освоить бесплатно','garden-upgrade-'+g.nextLevel)):''}
+  </div>`;
+}
 function bedSheet(){
   if(!state.bed){toast('Сначала поставь свою грядку.');return;}
-  if(state.crop){
-    sheet('bed','Грядка','Лунная трава',`<div class="hero-art">${itemImg('herb')}<span>Две порции лунной травы за урожай.</span></div>${timerMarkup(state.crop,'bed')}${actions(btn('Собрать урожай','harvest',{disabled:state.crop.readyAt>validNow()}),btn('Заняться другими делами','close',{secondary:true}))}`);
-  }else sheet('bed','Грядка','Лунная трава',`<div class="hero-art">${img(art('bed'))}<span>Подготовь землю и посади лунную траву. Она вырастет за полторы минуты.</span></div>${actions(btn('Посадить лунную траву','plant'))}`);
+  const g=growthStatus(state,validNow()),target=getGoal(state).target;
+  const next=target==='veda'&&state.stage==='contract'?'Взять заказ у Веды'
+    :target.startsWith('mushroom')?'За грибами для заказа':'';
+  const task=state.crop
+    ? timerMarkup(state.crop,'bed')+actions(btn('Собрать урожай','harvest',{disabled:g.remainingMs>0}),
+      next?btn(next,'go',{secondary:true}):btn('Выйти в сад','close',{secondary:true}))
+    : actions(btn('Посадить лунную траву','plant'));
+  const title=g.level?'Грядка · ур. '+roman(g.level):'Грядка';
+  sheet('bed',title,`Лунная трава · ${TERMS.harvest} порции за ${seconds(g.growMs)}`,task+gardenTraining(g),
+    {portrait:state.crop?SPRITE+ITEM.herb[1]:art('bed')});
+}
+function confirmGarden(){
+  const g=growthStatus(state,validNow());
+  if(!g.available||g.nextLevel!==2){bedSheet();return;}
+  sheet('garden-upgrade','Тёплая земля II','Урок Веды',`<p>Огненная руна сохранит тепло у корней. Рост ускорится навсегда.</p>
+    ${stats(row('Время роста',seconds(g.growMs)+' → '+seconds(g.nextMs),'ready'),row('Останется монет',String(state.coins-g.price)))}
+    ${actions(btn('Изучить за '+g.price+' монет','garden-confirm-2'),btn('Назад к грядке','garden-back',{secondary:true}))}`,
+    {portrait:portraitFile('veda')});
 }
 function upgradeSheet(){
   const req={dust:TERMS.upgradeDust};
@@ -389,13 +398,35 @@ function doneSheet(){
 function bagSheet(){
   sheet('bag','Сумка','Ингредиенты и готовые составы',`<div class="bag-grid">${Object.entries(ITEM).map(([id,[label]])=>`<div class="bag-item ${state.inventory[id]?'':'empty'}">${itemImg(id)}<span>${label}</span><b>${state.inventory[id]||0}</b></div>`).join('')}</div>${actions(btn('Закрыть сумку','close'))}`);
 }
+function optionSwitch(label,actionName,checked){
+  return `<button type="button" class="journal-switch" role="switch" aria-checked="${checked}" data-action="${actionName}"><span>${label}</span><i aria-hidden="true"></i></button>`;
+}
+function changeGuidance(actionName){
+  const route=actionName==='toggle-route';
+  const key=route?'guideVisible':'questVisible';
+  settings[key]=actionName==='hide-quest'?false:!settings[key];
+  saveSettings();
+  if(route)world.setGuideVisible(settings.guideVisible);
+  else $('eco-quest-banner').hidden=!settings.questVisible;
+  // Do not redraw the entire journal when only a switch has changed.
+  modal.querySelector(`[data-action="${actionName}"]`)?.setAttribute('aria-checked',String(settings[key]));
+  if(actionName==='hide-quest'){
+    document.querySelector('.topbar [data-action="book"].hud-button')?.focus({preventScroll:true});
+    toast('Задание осталось в журнале. Там его можно вернуть на экран.');
+  }
+}
 function bookSheet(){
   const g=getGoal(state),o=['first','heal','contract','order','sell','deliver'].includes(state.stage)?order():null;
   sheet('book','Гримуар',actor()+' · Своя печать',
-    `<div class="notice"><b>${g.title}</b><br>${g.detail}</div>
+    `<div class="notice journal-goal"><b>${g.title}</b><br><span id="eco-journal-detail">${g.detail}</span></div>
+    ${btn('Идти к цели','go')}
+    <div class="journal-options">
+      ${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
+      ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}
+    </div>
     ${stats(row(`${img(SPRITE+'icon_fire.webp')} Огонь`,roman(state.magic.fire)),row(`${img(SPRITE+'icon_telekinesis.webp')} Телекинез`,roman(state.magic.telekinesis)),row('Опыт',String(state.xp)))}
     ${o?`<h3>Текущий рецепт</h3><div class="hero-art">${itemImg(o.product)}<span>${name(o.product)} × ${o.count}</span></div>${recipeIngredients(o)}`:''}
-    ${actions(state.stage==='upgrade'?btn('Усилить Телекинез','open-upgrade'):'',btn('Хозяйство','homestead',{secondary:true}),btn('Показать путь к цели','go',{secondary:true}))}`);
+    ${actions(state.stage==='upgrade'?btn('Усилить Телекинез','open-upgrade'):'',btn('Соседи · Заказы','village',{secondary:true}),btn('Хозяйство','homestead',{secondary:true}))}`);
 }
 function homesteadSheet(){
   sheet('homestead','Хозяйство','Всё начинается с хижины',
@@ -413,7 +444,7 @@ function dailySheet(){
 function menuSheet(){
   const d=dailyStatus(state,validNow());
   sheet('menu','Главное меню','Ведьминское меню',
-    actions(btn('Журнал и магия','book'),btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+    actions(btn('Журнал и магия','book'),btn('Соседи · Заказы','village'),btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
 }
 function confirmReset(){
   sheet('reset','Начать заново?','Только эта альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
@@ -426,8 +457,11 @@ function castAt(id,need){
   if(spell!==need){magicHint(id,need);return;}
   if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);if(id==='hearth'&&!state.cat.heat)toast('В печке тепло. Уголёк хочет показать секрет быстрой варки!');}
 }
+const village=villageUI({read:()=>state,place:()=>position,walk:id=>world.interact(id),
+  closeSheet,sheet,btn,actions,dispatch,itemImg,name,toast,lanternSheet});
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
+  if(village.encounter(id))return;
   if(id==='cat'){catSheet();return;}
   if(id==='bellows'){bellowsSheet();return;}
   const need=requiredSpell(id);
@@ -465,12 +499,14 @@ function goToGoal(){
 }
 function action(actionName){
   const data=panelData;
+  if(playing()&&!cutsceneReplay&&village.action(actionName,panel,data))return;
   if(actionName==='choose-witch'||actionName==='choose-warlock'){chosen=actionName.slice(7);showSelection();return;}
-  if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){cutStep=0;showExile();playMusic()}return;}
-  if(actionName==='cutscene-next'){if(cutStep===3)endIntro();return;}
+  if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){showExile();playMusic()}return;}
+  if(actionName==='cutscene-next'){cutscene?.next();return;}
   if(actionName==='skip-cutscene'){endIntro();return;}
   if(actionName==='close'){closeSheet();return;}
   if(actionName==='book'){bookSheet();return;}
+  if(['hide-quest','toggle-quest','toggle-route'].includes(actionName)){changeGuidance(actionName);return;}
   if(actionName==='bag'){bagSheet();return;}
   if(actionName==='menu'){menuSheet();return;}
   if(actionName==='homestead'){homesteadSheet();return;}
@@ -478,7 +514,7 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState();saveState(state);closeSheet(false);spell=null;chosen='witch';cutStep=0;catLine=0;bgm.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){state=resetState();saveState(state);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
   if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){if(near)world?.interact(near);else goToGoal();return;}
@@ -504,6 +540,12 @@ function action(actionName){
   if(actionName==='clean'){dispatch({type:'CLEAN',id:data});return;}
   if(actionName==='repair'){dispatch({type:'REPAIR',target:data});return;}
   if(actionName==='place'){dispatch({type:'PLACE',position:data,valid:true});return;}
+  if(actionName==='garden-back'){bedSheet();return;}
+  if(actionName==='garden-upgrade-2'){confirmGarden();return;}
+  if(actionName==='garden-upgrade-1'||actionName==='garden-confirm-2'){
+    if(dispatch({type:'GARDEN_UPGRADE',step:actionName.slice(-1)},{keep:true}))bedSheet();
+    return;
+  }
   if(actionName==='upgrade'){dispatch({type:'UPGRADE',spell:'telekinesis'});return;}
   if(actionName.startsWith('buy-')){dispatch({type:'BUY',item:actionName.slice(4)});return;}
   if(actionName.startsWith('settle-')){if(dispatch({type:'SETTLE',choice:actionName.slice(7)}))doneSheet();return;}
@@ -532,6 +574,7 @@ function tick(){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
     const left=Math.max(0,t.readyAt-now),duration=t.readyAt-(t.startedAt??t.plantedAt);
     node.querySelector('[data-time]').textContent=left?clock(left):'Готово!';
+    if(!left&&node.dataset.timer==='bed')node.querySelector('small').textContent=gardenHint(left);
     node.querySelector('.timer-track i').style.width=100*Math.max(0,Math.min(1,1-left/Math.max(duration,1)))+'%';
     const button=modal.querySelector(`[data-action="${node.dataset.timer==='brew'?'collect':'harvest'}"]`);
     if(button)button.disabled=left>0;
@@ -544,6 +587,7 @@ window.addEventListener('pagehide',()=>{saveState(state);bgm.pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveState(state);bgm.pause()}else{tick();playMusic();}});
 $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 world=createWorld($('eco-world'),{onInteract,onPosition:update=>{near=update.near;position=update;drawContext()},onPlaceBed:placeSheet});
+world.setGuideVisible(settings.guideVisible);
 world.loaded.then(()=>render());
 render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
 setInterval(tick,350);

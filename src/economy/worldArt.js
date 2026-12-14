@@ -4,7 +4,8 @@ import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient, villagers } from './worldData.js';
+import { distToRoad, distToWater } from '../world/terrain.js';
 
 export function loadArt() {
   return Promise.all(Object.entries(art).map(async ([key, file]) => {
@@ -93,8 +94,7 @@ function seamless(image) {
 
 function terrainLayer(c, a) {
   const { w, h } = bounds;
-  // Same river silhouette, collision and bank edge as main. The meadow and
-  // road textures are separate: the painted grass never covers a path.
+  // The water and roads use the same polygons as the collision grid.
   paintTerrainChunk(c, bounds, { roads: [], waters: terrain.waters }, { water: seamless(a.water) });
   c.globalCompositeOperation = 'destination-over';
   c.save();
@@ -157,10 +157,11 @@ function forest(c, a) {
     for (let x = -50; x < bounds.w + 100; x += 103) {
       const px = x + rnd() * 57, py = y + rnd() * 56;
       const pocket = py >= 3530 && py <= 4145 && px >= 153 && px <= 620;
-      const yard = py > 4100 && py < 5090 && px > 95 && px < 1700;
-      const stream = py > 3200 && py < 4230 && px >= 666 && px <= 900;
+      const yard = py > 4100 && py < 5090 && px > 95 && px < 1830;
+      const village = py > 3500 && py < 5065 && px > 1810 && px < 2940;
+      const stream = py > 3200 && py < 4270 && px >= 610 && px <= 935;
       const cottage = py >= 4820 && py <= 5490 && px > 546 && px < 1254;
-      if (pocket || yard || stream || cottage) continue;
+      if (pocket || yard || stream || cottage || village || px > 2450 && distToWater(terrain, px, py) < 70) continue;
       tree(px, py, 209 + rnd() * 101);
     }
   }
@@ -185,17 +186,74 @@ function forest(c, a) {
     const size = k === 'bush' ? 42 + rnd() * 65 : 19 + rnd() * 42;
     vegetation.push({ x, y, k, w: size * 1.4, h: size, f: rnd() < .5 });
   }
-  // A real pier built into the creek, with free ground on its eastern bank.
+  // The narrow creek opens into a cove at the end of the landing lane.
   for (let i = 0; i < 22; i++) {
-    const x = 759 + (i % 2 ? -1 : 1) * (56 + rnd() * 27);
+    const x = 754 + (i % 2 ? -1 : 1) * (78 + rnd() * 22);
     const y = 3516 + i * 27 + rnd() * 20;
     vegetation.push({ k: i % 5 === 0 ? 'rock_medium_01' : i % 3 ? 'reeds_01' : 'flora', x, y, w: 60, h: 44 + rnd() * 48 });
   }
-  vegetation.push({ x: 818, y: 4168, k: 'wooden_bridge_01', w: 137, h: 100 });
+  for (let i = 0; i < 145; i++) {
+    const x = 1380 + rnd() * 1538, y = 3570 + rnd() * 1290;
+    if (distToRoad(terrain, x, y) < 23 || distToWater(terrain, x, y) < 22) continue;
+    if (villagers.some(p => Math.hypot(p.x - x, p.y - y) < 90)) continue;
+    const h = 21 + rnd() * 62;
+    vegetation.push({ x, y, w: h * 1.15, h, k: rnd() < .72 ? 'flora' : 'bush', f: rnd() < .5 });
+  }
+  for (const [x, y] of terrain.waters.at(-1).poly) {
+    if (y < 3470 || y > 4900 || rnd() < .38) continue;
+    vegetation.push({ x, y, k: rnd() < .3 ? 'rock_medium_01' : 'reeds_01', w: 57, h: 34 + rnd() * 39 });
+  }
   for (const p of vegetation.sort((a, b) => a.y - b.y)) {
+    if (p.y > 4090 && (p.k === 'bush' || p.k === 'flora' || p.k.startsWith('flower')) &&
+      distToRoad(terrain, p.x, p.y - p.h * .33) < 14) continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
     if (p.light) glow(c, p.x, p.y - p.h * .75, p.light, '#ffb2396b');
   }
+}
+
+// One transparent atlas: the wheel is separate, so the repair actually starts
+// the mill. The boat is tied to the landing, not a walkable bridge across land.
+function paintVillage(c, a) {
+  const atlas = a.riverside;
+  oval(c, 746, 4134, 102, 39, '#16211b68');
+  c.drawImage(atlas, 162, 722, 928, 521, 643, 4068, 217, 122);
+  for (const { home: p } of villagers) {
+    oval(c, p.x, p.y - 17, p.w * .48, 34, '#23151370');
+    if (p.k === 'mill') c.drawImage(atlas, 3, 0, 780, 668, p.x - p.w / 2, p.y - p.h, p.w, p.h);
+    else sprite(c, a[p.k], p.x, p.y, p.w, p.h, false, false);
+  }
+  for (const [key, x, y, w, h] of [
+    ['city_walk_fence_wood', 1598, 4314, 154, 66], ['city_walk_fence_wood', 1674, 4314, 76, 62],
+    ['city_walk_pumpkins', 1614, 4261, 110, 82], ['city_walk_herbbed', 1937, 4235, 143, 87],
+    ['city_walk_porch_pots', 1835, 4225, 75, 74], ['city_walk_flowerbed', 1974, 3946, 117, 64],
+    ['city_walk_porch_pots', 2175, 3939, 96, 83], ['city_walk_sacks', 2487, 3682, 89, 73],
+    ['city_barrel', 2716, 3673, 62, 82], ['city_walk_sacks', 2810, 4330, 96, 73],
+    ['city_walk_lamp', 1506, 4604, 42, 139], ['city_walk_lamp', 1981, 4342, 42, 139],
+    ['city_walk_lamp', 2132, 4499, 42, 139], ['city_walk_lamp', 2420, 4125, 42, 139],
+    ['city_walk_lamp', 2313, 3881, 42, 139], ['city_walk_lamp', 2582, 4515, 42, 139],
+  ]) {
+    sprite(c, a[key], x, y, w, h);
+    if (key === 'city_walk_lamp') glow(c, x, y - 112, 82, '#ffbe5a96');
+  }
+}
+
+export function paintVillageLife(c, a, s, t) {
+  const helped = id => s.village?.[id]?.count > 0;
+  const running = helped('miller');
+  c.save();
+  c.translate(2801, 3599);
+  if (running) c.rotate(t * .69);
+  c.drawImage(a.riverside, 785, 143, 464, 486, -90, -93, 177, 182);
+  c.restore();
+  if (running) for (let i = 0; i < 12; i++) {
+    const u = (i * .28 + t * .88) % 1;
+    oval(c, 2811 + i * 7 + u * 13, 3670 + u * 51, 10 * (1 - u), 2, '#fff3c397');
+  }
+  const warm = helped('baker');
+  sprite(c, warm ? a['oven-lit'] : a.oven, 2520, 4316, 121, 152);
+  if (warm) glow(c, 2520, 4261, 95 + Math.sin(t * 3) * 5, '#ffad4c9a');
+  if (helped('gardener')) sprite(c, a.city_walk_tree_plum, 1554, 4331, 137, 176);
+  if (helped('scribe')) glow(c, 2103, 3864, 140 + Math.cos(t * 2) * 9, '#ffe08b8c');
 }
 
 function paintInterior(c, a) {
@@ -218,6 +276,7 @@ export function paintBase(a) {
   const c = canvas.getContext('2d');
   terrainLayer(c, a);
   forest(c, a);
+  paintVillage(c, a);
   // Keep the entire indoor layer separate. Dissolving it must hide its floor
   // and side walls without clipping the path, the hero or the outside actors.
   const room = document.createElement('canvas');
@@ -337,6 +396,19 @@ function paintCat(c, a, p, t) {
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
   if (id === 'cat') return paintCat(c, a, p, t);
+  if (p.resident) {
+    const breath = Math.sin(t * 2.3 + x) * 1.6;
+    sprite(c, a[p.k], x, y, w, h + breath);
+    if (state.village?.[id]?.accepted) {
+      c.save();
+      const y0 = y - h - 23 + Math.sin(t * 2.5) * 3;
+      oval(c, x, y0, 16, 16, '#ebbd67'); oval(c, x, y0, 13, 13, '#522c1b');
+      c.fillStyle = '#fff4bd'; c.textAlign = 'center'; c.font = 'bold 23px Georgia, serif';
+      c.fillText('!', x, y0 + 8);
+      c.restore();
+    }
+    return;
+  }
   if (id === 'cobweb') {
     glow(c, x, y - 96, 95, '#170c10cf');
     sprite(c, a.cobweb, x, y, w, h, false, false);
@@ -368,10 +440,6 @@ export function paintEntity(c, a, p, state, t) {
   }
   if (id === 'cart') sprite(c, a.city_walk_cart, x + 91, y + 29, 89, 73);
   if (id === 'lantern') {
-    if (state.trailOpen) {
-      const child = state.stage === 'lantern' || state.stage === 'deliver';
-      sprite(c, child ? a.npc_ilaria : a.npc_duelist, x + 76, y - 24, child ? 55 : 78, child ? 100 : 127);
-    }
     sprite(c, a[p.k], x, y, w, h);
     if (state.lanternLit) {
       const blink = Math.sin(t * 4) * 5;
@@ -400,10 +468,30 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.icon_dust, x + 16, y + 2, 55, 38, false, false);
     glow(c, x + 13, y - 13, 43, '#c665ff83');
   }
+  if (id === 'bed' && state.gardenLevel) {
+    // Уровень чар заметен и между посадками: в тёплой земле тлеют
+    // золотые искры, а после второго урока корни окружает светлая руна.
+    const strong = state.gardenLevel === 2;
+    glow(c, x, y - 45, (strong ? 109 : 88) + Math.sin(t * 2) * 5, strong ? '#ffb340be' : '#fca03d93');
+    if (strong) {
+      c.save(); c.strokeStyle = '#ffdb83c9'; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(x, y - 45, 59, 22, 0, 0, tau); c.stroke();
+      c.restore();
+    }
+    for (let i = 0; i < (strong ? 9 : 5); i++) {
+      const u = (i * .37 + t * .38) % 1;
+      const px = x + Math.cos(i * 2.4 + u * .65) * 54;
+      const py = y - 32 - u * 62;
+      const r = Math.sin(Math.PI * u) * 3.6;
+      glow(c, px, py, 12 + r, '#ffb52eba');
+      oval(c, px, py, r * .55, r * 1.65, '#fff3a9');
+      oval(c, px, py, r * 1.35, r * .5, '#fff5c3');
+    }
+  }
   if (id === 'bed' && state.crop) {
     const age = timedObject(c, p, state.crop.plantedAt, state.crop.readyAt, state.now);
     const size = 17 + 51 * age;
-    glow(c, x, y - 37, 63 + age * 28, '#75d9f47c');
+    glow(c, x, y - 37, 63 + age * 28, state.gardenLevel ? '#ffde8e72' : '#75d9f47c');
     for (const dir of [-1, 1]) sprite(c, a.herb, x + dir * 22, y - 26, size, size, dir === 1, false);
     if (age >= 1) glints(c, p, t, 64, 6);
   }
@@ -441,7 +529,7 @@ export function paintWeather(c, a, t, hero) {
   }
   for (let i = 0; i < 35; i++) {
     const x = 715 + (i * 73 % 95) + Math.sin(t + i) * 5;
-    const y = 3430 + i * 21;
+    const y = 3430 + i * 18;
     c.globalAlpha = .3 + Math.sin(i + t * 2) * .28;
     oval(c, x, y, 5 + Math.sin(i + t) * 2, 1.3, '#ffe785');
   }

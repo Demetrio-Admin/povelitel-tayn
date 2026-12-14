@@ -1,5 +1,5 @@
-// The first house and clearing are a read-only slice of the real map: the same
-// 520×420 interior, 1,800×780 glade, exit, paths, river, hero and A* grid.
+// The first house and clearing are a read-only slice of the real map. The mill
+// village extends the glade eastwards without changing the hero or camera.
 // Keep this independent of the editor and of the main game's online state.
 import { ASSET_FILES } from '../config/assets.manifest.js';
 import { WALK_SHEET_FILES } from '../config/hero.walk.js';
@@ -7,6 +7,7 @@ import { WORLD, ZONES, INTERACTIVES } from '../config/world.layout.js';
 import { resolveMap, applyPos } from '../world/mapData.js';
 import { buildTerrain, distToRoad, distToWater } from '../world/terrain.js';
 import { buildNav } from '../world/nav.js';
+import { neighbours } from './village.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -18,14 +19,34 @@ export const start = coords(WORLD.playerStart);
 export const floor = map.grounds.find(r => r.x === house.x && r.y === house.y);
 // The painted margin is outside the walkable grid. It allows tall phones to
 // show the same scale without stretching the image or exposing the edge.
-export const bounds = { x: glade.x, y: 2510, w: glade.w, h: 3550 };
+export const bounds = { x: glade.x, y: 2310, w: 3184, h: 3750 };
+const lane = (id, w, pts) => ({ id, w, pts, kind: 'dirt', seamless: true });
+const creek = map.waters.find(r => r.id === 'creek');
 export const terrain = buildTerrain({
-  ROADS: map.roads.filter(r => ['cross', 'main', 'rd001', 'rd002', 'west'].includes(r.id)),
-  WATERS: map.waters.filter(r => r.id === 'creek'),
+  ROADS: [
+    ...map.roads.filter(r => ['cross', 'rd001', 'rd002', 'west'].includes(r.id)),
+    lane('landing', 86, [[905, 4204], [1138, 4201], [1360, 4226], [1550, 4342], [1765, 4544]]),
+    lane('cart-lane', 81, [[1256, 4553], [1286, 4407], [1246, 4218]]),
+    lane('village', 97, [[1560, 4571], [1800, 4539], [2000, 4459], [2220, 4458], [2390, 4483], [2622, 4482], [2810, 4395]]),
+    lane('millers-way', 94, [[1980, 4461], [2030, 4320], [2160, 4210], [2296, 3983], [2394, 3854], [2523, 3807], [2690, 3782]]),
+    lane('garden', 63, [[1788, 4551], [1770, 4390], [1750, 4208]]),
+    lane('square', 70, [[2153, 4210], [2302, 4164], [2428, 4273], [2390, 4482]]),
+    lane('mill-race', 73, [[2730, 4450], [2911, 4384], [2872, 4146], [2779, 3997], [2690, 3782], [2630, 3668]]),
+    lane('scribe', 56, [[2232, 4104], [2110, 4055], [2070, 3912]]),
+    lane('bakery', 58, [[2690, 4472], [2722, 4375], [2729, 4320]]),
+  ],
+  WATERS: [
+    // A single outline avoids a second shoreline under the boat.
+    { ...creek, base: 78, extra: 23, pts: [...creek.pts.slice(0, -3), [750, 3980], [744, 4114], [750, 4240]] },
+    { id: 'mill-stream', type: 'river', base: 76, extra: 23, pts: [[2642, 2550], [2852, 3314],
+      [2844, 3650], [2896, 3800], [2962, 3992], [3045, 4250], [2974, 4640], [3150, 5060], [3300, 5500]] },
+  ],
 });
 
 const solidAt = (x, y, w, h) => ({ x: x - w / 2, y: y - h, w, h });
-const original = map.colliders.filter(c => c.x < glade.w && c.y + c.h >= glade.y && c.y < floor.y + floor.h);
+// Open only the former eastern forest wall. The player's house, the north-west
+// trail lock, old resource coordinates and all three existing beds stay put.
+const original = map.colliders.filter(c => c.id !== 'c2' && c.x < glade.w && c.y + c.h >= glade.y && c.y < floor.y + floor.h);
 const hearth = coords(at('house_shelf'));
 const cauldron = coords(at('house_cauldron'));
 // The cat gets a clear place of his own. Once the clutter has been removed
@@ -41,6 +62,20 @@ const bird = { x: 1095, y: 4830 };
 // Injured pose relative to Goran's feet, above the bright leaves on the eaves.
 export const patient = { x: 65, y: -7, w: 60, h: 53 };
 const lantern = { x: 883, y: 4164 };
+const docks = [
+  { id: 'daughter', name: 'Лада', k: 'npc_ilaria', x: 1020, y: 4160, w: 75, h: 111 },
+  { id: 'ferryman', name: 'Савва', k: 'savva', x: 985, y: 4310, w: 87, h: 136 },
+];
+const village = {
+  gardener: { x: 1848, y: 4324, w: 88, h: 128, home: { x: 1748, y: 4214, w: 383, h: 280, k: 'iva_hut' } },
+  baker: { x: 2638, y: 4410, w: 94, h: 139, home: { x: 2728, y: 4308, w: 307, h: 243, k: 'city_final_cellar_exterior' } },
+  scribe: { x: 2173, y: 4033, w: 82, h: 129, home: { x: 2070, y: 3918, w: 338, h: 312, k: 'city_final_lab_exterior' } },
+  miller: { x: 2501, y: 3762, w: 96, h: 137, home: { x: 2612, y: 3660, w: 414, h: 357, k: 'mill' } },
+};
+export const villagers = neighbours.map(({ id, name, k }) => ({ id, name, k, ...village[id] }));
+const residents = [...docks, ...villagers].map(p => ({ ...p, resident: true }));
+const board = { id: 'board', name: 'Объявления', k: 'board', x: 1397, y: 4478, w: 117, h: 138 };
+const well = { id: 'well', name: 'Родник', k: 'well', x: 2275, y: 4363, w: 148, h: 163 };
 const rare = coords(map.props.find(p => p.id === 's112'));
 export const blockers = {
   log: { id: 'log', x: 746, y: 4786, w: 142, h: 112, k: 'resin_log_01', name: 'Бревно', to: { x: 715, y: 4686 } },
@@ -64,6 +99,8 @@ const mushroom = (p, i) => ({ ...coords(p), id: 'mushroom' + (i + 1), name: 'Л�
 export const resources = [
   ...[0, 1, 2].map(herb),
   ...[blockers.log, ...[400, 800, 1008, 616].map(x => mushrooms.find(p => p.x === x))].map(mushroom),
+  { ...herb(0), id: 'herb4', x: 1579, y: 4473 }, { ...herb(0), id: 'herb5', x: 2488, y: 3997 },
+  mushroom({ x: 2329, y: 4602 }, 5),
 ];
 const pocket = [
   { ...rare, id: 'rare', name: 'Светящийся гриб', k: 'rare', w: 124, h: 119 },
@@ -76,6 +113,17 @@ const pocket = [
 ];
 
 const obstacles = [
+  { x: 0, y: 3310, w: 3150, h: 181 },
+  { x: 0, y: 3310, w: 1950, h: 226 },
+  { x: 1680, y: 3460, w: 201, h: 480 },
+  { x: 1875, y: 3470, w: 510, h: 145 },
+  { x: 2837, y: 3360, w: 350, h: 450 },
+  { x: 3020, y: 3760, w: 175, h: 1140 },
+  { x: 1795, y: 4840, w: 1390, h: 500 },
+  ...villagers.map(({ home: p }) => solidAt(p.x, p.y, p.w * .91, p.h * .87)),
+  ...residents.map(p => solidAt(p.x, p.y, 37, 29)),
+  solidAt(board.x, board.y, 82, 28), solidAt(well.x, well.y, 121, 71),
+  solidAt(2520, 4316, 99, 73), solidAt(2823, 3654, 139, 120),
   // Preserve the north-west opening through the original 200px forest gap.
   { x: 130, y: 3500, w: 64, h: 470 }, { x: 620, y: 3500, w: 1080, h: 510 },
   { x: 146, y: 3960, w: 95, h: 90 }, { x: 590, y: 3950, w: 1100, h: 140 },
@@ -83,7 +131,7 @@ const obstacles = [
   solidAt(cart.x, cart.y, 151, 68), solidAt(goran.x, goran.y, 40, 35),
   solidAt(veda.x, veda.y, 38, 35), solidAt(lantern.x, lantern.y, 26, 22),
 ];
-const grid = { x: glade.x, y: 3540, width: glade.w, height: floor.y + floor.h - 3540 };
+const grid = { x: glade.x, y: 3340, width: bounds.w, height: floor.y + floor.h - 3340 };
 const intersects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const bedRect = p => solidAt(p.x, p.y, 114, 55);
 export const plots = [1050, 1185, 1320].map((x, i) => ({ x, y: 4714, id: 'plot' + (i + 1) }))
@@ -116,6 +164,9 @@ export function approach(p) {
     wood1: [-91, 28], wood2: [-80, 8], stone1: [-88, 22], stone2: [86, 32],
     lantern: [84, 36], resin1: [89, 39], resin2: [-94, 40], dust1: [-89, 28],
     dust2: [80, 36], rare: [104, 51], bed: [0, 92],
+    gardener: [-91, 48], baker: [85, 32], scribe: [90, 38], miller: [87, 30],
+    daughter: [88, 42], ferryman: [92, 40], board: [80, 67], well: [-98, 36],
+    herb4: [-87, 47], herb5: [88, 28], mushroom6: [-84, 25],
   };
   const [dx, dy] = p.plot ? [0, 100] : offsets[p.id] || [80, 27];
   return { x: p.x + dx, y: p.y + dy };
@@ -132,6 +183,7 @@ export function entities(state) {
     { ...cart, id: 'cart', name: 'Тележка', k: 'stall', w: 177, h: 166 },
     { ...veda, id: 'veda', name: 'Веда', k: 'npc-veda', w: 84, h: 126 },
     { ...lantern, id: 'lantern', name: 'Фонарь', k: state.lanternLit ? 'light' : 'dark', w: 78, h: 156, spell: stage === 'deliver' && !state.lanternLit ? 'fire' : null },
+    board, well, ...residents,
     ...cleanup.filter(p => !cleaned.includes(p.id)),
   ];
   if (state.bellows) nodes.push(bellows);
@@ -156,12 +208,13 @@ export function entities(state) {
 
 // Layout art is projected onto the original world coordinates. Keep the house,
 // resource patches and road entrances clear of generated trees and stones.
-const reserved = [...repair, ...resources, ...pocket, ...plots, cart, veda, goran, bird, lantern, blockers.log.to];
+const reserved = [...repair, ...resources, ...pocket, ...plots, cart, veda, goran, bird, lantern, blockers.log.to, ...docks, board];
 export const props = map.props.filter(p =>
   p.x < glade.w && p.y >= 3450 && p.y <= 5430 &&
+  !(p.x >= 1425 && p.y < 4880) &&
   (p.fill || p.y >= glade.y || ['s100', 's197', 's235', 's328'].includes(p.id)) &&
   !(p.x >= 538 && p.x < 1262 && p.y > 4850) &&
-  !['mushroom_red_01', 'candle_group_01', 'rock_small_01'].includes(p.k) &&
+  p.id !== 'd04' && !['mushroom_red_01', 'candle_group_01', 'rock_small_01'].includes(p.k) &&
   !reserved.some(node => Math.hypot(node.x - p.x, node.y - p.y) < (p.fill ? 109 : 58)),
 );
 export const interior = { x: 900, y: 5335, w: 620, h: 560 };
@@ -172,7 +225,9 @@ const originalKeys = [
   'mushroom_red_01', 'mushroom_blue_01', 'city_walk_woodpile', 'life_leaf',
   'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin',
   'rock_medium_01', 'reeds_01',
-  'wooden_bridge_01', 'npc_duelist', 'npc_ilaria', 'signpost_01',
+  'npc_ilaria', 'npc_rowena', 'signpost_01', 'city_final_cellar_exterior', 'city_final_lab_exterior', 'iva_hut',
+  'city_walk_lamp', 'city_walk_pumpkins', 'city_walk_porch_pots', 'city_walk_sacks',
+  'city_walk_flowerbed', 'city_walk_fence_wood', 'city_walk_herbbed', 'city_walk_tree_plum', 'city_barrel',
 ];
 export const art = {
   ...Object.fromEntries([...new Set(originalKeys)].map(k => [k, ASSET_FILES[k].split('?')[0]])),
@@ -187,11 +242,19 @@ export const art = {
   light: 'assets/v2/world/world_lantern_lit.webp',
   dark: 'assets/v2/world/world_lantern_dark.webp',
   rare: 'assets/v2/props/node_glow_mushroom.webp',
+  board: 'assets/v2/props/prop_notice_board.webp',
+  oven: 'assets/v2/props/prop_baker_hearth.webp',
+  'oven-lit': 'assets/v2/props/prop_baker_hearth_lit.webp',
+  well: 'assets/next/chapter-one/prop_village_well.webp',
+  baker: 'assets/v2/npcs/npc_tikhon.webp',
+  agafya: 'assets/next/chapter-one/npc_agafya.webp',
+  gordey: 'assets/next/chapter-one/npc_gordey.webp',
+  savva: 'assets/next/chapter-one/npc_savva.webp',
   ...Object.fromEntries([
     'interior', 'floor', 'cottage', 'hearth-broken', 'hearth-repaired', 'hearth-lit',
     'pot-old', 'pot-good', 'pot-upgrade', 'cobweb', 'rubbish', 'broom',
     'meadow', 'path', 'water', 'pine', 'maple', 'birch', 'bush', 'flora', 'herb', 'bed', 'stall',
     'bedroom-bed', 'shelf', 'mortar', 'dryer', 'bellows',
-    'npc-goran', 'npc-veda', 'robin', 'robin-hurt', 'cat', 'cat-play',
+    'npc-goran', 'npc-veda', 'robin', 'robin-hurt', 'cat', 'cat-play', 'riverside',
   ].map(k => [k, 'assets/economy/world/' + k + '.webp'])),
 };

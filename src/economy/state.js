@@ -2,6 +2,7 @@
 // платежей и других ключей хранения этот модуль не читает и не изменяет.
 import { RECIPES } from '../config/recipes.js';
 import { DAILY_POOL } from '../config/daily.js';
+import { applyVillage } from './village.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 const VERSION = 1;
@@ -15,6 +16,10 @@ export const TERMS = Object.freeze({
   orderXP: Object.freeze({ P: 5, S: 8, F: 12 }), settlementXP: 5, extraXP: 2,
   mortar: 50, dryer: 100, coating: 70, lantern: 100, lampFee: 10,
   firstMs: 18000, pMs: 60000, sMs: 90000, dryMs: 65000, fMs: 90000, growMs: 90000,
+  garden: Object.freeze([
+    Object.freeze({ xp: 40, price: 0, growMs: 60000 }),
+    Object.freeze({ xp: 70, price: 20, growMs: 40000 }),
+  ]),
   potUpgrade: 80, potUpgradeResin: 1, potUpgradeOrders: 7,
   improvedMs: Object.freeze({ P: 45000, S: 52000, F: 70000 }),
   heatPercent: 15, bellows: 3, bellowsPercent: 15, sapphireMs: 25000,
@@ -31,7 +36,7 @@ const timer = ms => `${Math.floor(sec(ms) / 60)}:${String(sec(ms) % 60).padStart
 const list = (n, item) => Array.from({ length: n }, (_, i) => item + (i + 1));
 const points = {
   wood: list(2, 'wood'), stone: list(2, 'stone'),
-  herb: list(3, 'herb'), mushroom: list(5, 'mushroom'),
+  herb: list(5, 'herb'), mushroom: list(6, 'mushroom'),
   resin: list(2, 'resin'), dust: list(2, 'dust'), rare: ['rare'],
 };
 const itemAt = new Map(Object.entries(points).flatMap(([item, ids]) => ids.map(id => [id, item])));
@@ -103,6 +108,27 @@ export function speedStatus(s) {
     : s.sapphires < TERMS.bellows ? 'Не хватает сапфиров.' : '';
   return { percent: speedPercent(s), canTeach: !teachReason, teachReason,
     canBuy: !reason, reason, price: TERMS.bellows };
+}
+
+// Опыт — порог мастерства, не валюта. До сушилки все сюжетные монеты
+// уже нужны на обязательные покупки, поэтому первый урок бесплатный.
+export function growthStatus(s, now = s.now) {
+  const level = s.gardenLevel ?? 0;
+  const growMs = TERMS.garden[level - 1]?.growMs ?? TERMS.growMs;
+  const next = TERMS.garden[level];
+  const reserve = s.lanternLit ? 0 : TERMS.lampFee;
+  const reason = !s.bed ? 'Сначала поставь грядку.'
+    : !next ? 'Оба приёма изучены.'
+    : s.xp < next.xp ? `Нужно ${next.xp} опыта. Сейчас ${s.xp}.${!s.logMoved ? ' Подними бревно Телекинезом.' : ''}`
+    : next.price && !s.dryer ? 'Сначала купи сушильный стол.'
+    : next.price && s.coins < next.price + reserve ? (s.coins < next.price
+      ? 'Не хватает монет.' : 'Оставь 10 монет на расходники для фонаря.') : '';
+  const at = validTime(now) ? Math.max(now, s.now) : s.now;
+  const remainingMs = s.crop ? Math.max(0, s.crop.readyAt - at) : 0;
+  const nextMs = next?.growMs ?? growMs;
+  return { level, growMs, nextLevel: next ? level + 1 : null, nextMs,
+    requiredXP: next?.xp ?? 0, price: next?.price ?? 0, available: !reason, reason,
+    remainingMs, nextRemainingMs: Math.ceil(remainingMs * nextMs / growMs) };
 }
 
 function describe(s, request) {
@@ -186,11 +212,11 @@ export function initialState(now = Date.now()) {
     version: VERSION, now: validTime(now) ? now : 0, history: [],
     stage: 'select', hero: null, cleaned: [], hearthRepaired: false, hearthLit: false, potLevel: 0,
     coins: 0, sapphires: 0, xp: 0, magic: { fire: 1, telekinesis: 1 },
-    cat: { talked: false, petted: false, heat: false }, bellows: false,
+    cat: { talked: false, petted: false, heat: false }, bellows: false, village: {},
     inventory: { wood: 0, stone: 0, herb: 0, mushroom: 0, dust: 0, resin: 0, rare: 0,
       potion: 0, coating: 0, lantern: 0 },
     nodes: {}, gathered: [], logMoved: false, trailOpen: false, bird: 'injured',
-    bed: null, crop: null, planted: false, harvested: false, harvests: 0,
+    bed: null, crop: null, gardenLevel: 0, planted: false, harvested: false, harvests: 0,
     orders: 0, brew: [], brewing: null, mortar: false, dryer: false, lanternLit: false, lanternShade: false,
     settlement: null, daily: { lastDay: null, streak: 0 },
     extra: null, extraSold: 0, extraDays: { P: null, S: null },
@@ -234,6 +260,7 @@ function apply(s, a) {
   const ok = (stage, message = '', patch = {}) => ({ ok: true, state: { ...s, ...patch, stage }, message });
   const fail = message => ({ ok: false, state: s, message });
   const type = a.type;
+  if (type === 'VILLAGE') return applyVillage(s, a, ok, fail, getOrder(s), dailyStatus(s).resetAt);
   if (type === 'EXTRA') {
     const job = extraOrders(s).find(job => job.kind === a.kind);
     if (!job || (a.orderId !== undefined && job.id !== a.orderId)) return fail('Этот заказ уже недоступен.');
@@ -336,9 +363,19 @@ function apply(s, a) {
       nodes, gathered: unavailable(nodes, now), inventory: exchange(s, { [item]: amount }) });
   }
 
+  if (type === 'GARDEN_UPGRADE') {
+    const g = growthStatus(s);
+    if (!g.available) return fail(g.reason);
+    if (a.step !== String(g.nextLevel)) return fail('Проверь уровень грядки.');
+    // Сохраняем исходную посадку: ускоряем только остаток, не перезапускаем
+    // таймер и не трогаем зрелый урожай. Собрать траву по-прежнему нужно вручную.
+    const crop = g.remainingMs ? { ...s.crop, readyAt: now + g.nextRemainingMs } : s.crop;
+    return ok(stage, `Тёплая земля ${g.nextLevel === 1 ? 'I' : 'II'}: ${sec(g.growMs)} → ${sec(g.nextMs)} с`,
+      { gardenLevel: g.nextLevel, coins: s.coins - g.price, crop });
+  }
   if (type === 'PLANT' && s.bed && !s.crop) {
     return ok(stage === 'plant' ? 'contract' : stage, 'Лунная трава посажена.', {
-      crop: { plantedAt: now, readyAt: now + TERMS.growMs }, planted: true });
+      crop: { plantedAt: now, readyAt: now + growthStatus(s).growMs }, planted: true });
   }
   if (type === 'HARVEST' && s.crop) {
     if (s.crop.readyAt > now) return fail(`До урожая: ${timer(s.crop.readyAt - now)}`);
@@ -524,7 +561,8 @@ export function getGoal(s) {
       }
       if (r.id === 'p2' && !s.harvested) {
         if (inventory.mushroom < r.needs.mushroom) return sourceGoal(s, r.title, 'mushroom', r.needs.mushroom);
-        return goal(r.title, crop.readyAt <= now ? 'Собери урожай' : `До урожая: ${timer(crop.readyAt - now)}`, 'bed');
+        const hint = growthStatus(s).available ? 'Ускорь рост на грядке' : 'До урожая';
+        return goal(r.title, crop.readyAt <= now ? 'Собери урожай' : `${hint} · ${timer(crop.readyAt - now)}`, 'bed');
       }
       for (const [item, count] of Object.entries(r.needs)) {
         if (inventory[item] >= count) continue;
@@ -544,12 +582,12 @@ export function getGoal(s) {
     case 'upgrade': return s.logMoved ? goal('Изучи Телекинез II', 'Открой гримуар у печки', 'hearth')
       : goal('Пыль для усиления', 'Подними бревно Телекинезом', 'log');
     case 'trail': return goal('Грибная тропа', 'Подними валун Телекинезом', 'trail');
-    case 'lantern': return inventory.rare ? goal('Свет на переправе', 'Подойди к девочке у реки', 'lantern')
+    case 'lantern': return inventory.rare ? goal('Свет на переправе', 'Подойди к девочке у реки', 'daughter')
       : goal('За валуном', 'Найди светящийся гриб', 'rare');
     case 'mortar': return goal('Новая мастерская', 'Купи ступку у Веды · 50', 'veda');
     case 'dryer': return goal('Сушка пропиток', 'Купи стол у Веды · 100', 'veda');
     case 'deliver': return goal(r.title, 'Зажги фонарь Огнём', 'lantern');
-    case 'complaint': return goal('Два причала?', 'Выслушай паромщика', 'lantern');
+    case 'complaint': return goal('Два причала?', 'Выслушай паромщика', 'ferryman');
     case 'done': return goal('Своя печать', extraOrders(s).some(o => o.available)
       ? 'Новые заказы у переправы' : 'Итоги у переправы', 'lantern');
     default: return goal('Новый дом', 'Вернись к хижине', 'hearth');
@@ -559,7 +597,7 @@ export function getGoal(s) {
 // Пишем лишь подтверждённые решения, а не движение героя или кадры таймера.
 // При чтении переигрываем решения с их временем. Восстановление не доверяет
 // сохранённым ценам, кошельку, датам готовности, флагам и счётчикам наград.
-const fields = ['id', 'target', 'item', 'hero', 'spell', 'orderId', 'choice', 'kind'];
+const fields = ['id', 'target', 'item', 'hero', 'spell', 'orderId', 'choice', 'kind', 'step'];
 function eventFor(action, now) {
   if (!action || typeof action.type !== 'string' || action.type === 'TICK') return null;
   const event = { type: action.type, now };

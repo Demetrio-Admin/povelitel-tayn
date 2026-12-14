@@ -1,0 +1,17 @@
+.neighbours {display:grid;gap:7px}
+.neighbour-row {display:grid;grid-template-columns:52px 1fr 16px;align-items:center;gap:8px;
+  min-height:82px;padding:5px 8px;text-align:left;color:#502916;
+  background:linear-gradient(100deg,#d9ac72aa,#fff0c1a8);border:1px solid #aa7348;border-radius:10px}
+.neighbour-row img {width:52px;height:68px;object-fit:contain;filter:drop-shadow(0 3px 2px #4c280a55)}
+.neighbour-row b {font:700 16px/1.1 var(--title)}
+.neighbour-row small,.neighbour-row em,.errand-item small {display:block;font:14px/1.15 var(--body);margin-top:3px}
+.neighbour-row em {font-weight:bold;color:#6b391c}
+.neighbour-row i {font:700 26px/1 var(--title)}
+.neighbour-row:active {filter:brightness(.93)}
+.villager {display:flex;align-items:center;gap:10px}
+.villager img {width:31%;height:clamp(100px,35cqw,150px);object-fit:contain;filter:drop-shadow(1px 3px 3px #4c280a50)}
+.errand-item {display:grid;grid-template-columns:29px 1fr auto;gap:8px;align-items:center;margin:8px 0}
+.errand-item img {width:28px;height:28px}
+.errand-item .ready {color:#315523}
+.errand-item .missing {color:#922f1c}
+.errand-item small {font-size:12px}

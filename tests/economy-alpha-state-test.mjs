@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SAVE_KEY, TERMS, initialState, reduce, getGoal, getOrder, dailyStatus, saveState, loadState, resetState,
-  potUpgradeStatus, extraOrders, speedStatus, brewStatus,
+  potUpgradeStatus, extraOrders, speedStatus, brewStatus, growthStatus,
 } from '../src/economy/state.js';
 
 const epoch = Date.UTC(2026, 11, 14, 8);
@@ -733,4 +733,91 @@ test('guided route stays solvable with both early upgrades and twelve perfect ta
   assert.deepEqual([s.coins, s.sapphires, s.xp, s.orders], [465, 9, 117, 11]);
   assert.ok(s.now - epoch < day);
   resume(s);
+});
+
+const garden = level => ({ type: 'GARDEN_UPGRADE', step: String(level) });
+
+test('old plots keep the 90 s timer; the first lesson changes only remaining time and survives reload', () => {
+  const before = follow(initialState(epoch), s => s.stage === 'place');
+  reject(before, garden(1));
+  assert.equal(before.xp, 40);
+  for (const x of [1050, 1185, 1320]) {
+    const planted = advance(before, place(x), 'PLANT');
+    const store = memory();
+    // The pre-garden journal has neither a garden level nor any growth events.
+    store.values.set(SAVE_KEY, JSON.stringify({
+      version: 1, now: planted.now, history: planted.history, crop: planted.crop, bed: planted.bed,
+    }));
+    const s = loadState(store, planted.now + 30000);
+    assert.deepEqual(s.bed, { x, y: 4714 });
+    assert.equal(s.gardenLevel, 0);
+    assert.equal(s.crop.readyAt, planted.now + 90000);
+    assert.equal(growthStatus(s).remainingMs, 60000);
+    assert.equal(growthStatus(s).nextRemainingMs, 40000);
+    for (const bad of [garden(0), garden(2), 'GARDEN_UPGRADE', { ...garden(1), step: 1 }]) reject(s, bad);
+    reject({ ...s, xp: 39 }, garden(1));
+    const quicker = resume(play(s, garden(1)), store);
+    assert.equal(quicker.gardenLevel, 1);
+    assert.deepEqual(quicker.bed, s.bed);
+    assert.deepEqual(quicker.crop, { plantedAt: planted.now, readyAt: planted.now + 70000 });
+    assert.deepEqual(quicker.inventory, s.inventory);
+    assert.deepEqual([quicker.coins, quicker.xp, quicker.sapphires, quicker.orders], [20, 40, 5, 1]);
+    reject(quicker, garden(1));
+    reject(quicker, garden(2));
+    reject(quicker, 'HARVEST', quicker.crop.readyAt - 1);
+    const ready = resume(quicker, store, quicker.now + day);
+    assert.equal(ready.inventory.herb, 0);
+    assert.equal(ready.harvests, 0);
+    const next = advance(ready, 'HARVEST', 'PLANT');
+    assert.equal(next.inventory.herb, 2);
+    assert.equal(next.crop.readyAt - next.now, 60000);
+    const mature = play(s, garden(1), s.crop.readyAt + 1);
+    assert.deepEqual(mature.crop, s.crop);
+    assert.equal(play(mature, 'HARVEST').harvests, 1);
+  }
+});
+
+test('learning while growing and brewing never alters the cauldron or the current order', () => {
+  const brewing = follow(initialState(epoch), s => s.orders === 1 && !!s.brewing);
+  const planted = play(brewing, 'PLANT');
+  const lesson = resume(play(planted, garden(1), planted.now + 15000));
+  assert.equal(lesson.crop.readyAt, planted.now + 65000);
+  assert.deepEqual(lesson.brewing, brewing.brewing);
+  assert.equal(getOrder(lesson).id, 'p2');
+  const filled = play(lesson, 'COLLECT', lesson.brewing.readyAt);
+  assert.equal(filled.inventory.potion, 2);
+  assert.equal(filled.inventory.herb, 0);
+  assert.equal(play(filled, 'HARVEST', filled.crop.readyAt).inventory.herb, 2);
+});
+
+test('both garden lessons, story, upgraded cauldron and lamp fit the free route without daily or errands', () => {
+  let s = follow(initialState(epoch), s => s.stage === 'plant');
+  s = advance(s, garden(1), 'PLANT');
+  assert.equal(s.crop.readyAt - s.now, 60000);
+  s = follow(s, s => s.orders === 5);
+  assert.equal(s.coins, 100, 'the dryer costs the whole remaining wallet');
+  reject(s, garden(2));
+  s = follow(s, s => s.orders === 6);
+  assert.deepEqual([s.coins, s.xp, s.sapphires], [70, 71, 7]);
+  assert.equal(growthStatus(s).price, 20);
+  reject({ ...s, coins: 29 }, garden(2));
+  s = play(s, 'PLANT');
+  const now = s.now + 15000;
+  s = resume(play(s, garden(2), now));
+  assert.deepEqual([s.coins, s.xp, s.sapphires, s.gardenLevel], [50, 71, 7, 2]);
+  assert.equal(s.crop.readyAt, now + 30000);
+  assert.equal(growthStatus(s).growMs, 40000);
+  reject(s, garden(2));
+  reject(s, garden(3));
+  s = play(s, 'HARVEST', s.crop.readyAt);
+  s = play(s, 'PLANT');
+  assert.equal(s.crop.readyAt - s.now, 40000);
+  s = follow(s, s => s.orders === 7);
+  s = play(s, cast('fire', 'resin1'), s.now + 180000);
+  s = play(s, 'POT_UPGRADE');
+  assert.equal(s.coins, TERMS.lampFee);
+  s = resume(follow(s, s => s.stage === 'done'));
+  assert.deepEqual([s.coins, s.sapphires, s.xp, s.orders, s.gardenLevel], [365, 12, 117, 11, 2]);
+  assert.equal(s.daily.streak, 0);
+  assert.equal(s.lanternLit, true);
 });

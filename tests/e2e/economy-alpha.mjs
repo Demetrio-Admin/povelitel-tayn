@@ -7,12 +7,18 @@
  * ECONOMY_VIEWPORTS=360,390,1280. 390 plays through the final complaint and an
  * optional post-story order (upgraded cauldron, no automatic sale);
  * 360 and desktop both complete the first harvest and two paid contracts.
+ * 360 tests paid boosts with earned sapphires. Desktop tests the free early
+ * upgrade. 390 does not opt into any new boost and checks the old economy.
  * Set ECONOMY_REAL_TIME=1 to wait out all timers.
  * The default is NOT a playtime measurement. We skip idle time only; all gameplay
  * goes through the actual controls. No teleportation, imported game code or save edits.
+ * A separate context checks migration with the previous build's v1 save journal.
+ * ffprobe checks the actual GIF files, not a CSS animation or changing captions.
+ * On runners without ffprobe the browser's native ImageDecoder is used instead.
  */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -30,19 +36,87 @@ assert.match(entry, /^[a-zA-Z0-9_-]+\.html$/);
 await fs.access(path.join(dist,entry));
 if (shots) await fs.mkdir(shots,{recursive:true});
 const mime = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html; charset=utf-8',
-  '.woff':'font/woff', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png', '.ico':'image/x-icon',
+  '.woff':'font/woff', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png', '.gif':'image/gif', '.ico':'image/x-icon',
   '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.json':'application/json', '.mp3':'audio/mpeg', '.ogg':'audio/ogg' };
+const exileFile = hero => 'assets/economy/ui/expulsion-'+hero+'.gif';
+for (const hero of ['witch','warlock']) {
+  const file = path.join(dist,exileFile(hero));
+  let stream;
+  try {
+    [stream] = JSON.parse(execFileSync('ffprobe', ['-v','error','-select_streams','v:0','-count_frames',
+      '-show_entries','stream=codec_name,width,height,nb_read_frames,duration','-of','json',file],
+      {encoding:'utf8'})).streams;
+  } catch (error) {
+    if (error.code!=='ENOENT') throw error;
+    console.log('ffprobe unavailable; checking the selected GIFs with ImageDecoder in Chromium');
+    break;
+  }
+  assert.equal(stream.codec_name,'gif');
+  assert.ok(stream.width>=360 && stream.height>=640 && Number(stream.nb_read_frames)>10 && Number(stream.duration)>3,
+    'Cutscene must be an animated portrait GIF: '+JSON.stringify(stream));
+  console.log(hero,'exile GIF:',stream.width+'×'+stream.height,stream.nb_read_frames,'frames,',stream.duration+'s');
+}
 const server = createServer(async (req,res) => {
   try {
     const file = path.resolve(dist,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
     if (path.relative(dist,file).startsWith('..')) throw Error('Forbidden path');
     const data = await fs.readFile(file);
-    res.writeHead(200, {'Content-Type':mime[path.extname(file)] || 'application/octet-stream'}).end(data);
+    // Keep requests isolated without page.route(), which disables the browser
+    // cache and would hide a frozen final frame on one-shot GIF replay.
+    res.writeHead(200, {'Content-Type':mime[path.extname(file)] || 'application/octet-stream',
+      'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:"}).end(data);
   } catch { res.writeHead(404).end('Not found'); }
 });
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 const origin = 'http://127.0.0.1:'+server.address().port;
 const url = origin+'/'+entry;
+
+// Exact event journal and time from the previous alpha (7f815e98), at the start
+// of the first batch. All other fields are caches; loading must replay these
+// records even though they have no cat, heat, bellows or accelerator fields.
+async function checkLegacy() {
+  const now = 1797231600000;
+  const gather = id => ({type:'GATHER',id});
+  const history = [
+    {type:'SELECT',hero:'witch'}, 'INTRO', ...['cobweb','rubbish','broom'].map(id=>({type:'CLEAN',id})),
+    gather('wood1'), gather('stone1'), gather('stone2'), {type:'REPAIR',target:'hearth'},
+    {type:'CAST',spell:'fire',target:'hearth'}, gather('wood2'), {type:'REPAIR',target:'cauldron'}, 'GORAN',
+    gather('herb1'), {type:'CAST',spell:'telekinesis',target:'log'}, gather('mushroom1'),
+    {type:'ADD',item:'herb'}, {type:'ADD',item:'mushroom'}, 'BREW', 'COLLECT', 'HEAL', 'CONTRACT',
+    gather('herb2'), gather('herb3'), gather('mushroom2'), gather('mushroom3'), 'BATCH'
+  ].map((event,i,list)=>({...(typeof event==='string'?{type:event}:event),now:now+(i-list.length+1)*20000}));
+  const legacy = {version:1, now, history};
+  const context = await browser.newContext({viewport:{width:360,height:640},hasTouch:true,isMobile:true,
+    storageState:{cookies:[],origins:[{origin,localStorage:[{name:key,value:JSON.stringify(legacy)}]}]}});
+  try {
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e=>errors.push(e.message));
+    await page.route('**/*',route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
+    await page.clock.install({time:new Date(now+15000)});
+    await page.goto(url);
+    for (let i=0;i<2;i++) {
+      if (i) await page.reload();
+      await page.locator('#eco-guide').waitFor();
+      const s = await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+      assert.deepEqual(s.history,history,'v1 journal mutated');
+      assert.deepEqual([s.hero,s.stage,s.orders,s.coins,s.sapphires,s.xp,s.inventory.dust],['witch','order',0,20,5,30,1]);
+      assert.deepEqual([s.brewing.startedAt,s.brewing.readyAt,s.brewing.count],[now,now+60000,2]);
+      assert.deepEqual(s.cat,{talked:false,petted:false,heat:false});
+      assert.equal(s.bellows,false);
+    }
+    await page.locator('#eco-guide').tap();
+    const collect = page.locator('[data-action="collect"]');
+    await collect.waitFor();
+    assert.ok(await collect.isDisabled(),'Old batch collected too early');
+    await page.clock.setSystemTime(now+61000);
+    await collect.tap();
+    const s = await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.deepEqual([s.stage,s.inventory.potion,s.coins,s.sapphires,s.history.length],['sell',2,20,5,history.length+1]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS v1 migration: 27-event old batch retained, manually collected after deadline');
+  } finally { await context.close(); }
+}
 
 // Read-only rendering probe. Record the sprites actually painted on the visible
 // canvas after the terrain pass, not just filenames preloaded by the page.
@@ -82,13 +156,11 @@ async function play(width,height,hero) {
   await page.addInitScript(observeCanvas);
   // Keep the accelerated run away from the UTC+05 daily reset boundary.
   if (!realTime) await page.clock.install({time:new Date('2026-12-14T07:00:00Z')});
-  await page.route('**/*', route => {
-    const resource = new URL(route.request().url());
+  page.on('request', request => {
+    const resource = new URL(request.url());
     if (resource.origin !== origin || /\/(?:ref(?:erence)?s?|screenshots?|mockups?)\//i.test(resource.pathname)) {
       errors.push('Unexpected request: '+resource.href);
-      return route.abort();
     }
-    return route.continue();
   });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', e => { if (e.type()==='error') errors.push(e.text()); });
@@ -121,7 +193,12 @@ async function play(width,height,hero) {
       }
       const detail = document.querySelector('#eco-goal-detail');
       if (detail.scrollHeight>detail.clientHeight+1) bad.push('quest line clamped: '+detail.innerText);
-      if (document.querySelector('#eco-modal').hidden) {
+      if (document.querySelector('#eco-modal').hidden && !document.querySelector('#eco-hud').hidden) {
+        const bag = document.querySelector('.bag-button').getBoundingClientRect();
+        const guide = document.querySelector('#eco-guide').getBoundingClientRect();
+        if (bag.width<40 || bag.width>bounds.width*.26 || bag.top<bounds.height*.7 ||
+            guide.width<bounds.width*.5 || guide.bottom>bounds.height*.3)
+          bad.push('Controls outside the compact HUD');
         for (const label of document.querySelectorAll('.medal span')) {
           const text = document.createRange();
           text.selectNodeContents(label);
@@ -152,6 +229,35 @@ async function play(width,height,hero) {
   }, {source:regex.source,world});
   const heroFile = hero==='witch' ? /^hero_(?:down|side|up)\./ : /^warlock_(?:down|side|up)\./;
   const tap = async ({x,y}) => mobile ? page.touchscreen.tap(x,y) : page.mouse.click(x,y);
+  const exile = async (label='01-expulsion') => {
+    const film = el('#eco-exile-animation');
+    await film.waitFor();
+    await film.evaluate(image=>image.decode());
+    const src = await film.evaluate(img=>new URL(img.currentSrc).pathname);
+    assert.ok(src.endsWith('/'+exileFile(hero)),'Cutscene is for wrong hero: '+src);
+    const frames = await film.evaluate(async img=>{
+      const data = await (await fetch(img.currentSrc)).arrayBuffer();
+      const decoder = new ImageDecoder({type:'image/gif',data});
+      try {
+        await decoder.tracks.ready;
+        const n = decoder.tracks.selectedTrack.frameCount;
+        const tail = await decoder.decode({frameIndex:n-1});
+        tail.image.close();
+        return n;
+      } finally { decoder.close(); }
+    });
+    assert.ok(frames>10,'No animated GIF frames decoded: '+src);
+    const rect = await film.boundingBox();
+    assert.ok(rect.height>=.6*height && rect.width>=.9*Math.min(width,height*720/1280),'GIF not properly filling play area');
+    const box = await el('#eco-app').boundingBox();
+    // Sample the film itself, clear of the captions and controls.
+    const clip = {x:box.x+.14*box.width,y:box.y+.22*box.height,width:.72*box.width,height:.25*box.height};
+    const opening = await page.screenshot({clip});
+    await shot(label);
+    await page.waitForTimeout(1500);
+    assert.ok(!opening.equals(await page.screenshot({clip})),'GIF frozen in visible viewport');
+    await shot(label+'-action');
+  };
   const motion = async () => {
     const before = await sprite(heroFile);
     assert.ok(before, 'Wrong hero sprite');
@@ -159,16 +265,25 @@ async function play(width,height,hero) {
     assert.ok(Math.abs(box.width-Math.min(width,height*720/1280))<=1 && Math.abs(box.height-height)<=1);
     assert.ok(Math.abs(before.logical-120)<5, JSON.stringify(before));
     console.log(width,hero,'height',before.height.toFixed(1)+' CSS px,',before.logical.toFixed(1)+' logical px');
+    const active = el(world+'[data-joystick="active"]');
+    assert.equal(await el('#eco-joystick:visible').count(),0,'Fixed corner joystick');
+    assert.equal(await active.count(),0,'Stick visible before touching world');
+    const saved = await read();
     if (mobile) {
-      const stick = await el('#eco-joystick').boundingBox();
-      assert.ok(stick,'Joystick not visible');
       const cdp = await context.newCDPSession(page);
-      const touch = (type,d=0) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:
-        [{x:stick.x+stick.width/2+d,y:stick.y+stick.height/2,id:1}]});
+      const x = box.x+box.width*(width===360 ? .29 : .61), y = box.y+box.height*.52;
+      const touch = (type,d=0) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:/End|Cancel/.test(type)?[]:
+        [{x:x+d,y,id:1}]});
       await touch('touchStart');
-      await touch('touchMove',stick.width*.4);
-      await page.waitForTimeout(260);
+      await touch('touchMove',box.width*.12);
+      await active.waitFor();
+      await shot('02-floating-stick');
       await touch('touchEnd');
+      await active.waitFor({state:'detached'});
+      await touch('touchStart'); await touch('touchMove',-box.width*.1);
+      await active.waitFor();
+      await touch('touchCancel');
+      await active.waitFor({state:'detached'});
       await cdp.detach();
     } else {
       await page.keyboard.down('ArrowRight');
@@ -178,6 +293,9 @@ async function play(width,height,hero) {
     await page.waitForTimeout(180);
     const after = await sprite(heroFile);
     assert.ok(after && after.x > before.x+3, 'Movement control did not move the hero');
+    assert.deepEqual((await read()).history,saved.history,'Drag triggered interaction');
+    assert.ok(await el('#eco-modal').isHidden(),'Drag opened an interaction');
+    assert.equal(await active.count(),0,'Stick still visible after release');
   };
   const checkpoint = async (stage, coins) => {
     const s = await read();
@@ -199,7 +317,7 @@ async function play(width,height,hero) {
     await el(world).waitFor();
     const now = await read();
     for (const prop of ['stage','hero','coins','sapphires','xp','inventory','cleaned','bed','crop','magic',
-      'potLevel','orders','extra','extraSold','settlement','history'])
+      'potLevel','orders','extra','extraSold','settlement','history','cat','bellows','brewing'])
       assert.deepEqual(now[prop],was[prop],'Reload changed '+prop);
     await checkOtherSaves();
   };
@@ -209,6 +327,106 @@ async function play(width,height,hero) {
     JSON.parse(localStorage.getItem(k)).history.length > n,[key,s.history.length]);
   const close = async () => {
     if (await control('close').isVisible()) await action('close');
+  };
+  const meetCat = async (lesson=false) => {
+    const before = await read();
+    const cat = await sprite(/^cat(?:-play)?\./);
+    assert.ok(cat && cat.logical>53,'Cat not enlarged or missing: '+JSON.stringify(cat));
+    await tap(cat);
+    await control(lesson?'cat-teach':'cat-talk').waitFor();
+    await shot(lesson?'cat-lesson':'cat-talk');
+    assert.match(await el('#eco-modal').innerText(),/Угол[её]к/);
+    if (lesson) {
+      await action('cat-teach');
+      await shot('cat-learn');
+      assert.match(await el('#eco-modal').innerText(),/51\s*с/);
+      await action('teach-confirm');
+      await progress(before);
+      assert.equal((await read()).cat.heat,true);
+      assert.match(await el('[data-speed-percent="15"]').innerText(),/15%/);
+    } else {
+      const line = el('.cat-dialogue p');
+      const old = await line.innerText();
+      await action('cat-talk');
+      await progress(before);
+      const reply = await line.innerText();
+      assert.notEqual(reply,old,'Cat did not reply');
+      await shot('cat-reply');
+      await action('cat-talk');
+      assert.notEqual(await line.innerText(),reply,'Repeated same dialogue');
+      await action('cat-pet');
+      await shot('cat-pet');
+      assert.deepEqual((await read()).cat,{talked:true,petted:true,heat:false});
+      assert.equal((await read()).history.length,before.history.length+2,'Repeated talk added an event');
+    }
+    await close();
+    const s = await read();
+    assert.deepEqual([s.coins,s.sapphires,s.stage,s.orders],[before.coins,before.sapphires,before.stage,before.orders]);
+    await reload();
+    console.log(width,'cat:',JSON.stringify(s.cat),cat.logical.toFixed(1)+' logical px');
+  };
+  const buyBellows = async () => {
+    const before = await read();
+    assert.ok(before.sapphires>=3);
+    await action('menu'); await action('homestead'); await action('open-workshop');
+    await shot('13-workshop'); await action('open-bellows');
+    await shot('13-bellows-price');
+    assert.match(await el('#eco-modal').innerText(),/3\s*сапфир/);
+    assert.match(await el('#eco-modal').innerText(),/51\s*с\s*→\s*42\s*с/);
+    assert.equal((await read()).sapphires,before.sapphires,'Preview charged player');
+    await action('buy-bellows'); await progress(before); await close();
+    await reload(); await shot('13-bellows-built');
+    const after = await read();
+    assert.deepEqual([after.bellows,after.sapphires,after.coins,after.history.length],
+      [true,before.sapphires-3,before.coins,before.history.length+1]);
+    assert.ok(await sprite(/^bellows\./),'Bellows not drawn at hearth');
+    console.log(width,'bellows:',before.sapphires,'→',after.sapphires);
+  };
+  const tend = async (s,recipeMs) => {
+    await control('brew-tend').scrollIntoViewIfNeeded();
+    await shot('11-heat-meter');
+    // Use real time and the visible indicator. Start the tap early in green
+    // to leave room for the browser to dispatch it before the band ends.
+    await page.waitForFunction(started=>{
+      const phase=(Date.now()-started)%4000;
+      return phase>=1450 && phase<=2070 && document.querySelector('[data-heat-meter]')?.dataset.inZone==='true';
+    },s.brewing.startedAt);
+    await action('brew-tend'); await progress(s);
+    const hit = await read();
+    const ms = Math.round(recipeMs*.4);
+    assert.deepEqual([hit.brewing.tendHit,hit.brewing.savedMs,hit.brewing.readyAt,hit.sapphires,hit.history.length],
+      [true,ms,s.brewing.readyAt-ms,s.sapphires,s.history.length+1]);
+    assert.equal(await el('[data-action="brew-tend"]:enabled:visible').count(),0,'Second heat attempt available');
+    await shot('11-heat-caught');
+    console.log(width,'caught heat: saved',ms+'ms, no charge');
+    return hit;
+  };
+  const accelerate = async s => {
+    const show = async () => {
+      await action('brew-accelerate');
+      await control('brew-accelerate-confirm').waitFor();
+      assert.equal((await read()).sapphires,s.sapphires,'Preview charged player');
+    };
+    await show();
+    await shot('11-accelerate-price');
+    await action('open-recipe');
+    assert.deepEqual((await read()).history,s.history,'Cancel charged player');
+    await show();
+    const quote = Number(await el('[data-brew-price]').innerText());
+    assert.match(await control('brew-accelerate-confirm').innerText(),new RegExp(quote+'\\s*сапф'));
+    await action('brew-accelerate-confirm'); await progress(s);
+    const done = await read(), event = done.history.at(-1);
+    const price = Math.ceil((s.brewing.readyAt-event.now)/25000);
+    assert.equal(event.type,'BREW_ACCELERATE');
+    assert.ok(price>0 && price<=event.price && event.price<=quote);
+    assert.deepEqual([done.stage,done.sapphires,done.coins,done.brewing.readyAt,done.inventory,done.history.length],
+      [s.stage,s.sapphires-price,s.coins,event.now,s.inventory,s.history.length+1]);
+    assert.equal(await el('[data-action^="brew-accelerate"]:enabled:visible').count(),0,'Double charge possible');
+    await shot('11-accelerated');
+    await close(); await reload();
+    assert.equal((await read()).history.filter(a=>a.type==='BREW_ACCELERATE').length,1);
+    console.log(width,'accelerated:',s.sapphires,'→',done.sapphires,'manual collection still required');
+    return done;
   };
   // "К цели" is the same walk-and-interact button available to the player.
   const goal = async (name, button, {spell, direct}={}) => {
@@ -226,7 +444,13 @@ async function play(width,height,hero) {
     } else if (!mobile && name==='light-hearth') await page.keyboard.press('KeyE');
     else if (width===360 && name==='light-hearth') await click('#eco-interact');
     else await click('#eco-guide');
-    if (shots && button && ['cobweb','hearth','cauldron','Goran','first payment','Telekinesis II','glare complaint'].includes(name)) {
+    const art = {goran:['portrait-goran','robin-hurt'],veda:['portrait-veda'],bird:['robin']}[button];
+    if (art) for (const asset of art) {
+      const image = el('#eco-modal img[src$="/'+asset+'.webp"]').first();
+      await image.waitFor();
+      await image.evaluate(img=>img.decode());
+    }
+    if (shots && button && ['cobweb','hearth','cauldron','Goran','Veda','robin','first payment','Telekinesis II','glare complaint'].includes(name)) {
       await control(button).waitFor();
       await shot('panel-'+name.replaceAll(' ','-'));
     }
@@ -252,13 +476,35 @@ async function play(width,height,hero) {
   const finishBrew = async first => {
     assert.ok(await control('collect').isDisabled(),'Recipe can be collected before the timer');
     if (first) await shot('11-brew-running');
-    await close();
-    const s = await read();
+    let s = await read();
     assert.ok(s.brewing?.readyAt, 'Expected a timed brew');
-    const duration = first ? 18000 : s.potLevel===2 ? {coating:52000,potion:45000,lantern:70000}[s.brewing.product] :
+    const base = first ? 18000 : s.potLevel===2 ? {coating:52000,potion:45000,lantern:70000}[s.brewing.product] :
       s.brewing.product==='potion' ? 60000 :
       s.brewing.product==='coating' && s.dryer ? 65000 : 90000;
+    const percent = 15*Number(s.cat.heat)+15*Number(s.bellows);
+    const duration = base*(100-percent)/100;
     assert.equal(s.brewing.readyAt-s.brewing.startedAt,duration);
+    if (percent) {
+      assert.match(await el('[data-speed-percent="'+percent+'"]').innerText(),new RegExp(percent+'%'));
+      console.log(width,'brew reduction:',base,'→',duration+'ms');
+    }
+    if (first && !mobile) s = await tend(s,duration);
+    if (!first && s.orders===0 && width===360) {
+      // Take the lesson with a running batch. It should reduce only what is
+      // left, not reset the recipe, charge the player or consume materials.
+      const old = s.brewing;
+      await close(); await meetCat(true);
+      s = await read();
+      const lesson = s.history.at(-1);
+      assert.equal(lesson.type,'CAT_TEACH');
+      assert.equal(s.brewing.startedAt,old.startedAt);
+      assert.equal(s.brewing.readyAt,lesson.now+Math.ceil((old.readyAt-lesson.now)*85/100));
+      console.log(width,'cat reduced active batch by',old.readyAt-s.brewing.readyAt,'ms');
+      await click('#eco-guide');
+      s = await tend(s,51000);
+      s = await accelerate(s);
+    }
+    await close();
     if (first) {
       await reload();
       assert.equal((await read()).brewing.readyAt,s.brewing.readyAt,'Brew restarted');
@@ -342,6 +588,7 @@ async function play(width,height,hero) {
   };
   const restOfChapter = async () => {
     await goal('robin','bird');
+    assert.ok(await sprite(/^robin\./),'Returned bird missing');
     await contract('p3','upgrade',100);
     const upgrade = await goal('Telekinesis II','upgrade');
     assert.deepEqual([upgrade.xp,upgrade.inventory.dust,upgrade.magic.telekinesis],[50,0,2]);
@@ -387,6 +634,14 @@ async function play(width,height,hero) {
   };
   const checkMenusAndReset = async () => {
     const before = await read();
+    await action('menu'); await action('replay-intro');
+    await exile('19-replay');
+    await action(width===360?'cutscene-next':'skip-cutscene');
+    await el('#eco-intro').waitFor({state:'hidden'});
+    const resumed = await read();
+    for (const prop of ['stage','hero','inventory','history','sapphires','xp','coins','cat','bellows','orders'])
+      assert.deepEqual(resumed[prop],before[prop],'Replay changed '+prop);
+    console.log(width,'replay returned to',resumed.stage,'without modifying progress');
     await action('book'); await shot('19-grimoire'); await close();
     await action('bag'); await shot('20-bag'); await close();
     await action('menu'); await shot('21-menu');
@@ -415,15 +670,23 @@ async function play(width,height,hero) {
     await shot('00-choose');
     await action('choose-'+hero);
     await action('start-story');
-    await control('cutscene-next').waitFor();
+    await el('#eco-exile-animation').waitFor();
     if (width===360) {
       await reload();
       assert.equal((await read()).stage,'expulsion');
-      await control('cutscene-next').waitFor();
+      await el('#eco-exile-animation').waitFor();
     }
-    await shot('01-expulsion');
+    const movie = await el('#eco-exile-animation').elementHandle();
+    await exile();
     if (!mobile) await action('skip-cutscene');
-    else for (let i=0;i<3;i++) await action('cutscene-next');
+    else {
+      for (const step of [1,2,3]) {
+        await el('#eco-cutscene-card[data-step="'+step+'"]').waitFor({timeout:10000});
+        assert.ok(await movie.evaluate(img=>img.isConnected),'Advancing dialogue restarted the GIF');
+        await shot('01-exile-panel-'+step);
+      }
+      await action('cutscene-next');
+    }
     await el(world).waitFor();
     await close();
     await checkpoint('cleanup',0);
@@ -431,6 +694,7 @@ async function play(width,height,hero) {
     assert.ok(await sprite(/^hearth-broken\./),'Missing damaged hearth');
     assert.ok(await sprite(/^pot-old\./),'Missing damaged cauldron');
     await motion();
+    if (width!==390) await meetCat();
     if (width===390) {
       await page.setViewportSize({width:720,height:1280});
       await shot('02-native-720');
@@ -446,6 +710,13 @@ async function play(width,height,hero) {
       await page.waitForTimeout(700); // end of the actual 630 ms cleaning animation
       await shot('0'+(3+i)+'-'+id);
       assert.equal(await sprite(drawn),null,'Cleaned sprite still present: '+id);
+      if (i===0 && width===390) {
+        // Same document as the completed one-shot GIF. Reloading first would
+        // accidentally mask a replay stuck on the last decoded frame.
+        await action('menu'); await action('replay-intro'); await exile('03-cached-replay');
+        await action('skip-cutscene');
+        assert.deepEqual((await read()).history,s.history,'Cached replay changed cleanup');
+      }
       if (i===0) await reload();
     }
     await checkpoint('repair',0);
@@ -472,7 +743,10 @@ async function play(width,height,hero) {
     await shot('08-home');
     assert.ok(await sprite(/^pot-good\./),'Repaired cauldron did not persist');
     assert.equal(await sprite(/^pot-old\./),null);
+    if (!mobile) await meetCat(true);
     await goal('Goran','goran');
+    assert.ok(await sprite(/^npc-goran\./),'New Goran missing');
+    assert.ok(await sprite(/^robin-hurt\./),'Injured bird missing');
     await checkpoint('first',0);
     assert.equal((await goal('herb1')).inventory.herb,1);
     assert.ok((await goal('log',null,{spell:'telekinesis'})).logMoved);
@@ -509,7 +783,9 @@ async function play(width,height,hero) {
     assert.ok(await sprite(/^stall\./),'The travelling shop is missing');
     await reload();
     await shot('13-sale');
+    if (width===360) await buyBellows();
     await goal('Veda','veda');
+    assert.ok(await sprite(/^npc-veda\./),'New Veda missing');
     await checkpoint('place',60);
     await click('#eco-guide');
     await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_walk_/.test(k)));
@@ -558,8 +834,10 @@ async function play(width,height,hero) {
 let browser;
 try {
   browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || process.env.CHROME_PATH});
-  const results = await Promise.allSettled(runs.map(args=>play(...args)));
-  if (results.some(r=>r.status==='rejected')) process.exitCode = 1;
+  const checks = runs.map(args=>play(...args));
+  if (runs.some(([width])=>width===360)) checks.push(checkLegacy());
+  const results = await Promise.allSettled(checks);
+  for (const test of results) if (test.status==='rejected') { console.error(test.reason); process.exitCode = 1; }
 } finally {
   await browser?.close();
   server.close();

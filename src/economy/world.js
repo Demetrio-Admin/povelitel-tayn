@@ -1,6 +1,6 @@
-import { VIEW, PLAYER, CAMERA } from '../config/game.config.js';
+import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
-import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior } from './worldData.js';
+import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect } from './worldArt.js';
 
 export const WORLD_ASSETS = [...new Set(Object.values(art))];
@@ -21,14 +21,19 @@ function drawGuide(c, p, pos, width, height, zoom, time) {
   const scale = clamp(zoom, .49, 1);
   const label = p.plot ? 'Участок' : p.name;
   c.save();
-  c.font = 'bold ' + Math.round(25 * scale) + 'px Philosopher, Georgia, serif';
+  c.font = 'bold 26px Philosopher, Georgia, serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  const safeTop = Math.max(230 * zoom, height * .17);
+  const safeTop = Math.max(294 * zoom, height * .17);
   const safeBottom = height * .8;
   const offscreen = pos.x < 14 || pos.x > width - 14 || pos.y < safeTop || pos.y > safeBottom;
-  const w = offscreen ? Math.ceil(c.measureText(label).width) + 77 * scale : 48 * scale;
-  const x = clamp(pos.x, w / 2 + 12, width - w / 2 - 12);
-  const y = clamp(pos.y - p.h * zoom / 2 - (30 + Math.sin(time * 3) * 4) * scale, safeTop + 29 * scale, safeBottom - 22 * scale);
+  const w = (offscreen ? Math.ceil(c.measureText(label).width) + 77 : 48) * scale;
+  const above = pos.y - p.h * zoom / 2 - 30 * scale;
+  // When the HUD leaves no space above a target, point from the side
+  // instead of clamping a downward arrow over the person's face.
+  const side = !offscreen && above < safeTop + 21 * scale;
+  const offset = side ? (pos.x > width / 2 ? -1 : 1) * (p.w / 2 + 28) * zoom : 0;
+  const x = clamp(pos.x + offset, w / 2 + 12, width - w / 2 - 12);
+  const y = clamp(side ? pos.y : above - Math.sin(time * 3) * 4 * scale, safeTop + 21 * scale, safeBottom - 22 * scale);
   c.translate(x, y);
   c.scale(scale, scale);
   if (offscreen) {
@@ -40,7 +45,7 @@ function drawGuide(c, p, pos, width, height, zoom, time) {
     c.fillStyle = '#fff0bd'; c.fillText(label, 14, 1);
     c.translate(-half + 25, 0);
     c.rotate(Math.atan2(pos.y - y, pos.x - x));
-  } else c.rotate(Math.PI / 2);
+  } else c.rotate(side ? Math.atan2(pos.y - y, pos.x - x) : Math.PI / 2);
   c.shadowColor = '#2c1809'; c.shadowBlur = 4;
   c.beginPath(); c.moveTo(16, 0); c.lineTo(-12, 14); c.lineTo(-7, 0); c.lineTo(-12, -14); c.closePath();
   c.strokeStyle = '#552806'; c.lineWidth = 5; c.stroke();
@@ -49,11 +54,23 @@ function drawGuide(c, p, pos, width, height, zoom, time) {
   return { x, y, w, offscreen };
 }
 
+// Unlike the HUD buttons, the stick lives in screen coordinates. The base is
+// the original contact point, even when the camera moves during the gesture.
+function drawStick(c, pointer, zoom) {
+  c.save();
+  c.translate(pointer.x, pointer.y); c.scale(zoom, zoom);
+  c.fillStyle = '#ffffff14'; c.strokeStyle = '#d9b45a80'; c.lineWidth = 3;
+  c.beginPath(); c.arc(0, 0, CONTROLS.joystickRadius, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#d9b45a73';
+  c.beginPath(); c.arc(pointer.dx, pointer.dy, 30, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+
 export function createWorld(container, { onInteract, onPosition, onPlaceBed } = {}) {
   const canvas = document.createElement('canvas');
-  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px';
+  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Усадьба и поляна. Коснись предмета или иди стрелками. E — взаимодействие.');
+  canvas.setAttribute('aria-label', 'Усадьба и поляна. Коснись предмета или места. Для джойстика потяни в любую сторону. Стрелки или WASD — идти, E — действие.');
   const c = canvas.getContext('2d', { alpha: false });
   const held = new Set();
   const controller = new AbortController();
@@ -64,12 +81,26 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
+  let pointer = null, stickDirty = false;
+  let catRun = null, catReaction = 0;
   let paused = false, placement = false, ready = false, frame;
   let lastTime = 0, lastGuideTime = 0;
 
   const node = id => nodes.find(p => p.id === (aliases[id] || id));
+  const pose = p => {
+    if (p?.id !== 'cat') return p;
+    const cat = { ...p, reaction: catReaction };
+    if (catRun) {
+      const u = catRun.phase;
+      cat.x = catRun.x + (cat.x - catRun.x) * u;
+      cat.y = catRun.y + (cat.y - catRun.y) * u + Math.sin(u * Math.PI) * 55;
+      cat.stride = u;
+    }
+    return cat;
+  };
+  function reactCat() { if (!noMotion) catReaction = 1; }
   const target = id => {
-    const p = node(id);
+    const p = pose(node(id));
     if (!p || !origin) return null;
     const x = (p.x - origin.x) * zoom, y = (p.y - p.h / 2 - origin.y) * zoom;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p.y) && roofAlpha() > .5) };
@@ -79,7 +110,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     if (nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
     // The broom is beside the spawn. Avoid a conflicting action hint
     // before the player has learnt to approach the highlighted cobweb.
-    if (state?.stage === 'cleanup' && !state.cleaned?.length) return null;
+    if (state?.stage === 'cleanup' && !state.cleaned?.length) return nearby(node('cat')) ? 'cat' : null;
     const p = nodes.filter(nearby).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
     return p?.plot ? 'place' : p?.id || null;
   }
@@ -107,6 +138,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     return clamp((floor.y - hero.y - 35) / 145, 0, 1);
   }
   function resize() {
+    if (pointer) resetPointer();
     width = Math.max(1, container.clientWidth); height = Math.max(1, container.clientHeight);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
@@ -115,9 +147,29 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     if (ready && state) draw(performance.now());
   }
 
+  function resetPointer() {
+    const old = pointer;
+    pointer = null;
+    stickX = stickY = 0;
+    if (!old) return;
+    if (old.moved) {
+      stickDirty = true;
+      delete canvas.dataset.joystick;
+      canvas.style.cursor = '';
+    }
+    if (canvas.hasPointerCapture(old.id)) canvas.releasePointerCapture(old.id);
+  }
   function cancel() {
     held.clear(); route = []; pending = null; hero.moving = false;
-    stickX = stickY = 0;
+    resetPointer();
+  }
+  function arrive(p) {
+    // A conversation is a detour, not a new quest. Return the line to the
+    // player's next task even if the conversation left the stage unchanged.
+    if ((p.id === 'cat' || p.id === 'bellows') && pin === p.id) {
+      pin = null; goalNode = node(goal.target); updateGuide(); report();
+    }
+    onInteract?.(p.id);
   }
   function visit(id, activate = false) {
     if (paused || inactive(state?.stage)) return false;
@@ -130,7 +182,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     pin = id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();
     if (activate && nearby(p) && !p.plot) {
-      onInteract?.(p.id);
+      arrive(p);
       return true;
     }
     const result = findPath(nav, hero, approach(p));
@@ -156,6 +208,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     return i >= 0 && j >= 0 && i < nav.cols && j < nav.rows && !nav.blocked[j * nav.cols + i];
   }
   function advance(dt, now) {
+    if (catRun && (catRun.phase += dt / 1.15) >= 1) catRun = null;
+    if (catReaction) catReaction = Math.max(0, catReaction - dt / 1.6);
     const step = dt * PLAYER.speed;
     const wasMoving = hero.moving || route.length > 0;
     hero.moving = false;
@@ -179,7 +233,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
         pending = null;
         if (p?.plot && placement && validBed(p) && nearby(p)) {
           onPlaceBed?.({ x: p.x, y: p.y });
-        } else if (nearby(p) && !p.plot) onInteract?.(p.id);
+        } else if (nearby(p) && !p.plot) arrive(p);
       }
     }
     if (wasMoving || hero.moving) {
@@ -193,8 +247,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     if (inactive(next.stage) && state?.stage !== next.stage) {
       cancel(); Object.assign(hero, start, { facing: 'down', flip: false, walked: 0 });
       effect = null; cast = null; spell = null; pin = null;
+      catRun = null; catReaction = 0;
     }
     if (state && !noMotion && ready && !inactive(next.stage)) {
+      if (!state.potLevel && next.potLevel) catRun = { ...node('cat'), phase: 0 };
+      if (['talked', 'petted', 'heat'].some(key => next.cat?.[key] && !state.cat?.[key])) reactCat();
       const id = !state.hearthLit && next.hearthLit ? 'hearth'
         : !state.logMoved && next.logMoved ? 'log'
         : !state.trailOpen && next.trailOpen ? 'trail'
@@ -238,7 +295,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof);
     if (goalNode && progress >= .65) {
-      const p = goalNode;
+      const p = pose(goalNode);
       if (!p.plot) {
         c.strokeStyle = '#ffdc89b0'; c.lineWidth = 2.4;
         c.beginPath(); c.ellipse(p.x, p.y - 4, p.w * .55 + Math.sin(t * 3) * 3, 14, 0, 0, Math.PI * 2); c.stroke();
@@ -251,7 +308,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
         c.stroke(); c.restore();
       }
     }
-    const layers = [...nodes, hero];
+    const layers = [...nodes.map(pose), hero];
     for (const id of ['log', 'trail']) {
       if (cast?.id === id || !(id === 'log' ? state.logMoved : state.trailOpen)) continue;
       layers.push({ ...blockers[id], ...blockers[id].to, moved: true });
@@ -276,11 +333,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     c.fillStyle = shade; c.fillRect(0, 0, width, height);
     badge = goalNode && progress >= .65 && !inactive(state.stage)
       ? drawGuide(c, goalNode, target(goalNode.id), width, height, zoom, t) : null;
+    if (pointer?.moved) drawStick(c, pointer, zoom);
+    stickDirty = false;
   }
   function tick(now) {
     const dt = Math.min(.055, (now - lastTime) * .001);
     const timerTick = (state?.brewing || state?.crop) && now - lastTime >= 1000;
-    if (state && (cast || effect || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || !noMotion && dt >= .03)))) {
+    if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || !noMotion && dt >= .03)))) {
       if (!paused && !inactive(state.stage)) advance(dt, now);
       draw(now); lastTime = now;
     }
@@ -296,26 +355,68 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     for (const p of nodes) {
       const pos = target(p.id);
       if (!pos.visible) continue;
-      function test(dx, dy, w, h) {
+      function test(dx, dy, w, h, min = 23) {
         const u = x - pos.x - dx * zoom, v = y - pos.y - dy * zoom;
-        if (Math.abs(u) <= Math.max(23, w * zoom / 2) && Math.abs(v) <= Math.max(23, h * zoom / 2)) {
+        if (Math.abs(u) <= Math.max(min, w * zoom / 2) && Math.abs(v) <= Math.max(min, h * zoom / 2)) {
           hits.push({ id: p.id, d: Math.hypot(u, v) });
         }
       }
       test(0, 0, p.w, p.h);
+      if (p.id === 'cat' && p.chat && !catRun && !catReaction) test(bubble.x, bubble.y, bubble.w, bubble.h, 12);
       if (p.id === 'cart') test(91, p.h / 2 - 7, 89, 73);
       if (p.id === 'lantern' && state.trailOpen) test(76, -6, 79, 125);
-      if (p.id === 'goran' && state.bird === 'injured') test(62, p.h / 2 - 20, 60, 39);
+      if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
     return hits.sort((a, b) => a.d - b.d)[0];
   }
-  canvas.addEventListener('pointerdown', () => { canvas.style.outline = 'none'; }, { signal });
-  canvas.addEventListener('pointermove', e => {
-    canvas.style.cursor = !paused && pick(e.offsetX, e.offsetY) ? 'pointer' : 'default';
+  // Match the original game's tap/drag split in *world* units, not CSS or
+  // device pixels. Capturing only the primary pointer keeps HUD taps separate.
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * width / r.width, y: (e.clientY - r.top) * height / r.height };
+  }
+  canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
+  canvas.addEventListener('pointerdown', e => {
+    if (paused || pointer || e.button !== 0 || !e.isPrimary || inactive(state?.stage)) return;
+    canvas.style.outline = 'none';
+    pointer = { ...point(e), id: e.pointerId, time: performance.now(), moved: false };
+    canvas.setPointerCapture(e.pointerId);
   }, { signal });
+  canvas.addEventListener('pointermove', e => {
+    if (paused || inactive(state?.stage)) return;
+    const pos = point(e);
+    if (!pointer) {
+      if (e.pointerType === 'mouse') canvas.style.cursor = pick(pos.x, pos.y) ? 'pointer' : 'default';
+      return;
+    }
+    if (e.pointerId !== pointer.id) return;
+    const dx = (pos.x - pointer.x) / zoom, dy = (pos.y - pointer.y) / zoom;
+    const d = Math.hypot(dx, dy), r = CONTROLS.joystickRadius;
+    if (!pointer.moved) {
+      if (d <= CONTROLS.tapMaxMove) return;
+      pointer.moved = true;
+      canvas.dataset.joystick = 'active';
+      canvas.style.cursor = 'grabbing';
+    }
+    const k = d > r ? r / d : 1;
+    pointer.dx = dx * k; pointer.dy = dy * k;
+    stickDirty = true;
+    if (d < CONTROLS.joystickDeadzone) setDirection();
+    else {
+      const speed = Math.min(1, d / r) ** CONTROLS.joystickCurve;
+      setDirection(dx / d * speed, dy / d * speed);
+    }
+  }, { signal });
+  for (const event of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(event, e => { if (pointer?.id === e.pointerId) resetPointer(); }, { signal });
+  }
   canvas.addEventListener('pointerup', e => {
-    if (paused || e.button !== 0 || !e.isPrimary || inactive(state?.stage)) return;
-    const x = e.offsetX, y = e.offsetY;
+    if (!pointer || e.pointerId !== pointer.id) return;
+    const { x, y } = point(e);
+    const tap = !pointer.moved && performance.now() - pointer.time <= CONTROLS.tapMaxMs &&
+      distance(pointer, { x, y }) <= CONTROLS.tapMaxMove * zoom;
+    resetPointer();
+    if (!tap || paused || inactive(state?.stage) || x < 0 || x > width || y < 0 || y > height) return;
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
     else if (placement) onPlaceBed?.(null);
@@ -338,7 +439,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     }
   }, { signal });
   window.addEventListener('keyup', e => held.delete(e.code), { signal });
-  window.addEventListener('blur', () => { held.clear(); stickX = stickY = 0; }, { signal });
+  const stopInput = () => { held.clear(); resetPointer(); };
+  window.addEventListener('blur', stopInput, { signal });
+  window.addEventListener('pagehide', stopInput, { signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopInput(); }, { signal });
   const observer = new ResizeObserver(resize);
   observer.observe(container); resize();
 
@@ -354,7 +458,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
-    render, target, getTarget: target, loaded, visit, setDirection,
+    render, target, getTarget: target, loaded, visit, setDirection, reactCat,
     focus: id => visit(id || goal?.target, false),
     interact: id => visit(id || closest() || goal?.target, true),
     setSpell(value) {
@@ -364,7 +468,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     setPaused(value) { paused = Boolean(value); if (paused) cancel(); },
     setPlacement(value) { placement = Boolean(value && state?.stage === 'place'); },
     destroy() {
-      controller.abort(); cancelAnimationFrame(frame); observer.disconnect();
+      cancel(); controller.abort(); cancelAnimationFrame(frame); observer.disconnect();
       canvas.remove(); base = images = null;
     },
   };

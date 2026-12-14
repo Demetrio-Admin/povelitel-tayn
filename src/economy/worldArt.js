@@ -4,7 +4,7 @@ import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient } from './worldData.js';
 
 export function loadArt() {
   return Promise.all(Object.entries(art).map(async ([key, file]) => {
@@ -209,7 +209,6 @@ function paintInterior(c, a) {
   sprite(c, a['bedroom-bed'], 730, 5232, 119, 144);
   sprite(c, a.shelf, 982, 4969, 75, 96);
   sprite(c, a.candle_group_01, 1112, 5010, 43, 61);
-  sprite(c, a.cat_01, 965, 5251, 72, 53);
   glow(c, 1112, 4977, 99, '#ffc45f7d');
 }
 
@@ -297,8 +296,47 @@ function timedObject(c, p, start, end, now) {
   return progress;
 }
 
+function paintCat(c, a, p, t) {
+  const { x, y, w, h, stride, reaction } = p;
+  const bounce = stride ? Math.abs(Math.sin(stride * Math.PI * 4)) : 0;
+  const delight = Math.sin(Math.PI * reaction);
+  const play = delight > .35 || Boolean(stride);
+  const breath = Math.sin(t * 3.2);
+  glow(c, x, y - h * .53, 65, '#ffd27482');
+  oval(c, x, y - 4, w * .35 - bounce * 4, 8, '#22131066');
+  c.save();
+  c.translate(x, y - bounce * 11 - delight * 7);
+  c.rotate(.018 * Math.sin(t * 1.7) + .07 * delight);
+  c.scale(1 - .01 * breath, 1 + .025 * breath);
+  const flip = play ? !p.left || Boolean(stride) : p.left;
+  sprite(c, play ? a['cat-play'] : a.cat, 0, 0, w, h, flip, false);
+  c.restore();
+  if (reaction > 0) {
+    c.save();
+    c.translate(x + 18, y - h - 40 * (1 - reaction));
+    c.globalAlpha *= delight;
+    glow(c, 0, 0, 34, '#ffb776ab');
+    c.fillStyle = '#ff9276'; c.strokeStyle = '#fff0bd'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, 11);
+    c.bezierCurveTo(-31, -8, -8, -21, 0, -9);
+    c.bezierCurveTo(8, -21, 31, -8, 0, 11);
+    c.fill(); c.stroke(); c.restore();
+  } else if (p.chat && !stride) {
+    c.save();
+    c.translate(x + bubble.x, y - h / 2 + bubble.y + Math.sin(t * 2.8) * 2.5);
+    c.shadowColor = '#230f08'; c.shadowBlur = 4;
+    c.fillStyle = '#ffebbd'; c.strokeStyle = '#6f431d'; c.lineWidth = 2.5;
+    c.beginPath(); c.roundRect(-bubble.w / 2, -bubble.h / 2, bubble.w, bubble.h, 15);
+    c.moveTo(-13, 15); c.lineTo(-16, 23); c.lineTo(-4, 15);
+    c.stroke(); c.fill(); c.shadowBlur = 0;
+    for (let i = -1; i <= 1; i++) oval(c, i * 10, 0, 3.2, 3.2, '#64351e');
+    c.restore();
+  }
+}
+
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
+  if (id === 'cat') return paintCat(c, a, p, t);
   if (id === 'cobweb') {
     glow(c, x, y - 96, 95, '#170c10cf');
     sprite(c, a.cobweb, x, y, w, h, false, false);
@@ -352,7 +390,8 @@ export function paintEntity(c, a, p, state, t) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
   }
   if (id === 'goran' && ['goran', 'first', 'heal'].includes(state.stage) && state.bird === 'injured') {
-    sprite(c, a.companion_robin, x + 62, y + 3, 60, 39, true);
+    glow(c, x + patient.x, y + patient.y - patient.h / 2, 52, '#fff0aaac');
+    sprite(c, a['robin-hurt'], x + patient.x, y + patient.y, patient.w, patient.h);
   }
   if (id.startsWith('resin')) {
     glow(c, x + 13, y - 73, 43, '#ff8e1c91');

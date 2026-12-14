@@ -17,6 +17,8 @@ export const TERMS = Object.freeze({
   firstMs: 18000, pMs: 60000, sMs: 90000, dryMs: 65000, fMs: 90000, growMs: 90000,
   potUpgrade: 80, potUpgradeResin: 1, potUpgradeOrders: 7,
   improvedMs: Object.freeze({ P: 45000, S: 52000, F: 70000 }),
+  heatPercent: 15, bellows: 3, bellowsPercent: 15, sapphireMs: 25000,
+  tendPercent: 40, tendCycleMs: 4000, tendZoneStart: 0.35, tendZoneEnd: 0.7,
   daily, dayOffsetHours: 5,
 });
 
@@ -90,13 +92,27 @@ const repeat = [
     text: 'Принеси порцию смоляной пропитки. Сегодня я обрабатываю стыки на крыше.' },
 ];
 
+// Две постоянные ступени сокращают время варки на 15 и 30 процентов.
+// Базовое время по-прежнему определяется рецептом, сушилкой и котлом.
+const speedPercent = s => (s.cat?.heat ? TERMS.heatPercent : 0) + (s.bellows ? TERMS.bellowsPercent : 0);
+
+export function speedStatus(s) {
+  const teachReason = !s.hearthLit ? 'Сначала зажги огонь в печке.' : s.cat?.heat ? 'Приём уже изучен.' : '';
+  const reason = s.bellows ? 'Мехи уже установлены.'
+    : s.orders < 1 ? 'Выполни первый заказ лекаря.'
+    : s.sapphires < TERMS.bellows ? 'Не хватает сапфиров.' : '';
+  return { percent: speedPercent(s), canTeach: !teachReason, teachReason,
+    canBuy: !reason, reason, price: TERMS.bellows };
+}
+
 function describe(s, request) {
   if (!request) return null;
   const recipe = recipes[request.kind];
   const normalMs = request.kind === 'S' && s.dryer ? TERMS.dryMs : recipe.ms;
+  const baseMs = s.potLevel === 2 ? TERMS.improvedMs[request.kind] ?? normalMs : normalMs;
   return { ...request, ...recipe, needs: { ...recipe.needs }, steps: [...(lessons[request.id] ?? [])],
-    xp: request.xp ?? TERMS.orderXP[request.kind],
-    ms: s.potLevel === 2 ? TERMS.improvedMs[request.kind] ?? normalMs : normalMs };
+    xp: request.xp ?? TERMS.orderXP[request.kind], baseMs,
+    ms: Math.round(baseMs * (100 - speedPercent(s)) / 100) };
 }
 
 // Один личный заказ от каждого клиента за игровые сутки. Перенос через
@@ -114,6 +130,38 @@ export function extraOrders(s, now = s.now) {
 export function getOrder(s) {
   if (s.extra) return extraOrders(s).find(job => job.kind === s.extra);
   return describe(s, ['first', 'heal', 'goran'].includes(s.stage) ? help : orders[s.orders]);
+}
+
+// Шкалу рисуем по тем же часам, что и при проверке касания. Никаких
+// тиков в журнале: после перезагрузки и фаза, и единственная попытка те же.
+export function brewStatus(s, now = s.now) {
+  const b = s.brewing;
+  if (!b) return null;
+  const request = getOrder(s);
+  const at = validTime(now) ? Math.max(now, s.now) : s.now;
+  const remainingMs = Math.max(0, b.readyAt - at);
+  const ready = remainingMs === 0;
+  const price = Math.ceil(remainingMs / TERMS.sapphireMs);
+  const tended = b.tendedAt !== undefined;
+  const canTend = !ready && !tended;
+  const { tendCycleMs: cycleMs, tendZoneStart: zoneStart, tendZoneEnd: zoneEnd } = TERMS;
+  const phase = ((b.tendedAt ?? Math.min(at, b.readyAt)) - b.startedAt) % cycleMs / cycleMs;
+  const inZone = canTend && phase >= zoneStart && phase <= zoneEnd;
+  const savingMs = canTend ? Math.min(remainingMs, Math.round(request.ms * TERMS.tendPercent / 100)) : 0;
+  return { orderId: request.id, startedAt: b.startedAt, readyAt: b.readyAt, remainingMs, ready,
+    price, canAccelerate: !ready && s.sapphires >= price, tended, tendHit: !!b.tendHit, canTend,
+    phase, zoneStart, zoneEnd, cycleMs, inZone, savingMs, savedMs: b.savedMs ?? 0 };
+}
+
+// Сокращаем только оставшееся время. Не запускаем котёл заново и не
+// пересчитываем старые заказы: до первого явного улучшения всё как в v1.
+function withSpeedUpgrade(s, patch) {
+  const b = s.brewing;
+  if (!b || b.readyAt <= s.now) return patch;
+  const before = 100 - speedPercent(s);
+  const after = 100 - speedPercent({ ...s, ...patch });
+  const readyAt = s.now + Math.ceil((b.readyAt - s.now) * after / before);
+  return { ...patch, brewing: { ...b, readyAt } };
 }
 
 /** Модернизация необязательна. Не трогаем оплаченную варку и сырьё принятого заказа. */
@@ -138,6 +186,7 @@ export function initialState(now = Date.now()) {
     version: VERSION, now: validTime(now) ? now : 0, history: [],
     stage: 'select', hero: null, cleaned: [], hearthRepaired: false, hearthLit: false, potLevel: 0,
     coins: 0, sapphires: 0, xp: 0, magic: { fire: 1, telekinesis: 1 },
+    cat: { talked: false, petted: false, heat: false }, bellows: false,
     inventory: { wood: 0, stone: 0, herb: 0, mushroom: 0, dust: 0, resin: 0, rare: 0,
       potion: 0, coating: 0, lantern: 0 },
     nodes: {}, gathered: [], logMoved: false, trailOpen: false, bird: 'injured',
@@ -199,6 +248,48 @@ function apply(s, a) {
     const unit = bonus.reward <= 4 ? 'сапфира' : 'сапфиров';
     return ok(stage, `+${bonus.reward} ${unit} за вход`, { sapphires: s.sapphires + bonus.reward,
       daily: { streak: bonus.next, lastDay: dayAt(now) } });
+  }
+  if (type === 'CAT_TALK' || type === 'CAT_PET') {
+    if (['select', 'expulsion'].includes(stage)) return fail('Сначала доберись до хижины.');
+    const pet = type === 'CAT_PET';
+    const key = pet ? 'petted' : 'talked';
+    if (s.cat[key]) return fail(pet ? 'Кот уже мурлычет.' : 'Вы уже знакомы.');
+    return ok(stage, pet ? 'Кот зажмурился и замурлыкал.' : 'У тебя появился союзник.',
+      { cat: { ...s.cat, [key]: true } });
+  }
+  if (type === 'CAT_TEACH' || type === 'BUY_BELLOWS') {
+    const status = speedStatus(s);
+    if (type === 'CAT_TEACH') {
+      if (!status.canTeach) return fail(status.teachReason);
+      return ok(stage, `Урок кота: −${TERMS.heatPercent}% времени варки навсегда.`,
+        withSpeedUpgrade(s, { cat: { ...s.cat, heat: true } }));
+    }
+    if (!status.canBuy) return fail(status.reason);
+    return ok(stage, `Печные мехи: −${TERMS.bellowsPercent}% времени варки навсегда. −${status.price} сапфира`,
+      withSpeedUpgrade(s, { bellows: true, sapphires: s.sapphires - status.price }));
+  }
+  if (type === 'BREW_TEND' || type === 'BREW_ACCELERATE') {
+    const b = brewStatus(s);
+    if (!b || b.startedAt !== a.startedAt || b.orderId !== a.orderId) return fail('Эта варка уже закончилась.');
+    if (b.ready) return fail('Уже готово. Забери из котла.');
+    if (type === 'BREW_TEND') {
+      if (!b.canTend) return fail('На эту варку была одна попытка.');
+      const savedMs = b.inZone ? b.savingMs : 0;
+      const message = !b.inZone ? 'Жар ускользнул. Варка продолжится как обычно.'
+        : savedMs === b.remainingMs ? 'Жар пойман! Забери из котла.'
+        : `Жар пойман! До готовности: ${timer(b.remainingMs - savedMs)}`;
+      return ok(stage, message, { brewing: { ...s.brewing, tendedAt: now, tendHit: b.inZone,
+        savedMs, readyAt: b.readyAt - savedMs } });
+    }
+    // Подтверждённая цена — потолок: за время диалога варка могла стать
+    // дешевле или завершиться. Списываем один раз, выдача — только COLLECT.
+    if (b.price > a.price || a.price > Math.ceil(request.baseMs / TERMS.sapphireMs)) {
+      return fail('Цена изменилась. Проверь её у котла.');
+    }
+    if (!b.canAccelerate) return fail('Не хватает сапфиров.');
+    const unit = b.price === 1 ? 'сапфир' : 'сапфира';
+    return ok(stage, `Готово! −${b.price} ${unit}`, { sapphires: s.sapphires - b.price,
+      brewing: { ...s.brewing, readyAt: now } });
   }
   if (type === 'POT_UPGRADE') {
     const status = potUpgradeStatus(s);
@@ -277,7 +368,7 @@ function apply(s, a) {
       if (type !== method || request.steps.length !== s.brew.length) return fail('Сверься с рецептом в котле.');
       if (s.coins < request.fee) return fail('Не хватает монет на расходники.');
       const cost = Object.fromEntries(Object.entries(request.needs).map(([k, n]) => [k, -n]));
-      return ok(stage, 'Котёл нагревается. Можно заняться другими делами.', {
+      return ok(stage, 'Поймай жар в котле, чтобы ускорить варку.', {
         coins: s.coins - request.fee, inventory: exchange(s, cost), brew: [],
         brewing: { startedAt: now, readyAt: now + request.ms, count: request.count, product: request.product },
       });
@@ -426,8 +517,11 @@ export function getGoal(s) {
     case 'goran': return goal('Стук в дверь', 'Поговори с Гораном', 'goran');
     case 'first':
     case 'order': {
-      if (brewing) return goal(r.title, brewing.readyAt <= now ? 'Забери из котла' :
-        `До готовности: ${timer(brewing.readyAt - now)}`, 'cauldron');
+      if (brewing) {
+        const time = timer(brewing.readyAt - now);
+        const hint = brewing.tendedAt === undefined ? `Поймай жар · ${time}` : `До готовности: ${time}`;
+        return goal(r.title, brewing.readyAt <= now ? 'Забери из котла' : hint, 'cauldron');
+      }
       if (r.id === 'p2' && !s.harvested) {
         if (inventory.mushroom < r.needs.mushroom) return sourceGoal(s, r.title, 'mushroom', r.needs.mushroom);
         return goal(r.title, crop.readyAt <= now ? 'Собери урожай' : `До урожая: ${timer(crop.readyAt - now)}`, 'bed');
@@ -477,6 +571,14 @@ function eventFor(action, now) {
   if (event.type === 'PLACE') {
     event.valid = action.valid === true;
     event.position = { x: action.position?.x, y: action.position?.y };
+  }
+  if (event.type === 'BREW_TEND' || event.type === 'BREW_ACCELERATE') {
+    if (!event.orderId || !validTime(action.startedAt) || action.startedAt > now) return null;
+    event.startedAt = action.startedAt;
+    if (event.type === 'BREW_ACCELERATE') {
+      if (!Number.isSafeInteger(action.price) || action.price < 1) return null;
+      event.price = action.price;
+    }
   }
   return event;
 }

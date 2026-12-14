@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SAVE_KEY, TERMS, initialState, reduce, getGoal, getOrder, dailyStatus, saveState, loadState, resetState,
-  potUpgradeStatus, extraOrders,
+  potUpgradeStatus, extraOrders, speedStatus, brewStatus,
 } from '../src/economy/state.js';
 
 const epoch = Date.UTC(2026, 11, 14, 8);
@@ -531,4 +531,206 @@ test('post-story clients buy only by hand, once each per UTC+05 sale day, even a
   s = play(s, choose('P'));
   assert.notEqual(getOrder(s).id, first.id);
   assert.equal(s.coins, 575);
+});
+
+// 7f815e9, before cat and heat. A real v1 ledger, not the result of playing
+// through today's reducer. The player has earned a daily plus the bird reward
+// and waited 17 seconds on the first paid batch.
+test('a v1 ledger keeps its wallet, exact old deadlines and decisions until a player opts in', () => {
+  const first = [select('warlock'), 'INTRO', 'DAILY', clean('cobweb'), clean('rubbish'), clean('broom'),
+    gather('wood1'), gather('stone1'), gather('stone2'), repair('hearth'), cast('fire', 'hearth'),
+    gather('wood2'), repair('cauldron'), 'GORAN', gather('herb1'), cast('telekinesis', 'log'),
+    gather('mushroom1'), add('herb'), add('mushroom'), 'BREW'];
+  const second = ['COLLECT', 'HEAL', { type: 'CONTRACT', orderId: 'p1' }, gather('herb2'), gather('herb3'),
+    gather('mushroom2'), gather('mushroom3'), { type: 'BATCH', orderId: 'p1' }];
+  const old = {
+    version: 1, now: epoch + 35000, stage: 'order', hero: 'warlock', coins: 20, sapphires: 8, xp: 30,
+    brewing: { startedAt: epoch + 18000, readyAt: epoch + 78000, count: 2, product: 'potion' },
+    history: [...first.map(a => event(a, epoch)), ...second.map(a => event(a, epoch + 18000))],
+  };
+  const store = memory();
+  store.values.set(SAVE_KEY, JSON.stringify(old));
+  const s = loadState(store, old.now);
+  for (const [k, v] of Object.entries(old)) assert.deepEqual(s[k], v, k);
+  assert.equal(speedStatus(s).percent, 0);
+  assert.equal(brewStatus(s).remainingMs, 43000);
+  assert.equal(s.inventory.dust, 1);
+  assert.equal(s.daily.streak, 1);
+  reject(resume(s, store), 'COLLECT', old.brewing.readyAt - 1);
+  const plain = play(loadState(store, old.brewing.readyAt), 'COLLECT');
+  assert.equal(plain.inventory.potion, 2);
+  assert.equal(plain.sapphires, 8);
+  const optIn = resume(play(s, 'CAT_TEACH'));
+  assert.equal(optIn.brewing.readyAt, old.now + 36550);
+  assert.deepEqual(optIn.history.slice(0, -1), old.history);
+  assert.equal(optIn.sapphires, 8);
+});
+
+const tend = s => ({ type: 'BREW_TEND', orderId: getOrder(s).id, startedAt: s.brewing.startedAt });
+const rush = s => ({ ...tend(s), type: 'BREW_ACCELERATE', price: brewStatus(s).price });
+
+test('the cat is optional, cannot be farmed, and can teach before or during the very first brew', () => {
+  assert.equal(brewStatus(start()), null);
+  for (const a of ['CAT_TALK', 'CAT_PET', 'CAT_TEACH', 'BUY_BELLOWS']) {
+    reject(initialState(epoch), a);
+    reject(play(initialState(epoch), select('witch')), a);
+  }
+  reject(start(), 'CAT_TEACH');
+  const hut = advance(oldHut(), gather('wood1'), gather('stone1'), gather('stone2'), repair('hearth'));
+  assert.equal(speedStatus(hut).canTeach, false);
+  const lit = play(hut, cast('fire', 'hearth'));
+  assert.equal(speedStatus(lit).canTeach, true);
+  const taught = advance(lit, 'CAT_TEACH', gather('wood2'), repair('cauldron'), 'GORAN');
+  assert.deepEqual([getOrder(taught).baseMs, getOrder(taught).ms], [18000, 15300]);
+  const active = firstBrew();
+  let s = resume(advance(active, 'CAT_TALK', 'CAT_PET'));
+  assert.deepEqual(s.brewing, active.brewing);
+  assert.equal(s.xp, active.xp);
+  assert.equal(s.sapphires + s.coins, 0);
+  s = resume(play(s, 'CAT_TEACH', epoch + 2000));
+  assert.deepEqual(s.cat, { talked: true, petted: true, heat: true });
+  for (const a of ['CAT_TALK', 'CAT_PET', 'CAT_TEACH', 'BUY_BELLOWS']) reject(s, a);
+  assert.equal(s.brewing.startedAt, epoch);
+  assert.equal(s.brewing.readyAt, epoch + 15600);
+  assert.equal(brewStatus(s).savingMs, 6120);
+  const hit = resume(play(s, tend(s)));
+  assert.equal(hit.brewing.readyAt, epoch + 9480);
+  assert.deepEqual(play(active, 'CAT_TEACH', epoch + 20000).brewing, active.brewing);
+});
+
+test('one timed tap per batch, safe misses, bounded late success, no replay or reset by reload', () => {
+  const s = firstBrew();
+  const tap = tend(s);
+  for (const bad of ['BREW_TEND', { ...tap, startedAt: epoch - 1 }, { ...tap, orderId: 'p1' },
+    { ...tap, startedAt: null }, { ...tap, orderId: undefined }]) reject(s, bad);
+  for (const ms of [0, 1399, 1400, 2000, 2800, 2801, 3999, 4000, 5400, 17999]) {
+    const b = brewStatus(s, epoch + ms);
+    assert.equal(b.phase, (ms % 4000) / 4000);
+    assert.equal(b.inZone, ms % 4000 >= 1400 && ms % 4000 <= 2800);
+    assert.equal(b.canTend, true);
+    const after = resume(play(s, tap, epoch + ms));
+    const result = brewStatus(after);
+    assert.equal(result.tended, true);
+    assert.equal(result.tendHit, b.inZone);
+    assert.equal(result.savedMs, b.inZone ? Math.min(7200, 18000 - ms) : 0);
+    assert.equal(result.readyAt, b.readyAt - result.savedMs);
+    assert.equal(result.canTend, false);
+    assert.deepEqual(after.inventory, s.inventory);
+    assert.equal(after.sapphires, 0);
+    reject(after, tap, after.now + 2000);
+  }
+  reject(s, tap, epoch + 18000);
+  const late = play(s, tap, epoch + 17999);
+  assert.equal(brewStatus(late).ready, true);
+  assert.equal(brewStatus(late).price, 0);
+  assert.equal(play(late, 'COLLECT').inventory.potion, 1);
+});
+
+test('sapphire rush honors the quote ceiling, takes only the live price and never auto-collects', () => {
+  let s = firstBrew();
+  const oldQuote = rush(s);
+  assert.equal(oldQuote.price, 1);
+  assert.equal(brewStatus(s).canAccelerate, false);
+  reject(s, oldQuote);
+  s = play(s, 'DAILY');
+  assert.equal(brewStatus(s).canAccelerate, true);
+  reject(s, oldQuote, s.brewing.readyAt);
+  s = resume(play(s, oldQuote));
+  assert.equal(s.sapphires, 2);
+  assert.equal(brewStatus(s).ready, true);
+  assert.equal(brewStatus(s).canAccelerate, false);
+  assert.equal(brewStatus(s).canTend, false);
+  assert.equal(s.inventory.potion, 0);
+  reject(s, oldQuote, s.now + 1);
+  s = advance(s, 'COLLECT', 'HEAL', 'CONTRACT', gather('herb2'), gather('herb3'),
+    gather('mushroom2'), gather('mushroom3'), 'BATCH');
+  assert.equal(s.sapphires, 7);
+  const quote = rush(s);
+  assert.equal(quote.startedAt, oldQuote.startedAt, 'even simultaneous starts are distinguished by order');
+  reject(s, oldQuote);
+  for (const price of [0, 1, 2, -3, 3.5, 4, '3', undefined, Infinity, NaN]) reject(s, { ...quote, price });
+  reject(s, { ...quote, startedAt: s.now - 1 });
+  reject(s, { ...quote, orderId: undefined });
+  for (const [ms, expected] of [[0, 3], [9999, 3], [10000, 2], [34999, 2], [35000, 1], [60000, 0]]) {
+    assert.equal(brewStatus(s, s.now + ms).price, expected);
+  }
+  const hit = play(s, tend(s), s.now + 2000);
+  assert.equal(brewStatus(hit).price, 2);
+  const paid = resume(play(hit, quote));
+  assert.equal(paid.sapphires, 5);
+  assert.equal(paid.inventory.potion, 0);
+  assert.equal(paid.coins, 20);
+  assert.equal(paid.orders, 0);
+  reject(paid, quote);
+  reject(paid, tend(paid));
+  assert.equal(play(paid, 'COLLECT').inventory.potion, 2);
+  const duplicate = { ...paid, history: [...paid.history, paid.history.at(-1)] };
+  assert.equal(saveState(duplicate, memory()), false);
+});
+
+test('permanent bellows after the first sale never spend required coins or replace the dryer and pot II', () => {
+  let s = follow(initialState(epoch), x => x.stage === 'sell');
+  assert.equal(s.sapphires, 5);
+  reject(s, 'BUY_BELLOWS');
+  s = play(s, 'SELL');
+  assert.equal(speedStatus(s).price, 3);
+  assert.ok(speedStatus(s).canBuy);
+  reject({ ...s, sapphires: 2 }, 'BUY_BELLOWS');
+  const bought = resume(play(s, 'BUY_BELLOWS'));
+  assert.equal(bought.coins, 60);
+  assert.equal(bought.sapphires, 2);
+  assert.equal(getOrder(bought).ms, 51000);
+  reject(bought, 'BUY_BELLOWS');
+  const both = advance(bought, 'CAT_TEACH', 'VEDA', place(), 'PLANT');
+  assert.equal(both.coins, 20);
+  assert.equal(speedStatus(both).percent, 30);
+  assert.equal(getOrder(both).ms, 42000);
+  s = follow(s, x => !!x.brewing);
+  const halfway = s.now + 30000;
+  s = resume(play(play(s, 'CAT_TEACH', halfway), 'BUY_BELLOWS'));
+  assert.equal(s.brewing.readyAt, halfway + 21000);
+  s = follow(s, x => x.stage === 'order' && getOrder(x).id === 's1');
+  assert.equal(getOrder(s).ms, 63000);
+  s = follow(s, x => x.orders === 7);
+  assert.equal(getOrder(s).ms, 45500);
+  s = play(s, cast('fire', 'resin1'), s.now + 180000);
+  s = resume(play(s, 'POT_UPGRADE'));
+  assert.equal(getOrder(s).ms, 36400);
+  s = follow(s, x => x.brewing?.product === 'lantern');
+  assert.equal(getOrder(s).ms, 49000);
+  s = resume(follow(s, x => x.stage === 'done'));
+  assert.deepEqual([s.coins, s.sapphires, s.xp, s.orders], [385, 9, 117, 11]);
+  assert.deepEqual(extraOrders(s).map(o => o.ms), [31500, 36400]);
+  reject(s, 'BUY_BELLOWS');
+  reject(s, 'CAT_TEACH');
+});
+
+test('guided route stays solvable with both early upgrades and twelve perfect taps, no daily or rush', () => {
+  let s = initialState(epoch);
+  let taps = 0, brewMs = 0;
+  for (let n = 0; n < 220 && s.stage !== 'done'; n++) {
+    if (speedStatus(s).canTeach) s = play(s, 'CAT_TEACH');
+    if (speedStatus(s).canBuy) s = play(s, 'BUY_BELLOWS');
+    const a = nextAction(s, 'warlock', 1320, 'shore');
+    let now = s.now + 2000;
+    if (a === 'COLLECT') {
+      s = resume(play(s, tend(s), now));
+      const b = brewStatus(s);
+      assert.equal(b.tendHit, true);
+      taps++;
+      brewMs += b.readyAt - b.startedAt;
+      now = b.readyAt;
+    } else if (a === 'HARVEST') now = Math.max(now, s.crop.readyAt);
+    else if (a === 'TICK') {
+      const next = Object.values(s.nodes).map(n => n.readyAt).filter(t => t > s.now);
+      assert.ok(next.length, 'no mandatory day lock');
+      now = Math.max(now, Math.min(...next));
+    }
+    s = play(s, a, now);
+  }
+  assert.equal(s.stage, 'done');
+  assert.deepEqual([taps, brewMs], [12, 325380]);
+  assert.deepEqual([s.coins, s.sapphires, s.xp, s.orders], [465, 9, 117, 11]);
+  assert.ok(s.now - epoch < day);
+  resume(s);
 });

@@ -1,5 +1,5 @@
 import './ui.css';
-import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,TERMS,SAVE_KEY} from './state.js';
+import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,TERMS,SAVE_KEY} from './state.js';
 import {createWorld} from './world.js';
 
 const $=id=>document.getElementById(id);
@@ -12,9 +12,9 @@ const ITEM={
   lantern:['Светящийся состав','icon_potion_mana.webp'],
 };
 const SPELL={fire:['Огонь','icon_fire.webp'],telekinesis:['Телекинез','icon_telekinesis.webp']};
-const NAMES={cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб'};
+const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб'};
 const modal=$('eco-modal'),intro=$('eco-intro');
-let state=loadState(), world, near=null, position=null, chosen=state.hero||'witch', cutStep=0;
+let state=loadState(), world, near=null, position=null, chosen=state.hero||'witch', cutStep=0,cutsceneEpoch=0,cutsceneTimer=null,catLine=0,cutsceneReplay=false,clipSequence=0;
 let spell=null, panel=null,panelData=null, toastTimer,lastFocus,settings={music:true};
 try{settings={...settings,...JSON.parse(localStorage.getItem('koldovstvo.economy.alpha.settings')||'{}')}}catch{}
 const bgm=new Audio('./next/audio/home.mp3');bgm.loop=true;bgm.volume=.28;bgm.preload='none';
@@ -37,7 +37,8 @@ const enough=needs=>Object.entries(needs).every(([k,n])=>(state.inventory[k]||0)
 const name=key=>ITEM[key]?.[0]||key;
 const actor=()=>state.hero==='warlock'?'Колдун':'Ведьма';
 const heroFile=(which=state.hero||chosen)=>HERO+(which==='warlock'?'warlock':'hero')+'_down.webp';
-const upHeroFile=()=>HERO+(state.hero==='warlock'?'warlock':'hero')+'_up.webp';
+const portraitFile=id=>'./assets/economy/ui/portrait-'+id+'.webp';
+const seconds=ms=>Math.round(ms/1000)+' с';
 const roman=n=>n===2?'II':'I';
 const clock=ms=>`${Math.floor(Math.max(0,Math.ceil(ms/1000))/60)}:${String(Math.max(0,Math.ceil(ms/1000))%60).padStart(2,'0')}`;
 const validNow=()=>Math.max(state.now,Date.now());
@@ -71,16 +72,16 @@ function drawSpells(){
 }
 function drawContext(){
   const goal=getGoal(state),id=near;
-  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||state.stage==='place'||(state.stage==='cleanup'&&id!==goal.target);
+  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||state.stage==='place'||(state.stage==='cleanup'&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),label=need?(spell===need?'Применить':'Выбрать дар'):({cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка',cauldron:'Котёл'}[id]||'Действовать');
+    const need=requiredSpell(id),label=need?(spell===need?'Применить':'Выбрать дар'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка',cauldron:'Котёл'}[id]||'Действовать');
     $('eco-interact-label').textContent=label;
   }
   $('eco-guide').setAttribute('aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
 }
 function drawHUD(){
   const g=getGoal(state);
-  $('eco-hud').hidden=!playing();if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
+  $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   $('eco-coins').textContent=String(state.coins);$('eco-sapphires').textContent=String(state.sapphires);
   $('eco-level').textContent='Ур. '+(1+Math.floor(state.xp/60));$('eco-xp').textContent=String(state.xp);
   const prog=state.xp%60;$('eco-xp-bar').style.width=100*prog/60+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
@@ -90,7 +91,7 @@ function drawHUD(){
 }
 function renderWorld(){
   const goal=getGoal(state);
-  world?.render(state,goal);world?.setSpell(spell);world?.setPlacement(state.stage==='place'&&!panel);world?.setPaused(!playing()||!!panel);
+  world?.render(state,goal);world?.setSpell(spell);world?.setPlacement(state.stage==='place'&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
 function render(){drawHUD();renderWorld();}
 function dispatch(action,{keep=false,silent=false}={}){
@@ -121,30 +122,53 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
   if(focus&&first)requestAnimationFrame(()=>modal.querySelector('.primary:not(:disabled), .sheet-close')?.focus({preventScroll:true}));
 }
 function showSelection(){
+  clearTimeout(cutsceneTimer);cutsceneEpoch=0;cutsceneReplay=false;
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
     <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}</div>`;
 }
-function showExile(){
+function showExile(replay=false){
+  cutsceneReplay=replay;
   intro.hidden=false;intro.className='intro-screen exile';world?.setPaused(true);drawHUD();
-  const who=state.hero==='warlock'?'ученик':'ученица',gave=state.hero==='warlock'?'отдал':'отдала',stood=state.hero==='warlock'?'остался':'осталась';
+  const gave=state.hero==='warlock'?'взял':'взяла',could=state.hero==='warlock'?'мог':'могла';
   const lines=[
-    {title:'Перед всей гильдией',narrative:'В зале было тихо. На красной подушке лежала твоя печать. Мастер поднял её, чтобы видели все.',quote:'«Ты '+gave+' зелье без платы. Наш труд имеет цену. Или ты считаешь себя выше устава?»'},
-    {title:'Без печати',narrative:'«У ребёнка была лихорадка. У семьи не было денег. Я не мог'+(state.hero==='warlock'?'':'ла')+' оставить их без помощи». Никто не ответил.',quote:'«С сегодняшнего дня ты не '+who+' гильдии. Забери свои вещи и уходи».'},
-    {title:'Твой собственный путь',narrative:'Двери захлопнулись. Ни монеты, ни места в городе. Ты '+stood+' ни с чем. На опушке ждут только старый дом и Уголёк у порога.',quote:'Гильдия забрала печать, но не магию. Здесь начнётся твоё дело.'}
+    {title:'Перед всей гильдией',quote:'«Ты не '+gave+' ни монеты за зелье!»'},
+    {title:'Без печати',quote:'«У ребёнка не было денег. Я не '+could+' оставить его». — «Печать останется здесь!»'},
+    {title:'Изгнание',quote:'«Вон из гильдии!»'},
+    {title:'Твой собственный путь',quote:'Двери захлопнулись. На опушке остались старая хибара и Уголёк. Печать можно отнять. Магию — нет.'}
   ];
-  const step=lines[cutStep];
+  clearTimeout(cutsceneTimer);cutStep=0;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const playback=clipSequence++;
+  const source=reduced?'./assets/economy/ui/guild-exile.webp':'./assets/economy/ui/expulsion-'+state.hero+'.gif'+(playback?'?play='+Date.now().toString(36)+'-'+playback:'');
   intro.innerHTML=`<div class="cut-top"><span>ПРОЛОГ · БЕЗ ПЕЧАТИ</span><button class="skip" data-action="skip-cutscene">Пропустить</button></div>
-    <img class="exile-hero" src="${upHeroFile()}" alt="${actor()}">
-    <article class="cutscene-card"><div class="eyebrow">ГЛАВА I · ${cutStep+1}/3</div><h2>${step.title}</h2><p>${step.narrative}</p><blockquote>${step.quote}</blockquote>
-    <div class="cut-scene-dots">${lines.map((_,i)=>`<i class="${i===cutStep?'on':''}"></i>`).join('')}</div>
-    ${btn(cutStep===2?'Вернуться домой':'Продолжить','cutscene-next')}</article>`;
+    <div class="exile-stage"><img id="eco-exile-animation" class="exile-clip" data-hero="${state.hero}" data-reduced="${reduced}" src="${source}" alt="Перед гильдией у героя магией отнимают печать. Мастер изгоняет его, двери закрываются"></div>
+    <article class="cutscene-card" id="eco-cutscene-card" data-step="-1"><h2>Перед всей гильдией</h2><p>Загружаем вступление…</p></article>`;
+  const film=$('eco-exile-animation'),card=$('eco-cutscene-card');
+  let initiated=false;
+  const advance=step=>{
+    if((state.stage!=='expulsion'&&!cutsceneReplay)||!card.isConnected)return;
+    cutStep=step;card.dataset.step=String(step);
+    const line=lines[step];
+    card.innerHTML=`<div class="eyebrow">ГЛАВА I · ${step<3?'БЕЗ ПЕЧАТИ':'НОВЫЙ ДОМ'}</div><h2>${line.title}</h2><blockquote>${line.quote}</blockquote><div class="cut-scene-dots">${lines.map((_,i)=>`<i class="${i===step?'on':''}"></i>`).join('')}</div>
+      ${step===3?btn(cutsceneReplay?'Вернуться в игру':'Вернуться домой','cutscene-next'):''}`;
+    if(step<3)cutsceneTimer=setTimeout(()=>advance(step+1),Math.max(0,[2200,5800,8800][step]-(performance.now()-cutsceneEpoch)));
+  };
+  const begin=()=>{
+    if(initiated||(state.stage!=='expulsion'&&!cutsceneReplay)||!film.isConnected)return;
+    initiated=true;cutsceneEpoch=performance.now();advance(reduced?3:0);
+  };
+  film.addEventListener('load',begin,{once:true});
+  film.addEventListener('error',()=>{if(!initiated){initiated=true;advance(3);}},{once:true});
+  if(film.complete&&film.naturalWidth>0)begin();
 }
 function endIntro(){
+  clearTimeout(cutsceneTimer);
+  if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
   if(!dispatch({type:'INTRO'}))return;
-  intro.hidden=true;world?.setPaused(false);playMusic();render();
-  toast('Уголёк: «Начнём с дома. Коснись паутины или цели наверху. Я рядом»');
+  intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
+  toast('Уголёк: «Нажми на меня, поболтаем!» Для ходьбы потяни по карте.');
 }
 const cleanupText={
   cobweb:['Паутина','На старой стене серебрится паутина. Уголёк проводит её взглядом.','Снять паутину'],
@@ -169,43 +193,126 @@ function repairSheet(id){
 function goranSheet(){
   if(state.stage==='goran'){
     sheet('goran','Горан','Охотник',`<p>«Вот ты где. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“»</p>
-      <div class="hero-art">${img('./assets/chapter3/icon_companion_robin.webp')}<span>Маленькая птица дрожит у него в ладонях.</span></div>
-      <p>«Сумеешь помочь? У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я попробую помочь','goran'))}`,{portrait:SPRITE+'portrait_goran.webp'});
+      <div class="hero-art">${img(art('robin-hurt'))}<span>Горан бережно поднимает с травы дрожащую малиновку.</span></div>
+      <p>«Сумеешь помочь? У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я попробую помочь','goran'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='heal'){
-    sheet('heal','У Горана','Первый настой',`<p>Горан раскрывает ладонь. Малиновка едва заметно шевелит крылышком.</p><div class="hero-art">${itemImg('potion')}<span>Настой уже готов. Дай ей сделать глоток.</span></div>${reward(coin(TERMS.help),gems(5))}${actions(btn('Дать птице настой','heal'))}`,{portrait:SPRITE+'portrait_goran.webp'});
+    sheet('heal','У Горана','Первый настой',`<p>Горан раскрывает ладонь. Малиновка едва заметно шевелит крылышком.</p><div class="hero-art">${itemImg('potion')}<span>Настой уже готов. Дай ей сделать глоток.</span></div>${reward(coin(TERMS.help),gems(5))}${actions(btn('Дать птице настой','heal'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='bird'){
     birdSheet();
   }else if(order()?.target==='goran'&&['contract','sell'].includes(state.stage))orderSheet();
-  else sheet('talk','Горан','Охотник',`<p>«Ещё вчера казалось, что здесь никто не живёт. Теперь из трубы дым, а в лесу слухи о новом лекаре».</p>${actions(btn('До встречи','close'))}`,{portrait:SPRITE+'portrait_goran.webp'});
+  else sheet('talk','Горан','Охотник',`<p>«Ещё вчера казалось, что здесь никто не живёт. Теперь из трубы дым, а в лесу слухи о новом лекаре».</p>${actions(btn('До встречи','close'))}`,{portrait:portraitFile('goran')});
 }
 function birdSheet(){
-  sheet('bird','Знакомая малиновка','Спасибо за помощь',`<div class="hero-art">${img('./assets/chapter3/icon_companion_robin.webp')}<span>Птичка оставляет у порога гриб. Кажется, она запомнила, кто её спас.</span></div><p>«Пусть возвращается, когда захочет», — мурлычет Уголёк.</p>${actions(btn('Принять подарок','bird'))}`);
+  sheet('bird','Знакомая малиновка','Спасибо за помощь',`<div class="hero-art">${img(art('robin'))}<span>Птичка оставляет у порога гриб. Кажется, она запомнила, кто её спас.</span></div><p>«Пусть возвращается, когда захочет», — мурлычет Уголёк.</p>${actions(btn('Принять подарок','bird'))}`);
 }
 function orderSheet(){
   const o=order();if(!o)return;
-  const selling=state.stage==='sell',portrait=o.target==='goran'?'portrait_goran.webp':o.target==='veda'?'portrait_veda.webp':null;
+  const selling=state.stage==='sell',portrait=o.target==='goran'?'goran':o.target==='veda'?'veda':null;
   const title=selling?'Передача заказа':o.title;
   sheet('order',title,`${o.client} · Заказ ${state.orders+1}`,
     `${selling?`<div class="hero-art">${itemImg(o.product)}<span>Заказ готов: ${name(o.product)} × ${o.count}. Клиент проверяет работу.</span></div>`:`<p>«${o.text}»</p><div class="hero-art">${itemImg(o.product)}<span>${name(o.product)} × ${o.count}</span></div>`}${reward(coin(o.pay),o.xp? '+'+o.xp+' опыта':'')}${!selling&&o.fee?note(`Расходники: ${o.fee} монет. Стоимость известна заранее.`):''}
       ${selling?actions(btn('Передать заказ','sell')):actions(btn('Взять заказ','contract'))}`,
-    {portrait:portrait?SPRITE+portrait:null,data:o.id});
+    {portrait:portrait?portraitFile(portrait):null,data:o.id});
 }
 function timerMarkup(t,type){
   const duration=t.readyAt-(t.startedAt??t.plantedAt), left=Math.max(0,t.readyAt-validNow());
-  return `<div class="timer" data-timer="${type}"><strong data-time>${left?clock(left):'Готово!'}</strong><div class="timer-track"><i style="width:${100*Math.max(0,Math.min(1,1-left/Math.max(duration,1)))}%"></i></div><small>${type==='brew'?'Котёл работает, пока ты собираешь ресурсы.':'Трава растёт, можно заняться заказом.'}</small></div>`;
+  return `<div class="timer" data-timer="${type}"><strong data-time>${left?clock(left):'Готово!'}</strong><div class="timer-track"><i style="width:${100*Math.max(0,Math.min(1,1-left/Math.max(duration,1)))}%"></i></div><small>${type==='brew'?'Поддержи жар, улучши мастерскую или вернись за готовым настоем.':'Трава растёт, можно заняться заказом.'}</small></div>`;
 }
 function recipeIngredients(o){
   return `<div class="ingredients">${Object.entries(o.needs).map(([id,n])=>`<div class="ingredient ${owned(id,n)>=n?'ready':'missing'}">${itemImg(id)}<span>${name(id)}</span><b>${state.inventory[id]||0} / ${n}</b></div>`).join('')}</div>`;
+}
+function catDialogue(){
+  if(!state.cat.talked)return '«Ну наконец-то! Печать отняли, а руки-то у тебя остались. И магия. Мне кажется, у нас ещё всё получится».';
+  if(!state.hearthLit)return ['«Камни держат тепло, дрова дают огонь. А когда печь оживёт, покажу тебе маленький ведьминский секрет».','«Я нашёл здесь неплохой дом. Правда, пока паукам он нравится больше, чем мне».','«Гильдия? Ух, лучше не произноси это слово. Давай устроимся по-своему».'][catLine%3];
+  if(!state.cat.heat)return '«Видишь, как огонь то разгорается, то слабеет? Можно научиться удерживать нужный жар. Варить получится заметно быстрее!»';
+  if(state.brewing)return ['«Присмотрись к огню в котле. Поймай золотую зону на шкале жара — настой будет готов раньше».','«От бурного пузырения зелья лучше не становятся. Один точный магический импульс полезнее десятка случайных».','«Не обязательно сторожить котёл. Можно проверить новое улучшение мастерской, пока настой варится».'][catLine%3];
+  if(state.orders>=1&&!state.bellows)return '«Помнишь мехи из старой мастерской? С хорошей тягой работа пойдёт ещё быстрее! Их можно приобрести за сапфиры».';
+  return ['«Слушай. Сегодня я видел, как малиновка устроилась на ветке. Кажется, она решила, что ты её друг».','«Сколько уже людей знают наш дом! А ведь недавно ты пришёл'+(state.hero==='warlock'?'':'ла')+' сюда с пустыми карманами».','«Когда-нибудь у нас будет целый сад с травами. И отдельная подушка, если ты понимаешь, о чём я».'][catLine%3];
+}
+function speedSummary(){
+  const v=speedStatus(state);
+  return `<div class="speed-strip" aria-label="Скорость варки"><span>${img(SPRITE+'icon_fire.webp')} Скорость варки</span><b data-speed-percent="${v.percent}">${v.percent?'−'+v.percent+'% времени':'Обычная'}</b></div>`;
+}
+function catSheet(){
+  const status=speedStatus(state);
+  sheet('cat','Уголёк','Твой первый союзник',
+    `<div class="cat-dialogue">${img(art(state.cat.petted?'cat-play':'cat'),'Уголёк')}<p>${catDialogue()}</p></div>
+      ${state.cat.petted?'<div class="cat-affection">♥ Уголёк доверяет тебе</div>':''}${state.hearthLit?speedSummary():''}
+      ${status.canTeach?note('Бесплатный урок: навсегда сократи время варки на '+TERMS.heatPercent+'%.'):''}
+      ${actions(btn(state.cat.talked?'Поболтать ещё':'Поговорить','cat-talk'),btn('Погладить','cat-pet',{secondary:true}),status.canTeach?btn('Научи управлять жаром','cat-teach'):'',state.hearthLit?btn('Улучшения мастерской','open-workshop',{secondary:true}):'',state.brewing?btn('Вернуться к варке','open-recipe',{secondary:true}):btn('До встречи','close',{secondary:true}))}`,
+    {portrait:art('cat')});
+}
+function heatLesson(){
+  if(!speedStatus(state).canTeach){catSheet();return;}
+  sheet('heat-lesson','Секрет жаркого очага','Урок Уголька',
+    `<div class="hero-art">${img(art('cat'))}<span>«Разожги ровное пламя, чтобы настой томился, а не кипел. Это магия, а не соревнование, кто сильнее дует!»</span></div>
+     <p>Поймай золотой жар в котле. Ты сможешь вручную поддерживать жар каждой варки. Освоенная настройка останется навсегда.</p>
+     ${stats(row('Обычная партия','60 с'),row('После урока',seconds(TERMS.pMs*(1-TERMS.heatPercent/100)),'ready'))}
+     ${actions(btn('Освоить приём · бесплатно','teach-confirm'),btn('Назад к Угольку','open-cat',{secondary:true}))}`);
+}
+function workshopSheet(){
+  const s=speedStatus(state),base=state.potLevel===2?TERMS.improvedMs.P:TERMS.pMs;
+  const duration=(pct)=>seconds(base*(100-pct)/100);
+  sheet('workshop','Мастерская','Улучшения варки',
+    `${speedSummary()}<div class="workshop-card"><div class="hero-art">${img(art('cat'))}<span><b>Ровный жар</b><br>Урок Уголька: −15% времени.</span></div>
+     ${state.cat.heat?'<div class="upgrade-owned">✓ Освоено</div>':actions(btn('Изучить бесплатно','cat-teach',{disabled:!s.canTeach}),!s.canTeach?note(s.teachReason):'')}</div>
+     <div class="workshop-card"><div class="hero-art">${img(art('bellows'))}<span><b>Печные мехи</b><br>Ещё −15% времени.</span></div>
+     ${state.bellows?'<div class="upgrade-owned">✓ Установлены</div>':`${stats(row('Обычная партия',duration(s.percent)),row('После улучшения',duration(s.percent+TERMS.bellowsPercent),'ready'))}${actions(btn('Подробнее · '+s.price+' сапфира','open-bellows'))}${!s.canBuy?note(s.reason):''}`}</div>
+     ${state.potLevel===1?actions(btn('Прочный котёл II','open-pot-upgrade',{secondary:true})):''}
+     ${actions(state.brewing?btn('Вернуться к варке','open-recipe'):btn('К гримуару','book',{secondary:true}),btn('Выйти в мир','close',{secondary:true}))}`);
+}
+function bellowsSheet(){
+  const v=speedStatus(state),base=state.potLevel===2?TERMS.improvedMs.P:TERMS.pMs;
+  const nowMs=base*(100-v.percent)/100,afterMs=base*(100-v.percent-(state.bellows?0:TERMS.bellowsPercent))/100;
+  sheet('bellows','Печные мехи','Постоянное улучшение',
+    `<div class="item-showcase">${img(art('bellows'),'Печные мехи')}</div><p>Деревянные мехи усиливают тягу и поддерживают ровное пламя. Они появятся рядом с печкой и навсегда сократят время каждой варки.</p>
+     ${stats(row('Простая партия',seconds(nowMs)+' → '+seconds(afterMs),'ready'),row('Сапфиры',`${state.sapphires} / ${v.price}`,state.sapphires>=v.price?'ready':'missing'))}
+     ${v.canBuy?'':note(v.reason)}${actions(btn(state.bellows?'Уже установлены':'Установить · '+v.price+' сапфира','buy-bellows',{disabled:!v.canBuy}),btn('Назад','open-workshop',{secondary:true}))}`);
+}
+function heatMarkup(b){
+  if(!b.canTend)return b.tended?`<div class="heat-result ${b.tendHit?'success':''}">${b.tendHit?'✦ Жар пойман! −'+Math.ceil(b.savedMs/1000)+' с':'Жар ускользнул. Настой всё равно приготовится.'}</div>`:'';
+  return `<section class="heat-control" aria-label="Ручное управление жаром"><div class="heat-heading">${img(SPRITE+'icon_fire.webp')}<div><b>Поймай золотой жар</b><small>Одна попытка · до −${Math.ceil(b.savingMs/1000)} с</small></div></div>
+    <div class="heat-meter" data-heat-meter data-in-zone="${b.inZone}" role="img" aria-label="Указатель тепла и золотая зона"><i class="heat-zone" style="left:${b.zoneStart*100}%;width:${(b.zoneEnd-b.zoneStart)*100}%"></i><b class="heat-marker" style="left:${b.phase*100}%"></b></div>
+    <p class="heat-tip" data-heat-tip>Когда огонёк попадёт в золотую область, нажми кнопку.</p>
+    ${btn('Поддержать жар','brew-tend')}</section>`;
+}
+function accelerationSheet(){
+  const b=brewStatus(state,validNow());if(!b||b.ready){recipeSheet();return;}
+  sheet('brew-rush','Ускорить варку','Магический импульс',
+    `<div class="hero-art">${img(SPRITE+'icon_sapphire.webp')}<span>Настой будет готов немедленно. Сапфиры спишутся один раз; забрать готовый настой нужно самостоятельно.</span></div>
+     ${stats(row('Осталось времени',`<span data-rush-time>${clock(b.remainingMs)}</span> → готово`),row('Стоимость',`<span data-brew-price="${b.price}">${b.price}</span> сапф.`,b.canAccelerate?'ready':'missing'))}
+     <p class="small">Твой кошелёк: ${state.sapphires} сапф. Цена уменьшается по мере готовности.</p>
+     ${actions(btn('Завершить · '+b.price+' сапф.','brew-accelerate-confirm',{disabled:!b.canAccelerate}),btn('Не сейчас','open-recipe',{secondary:true}))}`,
+    {data:{orderId:b.orderId,startedAt:b.startedAt,price:b.price}});
+}
+function refreshBrewUI(){
+  if(!panel||!(panel==='recipe'||panel==='brew-rush')||!state.brewing)return;
+  const b=brewStatus(state,validNow());if(!b)return;
+  const meter=modal.querySelector('[data-heat-meter]');
+  if(meter){meter.dataset.inZone=String(b.inZone);meter.classList.toggle('in-zone',b.inZone);meter.querySelector('.heat-marker').style.left=(b.phase*100)+'%';
+    const tend=modal.querySelector('[data-action="brew-tend"]');if(tend)tend.disabled=!b.canTend;
+    const tip=modal.querySelector('[data-heat-tip]');if(tip){const message=b.ready?'Настой уже готов.':b.inZone?'Сейчас! Поддержи жар.':'Когда огонёк попадёт в золотую область, нажми кнопку.';if(tip.textContent!==message)tip.textContent=message;}
+  }
+  const p=modal.querySelector('[data-brew-price]');if(p&&p.dataset.brewPrice!==String(b.price)){p.dataset.brewPrice=String(b.price);p.textContent=String(b.price)}
+  const rushBtn=modal.querySelector('[data-action="brew-accelerate"]'),confirm=modal.querySelector('[data-action="brew-accelerate-confirm"]'),rushTime=modal.querySelector('[data-rush-time]');
+  if(rushBtn){rushBtn.disabled=!b.canAccelerate;const label=b.ready?'Настой уже готов':`Завершить сейчас · ${b.price} сапф.`;if(rushBtn.textContent!==label)rushBtn.textContent=label;}
+  if(confirm){confirm.disabled=!b.canAccelerate;const label=b.ready?'Настой уже готов':`Завершить · ${b.price} сапф.`;if(confirm.textContent!==label)confirm.textContent=label;if(panelData)panelData.price=Math.min(panelData.price,b.price);}
+  if(rushTime&&rushTime.textContent!==clock(b.remainingMs))rushTime.textContent=clock(b.remainingMs);
 }
 function recipeSheet(){
   if(!state.potLevel){toast('Сперва почини котёл.',true);return;}
   const o=order();
   if(!['first','order'].includes(state.stage)||!o){
-    sheet('recipe-info','Котёл','Алхимическая мастерская',`<div class="hero-art">${img(goodPot())}<span>Котёл исправен. Вода уже тёплая.</span></div><p>Принимай заказы жителей и приводи сюда ингредиенты. Новые рецепты появятся в гримуаре.</p>${actions(state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade'):'',btn('Гримуар','book'))}`);return;
+    sheet('recipe-info','Котёл','Алхимическая мастерская',`<div class="hero-art">${img(goodPot())}<span>Котёл исправен. Вода уже тёплая.</span></div><p>Принимай заказы жителей и приводи сюда ингредиенты. Новые рецепты появятся в гримуаре.</p>${actions(btn('Улучшения мастерской','open-workshop'),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade'):'',btn('Гримуар','book',{secondary:true}))}`);return;
   }
   if(state.brewing){
-    const ready=state.brewing.readyAt<=validNow();
-    sheet('recipe','Котёл · '+name(o.product),o.title,`<div class="hero-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'}. Пламя мягко потрескивает.</span></div>${timerMarkup(state.brewing,'brew')}${actions(btn('Забрать готовое','collect',{disabled:!ready}),btn('Выйти и заняться делами','close',{secondary:true}))}`);return;
+    const b=brewStatus(state,validNow()),ready=b.ready;
+    sheet('recipe','Котёл · '+name(o.product),o.title,
+      `<div class="hero-art brew-heat-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'} · магический настой</span></div>
+      ${timerMarkup(state.brewing,'brew')}${heatMarkup(b)}
+      ${speedSummary()}
+      ${actions(btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):btn('Мастерская · улучшения','open-workshop',{secondary:true}),btn('Выйти в мир','close',{secondary:true}))}`);
+    refreshBrewUI();return;
   }
   const next=o.steps[state.brew.length],canStart=enough(o.needs)&&(o.id!=='p2'||state.harvested)&&state.coins>=o.fee;
   const kind=o.kind==='G'?'brew':o.kind==='F'?'craft':'batch';
@@ -214,26 +321,26 @@ function recipeSheet(){
     steps=`<p class="small">Первый раз осваиваем этот состав вручную.</p><div class="ingredients">${o.steps.map(id=>`<button type="button" class="ingredient ingredient-button ${state.brew.includes(id)?'ready':''}" data-action="add-${id}" ${id!==next||!canStart?'disabled':''}>${itemImg(id)}<span>${name(id)}</span><b>${state.brew.includes(id)?'В котле':id===next?'Добавить':'Следом'}</b></button>`).join('')}</div>`;
   } else steps='<p class="small">Рецепт знаком. Отмерь ингредиенты и начни варку самостоятельно.</p>';
   sheet('recipe',name(o.product),o.title,
-    `<div class="hero-art">${itemImg(o.product)}<span>Приготовь ${o.count===1?'одну порцию':o.count+' настоя'}. ${Math.round(o.ms/1000)} с варки.</span></div>
-    ${recipeIngredients(o)}${o.id==='p2'&&!state.harvested?note('Собери первый урожай с грядки.'):''}${steps}
+    `<div class="hero-art">${itemImg(o.product)}<span>Приготовь ${o.count===1?'одну порцию':o.count+' настоя'}. ${seconds(o.ms)} варки.</span></div>
+    ${speedSummary()}${recipeIngredients(o)}${o.id==='p2'&&!state.harvested?note('Собери первый урожай с грядки.'):''}${steps}
     ${o.fee?note('Расходники для фонаря: '+o.fee+' монет.'):''}
-    ${actions(btn(o.kind==='G'?'Сварить настой':o.kind==='F'?'Смешать светящийся состав':o.kind==='S'?'Сварить пропитку':'Сварить два настоя',kind,{disabled:!canStart||!!next}),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade',{secondary:true}):'')}`);
+    ${actions(btn(o.kind==='G'?'Сварить настой':o.kind==='F'?'Смешать светящийся состав':o.kind==='S'?'Сварить пропитку':'Сварить два настоя',kind,{disabled:!canStart||!!next}),btn('Улучшения мастерской','open-workshop',{secondary:true}),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade',{secondary:true}):'')}`);
 }
 function vedaSheet(){
   if(state.stage==='veda'){
     sheet('veda','Веда','Травница',`<p>«Первый заработок? Хорошо! Зачем каждый раз бегать по лесу за травой, если она может расти у тебя под окном?»</p>
-    <div class="hero-art">${img(art('bed'))}<span>Обычная лунная трава. С одной грядки — две порции за урожай.</span></div>${reward(coin(TERMS.bed))}${actions(btn('Показать место под грядку','veda'))}`,{portrait:SPRITE+'portrait_veda.webp'});
+    <div class="hero-art">${img(art('bed'))}<span>Обычная лунная трава. С одной грядки — две порции за урожай.</span></div>${reward(coin(TERMS.bed))}${actions(btn('Показать место под грядку','veda'))}`,{portrait:portraitFile('veda')});
     return;
   }
   if(state.stage==='mortar'||state.stage==='dryer'){
     const type=state.stage,price=TERMS[type],mortar=type==='mortar';
     const tool=mortar?'Ступка':'Сушильный стол';
     sheet('buy',tool,'Мастерская · новое применение',`<div class="hero-art">${img(art(mortar?'mortar':'dryer'))}<span>${mortar?'Измельчает руническую пыль для смоляной пропитки.':'Сушит смоляные составы: варка занимает 65 вместо 90 секунд.'}</span></div>
-      ${stats(row('Монеты',`${state.coins} / ${price}`,state.coins>=price?'ready':'missing'))}${actions(btn('Купить '+tool.toLowerCase(),'buy-'+type,{disabled:state.coins<price}))}`,{portrait:SPRITE+'portrait_veda.webp'});
+      ${stats(row('Монеты',`${state.coins} / ${price}`,state.coins>=price?'ready':'missing'))}${actions(btn('Купить '+tool.toLowerCase(),'buy-'+type,{disabled:state.coins<price}))}`,{portrait:portraitFile('veda')});
     return;
   }
   if(order()?.target==='veda'&&['contract','sell'].includes(state.stage)){orderSheet();return;}
-  sheet('talk','Веда','Травница',`<p>«Смола к смоле, пыль к пыли. Посмотри, как от твоих рук меняется лесная хатка. И не забывай о грядке».</p>${actions(btn('До встречи','close'))}`,{portrait:SPRITE+'portrait_veda.webp'});
+  sheet('talk','Веда','Травница',`<p>«Смола к смоле, пыль к пыли. Посмотри, как от твоих рук меняется лесная хатка. И не забывай о грядке».</p>${actions(btn('До встречи','close'))}`,{portrait:portraitFile('veda')});
 }
 function placeSheet(pos){
   if(!pos){toast('Выбери одно из отмеченных свободных мест.',true);return;}
@@ -268,7 +375,7 @@ function potUpgradeSheet(){
   sheet('pot-upgrade','Улучшение котла','Алхимическая мастерская',
     `<div class="art-compare"><div>${img(art('pot-good'))}<strong>Старый котёл</strong></div><b class="arrow">→</b><div>${img(art('pot-upgrade'))}<strong>Прочный котёл</strong></div></div>
       <p>Прочный чугунный котёл лучше удерживает тепло. Знакомые составы будут готовиться быстрее.</p>
-      ${stats(row('Простой настой','60 → 45 с'),row('Смоляная пропитка','65 → 52 с'),row('Светящийся состав','90 → 70 с'),row('Монеты',`${state.coins} / ${TERMS.potUpgrade}`,state.coins>=TERMS.potUpgrade?'ready':'missing'),row(`${itemImg('resin')} Смола`,`${state.inventory.resin} / ${TERMS.potUpgradeResin}`,state.inventory.resin>=TERMS.potUpgradeResin?'ready':'missing'))}
+      ${stats(row('Простой настой',seconds(TERMS.pMs*(1-speedStatus(state).percent/100))+' → '+seconds(TERMS.improvedMs.P*(1-speedStatus(state).percent/100))),row('Смоляная пропитка',seconds(TERMS.dryMs*(1-speedStatus(state).percent/100))+' → '+seconds(TERMS.improvedMs.S*(1-speedStatus(state).percent/100))),row('Светящийся состав',seconds(TERMS.fMs*(1-speedStatus(state).percent/100))+' → '+seconds(TERMS.improvedMs.F*(1-speedStatus(state).percent/100))),row('Монеты',`${state.coins} / ${TERMS.potUpgrade}`,state.coins>=TERMS.potUpgrade?'ready':'missing'),row(`${itemImg('resin')} Смола`,`${state.inventory.resin} / ${TERMS.potUpgradeResin}`,state.inventory.resin>=TERMS.potUpgradeResin?'ready':'missing'))}
       ${status.available?'':note(status.reason)}${actions(btn('Улучшить котёл','pot-upgrade',{disabled:!status.available}),btn('Назад к котлу','open-recipe',{secondary:true}))}`);
 }
 function extraSheet(){
@@ -292,9 +399,9 @@ function bookSheet(){
 }
 function homesteadSheet(){
   sheet('homestead','Хозяйство','Всё начинается с хижины',
-    `${stats(row('Печь',state.hearthLit?'Горит':state.hearthRepaired?'Починена':'Сломана'),row('Котёл',state.potLevel===2?'Прочный':state.potLevel?'Починен':'Старый'),row('Грядка',state.bed?(state.crop?(state.crop.readyAt<=validNow()?'Созрела':'Растёт'):'Пустая'):'Нет'),row('Ступка',state.mortar?'Есть':'Не куплена'),row('Сушильный стол',state.dryer?'Есть':'Не куплен'),row('Выполнено заказов',String(state.orders)),row('Помощники','Появятся позже'))}
+    `${stats(row('Печь',state.hearthLit?'Горит':state.hearthRepaired?'Починена':'Сломана'),row('Котёл',state.potLevel===2?'Прочный':state.potLevel?'Починен':'Старый'),row('Время варки','−'+speedStatus(state).percent+'%'),row('Мехи',state.bellows?'Установлены':'Не установлены'),row('Грядка',state.bed?(state.crop?(state.crop.readyAt<=validNow()?'Созрела':'Растёт'):'Пустая'):'Нет'),row('Ступка',state.mortar?'Есть':'Не куплена'),row('Сушильный стол',state.dryer?'Есть':'Не куплен'),row('Выполнено заказов',String(state.orders)),row('Помощники','Появятся позже'))}
     <p>Сначала освой ремесло самостоятельно. Позже новые помощники смогут повторять знакомую работу, но особые заказы останутся за тобой.</p>
-    ${actions(state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade'):'',state.stage==='done'?btn('Новые ручные заказы','extra'):'',btn('Текущая цель','go',{secondary:true}),btn('Назад','menu',{secondary:true}))}`);
+    ${actions(btn('Улучшения мастерской','open-workshop'),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade'):'',state.stage==='done'?btn('Новые ручные заказы','extra'):'',btn('Текущая цель','go',{secondary:true}),btn('Назад','menu',{secondary:true}))}`);
 }
 function dailySheet(){
   const d=dailyStatus(state,validNow());
@@ -306,7 +413,7 @@ function dailySheet(){
 function menuSheet(){
   const d=dailyStatus(state,validNow());
   sheet('menu','Главное меню','Ведьминское меню',
-    actions(btn('Журнал и магия','book'),btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+    actions(btn('Журнал и магия','book'),btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
 }
 function confirmReset(){
   sheet('reset','Начать заново?','Только эта альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
@@ -317,10 +424,12 @@ function magicHint(id,need){
 }
 function castAt(id,need){
   if(spell!==need){magicHint(id,need);return;}
-  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);}
+  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);if(id==='hearth'&&!state.cat.heat)toast('В печке тепло. Уголёк хочет показать секрет быстрой варки!');}
 }
 function onInteract(id){
-  if(panel||!playing()||!id)return;
+  if(panel||!playing()||cutsceneReplay||!id)return;
+  if(id==='cat'){catSheet();return;}
+  if(id==='bellows'){bellowsSheet();return;}
   const need=requiredSpell(id);
   if(need){castAt(id,need);return;}
   if(cleanupText[id]&&!state.cleaned.includes(id)){cleanSheet(id);return;}
@@ -328,7 +437,7 @@ function onInteract(id){
   if(id==='hearth'){
     if(state.stage==='repair'&&!state.hearthRepaired){repairSheet(id);return;}
     if(state.stage==='upgrade'){upgradeSheet();return;}
-    sheet('hearth','Печка','Дом',`<div class="hero-art">${img(art(state.hearthLit?'hearth-lit':'hearth-broken'))}<span>${state.hearthLit?'Тепло и запах дыма. Здесь впервые стало по-настоящему уютно.':'Старая печь ждёт ремонта.'}</span></div>${actions(btn('Продолжить','close'))}`);return;
+    sheet('hearth','Печка','Дом',`<div class="hero-art">${img(art(state.hearthLit?'hearth-lit':'hearth-broken'))}<span>${state.hearthLit?'Тепло и запах дыма. Здесь впервые стало по-настоящему уютно.':'Старая печь ждёт ремонта.'}</span></div>${actions(state.hearthLit?btn('Улучшения мастерской','open-workshop'):'',btn('Продолжить','close',{secondary:true}))}`);return;
   }
   if(id==='cauldron'){if(!state.potLevel&&state.stage==='repair')repairSheet(id);else recipeSheet();return;}
   if(id==='goran'){goranSheet();return;}
@@ -358,7 +467,7 @@ function action(actionName){
   const data=panelData;
   if(actionName==='choose-witch'||actionName==='choose-warlock'){chosen=actionName.slice(7);showSelection();return;}
   if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){cutStep=0;showExile();playMusic()}return;}
-  if(actionName==='cutscene-next'){if(cutStep<2){cutStep++;showExile()}else endIntro();return;}
+  if(actionName==='cutscene-next'){if(cutStep===3)endIntro();return;}
   if(actionName==='skip-cutscene'){endIntro();return;}
   if(actionName==='close'){closeSheet();return;}
   if(actionName==='book'){bookSheet();return;}
@@ -367,13 +476,25 @@ function action(actionName){
   if(actionName==='homestead'){homesteadSheet();return;}
   if(actionName==='daily'){dailySheet();return;}
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
+  if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState();saveState(state);closeSheet(false);spell=null;chosen='witch';cutStep=0;bgm.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){state=resetState();saveState(state);closeSheet(false);spell=null;chosen='witch';cutStep=0;catLine=0;bgm.pause();render();showSelection();return;}
   if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){if(near)world?.interact(near);else goToGoal();return;}
   if(actionName.startsWith('spell-')){chooseSpell(actionName.slice(6));return;}
   if(actionName.startsWith('hint-')){closeSheet();const id=actionName.slice(5);spell=null;chooseSpell(id);return;}
+  if(actionName==='open-cat'){catSheet();return;}
+  if(actionName==='cat-talk'){if(!state.cat.talked)dispatch({type:'CAT_TALK'},{keep:true});else catLine++;world?.reactCat?.();catSheet();return;}
+  if(actionName==='cat-pet'){if(!state.cat.petted)dispatch({type:'CAT_PET'},{keep:true});else toast('Уголёк довольно мурлычет.');world?.reactCat?.();catSheet();return;}
+  if(actionName==='cat-teach'){heatLesson();return;}
+  if(actionName==='teach-confirm'){if(dispatch({type:'CAT_TEACH'},{keep:true})){world?.reactCat?.();catSheet();}return;}
+  if(actionName==='open-workshop'){workshopSheet();return;}
+  if(actionName==='open-bellows'){bellowsSheet();return;}
+  if(actionName==='buy-bellows'){if(dispatch({type:'BUY_BELLOWS'},{keep:true}))workshopSheet();return;}
+  if(actionName==='brew-tend'){const b=brewStatus(state,validNow());if(b&&dispatch({type:'BREW_TEND',orderId:b.orderId,startedAt:b.startedAt},{keep:true}))recipeSheet();return;}
+  if(actionName==='brew-accelerate'){accelerationSheet();return;}
+  if(actionName==='brew-accelerate-confirm'){const b=brewStatus(state,validNow());if(b?.ready){recipeSheet();return;}if(data&&dispatch({type:'BREW_ACCELERATE',...data},{keep:true}))recipeSheet();return;}
   if(actionName==='open-upgrade'){upgradeSheet();return;}
   if(actionName==='open-pot-upgrade'){potUpgradeSheet();return;}
   if(actionName==='open-recipe'){recipeSheet();return;}
@@ -418,20 +539,13 @@ function tick(){
 }
 $('eco-app').addEventListener('click',e=>{const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;e.preventDefault();action(el.dataset.action)});
 $('eco-guide').addEventListener('click',goToGoal);
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(panel)closeSheet();else if(spell){spell=null;drawSpells();world?.setSpell(null);}else if(playing())menuSheet();}});
-const joystick=$('eco-joystick'),knob=$('eco-joy-knob');let joyPointer=null;
-function joyMove(e){const r=joystick.getBoundingClientRect(),half=r.width*.31;
-  let x=(e.clientX-r.left-r.width/2)/half,y=(e.clientY-r.top-r.height/2)/half;
-  const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;
-  knob.style.transform=`translate(${x*half}px,${y*half}px)`;world?.setDirection(x,y);}
-joystick.addEventListener('pointerdown',e=>{if(joyPointer!==null||panel||!playing())return;e.preventDefault();joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);joyMove(e)});
-joystick.addEventListener('pointermove',e=>{if(joyPointer===e.pointerId)joyMove(e)});
-function joyEnd(e){if(e.pointerId!==joyPointer)return;joyPointer=null;knob.style.transform='';world?.setDirection(0,0);}
-joystick.addEventListener('pointerup',joyEnd);joystick.addEventListener('pointercancel',joyEnd);joystick.addEventListener('lostpointercapture',joyEnd);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(spell){spell=null;drawSpells();world?.setSpell(null);}else if(playing())menuSheet();}});
 window.addEventListener('pagehide',()=>{saveState(state);bgm.pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveState(state);bgm.pause()}else{tick();playMusic();}});
 $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 world=createWorld($('eco-world'),{onInteract,onPosition:update=>{near=update.near;position=update;drawContext()},onPlaceBed:placeSheet});
 world.loaded.then(()=>render());
 render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
-setInterval(tick,600);
+setInterval(tick,350);
+function animateHeat(){refreshBrewUI();requestAnimationFrame(animateHeat)}
+requestAnimationFrame(animateHeat);

@@ -28,10 +28,18 @@ const solidAt = (x, y, w, h) => ({ x: x - w / 2, y: y - h, w, h });
 const original = map.colliders.filter(c => c.x < glade.w && c.y + c.h >= glade.y && c.y < floor.y + floor.h);
 const hearth = coords(at('house_shelf'));
 const cauldron = coords(at('house_cauldron'));
+// The cat gets a clear place of his own. Once the clutter has been removed
+// and the pot repaired he takes the warmer spot beside it. No collision box.
+const catByHearth = { x: 833, y: 5094 };
+const catByPot = { x: 1055, y: 5249, left: true };
+export const bubble = { x: 37, y: -34, w: 47, h: 33 };
+const bellows = { x: 729, y: 5045, w: 95, h: 75, id: 'bellows', name: 'Мехи', k: 'bellows' };
 const cart = { x: 1130, y: 4478 };
 const veda = coords(at('npc_veda'));
 const goran = { x: 997, y: 4826 };
 const bird = { x: 1095, y: 4830 };
+// Injured pose relative to Goran's feet, above the bright leaves on the eaves.
+export const patient = { x: 65, y: -7, w: 60, h: 53 };
 const lantern = { x: 883, y: 4164 };
 const rare = coords(map.props.find(p => p.id === 's112'));
 export const blockers = {
@@ -100,7 +108,8 @@ export function navigation(bed, { logMoved, trailOpen } = {}) {
 // (including remotely marked targets) still require arrival within reach.
 export function approach(p) {
   const offsets = {
-    hearth: [99, 44], cauldron: [-99, 28], goran: [-88, 10], cart: [111, 49],
+    hearth: [99, 44], cauldron: [-99, 28], cat: p.left ? [-90, 0] : [91, 39], bellows: [107, 10],
+    goran: [-88, 10], cart: [111, 49],
     veda: [86, 35], bird: [78, 16], herb2: [-76, 36], mushroom1: [-83, 27],
     mushroom4: [-80, 27], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [87, 77] : [-87, -4],
     cobweb: [-50, 78], rubbish: [-100, 8], broom: [95, -3],
@@ -118,13 +127,16 @@ export function entities(state) {
     { ...hearth, id: 'hearth', name: 'Печка', k: state.hearthLit ? 'hearth-lit' : state.hearthRepaired ? 'hearth-repaired' : 'hearth-broken',
       w: 156, h: 172, spell: state.hearthRepaired && !state.hearthLit ? 'fire' : null },
     { ...cauldron, id: 'cauldron', name: 'Котёл', k: state.potLevel > 1 ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
+    { ...(state.potLevel ? catByPot : catByHearth), id: 'cat', name: state.cat?.talked ? 'Уголёк' : 'Кот', k: 'cat', w: 97, h: 78,
+      chat: !state.cat?.talked || (state.hearthLit && !state.cat?.heat) },
     { ...cart, id: 'cart', name: 'Тележка', k: 'stall', w: 177, h: 166 },
-    { ...veda, id: 'veda', name: 'Веда', k: 'npc_veda', w: 84, h: 126 },
+    { ...veda, id: 'veda', name: 'Веда', k: 'npc-veda', w: 84, h: 126 },
     { ...lantern, id: 'lantern', name: 'Фонарь', k: state.lanternLit ? 'light' : 'dark', w: 78, h: 156, spell: stage === 'deliver' && !state.lanternLit ? 'fire' : null },
     ...cleanup.filter(p => !cleaned.includes(p.id)),
   ];
+  if (state.bellows) nodes.push(bellows);
   if (stage === 'repair') nodes.push(...repair.filter(p => !gathered.includes(p.id)));
-  if (state.potLevel) nodes.push({ ...goran, id: 'goran', name: 'Горан', k: 'npc_goran', w: 92, h: 134 });
+  if (state.potLevel) nodes.push({ ...goran, id: 'goran', name: 'Горан', k: 'npc-goran', w: 92, h: 134 });
   if (!state.logMoved) nodes.push({ ...blockers.log, spell: state.potLevel ? 'telekinesis' : null });
   if (state.potLevel && stage !== 'goran') nodes.push(...resources.filter(p =>
     !gathered.includes(p.id) && (p.id !== 'mushroom1' || state.logMoved)));
@@ -134,7 +146,7 @@ export function entities(state) {
     nodes.push({ ...coords(position), id: 'bed', name: 'Грядка', k: 'bed', w: 160, h: 110 });
   }
   if (stage === 'bird' || state.bird === 'returned') {
-    nodes.push({ ...bird, id: 'bird', name: 'Малиновка', k: 'companion_robin', w: 76, h: 55 });
+    nodes.push({ ...bird, id: 'bird', name: 'Малиновка', k: 'robin', w: 76, h: 55 });
   }
   if (!state.trailOpen) nodes.push({ ...blockers.trail, spell: stage === 'trail' ? 'telekinesis' : null });
   else nodes.push({ id: 'trail', x: 504, y: 4016, name: 'Грибная тропа', k: 'signpost_01', w: 81, h: 109 },
@@ -156,8 +168,7 @@ export const interior = { x: 900, y: 5335, w: 620, h: 560 };
 const originalKeys = [
   ...props.filter(p => !p.fill && !p.k.startsWith('bush')).map(p => p.k),
   'hero_down', 'hero_side', 'hero_up', 'warlock_down', 'warlock_side', 'warlock_up',
-  'candle_group_01', 'cat_01',
-  'city_walk_cart', 'npc_goran', 'npc_veda', 'companion_robin',
+  'candle_group_01', 'city_walk_cart',
   'mushroom_red_01', 'mushroom_blue_01', 'city_walk_woodpile', 'life_leaf',
   'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin',
   'rock_medium_01', 'reeds_01',
@@ -180,6 +191,7 @@ export const art = {
     'interior', 'floor', 'cottage', 'hearth-broken', 'hearth-repaired', 'hearth-lit',
     'pot-old', 'pot-good', 'pot-upgrade', 'cobweb', 'rubbish', 'broom',
     'meadow', 'path', 'water', 'pine', 'maple', 'birch', 'bush', 'flora', 'herb', 'bed', 'stall',
-    'bedroom-bed', 'shelf', 'mortar', 'dryer',
+    'bedroom-bed', 'shelf', 'mortar', 'dryer', 'bellows',
+    'npc-goran', 'npc-veda', 'robin', 'robin-hurt', 'cat', 'cat-play',
   ].map(k => [k, 'assets/economy/world/' + k + '.webp'])),
 };

@@ -4,7 +4,7 @@ import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient, villagers } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 
 export function loadArt() {
@@ -204,6 +204,9 @@ function forest(c, a) {
     vegetation.push({ x, y, k: rnd() < .3 ? 'rock_medium_01' : 'reeds_01', w: 57, h: 34 + rnd() * 39 });
   }
   for (const p of vegetation.sort((a, b) => a.y - b.y)) {
+    // Thin the stand on the eastern bank, leaving existing trees and flowers
+    // everywhere else at their original seeded positions.
+    if (p.y > 3840 && p.y < 4130 && p.x > 1130 && p.x < 1540 && p.h > 85) continue;
     if (p.y > 4090 && (p.k === 'bush' || p.k === 'flora' || p.k.startsWith('flower')) &&
       distToRoad(terrain, p.x, p.y - p.h * .33) < 14) continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
@@ -238,6 +241,7 @@ function paintVillage(c, a) {
 }
 
 export function paintVillageLife(c, a, s, t) {
+  if (s.stage !== 'free') sprite(c, a.ice, spring.x, spring.y, spring.w, spring.h);
   const helped = id => s.village?.[id]?.count > 0;
   const running = helped('miller');
   c.save();
@@ -340,6 +344,60 @@ function glints(c, p, time, size, count) {
   }
 }
 
+// Labels are painted after the hero: collecting from a patch never hides its
+// return time. The badge itself stays inside the same tap target as the art.
+const wallTime = s => Math.max(s.now || 0, Date.now());
+function enamel(c, x, y, width, border, fill) {
+  const ramp = c.createLinearGradient(0, y - 17, 0, y + 17);
+  ramp.addColorStop(0, fill); ramp.addColorStop(1, '#211522ef');
+  c.beginPath(); c.roundRect(x - width / 2, y - 17, width, 34, 16);
+  c.strokeStyle = '#180e11ba'; c.lineWidth = 5; c.stroke();
+  c.fillStyle = ramp; c.fill(); c.strokeStyle = border; c.lineWidth = 1.8; c.stroke();
+}
+export function paintWorldMarks(c, a, nodes, state, t, hero, guide) {
+  const now = wallTime(state);
+  c.save();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = 'bold 24px Georgia, serif';
+  for (const p of nodes) {
+    const { x, y, h } = p;
+    if (p.delivery && guide?.id !== p.id) {
+      const top = y - h - 23 + Math.sin(t * 2.5) * 2;
+      enamel(c, x, top, 36, '#ffdb8d', '#43683a');
+      c.beginPath(); c.moveTo(x - 9, top + 1); c.lineTo(x - 3, top + 7); c.lineTo(x + 10, top - 7);
+      c.strokeStyle = '#fff4bd'; c.lineCap = 'round'; c.lineWidth = 4; c.stroke();
+    }
+    if (p.readyAt > now) {
+      // The exact time belongs next to the player or their chosen target.
+      // A tiny clock further away keeps a harvested meadow free of text.
+      if (hero && guide?.id !== p.id && Math.hypot(x - hero.x, y - hero.y) > 227) {
+        const cy = y - 11;
+        oval(c, x, cy, 15, 15, '#482936ec');
+        c.strokeStyle = '#edd599'; c.lineCap = 'round'; c.lineWidth = 2.4;
+        c.beginPath(); c.arc(x, cy, 13, 0, tau);
+        c.moveTo(x, cy - 8); c.lineTo(x, cy); c.lineTo(x + 6, cy + 2); c.stroke();
+        continue;
+      }
+      const seconds = Math.ceil((p.readyAt - now) / 1000);
+      const label = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      const top = y - 16;
+      enamel(c, x, top, 81, '#caad75', '#51301fea');
+      c.fillStyle = '#fff0bd'; c.fillText(label, x, top + 1);
+    } else if (p.tier === 2 || (p.source && p.spell)) {
+      const fire = p.spell === 'fire', tier = p.tier || 1;
+      const frame = fire ? '#ffd389' : '#9fe5da';
+      const top = y - 22;
+      const ready = state.magic?.[p.spell] >= tier;
+      if (ready && tier > 1) glow(c, x, top, 80 + Math.cos(t * 2) * 6, fire ? '#ffac4db8' : '#8be9f1b3');
+      enamel(c, x, top, tier > 1 ? 76 : 62, frame, ready ? '#285649' : '#47303a');
+      sprite(c, a['icon_' + p.spell], x - (tier > 1 ? 16 : 10), top + 16, 32, 32, false, false);
+      c.fillStyle = ready ? '#fff1be' : frame;
+      c.fillText(tier > 1 ? 'II' : 'I', x + 15, top + 1);
+    }
+  }
+  c.restore();
+}
+
 function timedObject(c, p, start, end, now) {
   // The HUD does not rerender the map on every timer tick. Project elapsed
   // wall time for the meter only; the reducer always decides claimability.
@@ -395,6 +453,15 @@ function paintCat(c, a, p, t) {
 
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
+  if (p.source && p.readyAt > wallTime(state)) {
+    // Retain a recognisable rock/stump. Herbs and fungi leave small shoots
+    // rather than disappearing or looking like another harvest is ready.
+    const size = p.spell ? .94 : .62;
+    c.save(); c.globalAlpha *= p.spell ? .64 : .77;
+    sprite(c, a[p.k], x, y - (p.spell ? 0 : 13), w * size, h * size);
+    c.restore();
+    return;
+  }
   if (id === 'cat') return paintCat(c, a, p, t);
   if (p.resident) {
     const breath = Math.sin(t * 2.3 + x) * 1.6;
@@ -429,6 +496,23 @@ export function paintEntity(c, a, p, state, t) {
   if (id === 'hearth' && state.hearthLit) glow(c, x, y, 186, '#ff99247b');
   if (id.startsWith('herb')) glow(c, x, y - 40, 82, '#66dcff57');
   if (id.startsWith('mushroom')) glow(c, x, y - 37, 79, '#ffd97c4b');
+  if (p.source && !p.spell && id !== 'rare' && id !== 'frost') glints(c, p, t + x, w * .46, 3);
+  if (p.k === 'spring') {
+    sprite(c, a.spring, x, y, w, h);
+    glow(c, x - 11, y - 79, 91 + Math.sin(t * 2) * 9, '#ffb34883');
+    for (let i = 0; i < 5; i++) {
+      const u = (i * .23 + t * .31) % 1;
+      const px = x + Math.sin(i * 5 + t * 1.6) * 38 + 18 * u;
+      c.save(); c.globalAlpha *= .52 * Math.sin(u * Math.PI);
+      glow(c, px, y - 92 - 167 * u, 22 + 41 * u, '#ffeecebd');
+      c.restore();
+    }
+    return;
+  }
+  if (id === 'spring' || id === 'frost') {
+    glow(c, x, y - h * .46, w * .8, '#b5ebff8a');
+    glints(c, p, t, w * .48, 9);
+  }
   if (id.startsWith('stone') || id.startsWith('wood')) glow(c, x, y - 34, 55, '#ffdf775f');
   if (id === 'rare') {
     glow(c, x, y - 72, 139 + 12 * Math.cos(t * 3), '#fbe26ba0');
@@ -456,6 +540,15 @@ export function paintEntity(c, a, p, state, t) {
   sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
   if (id === 'hearth' && state.hearthLit) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
+    if (state.free?.upgrades.hearth) {
+      sprite(c, a.city_walk_woodpile, x - 48, y + 16, 74, 51);
+      glow(c, x + 2, y - 43, 107 + 9 * Math.sin(t * 4), '#ff8b3291');
+      for (let i = 0; i < 9; i++) {
+        const u = (i * .39 + t * .67) % 1;
+        const px = x + Math.sin(i * 9 + t * 1.3) * 24;
+        oval(c, px, y - 40 - 111 * u, 2 * (1 - u), 4 * (1 - u), '#ffed81');
+      }
+    }
   }
   if (id === 'goran' && ['goran', 'first', 'heal'].includes(state.stage) && state.bird === 'injured') {
     glow(c, x + patient.x, y + patient.y - patient.h / 2, 52, '#fff0aaac');
@@ -468,10 +561,10 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.icon_dust, x + 16, y + 2, 55, 38, false, false);
     glow(c, x + 13, y - 13, 43, '#c665ff83');
   }
-  if (id === 'bed' && state.gardenLevel) {
+  if (id === 'bed' && (state.gardenLevel || state.free?.upgrades.growth || state.free?.upgrades.yield)) {
     // Уровень чар заметен и между посадками: в тёплой земле тлеют
     // золотые искры, а после второго урока корни окружает светлая руна.
-    const strong = state.gardenLevel === 2;
+    const strong = state.gardenLevel === 2 || state.free?.upgrades.yield;
     glow(c, x, y - 45, (strong ? 109 : 88) + Math.sin(t * 2) * 5, strong ? '#ffb340be' : '#fca03d93');
     if (strong) {
       c.save(); c.strokeStyle = '#ffdb83c9'; c.lineWidth = 2;
@@ -492,12 +585,17 @@ export function paintEntity(c, a, p, state, t) {
     const age = timedObject(c, p, state.crop.plantedAt, state.crop.readyAt, state.now);
     const size = 17 + 51 * age;
     glow(c, x, y - 37, 63 + age * 28, state.gardenLevel ? '#ffde8e72' : '#75d9f47c');
-    for (const dir of [-1, 1]) sprite(c, a.herb, x + dir * 22, y - 26, size, size, dir === 1, false);
+    const count = 2 + Number(!!state.free?.upgrades.yield) + Number(!!state.free?.premium?.tray);
+    for (let i = 0; i < count; i++) {
+      const dx = (i - (count - 1) / 2) * Math.min(44, 104 / (count - 1));
+      sprite(c, a.herb, x + dx, y - 26 - (i % 2) * 6, size, size, i % 2, false);
+    }
     if (age >= 1) glints(c, p, t, 64, 6);
   }
   if (id === 'cauldron' && state.brewing) {
     const age = timedObject(c, p, state.brewing.startedAt, state.brewing.readyAt, state.now);
-    const color = state.brewing.product === 'coating' ? '#ffd16da8' : '#8ffff3af';
+    const color = ({ coating: '#ffd16da8', tonic: '#a3f586b3', balm: '#ffac8db7',
+      essence: '#ff8464bd', lantern: '#cbabffb9' })[state.brewing.product] || '#8ffff3af';
     glow(c, x, y - 6, 108, '#f796337e');
     glow(c, x, y - 72, 90, color);
     if (age >= 1) glints(c, p, t, 52, 8);
@@ -579,10 +677,17 @@ export function paintCast(c, art, cast, progress) {
   const lift = Math.sin(Math.PI * u);
   const easing = u * u * (3 - 2 * u);
   c.save();
-  if (id.startsWith('resin')) {
+  if (id === 'spring' && progress >= .25) {
+    // Match the stones outlining both paintings as the ice melts away.
+    c.globalAlpha = 1 - easing;
+    sprite(c, art.ice, x, y, object.w, h, false, false);
+    c.globalAlpha = 1;
+  }
+  if (id.startsWith('resin') || id.startsWith('dust')) {
+    const dust = id.startsWith('dust');
     c.globalAlpha = 1 - u;
     sprite(c, art[object.k], x, y, object.w, h);
-    sprite(c, art.icon_resin, x + 17, y - 25 - 53 * u, 28 + lift * 23, 35 + lift * 29, false, false);
+    sprite(c, dust ? art.icon_dust : art.icon_resin, x + 17, y - 25 - 53 * u, 28 + lift * 23, 35 + lift * 29, false, false);
     c.globalAlpha = 1;
   }
   if (object.to) {

@@ -3,7 +3,9 @@ import './sheets.css';
 import {createSheets} from './sheets.js';
 import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
 import {createWorld} from './world.js';
-import {villageUI} from './villageUI.js';
+import {villageUI, money} from './villageUI.js';
+import {createFreeUI} from './freeUI.js';
+import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {playExpulsion} from './expulsion.js';
 
 const $=id=>document.getElementById(id);
@@ -13,27 +15,50 @@ const ITEM={
   herb:['Лунная трава','icon_moon_herb.webp'],mushroom:['Лесной гриб','icon_mushroom.webp'],
   resin:['Смола','icon_resin.webp'],dust:['Руническая пыль','icon_dust.webp'],rare:['Светящийся гриб','mushroom_blue_01.webp'],
   potion:['Целебный настой','icon_potion_life.webp'],coating:['Смоляная пропитка','icon_reinforced_resin.webp'],
+  tonic:['Хвойный тоник','icon_potion_guard.webp'],balm:['Заживляющая мазь','icon_potion_brittle.webp'],
+  frost:['Морозник','icon_frost_herb.webp'],essence:['Согревающая эссенция','icon_potion_warm.webp'],
   lantern:['Светящийся состав','icon_potion_mana.webp'],
 };
 const SPELL={fire:['Огонь','icon_fire.webp'],telekinesis:['Телекинез','icon_telekinesis.webp']};
-const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб'};
+const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб',spring:'Замёрзший родник',dust1:'Рунный камень',dust2:'Рунный камень',resin1:'Янтарная смола',resin2:'Янтарная смола'};
 const modal=$('eco-modal'),intro=$('eco-intro');
 const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
-let state=loadState(), world, near=null, position=null, chosen=state.hero||'witch', cutscene=null,catLine=0,cutsceneReplay=false;
-let spell=null, panel=null,panelData=null, toastTimer,settings={music:true,questVisible:true,guideVisible:false};
-try{settings={...settings,...JSON.parse(localStorage.getItem('koldovstvo.economy.alpha.settings')||'{}')}}catch{}
+// A replay has its own ledger, controls and URL. Switching slots never resets either game.
+const trialProfile=new URL(location.href).searchParams.get('journey')==='trial';
+const slot=trialProfile?'.trial':'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
+const storage={getItem:k=>localStorage.getItem(k+slot),setItem:(k,v)=>localStorage.setItem(k+slot,v),removeItem:k=>localStorage.removeItem(k+slot)};
+const persist=()=>saveState(state,storage);
+let state=loadState(storage), world, near=null, position=null, chosen=state.hero||'witch', cutscene=null,catLine=0,cutsceneReplay=false;
+let placing=false,palette=false,spell=null, panel=null,panelData=null, toastTimer,settings={music:true,questVisible:true,guideVisible:false};
+try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{}
 settings.guideVisible=settings.guideVisible===true;
 settings.questVisible=settings.questVisible!==false;
 const bgm=new Audio('./next/audio/home.mp3');bgm.loop=true;bgm.volume=.28;bgm.preload='none';
 function playMusic(){if(settings.music&&state.stage!=='select')bgm.play().catch(()=>{});}
-function saveSettings(){try{localStorage.setItem('koldovstvo.economy.alpha.settings',JSON.stringify(settings))}catch{}}
-saveState(state);
+function saveSettings(){try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{}}
+function enterFree(){
+  if(!state.free && ['away','returned'].includes(state.bird)){
+    // A previous build cannot replay FREE_START. Keep the matching original
+    // slot intact for rollback without rewriting or mixing the two profiles.
+    try{
+      const backup=SAVE_KEY+'.pre-free-v1';
+      if(storage.getItem(backup)===null){
+        const original=storage.getItem(SAVE_KEY);
+        if(original)storage.setItem(backup,original);
+      }
+    }catch{ /* restricted local storage: runtime state still works */ }
+    const migrated=reduce(state,{type:'FREE_START',now:Math.max(state.now,Date.now())});
+    if(migrated.ok)state=migrated.state;
+  }
+}
+enterFree();
+persist();
 
 const btn=(label,action,opts={})=>`<button type="button" class="${opts.secondary?'secondary':'primary'}" data-action="${action}" ${opts.disabled?'disabled':''}>${label}</button>`;
 const actions=(...buttons)=>`<div class="actions">${buttons.join('')}</div>`;
 const img=(file,alt='')=>`<img src="${file}" alt="${alt}" draggable="false">`;
 const itemImg=(key)=>img(SPRITE+ITEM[key][1],'');
-const coin=(n)=>`<span>${img(SPRITE+'icon_coin.webp')} ${n} монет</span>`;
+const coin=(n)=>`<span>${img(SPRITE+'icon_coin.webp')} ${money(n)}</span>`;
 const gems=(n)=>`<span>${img(SPRITE+'icon_sapphire.webp')} ${n} ${n%100>=11&&n%100<=14?'сапфиров':n%10===1?'сапфир':n%10>=2&&n%10<=4?'сапфира':'сапфиров'}</span>`;
 const reward=(...values)=>`<div class="reward-line">${values.filter(Boolean).join(' · ')}</div>`;
 const note=text=>`<div class="notice">${text}</div>`;
@@ -64,6 +89,12 @@ function toast(message,warn=false){
   toastTimer=setTimeout(()=>{el.hidden=true;},3600);
 }
 function requiredSpell(id){
+  if(state.free){
+    if(id==='spring'&&!state.springOpen)return 'fire';
+    if(id==='trail'&&!state.trailOpen)return 'telekinesis';
+    const node=freeSource(state,id);
+    if(node)return node.ready?node.spell:null;
+  }
   if(id==='hearth'&&state.stage==='repair'&&state.hearthRepaired&&!state.hearthLit)return 'fire';
   if(id==='log'&&!state.logMoved&&state.potLevel)return 'telekinesis';
   if(id==='trail'&&state.stage==='trail')return 'telekinesis';
@@ -75,13 +106,23 @@ function drawSpells(){
   const target=getGoal(state).target,needed=requiredSpell(target);
   const el=$('eco-spells');
   const html=Object.entries(SPELL).map(([id,[label,file]])=>`<button class="medal spell-button${spell===id?' selected':''}${needed===id&&!spell?' suggested':''}" type="button" data-action="spell-${id}" aria-label="${label} ${roman(state.magic[id])}" aria-pressed="${spell===id}">${img(SPRITE+file)}<span>${label} ${roman(state.magic[id])}</span></button>`).join('');
-  if(el.dataset.markup!==html){el.innerHTML=html;el.dataset.markup=html;}
+  if(el.dataset.markup!==html){
+    el.innerHTML=html+'<button type="button" class="medal spell-button" data-action="grimoire">'+img('./assets/v2/ui/ui_icon_grimoire.webp')+'<span>Гримуар</span></button>';
+    el.dataset.markup=html;
+  }
+  el.hidden=!palette;
+  const toggle=document.querySelector('[data-action="palette"]');
+  toggle.setAttribute('aria-expanded',String(palette));
+  toggle.classList.toggle('selected',!!spell);
+  const icon=spell?SPRITE+SPELL[spell][1]:'./assets/v2/ui/ui_tab_hero.webp';
+  if($('eco-spell-icon').getAttribute('src')!==icon)$('eco-spell-icon').src=icon;
+  $('eco-spell-label').textContent=spell?SPELL[spell][0]:'Магия';
 }
 function drawContext(){
   const goal=getGoal(state),id=near;
-  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||state.stage==='place'||(state.stage==='cleanup'&&id!==goal.target&&id!=='cat');
+  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||placing||state.stage==='place'||(state.stage==='cleanup'&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),label=need?(spell===need?'Применить':'Выбрать дар'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка',cauldron:'Котёл'}[id]||'Действовать');
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Выбрать дар'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready?'Собрать':'Действовать'));
     $('eco-interact-label').textContent=label;
   }
   $('eco-guide').setAttribute('aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
@@ -90,8 +131,12 @@ function drawHUD(){
   const g=getGoal(state);
   $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   $('eco-coins').textContent=String(state.coins);$('eco-sapphires').textContent=String(state.sapphires);
-  $('eco-level').textContent='Ур. '+(1+Math.floor(state.xp/60));$('eco-xp').textContent=String(state.xp);
-  const prog=state.xp%60;$('eco-xp-bar').style.width=100*prog/60+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
+  const {level,nextXP}=freeLevel(state);
+  $('eco-level').textContent='Ур. '+level;$('eco-xp').textContent=state.xp+'/'+nextXP;
+  $('eco-gems').disabled=!state.free;
+  $('eco-gems').setAttribute('aria-label',(state.free?'Лавка · ':'')+state.sapphires+' сапф.');
+  $('eco-xp-bar').parentElement.setAttribute('aria-valuemax',String(nextXP));
+  const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
   $('eco-goal-title').textContent=g.title;$('eco-goal-detail').textContent=g.detail;
   $('eco-quest-banner').hidden=!settings.questVisible;
   if(panel==='book'){
@@ -99,18 +144,39 @@ function drawHUD(){
     if(detail&&detail.textContent!==g.detail)detail.textContent=g.detail;
   }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&dailyStatus(state,validNow()).claimable);
-  drawSpells();drawContext();
+  drawWork();drawSpells();drawContext();
+}
+function drawWork(){
+  const el=$('eco-work');
+  const tasks=state.free?[['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop]].filter(([, ,t])=>t):[];
+  const stamp=placing?'placing':tasks.map(([id])=>id).join(':');
+  el.hidden=!stamp||palette;
+  if(el.dataset.tasks!==stamp){
+    el.dataset.tasks=stamp;
+    el.innerHTML=placing?'<button type="button" data-action="cancel-place">Выбери участок · Отмена ×</button>':
+      tasks.map(([id,title])=>`<button type="button" data-action="walk-${id}">${title} <b></b></button>`).join('');
+  }
+  if(!placing)tasks.forEach(([, ,t],i)=>{
+    const left=t.readyAt-validNow(), b=el.children[i].firstElementChild;
+    const value=left>0?clock(left):'Готово';
+    if(b.textContent!==value)b.textContent=value;
+    b.parentElement.classList.toggle('ready',left<=0);
+  });
+  document.querySelector('.dock[data-action="village"]').classList.toggle('has-order',
+    !!state.free&&freeBoard(state).some(o=>o.accepted&&o.ready));
 }
 function renderWorld(){
   const goal=getGoal(state);
-  world?.render(state,goal);world?.setSpell(spell);world?.setPlacement(state.stage==='place'&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
+  world?.render(state,goal);world?.setSpell(spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
 function render(){drawHUD();renderWorld();}
 function dispatch(action,{keep=false,silent=false}={}){
   const before=state;const result=reduce(state,{...action,now:validNow()});
   if(!result.ok){toast(result.message,true);return false;}
   state=result.state;
-  if(!saveState(state))toast('Не удалось сохранить игру. Прогресс этой сессии останется до закрытия страницы.',true);
+  if(action.type==='HEAL')enterFree();
+  if(state.bed)placing=false;
+  if(!persist())toast('Не удалось сохранить игру. Прогресс этой сессии останется до закрытия страницы.',true);
   if(before.stage!==state.stage)near=null;
   if(!keep)closeSheet(false);
   render();if(!silent)toast(result.message);
@@ -119,11 +185,12 @@ function dispatch(action,{keep=false,silent=false}={}){
 function closeSheet(renderAgain=true){
   if(!panel)return;
   panel=null;panelData=null;world?.setPaused(!playing());
-  world?.setPlacement(state.stage==='place');drawContext();
+  world?.setPlacement(placing||state.stage==='place');drawContext();
   if(renderAgain){drawHUD();renderWorld();}
   sheets.hide();
 }
 function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
+  if(palette){palette=false;drawSpells();drawWork();}
   panel=kind;panelData=data;
   sheets.show(kind,`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
       <button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>
@@ -136,7 +203,7 @@ function showSelection(){
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
-    <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}</div>`;
+    <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}${trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">Вернуться к своей игре</button>':''}</div>`;
 }
 function showExile(replay=false){
   cutscene?.cancel();
@@ -208,6 +275,7 @@ function catDialogue(){
   if(!state.hearthLit)return ['«Камни держат тепло, дрова дают огонь. А когда печь оживёт, покажу тебе маленький ведьминский секрет».','«Я нашёл здесь неплохой дом. Правда, пока паукам он нравится больше, чем мне».','«Гильдия? Ух, лучше не произноси это слово. Давай устроимся по-своему».'][catLine%3];
   if(!state.cat.heat)return '«Видишь, как огонь то разгорается, то слабеет? Можно научиться удерживать нужный жар. Варить получится заметно быстрее!»';
   if(state.brewing)return ['«Присмотрись к огню в котле. Поймай золотую зону на шкале жара — настой будет готов раньше».','«От бурного пузырения зелья лучше не становятся. Один точный магический импульс полезнее десятка случайных».','«Не обязательно сторожить котёл. Можно проверить новое улучшение мастерской, пока настой варится».'][catLine%3];
+  if(state.free)return ['«Загляни в сумку. С косогора уже срезали траву? Там видно, где выросла новая».','«Котёл ничего не знает о заказах. Он варит, когда в нём есть что варить. Можешь сделать запас».','«Тот ледяной родник даже в июле не оттаивает. Я бы попробовал Огонь. Посильнее».'][catLine%3];
   if(state.orders>=1&&!state.bellows)return '«Помнишь мехи из старой мастерской? С хорошей тягой работа пойдёт ещё быстрее! Их можно приобрести за сапфиры».';
   return ['«Слушай. Сегодня я видел, как малиновка устроилась на ветке. Кажется, она решила, что ты её друг».','«Сколько уже людей знают наш дом! А ведь недавно ты пришёл'+(state.hero==='warlock'?'':'ла')+' сюда с пустыми карманами».','«Когда-нибудь у нас будет целый сад с травами. И отдельная подушка, если ты понимаешь, о чём я».'][catLine%3];
 }
@@ -233,6 +301,12 @@ function heatLesson(){
      ${actions(btn('Освоить приём · бесплатно','teach-confirm'),btn('Назад к Угольку','open-cat',{secondary:true}))}`);
 }
 function workshopSheet(){
+  if(state.free){free.home();return;}
+  if(state.bird==='injured'){
+    sheet('workshop','Мастерская','Первый огонь',
+      speedSummary()+note('Уголёк поможет приручить жар. Когда спасёшь малиновку, откроются улучшения очага, грядка и новые рецепты.')
+      +actions(btn('К Угольку','open-cat'),btn('Вернуться','close', {secondary:true})));return;
+  }
   const s=speedStatus(state),base=state.potLevel===2?TERMS.improvedMs.P:TERMS.pMs;
   const duration=(pct)=>seconds(base*(100-pct)/100);
   sheet('workshop','Мастерская','Улучшения варки',
@@ -284,15 +358,16 @@ function refreshBrewUI(){
 function recipeSheet(){
   if(!state.potLevel){toast('Сперва почини котёл.',true);return;}
   const o=order();
-  if(!['first','order'].includes(state.stage)||!o){
+  if(state.free&&!state.brewing){free.recipes();return;}
+  if(!['first','order','free'].includes(state.stage)||!o){
     sheet('recipe-info','Котёл','Алхимическая мастерская',`<div class="hero-art">${img(goodPot())}<span>Котёл исправен. Вода уже тёплая.</span></div><p>Принимай заказы жителей и приводи сюда ингредиенты. Новые рецепты появятся в гримуаре.</p>${actions(btn('Улучшения мастерской','open-workshop'),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade'):'',btn('Гримуар','book',{secondary:true}))}`);return;
   }
   if(state.brewing){
     const b=brewStatus(state,validNow()),ready=b.ready;
-    sheet('recipe','Котёл · '+name(o.product),o.title,
+    sheet('recipe','Котёл · '+name(o.product),state.free?'Варка · '+o.count+' шт.':o.title,
       `<div class="hero-art brew-heat-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'} · магический настой</span></div>
       ${timerMarkup(state.brewing,'brew')}${heatMarkup(b)}
-      ${speedSummary()}
+      ${state.free?'':speedSummary()}
       ${actions(btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):btn('Мастерская · улучшения','open-workshop',{secondary:true}),btn('Выйти в мир','close',{secondary:true}))}`);
     refreshBrewUI();return;
   }
@@ -341,6 +416,7 @@ function gardenTraining(g){
   </div>`;
 }
 function bedSheet(){
+  if(state.free){free.garden();return;}
   if(!state.bed){toast('Сначала поставь свою грядку.');return;}
   const g=growthStatus(state,validNow()),target=getGoal(state).target;
   const next=target==='veda'&&state.stage==='contract'?'Взять заказ у Веды'
@@ -417,7 +493,7 @@ function changeGuidance(actionName){
 }
 function bookSheet(){
   const g=getGoal(state),o=['first','heal','contract','order','sell','deliver'].includes(state.stage)?order():null;
-  sheet('book','Гримуар',actor()+' · Своя печать',
+  sheet('book','Журнал',actor()+' · Своя печать',
     `<div class="notice journal-goal"><b>${g.title}</b><br><span id="eco-journal-detail">${g.detail}</span></div>
     ${btn('Идти к цели','go')}
     <div class="journal-options">
@@ -429,6 +505,12 @@ function bookSheet(){
     ${actions(state.stage==='upgrade'?btn('Усилить Телекинез','open-upgrade'):'',btn('Соседи · Заказы','village',{secondary:true}),btn('Хозяйство','homestead',{secondary:true}))}`);
 }
 function homesteadSheet(){
+  if(state.bird==='injured'){
+    sheet('homestead','Хозяйство','Сейчас у тебя есть хибара',
+      stats(row('Печь',state.hearthLit?'Горит':state.hearthRepaired?'Починена':'Сломана'),row('Котёл',state.potLevel?'Починен':'Старый'))
+      +note('После спасения малиновки можно выбрать первое вложение: улучшить очаг, поставить грядку или купить серп.')
+      +actions(btn('К текущей цели','go')));return;
+  }
   sheet('homestead','Хозяйство','Всё начинается с хижины',
     `${stats(row('Печь',state.hearthLit?'Горит':state.hearthRepaired?'Починена':'Сломана'),row('Котёл',state.potLevel===2?'Прочный':state.potLevel?'Починен':'Старый'),row('Время варки','−'+speedStatus(state).percent+'%'),row('Мехи',state.bellows?'Установлены':'Не установлены'),row('Грядка',state.bed?(state.crop?(state.crop.readyAt<=validNow()?'Созрела':'Растёт'):'Пустая'):'Нет'),row('Ступка',state.mortar?'Есть':'Не куплена'),row('Сушильный стол',state.dryer?'Есть':'Не куплен'),row('Выполнено заказов',String(state.orders)),row('Помощники','Появятся позже'))}
     <p>Сначала освой ремесло самостоятельно. Позже новые помощники смогут повторять знакомую работу, но особые заказы останутся за тобой.</p>
@@ -444,12 +526,22 @@ function dailySheet(){
 function menuSheet(){
   const d=dailyStatus(state,validNow());
   sheet('menu','Главное меню','Ведьминское меню',
-    actions(btn('Журнал и магия','book'),btn('Соседи · Заказы','village'),btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+    actions(btn('Журнал','book'),btn('Гримуар','grimoire'),state.free?btn('Лавка сапфиров','premium'):'',btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn(trialProfile?'Вернуться к своей игре':'Пробное прохождение','trial-profile',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
 }
 function confirmReset(){
-  sheet('reset','Начать заново?','Только эта альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
+  sheet('reset','Начать заново?',trialProfile?'Только пробное прохождение':'Только текущая альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
 }
 function magicHint(id,need){
+  if(state.free){
+    const target=freeSource(state,id);
+    const line=target?'Собрать: '+name(target.item)+' × '+target.amount+'. Снова появится через '+clock(target.delay)+'.'
+      : id==='spring'?'Растопи лёд, чтобы здесь вырос морозник.':id==='trail'?'Сдвинь валун и открой Грибную тропу.':'Подними бревно, чтобы открыть грибницу.';
+    const rank=roman(state.magic[need]);
+    sheet('magic-hint',NAMES[id]||'Магия','Действие · '+SPELL[need][0]+' '+rank,
+      `<div class="hero-art">${img(SPRITE+SPELL[need][1])}<span>${line}</span></div>`+
+      actions(btn('Применить: '+SPELL[need][0]+' '+rank,'hint-'+need),btn('Отойти','close',{secondary:true})),
+      {data:{target:id,need}});return;
+  }
   if(spell&&spell!==need){toast('Здесь нужен '+SPELL[need][0]+'. Выбери нужный дар.',true);return;}
   sheet('magic-hint',NAMES[id]||'Магия','Применение дара',`<div class="hero-art">${img(SPRITE+SPELL[need][1])}<span>${need==='fire'?'Огонь оживляет старые вещи и помогает создавать составы.':'Телекинез позволяет сдвигать предметы и открывать проходы.'}</span></div><p>Выбери дар, затем коснись цели.</p>${actions(btn('Выбрать '+SPELL[need][0],'hint-'+need))}`);
 }
@@ -459,15 +551,30 @@ function castAt(id,need){
 }
 const village=villageUI({read:()=>state,place:()=>position,walk:id=>world.interact(id),
   closeSheet,sheet,btn,actions,dispatch,itemImg,name,toast,lanternSheet});
+const free=createFreeUI({read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
+  walk:id=>world.interact(id),startPlacement:()=>{placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
+  toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
+  icon:item=>SPRITE+ITEM[item][1],
+  clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(id);drawSpells();drawContext();},
+});
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
-  if(village.encounter(id))return;
+  if(palette){palette=false;drawSpells();drawWork();}
+  if(free.encounter(id)||village.encounter(id))return;
+  const source=freeSource(state,id,validNow());
+  if(source?.remainingMs){toast(name(source.item)+' · снова через '+clock(source.remainingMs));return;}
   if(id==='cat'){catSheet();return;}
   if(id==='bellows'){bellowsSheet();return;}
   const need=requiredSpell(id);
   if(need){castAt(id,need);return;}
   if(cleanupText[id]&&!state.cleaned.includes(id)){cleanSheet(id);return;}
-  if(/^(wood|stone|herb|mushroom|dust|rare)\d*$/.test(id)){dispatch({type:'GATHER',id});return;}
+  if(/^(wood|stone|herb|mushroom|dust|rare)\d*$/.test(id)){
+    if(dispatch({type:'GATHER',id})&&source){
+      const left=Math.max(0,(state.nodes[id]?.readyAt||0)-validNow());
+      if(left)toast(name(source.item)+' +1 · Снова через '+clock(left));
+    }
+    return;
+  }
   if(id==='hearth'){
     if(state.stage==='repair'&&!state.hearthRepaired){repairSheet(id);return;}
     if(state.stage==='upgrade'){upgradeSheet();return;}
@@ -489,7 +596,7 @@ function onInteract(id){
 }
 function chooseSpell(id){
   if(!SPELL[id]||!playing())return;
-  spell=spell===id?null:id;drawSpells();world?.setSpell(spell);drawContext();
+  palette=false;drawWork();spell=spell===id?null:id;drawSpells();world?.setSpell(spell);drawContext();
   if(spell)toast(SPELL[spell][0]+' выбран. Коснись нужного объекта.');
 }
 function goToGoal(){
@@ -499,7 +606,25 @@ function goToGoal(){
 }
 function action(actionName){
   const data=panelData;
-  if(playing()&&!cutsceneReplay&&village.action(actionName,panel,data))return;
+  if(actionName==='trial-profile'){
+    if(!trialProfile && panel!=='slot'){
+      sheet('slot','Пробное прохождение','Отдельное сохранение',
+        '<p>Здесь можно пройти начало ещё раз. Текущая игра сохранится. Если уже пробовал, продолжишь с того же места.</p>'+
+        actions(btn('Открыть пробную игру','trial-profile'),btn('Назад','menu',{secondary:true})));return;
+    }
+    const url=new URL(location.href);
+    if(trialProfile)url.searchParams.delete('journey');else url.searchParams.set('journey','trial');
+    if(persist())location.assign(url.href);else toast('Сохранение недоступно. Сейчас переключаться небезопасно.',true);
+    return;
+  }
+  if(actionName==='palette'){if(placing){placing=false;render();}palette=!palette;drawSpells();drawWork();return;}
+  if(actionName==='cancel-place'){placing=false;render();return;}
+  if(placing&&!panel&&actionName!=='place'){placing=false;render();}
+  if(playing()&&!cutsceneReplay&&(free.action(actionName,panel,data)||village.action(actionName,panel,data)))return;
+  if(actionName==='grimoire'){free.grimoire();return;}
+  if(actionName==='first-fire'||actionName==='first-tk'){
+    closeSheet();spell=null;chooseSpell(actionName==='first-fire'?'fire':'telekinesis');return;
+  }
   if(actionName==='choose-witch'||actionName==='choose-warlock'){chosen=actionName.slice(7);showSelection();return;}
   if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){showExile();playMusic()}return;}
   if(actionName==='cutscene-next'){cutscene?.next();return;}
@@ -514,11 +639,14 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState();saveState(state);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;saveSettings();persist();closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
   if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){if(near)world?.interact(near);else goToGoal();return;}
   if(actionName.startsWith('spell-')){chooseSpell(actionName.slice(6));return;}
+  if(actionName.startsWith('hint-')&&state.free&&data?.target&&data.need===actionName.slice(5)){
+    closeSheet();spell=data.need;castAt(data.target,data.need);return;
+  }
   if(actionName.startsWith('hint-')){closeSheet();const id=actionName.slice(5);spell=null;chooseSpell(id);return;}
   if(actionName==='open-cat'){catSheet();return;}
   if(actionName==='cat-talk'){if(!state.cat.talked)dispatch({type:'CAT_TALK'},{keep:true});else catLine++;world?.reactCat?.();catSheet();return;}
@@ -556,6 +684,7 @@ function action(actionName){
   if(map[actionName]){
     const withOrder=['contract','sell','brew','batch','craft','collect'].includes(actionName);
     const ok=dispatch({type:map[actionName],...(withOrder?{orderId:order()?.id}:{})});
+    if(ok&&actionName==='heal'&&state.free)free.welcome();
     if(ok&&['brew','batch','craft'].includes(actionName))recipeSheet();
     if(ok&&actionName==='plant')bedSheet();
     if(ok&&actionName==='sell'&&state.stage==='done')doneSheet();
@@ -568,8 +697,9 @@ function tick(){
   const old=state,newer=reduce(state,{type:'TICK',now});
   if(newer.ok)state=newer.state;
   // No timer grants a reward. Collection/sale still require explicit actions.
-  if(JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();saveState(state);}
+  if(JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
+  if(panel)free.tick(modal);
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
     const left=Math.max(0,t.readyAt-now),duration=t.readyAt-(t.startedAt??t.plantedAt);
@@ -582,9 +712,9 @@ function tick(){
 }
 $('eco-app').addEventListener('click',e=>{const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;e.preventDefault();action(el.dataset.action)});
 $('eco-guide').addEventListener('click',goToGoal);
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(spell){spell=null;drawSpells();world?.setSpell(null);}else if(playing())menuSheet();}});
-window.addEventListener('pagehide',()=>{saveState(state);bgm.pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveState(state);bgm.pause()}else{tick();playMusic();}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(null);}else if(playing())menuSheet();}});
+window.addEventListener('pagehide',()=>{persist();bgm.pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();bgm.pause()}else{tick();playMusic();}});
 $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 world=createWorld($('eco-world'),{onInteract,onPosition:update=>{near=update.near;position=update;drawContext()},onPlaceBed:placeSheet});
 world.setGuideVisible(settings.guideVisible);

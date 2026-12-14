@@ -1,0 +1,114 @@
+/* One low walnut rail. All permanent controls stay in the same place after
+   the rescue; the spell fan and work timers never cover an interaction. */
+#eco-hud{--inset:calc(6px + env(safe-area-inset-bottom,0px));--rail:clamp(58px,16.3cqw,82px)}
+#eco-hud .quest{display:block}
+#eco-gems{padding:0;border:0;background:none;text-shadow:inherit}
+#eco-gems:disabled{opacity:1;pointer-events:none}
+#eco-hud .controls{
+  bottom:var(--inset);left:6px;right:6px;gap:0;align-items:stretch;
+  display:grid;grid-template-columns:1fr 1fr 1fr 1.15fr 1fr;height:var(--rail);
+  border:1.5px solid #deb563;border-radius:20px;
+  background:linear-gradient(180deg,#75432eeb,#381d1bf5 52%,#251417f5);
+  box-shadow:inset 0 0 0 2px #32180e,inset 0 0 0 3px #ab744570,0 3px 12px #160807b3;
+}
+.controls .dock{
+  position:relative;display:grid;min-width:0;width:100%;max-width:none;grid-template-rows:minmax(0,1fr) auto;
+  justify-items:center;place-content:center;padding:4px 1px 5px;border:0;
+  color:#ffe8b7;background:transparent;
+  font:700 clamp(11px,3.38cqw,17px)/1.14 var(--title);
+  text-shadow:0 1px 3px #11070a;letter-spacing:-.02em;
+}
+.controls .dock+.dock:after{content:'';position:absolute;inset:16% auto 16% 0;width:1px;background:linear-gradient(#ffce7400,#e6a55194,#ffce7400)}
+.dock img{width:100%;height:100%;max-width:12cqw;filter:drop-shadow(0 2px 3px #12060b9c)}
+.dock:is(:active,[aria-expanded=true],.selected){background:radial-gradient(#e9aa4d5e,transparent 71%);color:#fff7d1}
+.controls .dock.has-daily:before,.controls .dock.has-order:before{
+  content:'';position:absolute;right:12%;top:8%;width:9px;height:9px;border:1.5px solid #f7dc8d;
+  border-radius:50%;background:radial-gradient(at 30% 20%,#c6faff,#2a8dd2 55%,#143a9f);box-shadow:0 0 5px #7ed8ff9c;z-index:3;
+}
+.controls .dock.has-order:before{background:#96c65b;box-shadow:0 0 7px #bde982}
+#eco-spells,#eco-work{
+  position:absolute;bottom:calc(var(--inset) + var(--rail) + 7px);display:flex;align-items:center;
+  gap:7px;left:9px;
+}
+#eco-spells{
+  gap:4cqw;padding:4px 4cqw 23px;justify-content:center;left:6px;
+  background:linear-gradient(155deg,#492821f0,#291a1af7);border:1.5px solid #e8b960aa;
+  box-shadow:0 2px 6px #1608067d;border-radius:20px;
+}
+#eco-spells .medal{width:clamp(45px,13cqw,64px)}
+#eco-spells .medal span{font-size:clamp(11px,3.1cqw,15px)}
+#eco-work button,.slot-return{
+  font:700 clamp(13px,3.6cqw,17px)/1.2 var(--title);color:#ffebbe;
+  padding:7px 10px;border:1px solid #e1b467ab;border-radius:11px;background:linear-gradient(#4b2d21eb,#251410f2);
+  box-shadow:0 2px 6px #1507059c;
+}
+#eco-work b{color:#f9cd7e;font-variant-numeric:tabular-nums}
+#eco-work .ready b{color:#d8f6b6}
+.slot-return{margin-top:8px}
+#eco-app:has(#eco-spells:not([hidden])) .toast{bottom:calc(38cqw + 28px)}
+#eco-app:has(#eco-spells:not([hidden])) #eco-context{bottom:32%}
+/* Flat, illustrated ledger pages on the existing paper. A full row is the
+   hit target, including the text and all progress figures. */
+.folio-heading{display:flex;align-items:center;gap:7px}
+.folio-heading:after{content:'';height:1px;flex:auto;background:linear-gradient(90deg,#ac713e9e,transparent)}
+.sheet-body .folio-heading:first-child{margin-top:2px}
+.folio-row,.folio-preview,.source-row,.folio-line,.item-summary{
+  display:flex;gap:8px;align-items:center;width:100%;text-align:left;
+  color:#47271b;background:none;border:none;line-height:1.2;
+}
+.folio-list{border-block:1px solid #99623455;background:#fff3c632}
+.folio-row,.folio-preview,.source-row{padding:9px 5px;min-height:44px}
+.folio-row+.folio-row,.source-row+.source-row,.folio-preview+.folio-preview{border-top:1px solid #97603764}
+.folio-row:is(:active,:focus-visible),.source-row:active,.bag-item:active{background:#fff0bd9e}
+.folio-row>img,.folio-preview img{width:clamp(45px,14cqw,74px);height:clamp(50px,16cqw,82px);flex:none;filter:drop-shadow(0 2px 2px #69301138)}
+.folio-row>span{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.folio-row strong,.folio-preview b,.folio-line b{font:700 clamp(16px,4.7cqw,22px)/1.12 var(--title)}
+.folio-row small,.folio-row em,.folio-preview div,.source-row,.folio-line{font:400 clamp(13px,3.8cqw,17px)/1.2 var(--body)}
+.folio-row em{font-weight:700;color:#85421c}
+.folio-row.is-active{background:#cc84231c}
+.folio-row.is-ready{background:#798b3f1c}
+.folio-row.is-ready em,.folio-row.is-owned em,.source-row .ready{color:#325929}
+.folio-row i,.source-row i{font:700 23px Georgia;color:#8f4e27}
+.folio-bird{display:grid;grid-template-columns:31% 1fr;gap:8px;align-items:center}
+.folio-bird img{width:100%;height:90px;filter:drop-shadow(0 4px 5px #66361038)}
+.folio-line{justify-content:space-between;padding:5px 3px}
+.folio-line b{font-size:clamp(14px,4cqw,20px);text-align:right}
+.folio-progress{padding:4px 0 8px}
+.folio-progress progress{display:block;appearance:none;border:0;border-radius:8px;width:100%;height:7px;color:#527c3a;background:#b98c5d;overflow:hidden}
+.folio-progress progress::-webkit-progress-bar{background:#c59a64}
+.folio-progress progress::-webkit-progress-value{background:linear-gradient(#7a9e49,#3c6937)}
+.folio-progress progress::-moz-progress-bar{background:#52763f}
+.folio-actions{display:flex;align-items:stretch;gap:4px}
+.folio-link{width:100%;font:700 clamp(14px,4.1cqw,19px)/1.1 var(--title);color:#633718;border:0;min-height:41px;border-radius:6px;background:#a971331c;text-decoration:underline;text-underline-offset:3px;padding:7px}
+.item-summary img{width:26%;height:76px;filter:drop-shadow(0 2px 4px #542b1847)}
+.item-summary p{margin:4px 0}
+.source-list{margin-bottom:8px}
+.source-row{justify-content:space-between;gap:4px;padding-block:6px}
+.source-row span{flex:none}
+.source-row b{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.source-row i{font-size:19px}
+.sheet [data-action^="item-"].bag-item{border-color:#b8844d9e;padding:5px 3px;color:#4f311d;font-size:13px}
+.sheet .bag-grid [data-action] img{width:40px;height:40px;filter:drop-shadow(0 2px 2px #67351433)}
+.sheet .ingredient small{font-weight:700;text-decoration:underline;font-size:12px}
+.magic-lesson{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;height:clamp(115px,34cqw,170px);border:1px solid #a87b42;border-radius:10px;background:radial-gradient(#43746f,#192c31);box-shadow:inset 0 0 24px #110c0a73}
+.magic-lesson img{position:absolute;height:87%;width:77%;filter:drop-shadow(0 4px 3px #32181090)}
+.magic-lesson img+img{height:42%;width:28%;bottom:8%;left:33%;z-index:-1}
+.magic-lesson.tk img:first-child{transform:translate(calc((1 - var(--phase))*3%),calc(7% - var(--phase)*21%))}
+.magic-lesson.fire img:first-child{opacity:calc(1 - var(--phase)*.34);filter:hue-rotate(calc(var(--phase)*-45deg))}
+.magic-lesson.fire img+img{filter:drop-shadow(0 0 calc(var(--phase)*10px) #ffbd51)}
+.lesson-progress{display:flex;gap:5px;margin:6px 0}
+.lesson-progress i{height:5px;flex:1;border-radius:6px;background:#c59a68}
+.lesson-progress .done{background:#617e3f}
+@media (prefers-reduced-motion:no-preference){
+  #eco-spells:not([hidden]),.magic-lesson img{animation:spell-raise .17s ease-out}
+  @keyframes spell-raise{from{opacity:0;translate:0 5px}}
+}
+@container(max-width:335px){
+  .controls .dock{font-size:10px}
+  .sheet .folio-row{gap:4px}
+  .sheet .folio-row img{width:41px}
+  .sheet .stat-row{font-size:13px}
+}
+#eco-hud .controls{grid-template-rows:minmax(0,1fr)}
+.controls .dock,.controls .dock img{min-height:0;max-height:100%}
+.controls .dock img{height:clamp(29px,9.3cqw,50px)}

@@ -25,24 +25,28 @@ export const neighbours = [
     thanks: 'Слышишь? Застучало! Ещё немного, и будет свежая мука. Первую мерку отвезу Тихону сам.' },
 ];
 
+// New requests should beat selling the same resources raw. Old receipts are
+// replayed at their original prices until the explicit FREE_START record.
+const freePay = { gardener: 7, baker: 15, scribe: 17, miller: 24 };
+
 export function villageStatus(s, id, order, resetAt) {
   const job = neighbours.find(p => p.id === id);
   if (!job) return null;
   const receipt = s.village?.[id];
   const count = receipt?.count || 0;
   const accepted = Boolean(receipt?.accepted);
-  const completed = count > 0 && !accepted && (!job.repeat || !s.settlement || receipt.resetAt > s.now);
+  const completed = count > 0 && !accepted && (!job.repeat || (!s.free && !s.settlement) || receipt.resetAt > s.now);
   const locked = !s.potLevel || s.bird === 'injured' ? 'Сначала помоги Горану с малиновкой.'
-    : !job.repeat && !s.trailOpen ? 'Сначала открой Грибную тропу.' : '';
+    : !s.free && !job.repeat && !s.trailOpen ? 'Сначала открой Грибную тропу.' : '';
   // Ingredients charged at the beginning of a brew are no longer in the bag.
   // Reserve the main recipe and protect the unique early dust and lamp repair.
   const paid = s.brewing || ['sell', 'deliver', 'complaint'].includes(s.stage);
   const goods = job.items.map(item => {
     const recipe = paid ? 0 : order?.needs[item] ?? 0;
-    const reserve = Math.max(recipe, Number(item === 'dust' && !s.trailOpen || item === 'resin' && !s.settlement));
+    const reserve = s.free ? 0 : Math.max(recipe, Number(item === 'dust' && !s.trailOpen || item === 'resin' && !s.settlement));
     return { item, reserved: Math.min(reserve, s.inventory[item]), enough: s.inventory[item] > reserve };
   });
-  return { ...job, count, accepted, completed, locked, goods, ready: goods.every(g => g.enough),
+  return { ...job, pay: s.free ? freePay[id] : job.pay, count, accepted, completed, locked, goods, ready: goods.every(g => g.enough),
     orderId: 'v-' + id + '-' + (count + 1), resetAt };
 }
 

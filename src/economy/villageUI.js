@@ -5,7 +5,8 @@ import { getOrder, dailyStatus } from './state.js';
 
 const portrait = key => './' + art[key];
 const source = { herb: 'К лунной траве', mushroom: 'К лесному грибу', resin: 'К смоле · нужен Огонь', dust: 'К рунической пыли' };
-const money = coins => coins + (coins === 3 ? ' монеты' : ' монет');
+const plural = new Intl.PluralRules('ru');
+export const money = n => n+' '+({one:'монета',few:'монеты'}[plural.select(n)] || 'монет');
 const locals = {
   daughter: ['Лада', 'Дочь паромщика', 'npc_ilaria',
     'Слышишь, как скрипит причал? Я по этому звуку узнаю, что папа вернулся. Даже когда за речкой уже темно.',
@@ -18,7 +19,7 @@ const locals = {
 // The noticeboard only routes the hero. All transactions require a conversation
 // opened on arrival in the world, not a remote hand-in from the menu.
 export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, dispatch, itemImg, name, toast, lanternSheet }) {
-  const status = (s, id) => villageStatus(s, id, getOrder(s), dailyStatus(s).resetAt);
+  const status = (s, id) => villageStatus(s, id, s.free?null:getOrder(s), dailyStatus(s).resetAt);
   function visit(id) {
     closeSheet();
     if (!walk(id)) toast('Сейчас туда не пройти.', true);
@@ -43,19 +44,19 @@ export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, 
     const cost = job.goods.map(({ item, enough, reserved }) =>
       `<div class="errand-item">${itemImg(item)}<span>${name(item)}${reserved ? `<small>Для главного дела: ${reserved}</small>` : ''}</span>
       <b class="${enough ? 'ready' : 'missing'}">${Number(enough)} / 1</b></div>`).join('');
-    const hunt = job.goods.filter(g => !g.enough).map(g => btn(source[g.item], 'errand-source-' + g.item, { secondary: true }));
+    const hunt = job.goods.filter(g => !g.enough).map(g => btn(source[g.item], (s.free ? 'item-' : 'errand-source-') + g.item, { secondary: true }));
     let body;
     if (job.locked) body = `<div class="notice">${job.locked}</div>`;
     else if (chat) body = actions(btn('О поручении', 'errand-details'));
     else if (job.completed) body = `<div class="notice">✓ ${job.title} · получено ${money(job.pay)}.
-      ${job.repeat ? s.settlement ? 'Новое поручение будет завтра.' : 'После истории у причала появятся ежедневные заказы.' : ''}</div>`;
-    else body = `<h3>${job.title}</h3>${cost}<div class="notice">Награда: ${money(job.pay)}. ${job.accepted ? 'Вернись к жителю через «Соседи».' : 'Займись этим, когда удобно.'}</div>
+      ${job.repeat && !s.free ? s.settlement ? 'Новое поручение будет завтра.' : 'После истории у причала появятся ежедневные заказы.' : ''}</div>`;
+    else body = `<h3>${job.title}</h3>${cost}<div class="notice">Награда: ${money(job.pay)}. ${job.accepted ? s.free ? 'Поручение осталось в журнале.' : 'Вернись к жителю через «Соседи».' : 'Займись этим, когда удобно.'}</div>
       ${job.accepted ? actions(btn('Передать · +' + money(job.pay), 'errand-give', { disabled: !job.ready }), ...hunt)
         : actions(btn('Взять поручение', 'errand-accept'))}`;
     sheet('neighbour', job.name, job.role,
       `<div class="villager"><img src="${portrait(job.k)}" alt=""><p>«${line}»</p></div>${body}
       ${actions(!chat && !job.locked ? btn('Поговорить', 'errand-chat', { secondary: true }) : '',
-        btn('Соседи и поручения', 'village', { secondary: true }), btn('До встречи', 'close', { secondary: true }))}`,
+        btn('До встречи', 'close', { secondary: true }))}`,
       { data: { id: job.id, orderId: job.orderId } });
   }
   function encounter(id) {
@@ -65,7 +66,7 @@ export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, 
       sheet('well', 'Старинный колодец', 'Деревенская площадь',
         '<p>По краю сруба идут четыре зарубки. Когда мельница молчит, вода в колодце стоит зеркалом. В деревне говорят, это один и тот же подземный ручей.</p>' +
         (s.village?.miller?.count ? '<p>Теперь по воде расходятся маленькие круги в такт колесу.</p>' : '') +
-        actions(btn('Дойти до мельницы', 'visit-miller'), btn('К доске объявлений', 'visit-board', { secondary: true }), btn('Соседи и поручения', 'village', { secondary: true })));
+        actions(btn('К доске объявлений', 'visit-board'), btn('Закрыть', 'close', { secondary: true })));
     } else if (Object.hasOwn(locals, id)) {
       const r = getOrder(s), daughter = id === 'daughter';
       const hasBusiness = r?.target === 'lantern' && ['contract', 'sell'].includes(s.stage) && daughter === (r.kind === 'F');
@@ -73,8 +74,7 @@ export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, 
       else {
         const [title, role, key, before, after] = locals[id];
         sheet('river', title, role, `<div class="villager"><img src="${portrait(key)}" alt=""><p>«${s.settlement ? after : before}»</p></div>` +
-          actions(btn(daughter ? 'Подойти к Савве' : 'Подойти к Ладе', daughter ? 'visit-ferryman' : 'visit-daughter'),
-            btn('К жителям деревни', 'village', { secondary: true }), btn('До встречи', 'close', { secondary: true })));
+          actions(btn('До встречи', 'close')));
       }
     } else if (neighbours.some(job => job.id === id)) talk(status(s, id));
     else return false;
@@ -82,14 +82,14 @@ export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, 
   }
   function action(key, panel, data) {
     if (key === 'village') board();
-    else if (key.startsWith('visit-')) visit(key.slice(6));
+    else if (key.startsWith('visit-') && (panel === 'village' || key === 'visit-board')) visit(key.slice(6));
     else if (key.startsWith('errand-') && panel === 'neighbour') {
       const s = read(), job = status(s, data.id);
       if (key === 'errand-chat' || key === 'errand-details') talk(job, key === 'errand-chat');
       else if (key.startsWith('errand-source-')) {
         const item = key.slice(14), from = place();
         const distance = p => Math.hypot(p.x - from.x, p.y - from.y);
-        const point = entities(s).filter(p => p.id.startsWith(item)).sort((a, b) => distance(a) - distance(b))[0];
+        const point = entities(s).filter(p => p.id.startsWith(item) && !s.gathered.includes(p.id)).sort((a, b) => distance(a) - distance(b))[0];
         if (point) visit(point.id);
         else if (item === 'herb' && s.bed) visit('bed');
         else toast('Всё собрано. Загляни сюда чуть позже: запасы восстановятся.', true);

@@ -12,13 +12,13 @@
   <section id="eco-world" class="world" aria-label="Игровой мир"><div class="world-loading"><span>☽</span>Открываем старую тропу…</div></section>
   <div id="eco-hud" hidden>
     <header class="topbar">
-      <button id="eco-profile" class="portrait-button" type="button" data-action="book" aria-label="Герой и гримуар"><img id="eco-avatar" alt="" src="./assets/heroes/lunar-v1/hero_down.webp"></button>
+      <button id="eco-profile" class="portrait-button" type="button" data-action="grimoire" aria-label="Герой и гримуар"><img id="eco-avatar" alt="" src="./assets/heroes/lunar-v1/hero_down.webp"></button>
       <div class="progress-hud"><strong id="eco-level">Ур. 1</strong><div class="xp-track" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><i id="eco-xp-bar"></i></div><small><span id="eco-xp">0</span> опыта</small></div>
       <div class="currency" aria-label="Кошелёк">
         <span class="currency-item"><img src="./assets/sprites/icon_coin.webp" alt="Монеты"><b id="eco-coins">0</b></span>
-        <span class="currency-item"><img src="./assets/sprites/icon_sapphire.webp" alt="Сапфиры"><b id="eco-sapphires">0</b></span>
+        <button id="eco-gems" class="currency-item" type="button" data-action="premium" aria-label="Сапфиры и лавка"><img src="./assets/sprites/icon_sapphire.webp" alt=""><b id="eco-sapphires">0</b></button>
       </div>
-      <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img src="./assets/sprites/icon_journal.webp" alt=""><span>Журнал</span></button>
+      <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img src="./assets/v2/ui/ui_icon_grimoire.webp" alt=""><span>Журнал</span></button>
     </header>
     <section class="quest" aria-label="Текущая цель">
       <div id="eco-quest-banner" class="quest-banner">
@@ -27,12 +27,17 @@
         </button>
         <button type="button" class="quest-hide" data-action="hide-quest" aria-label="Скрыть задание с экрана" title="Скрыть задание с экрана">×</button>
       </div>
-      <button class="medal hud-button menu-button" type="button" data-action="menu" aria-label="Меню"><img src="./assets/sprites/icon_menu.webp" alt=""><span>Меню</span></button>
+
     </section>
     <div id="eco-context" hidden><button id="eco-interact" class="medal context-button" type="button" data-action="interact" aria-label="Взаимодействовать"><img src="./assets/sprites/icon_hand.webp" alt=""><span id="eco-interact-label">Действовать</span></button></div>
+    <div id="eco-work" hidden aria-label="В работе"></div>
+    <div id="eco-spells" class="spell-controls" hidden aria-label="Выбор дара"></div>
     <footer class="controls" aria-label="Управление">
-      <div id="eco-spells" class="spell-controls"></div>
-      <button class="medal bag-button" type="button" data-action="bag" aria-label="Сумка"><img src="./assets/ui/craft-bag.webp" alt=""><span>Сумка</span></button>
+      <button type="button" class="dock" data-action="palette" aria-controls="eco-spells" aria-expanded="false"><img id="eco-spell-icon" src="./assets/v2/ui/ui_tab_hero.webp" alt=""><span id="eco-spell-label">Магия</span></button>
+      <button type="button" class="dock bag-button" data-action="bag"><img src="./assets/ui/craft-bag.webp" alt=""><span>Сумка</span></button>
+      <button type="button" class="dock" data-action="village"><img src="./assets/v2/ui/ui_tab_tasks.webp" alt=""><span>Заказы</span></button>
+      <button type="button" class="dock" data-action="homestead"><img src="./assets/economy/world/cottage.webp" alt=""><span>Хозяйство</span></button>
+      <button type="button" class="dock menu-button" data-action="menu"><img src="./assets/v2/ui/ui_tab_settings.webp" alt=""><span>Меню</span></button>
     </footer>
   </div>
   <div id="eco-toast" class="toast" role="status" aria-live="polite" hidden></div>

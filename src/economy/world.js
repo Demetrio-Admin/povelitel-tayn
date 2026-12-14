@@ -1,7 +1,8 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife } from './worldArt.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks } from './worldArt.js';
+import { freeBoard } from './freeEconomy.js';
 
 export const WORLD_ASSETS = [...new Set(Object.values(art))];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -12,6 +13,7 @@ const keys = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
 };
 const inactive = stage => stage === 'select' || stage === 'expulsion' || !stage;
+const hasSources = stage => stage === 'free' || stage === 'first' || stage === 'heal';
 const inside = y => y >= floor.y + 16;
 const reach = 125;
 
@@ -89,6 +91,26 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   let lastTime = 0, lastGuideTime = 0;
 
   const node = id => nodes.find(p => p.id === (aliases[id] || id));
+  // Closed resources direct a requested walk to the obstacle, never through it.
+  // Once open, the landmark and its harvest have separate hit areas.
+  function destination(id) {
+    if (state?.stage !== 'free') return node(id);
+    if (id === 'frost' && !state.springOpen) return node('spring');
+    if (id === 'rare' && !state.trailOpen) return node('trail');
+    if (id === 'mushroom1' && !state.logMoved) return node('log');
+    return node(id);
+  }
+  function projectNodes() {
+    nodes = entities(state, placement);
+    if (state.stage === 'free') {
+      // Recompute only on state changes, not for each animated frame.
+      const deliveries = new Set(freeBoard(state).filter(q => q.accepted && q.ready).map(q => q.target));
+      nodes = nodes.map(p => deliveries.has(p.id) ? { ...p, delivery: true } : p);
+    }
+    if (pin && !node(pin)) pin = null;
+    goalNode = placement ? node('place') : destination(pin || goal.target);
+    if (pending && !node(pending)) pending = null;
+  }
   const pose = p => {
     if (p?.id !== 'cat') return p;
     const cat = { ...p, reaction: catReaction };
@@ -109,7 +131,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   };
   const nearby = p => p && distance(hero, p) <= reach && inside(hero.y) === inside(p.y);
   function closest() {
-    if (nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
+    if (placement) return nearby(goalNode) ? 'place' : null;
+    if ((state?.stage !== 'free' || guideVisible || pin) && nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
     // The broom is beside the spawn. Avoid a conflicting action hint
     // before the player has learnt to approach the highlighted cobweb.
     if (state?.stage === 'cleanup' && !state.cleaned?.length) return nearby(node('cat')) ? 'cat' : null;
@@ -175,13 +198,14 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
   function visit(id, activate = false) {
     if (paused || inactive(state?.stage)) return false;
+    if (placement && !node(id)?.plot) id = 'place';
     if (id === 'place' && activate && placement) {
       id = plots.slice().sort((a, b) => distance(a, hero) - distance(b, hero))[0].id;
     }
-    const p = node(id);
+    const p = destination(id);
     if (!p) return false;
     cancel();
-    pin = id === goal.target ? null : p.id;
+    pin = p.id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();
     if (activate && nearby(p) && !p.plot) {
       arrive(p);
@@ -254,21 +278,27 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     if (state && !noMotion && ready && !inactive(next.stage)) {
       if (!state.potLevel && next.potLevel) catRun = { ...node('cat'), phase: 0 };
       if (['talked', 'petted', 'heat'].some(key => next.cat?.[key] && !state.cat?.[key])) reactCat();
-      const id = !state.hearthLit && next.hearthLit ? 'hearth'
-        : next.gardenLevel > state.gardenLevel ? 'bed'
+      const upgrades = next.free?.upgrades;
+      const gained = key => upgrades?.[key] && !state.free?.upgrades?.[key];
+      const resumed = hasSources(state.stage) && hasSources(next.stage);
+      const source = resumed && nodes.find(p => p.source && next.nodes?.[p.id]?.readyAt > p.readyAt);
+      const collected = resumed ? source?.id : next.gathered?.find(id => !state.gathered?.includes(id));
+      const id = (!state.hearthLit && next.hearthLit) || gained('hearth') ? 'hearth'
+        : (next.gardenLevel > state.gardenLevel || gained('growth') || gained('yield')) ? 'bed'
         : !state.logMoved && next.logMoved ? 'log'
         : !state.trailOpen && next.trailOpen ? 'trail'
+        : !state.springOpen && next.springOpen ? 'spring'
         : !state.lanternLit && next.lanternLit ? 'lantern'
-        : next.gathered?.find(id => id.startsWith('resin') && !state.gathered?.includes(id));
+        : source?.spell || collected?.startsWith('resin') ? collected : null;
       if (id && node(id)) {
-        const object = id === 'bed' ? { ...node(id), spell: 'fire' } : node(id);
+        const object = id === 'bed' || id === 'hearth' ? { ...node(id), spell: 'fire' } : node(id);
         const from = { x: hero.x + Math.sign(object.x - hero.x) * 23, y: hero.y - 69 };
-        cast = { id, object, from, start: performance.now(), duration: object.to ? 1260 : 875 };
+        // A purchase from the village must not draw a spell across the map.
+        if (nearby(object)) cast = { id, object, from, start: performance.now(), duration: object.to || id === 'spring' ? 1260 : 875 };
       }
       const cleaned = next.cleaned?.find(id => !state.cleaned?.includes(id));
-      const collected = next.gathered?.find(id => !state.gathered?.includes(id));
       const changed = cleaned || collected || (next.hearthRepaired && !state.hearthRepaired && 'hearth') ||
-        (next.potLevel > state.potLevel && 'cauldron') || (state.crop && !next.crop && 'bed');
+        ((next.potLevel > state.potLevel || gained('pot')) && 'cauldron') || (state.crop && !next.crop && 'bed');
       if (changed && changed !== id && node(changed)) {
         effect = { object: node(changed), clean: Boolean(cleaned), start: performance.now(), duration: 630 };
       }
@@ -277,12 +307,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved ||
         state?.trailOpen !== next.trailOpen) nav = navigation(bed, next);
     if (state?.stage !== next.stage || goal?.target !== nextGoal.target) pin = null;
+    // At the two western plots the robin is closer than the fresh soil.
+    // Keep the first contextual action on the bed the player just built.
+    if (state?.stage === 'free' && !state.bed && next.bed) pin = 'bed';
     state = next; goal = nextGoal;
-    nodes = entities(next);
-    if (pin && !node(pin)) pin = null;
-    goalNode = node(pin || goal.target);
-    if (pending && !node(pending)) pending = null;
-    placement = next.stage === 'place';
+    placement = next.stage === 'place' || (placement && next.stage === 'free' && !next.bed);
+    projectNodes();
     updateGuide(); report(); camera();
     if (ready) draw(performance.now());
   }
@@ -312,7 +342,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
         c.stroke(); c.restore();
       }
     }
-    const layers = [...nodes.map(pose), hero];
+    // Keep hot-path drawing local on a narrow phone. Leave room just outside
+    // the viewport for light, speech bubbles and the ends of tall sprites.
+    const visible = nodes.map(pose).filter(p => p.x + p.w + 130 >= origin.x &&
+      p.x - p.w - 130 <= origin.x + width / zoom && p.y + 130 >= origin.y &&
+      p.y - p.h - 130 <= origin.y + height / zoom);
+    const layers = [...visible, hero];
     for (const id of ['log', 'trail']) {
       if (cast?.id === id || !(id === 'log' ? state.logMoved : state.trailOpen)) continue;
       layers.push({ ...blockers[id], ...blockers[id].to, moved: true });
@@ -320,16 +355,23 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     for (const p of layers.sort((a, b) => a.y - b.y)) {
       if (roof && inside(p.y) && roof >= 1) continue;
       if (roof && inside(p.y)) { c.save(); c.globalAlpha = 1 - roof; }
+      // Avoid losing the hero behind a stall or a sign on the way through
+      // the village. Never dim residents or replace them with a marker.
+      const cover = (p.id === 'cart' || p.id === 'board' || p.id === 'well')
+        && hero.y <= p.y && Math.abs(hero.x - p.x) < p.w * .49 && p.y - hero.y < p.h - 40;
+      if (cover) { c.save(); c.globalAlpha *= .61; }
       if (p === hero) paintHero(c, images, hero, state.hero, t);
       else if (p.id === cast?.id && progress < .25) paintEntity(c, images, cast.object, state, t);
       else paintEntity(c, images, p, state, t);
-      if (spell && p.spell === spell) paintAttunement(c, images, p, t);
+      if (spell && p.spell === spell && !(p.readyAt > Math.max(state.now, Date.now()))) paintAttunement(c, images, p, t);
+      if (cover) c.restore();
       if (roof && inside(p.y)) c.restore();
     }
     if (cast) paintCast(c, images, cast, progress);
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof) paintRoof(c, images, roof);
     paintWeather(c, images, t, hero);
+    if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guideVisible ? goalNode : null);
     c.restore();
     const shade = c.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .28,
       width / 2, height / 2, Math.hypot(width, height) / 2);
@@ -342,7 +384,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
   function tick(now) {
     const dt = Math.min(.055, (now - lastTime) * .001);
-    const timerTick = (state?.brewing || state?.crop) && now - lastTime >= 1000;
+    const timerTick = (state?.brewing || state?.crop || hasSources(state?.stage)) && now - lastTime >= 1000;
     if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || !noMotion && dt >= .03)))) {
       if (!paused && !inactive(state.stage)) advance(dt, now);
       draw(now); lastTime = now;
@@ -352,11 +394,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
 
   function pick(x, y) {
     const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= 19;
-    if (badgeHit) return { id: pin || goal.target, focusOnly: badge.offscreen || goal.target === 'place' };
+    if (badgeHit) return { id: goalNode?.plot ? 'place' : goalNode?.id, focusOnly: badge.offscreen || !!goalNode?.plot };
     const hits = [];
     // Doors lead to their own resident. The lamp, its keeper and his daughter
     // are three distinct targets: no actor changes identity with the quest.
     for (const p of nodes) {
+      if (placement && !p.plot) continue;
       const pos = target(p.id);
       if (!pos.visible && !p.home && p.id !== 'ferryman') continue;
       function test(dx, dy, w, h, min = 23) {
@@ -366,6 +409,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
         }
       }
       test(0, 0, p.w, p.h);
+      if (p.delivery) test(0, -p.h / 2 - 23, 44, 44, 16);
       if (p.home) {
         test(p.home.x - p.x, p.home.y - p.y + (p.h - p.home.h) / 2, p.home.w * .92, p.home.h * .9);
         if (state.village?.[p.id]?.accepted) test(0, -p.h / 2 - 23, 40, 40, 16);
@@ -487,7 +531,14 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       if (ready && state) draw(performance.now());
     },
     setPaused(value) { paused = Boolean(value); if (paused) cancel(); },
-    setPlacement(value) { placement = Boolean(value && state?.stage === 'place'); },
+    setPlacement(value) {
+      const next = Boolean(value && (state?.stage === 'place' || (state?.stage === 'free' && !state.bed)));
+      if (placement === next) return;
+      placement = next;
+      cancel(); pin = null; badge = null;
+      projectNodes(); updateGuide(); report();
+      if (ready) draw(performance.now());
+    },
     destroy() {
       cancel(); controller.abort(); cancelAnimationFrame(frame); observer.disconnect();
       canvas.remove(); base = images = null;

@@ -4,11 +4,12 @@
  *   node tests/e2e/economy-alpha.mjs
  *
  * Optional: CHROMIUM_EXECUTABLE_PATH, ECONOMY_DIST, ECONOMY_ENTRY, ECONOMY_SCREENSHOTS,
- * ECONOMY_VIEWPORTS=360,390,1280. Each viewport plays through all 11 orders.
- * 360 tests boosts with earned sapphires and an active garden upgrade. Desktop
- * tests the free early lesson. 390 checks the unboosted story and an optional
- * post-story order (upgraded cauldron, no automatic sale).
- * Set ECONOMY_REAL_TIME=1 to wait out all timers.
+ * ECONOMY_VIEWPORTS=360,390,1280. All runs start in a clean browser context.
+ * 360 and 390 check the two alternate schools, desktop the production route.
+ * Set ECONOMY_REAL_TIME=1 ECONOMY_VIEWPORTS=390 for the separate unaccelerated
+ * route, including natural resource regrowth and no quest trail.
+ * ECONOMY_CLASSIC=1 targets pre-free-mode builds (e.g. ca086625) and runs
+ * the historical 11-order story regression instead of the new routes.
  * The default is NOT a playtime measurement. We skip idle time only; all gameplay
  * goes through the actual controls. No teleportation, imported game code or save edits.
  * A separate context checks migration with the previous build's v1 save journal.
@@ -25,9 +26,12 @@ import { chromium } from 'playwright';
 const dist = path.resolve(process.env.ECONOMY_DIST || fileURLToPath(new URL('../../dist-economy/', import.meta.url)));
 const entry = process.env.ECONOMY_ENTRY || 'economy.html';
 const shots = process.env.ECONOMY_SCREENSHOTS;
+const classic = process.env.ECONOMY_CLASSIC === '1';
 const realTime = process.env.ECONOMY_REAL_TIME === '1';
-const key = 'koldovstvo.economy.alpha.v1';
-const settings = 'koldovstvo.economy.alpha.settings';
+const trial = realTime && !classic;
+const key = 'koldovstvo.economy.alpha.v1'+(trial?'.trial':'');
+const settings = 'koldovstvo.economy.alpha.settings'+(trial?'.trial':'');
+const backup = 'koldovstvo.economy.alpha.v1.pre-free-v1'+(trial?'.trial':'');
 const runs = [[360,640,'warlock'], [390,844,'witch'], [1280,800,'warlock']]
   .filter(([w]) => !process.env.ECONOMY_VIEWPORTS || process.env.ECONOMY_VIEWPORTS.split(',').includes(String(w)));
 assert.ok(runs.length, 'No matching viewports');
@@ -53,7 +57,105 @@ const server = createServer(async (req,res) => {
 });
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 const origin = 'http://127.0.0.1:'+server.address().port;
-const url = origin+'/'+entry;
+const url = origin+'/'+entry+(trial?'?journey=trial':'');
+
+// The second journal is an exact ca086625 save: an upgraded batch and a crop
+// both running, one paid bellows, a lesson, a daily and an accepted side job.
+// Migration must not implicitly cash, refund, reset or duplicate any of them.
+async function checkUpgradedLegacy(original, instant, both) {
+  const history = [...original];
+  let now = instant;
+  if (both) {
+    const append = (action, delay=1000) => {
+      now += delay;
+      history.push({...(typeof action==='string'?{type:action}:action),now});
+    };
+    append('COLLECT',61000);
+    for (const action of ['SELL','DAILY','BUY_BELLOWS','CAT_TEACH','VEDA',
+      {type:'PLACE',valid:true,position:{x:1185,y:4714}},'PLANT',{type:'GARDEN_UPGRADE',step:'1'},'CONTRACT',
+      {type:'VILLAGE',step:'accept',id:'gardener',orderId:'v-gardener-1'}]) append(action);
+    append('HARVEST',63000);
+    for (const action of [{type:'GATHER',id:'mushroom4'},{type:'GATHER',id:'mushroom5'},'BATCH','PLANT']) append(action);
+  }
+  const legacy = {version:1,now,history};
+  const context = await browser.newContext({viewport:{width:360,height:640},hasTouch:true,isMobile:true,
+    storageState:{cookies:[],origins:[{origin,localStorage:[{name:key,value:JSON.stringify(legacy)}]}]}});
+  const page = await context.newPage(), errors=[];
+  page.on('pageerror', e=>errors.push(e.message));
+  page.on('response', r=>{if(r.status()>=400) errors.push(r.url());});
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
+  const read = suffix=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key+(suffix||''));
+  const button = name=>page.locator('[data-action="'+name+'"]:visible').last();
+  const oldBatch = both ? [now-1000,now+41000] : [now,now+60000];
+  const verify = async () => {
+    await page.locator('#eco-guide').waitFor();
+    const s = await read();
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),backup),JSON.stringify(legacy),'Migration did not preserve the original save');
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.trial'),backup),null,'Trial touched the wrong backup');
+    assert.deepEqual(s.history.slice(0,history.length),history,'Original event records changed');
+    assert.deepEqual(s.history.slice(history.length).map(e=>e.type),['FREE_START'],'Migration must run exactly once');
+    assert.deepEqual([s.hero,s.stage,s.orders,s.coins,s.sapphires,s.xp,s.inventory.dust],
+      ['witch','free',Number(both),20,5,both?40:30,1]);
+    assert.deepEqual([s.brewing.startedAt,s.brewing.readyAt,s.brewing.count,s.brewing.product],[...oldBatch,2,'potion']);
+    assert.equal(s.bellows,both);
+    assert.deepEqual(s.cat,{talked:false,petted:false,heat:both});
+    assert.equal(s.gardenLevel,Number(both));
+    assert.deepEqual(s.bed,both?{x:1185,y:4714}:null);
+    assert.deepEqual(s.crop,both?{plantedAt:now,readyAt:now+60000}:null);
+    assert.deepEqual(s.village,both?{gardener:{count:0,accepted:true}}:{});
+    assert.equal(s.daily.streak,Number(both));
+  };
+  try {
+    await page.clock.install({time:new Date(now+1000)});
+    await page.goto(url);
+    await verify();
+    if (both) {
+      await button('menu').tap();
+      await button('trial-profile').tap();
+      await button('trial-profile').tap();
+      await button('choose-warlock').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('journey'),'trial');
+      await button('choose-warlock').tap(); await button('start-story').tap(); await button('skip-cutscene').tap();
+      await page.locator('#eco-guide').waitFor();
+      await button('hide-quest').tap();
+      const trial = await read('.trial');
+      assert.deepEqual([trial.stage,trial.hero,trial.coins,trial.sapphires],['cleanup','warlock',0,0]);
+      await button('menu').tap(); await button('trial-profile').tap();
+      await page.waitForURL(u=>u.searchParams.get('journey')!=='trial');
+      await verify();
+      assert.deepEqual((await read('.trial')).history,trial.history);
+      assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k))?.questVisible,settings+'.trial'),false);
+      assert.ok(await page.locator('#eco-quest-banner').isVisible(),'Trial hid the regular profile goal');
+    }
+    await page.reload(); await verify();
+    await button('walk-cauldron').tap();
+    const collect = button('collect');
+    await collect.waitFor();
+    assert.ok(await collect.isDisabled(),'Old batch collected too early');
+    await page.clock.setSystemTime(oldBatch[1]+1000);
+    await collect.tap();
+    let s = await read();
+    assert.deepEqual([s.stage,s.inventory.potion,s.coins,s.sapphires,s.history.length,s.brewing],
+      ['free',2,20,5,history.length+2,null]);
+    await page.reload();
+    await page.locator('#eco-guide').waitFor();
+    s = await read();
+    assert.deepEqual([s.inventory.potion,s.coins,s.sapphires,s.history.length,s.brewing],
+      [2,20,5,history.length+2,null]);
+    if (both) {
+      await page.clock.setSystemTime(now+65000);
+      await button('walk-bed').tap(); await button('harvest').tap();
+      const harvested = await read();
+      assert.deepEqual([harvested.crop,harvested.inventory.herb,harvested.inventory.potion],[null,2,2]);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS v1 migration:',history.length,'events;',both?'two live timers, upgrades, isolated trial and return':'unupgraded old batch');
+  } catch (e) {
+    console.error('Migration failed',history.length,errors,await page.locator('body').innerText().catch(()=>''),e);
+    if (shots) await page.screenshot({path:path.join(shots,'legacy-'+history.length+'-failure.png')}).catch(()=>{});
+    throw e;
+  } finally { await context.close(); }
+}
 
 // Exact event journal and time from the previous alpha (7f815e98), at the start
 // of the first batch. All other fields are caches; loading must replay these
@@ -69,6 +171,11 @@ async function checkLegacy() {
     {type:'ADD',item:'herb'}, {type:'ADD',item:'mushroom'}, 'BREW', 'COLLECT', 'HEAL', 'CONTRACT',
     gather('herb2'), gather('herb3'), gather('mushroom2'), gather('mushroom3'), 'BATCH'
   ].map((event,i,list)=>({...(typeof event==='string'?{type:event}:event),now:now+(i-list.length+1)*20000}));
+  if (!classic) {
+    await checkUpgradedLegacy(history,now,false);
+    await checkUpgradedLegacy(history,now,true);
+    return;
+  }
   const legacy = {version:1, now, history};
   const context = await browser.newContext({viewport:{width:360,height:640},hasTouch:true,isMobile:true,
     storageState:{cookies:[],origins:[{origin,localStorage:[{name:key,value:JSON.stringify(legacy)}]}]}});
@@ -109,10 +216,20 @@ async function checkLegacy() {
 function observeCanvas() {
   const draw = CanvasRenderingContext2D.prototype.drawImage;
   const frame = window.__qaFrame = {};
-  const camera = window.__qaCamera = {frames:0, minY:Infinity, maxY:-Infinity, step:0, route:false};
+  const camera = window.__qaCamera = {everRouted:false,frames:0, minY:Infinity, maxY:-Infinity, step:0, route:false};
+  const timer = window.__qaVisibleTimers = {};
+  const fill = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function(label,x,y,...rest) {
+    if (this.canvas.parentElement?.id==='eco-world' && /^\d+:\d\d$/.test(label)) {
+      const m = this.getTransform(), px = m.a*x+m.e, py = m.d*y+m.f;
+      if (px>=0 && px<this.canvas.width && py>=0 && py<this.canvas.height)
+        timer[x] = {label,time:Date.now()};
+    }
+    return fill.call(this,label,x,y,...rest);
+  };
   const dash = CanvasRenderingContext2D.prototype.setLineDash;
   CanvasRenderingContext2D.prototype.setLineDash = function(segments) {
-    if (this.canvas.parentElement?.id==='eco-world' && segments.join(',')==='1,22') camera.route=true;
+    if (this.canvas.parentElement?.id==='eco-world' && segments.join(',')==='1,22') camera.everRouted=camera.route=true;
     return dash.call(this,segments);
   };
   CanvasRenderingContext2D.prototype.drawImage = function(image,...args) {
@@ -120,6 +237,7 @@ function observeCanvas() {
     if (this.canvas.parentElement?.id!=='eco-world') return;
     if (image instanceof HTMLCanvasElement && args.length === 2) {
       for (const k in frame) delete frame[k];
+      for (const k in timer) delete timer[k];
       const m = this.getTransform(), x = -m.e/m.a, y = -m.f/m.d;
       // The terrain's translation gives the actual camera, independent of DPR.
       // A viewport change intentionally reframes the visible play area.
@@ -170,7 +288,10 @@ async function play(width,height,hero) {
     const node = typeof target === 'string' ? el(target) : target;
     if (mobile) await node.tap(); else await node.click();
   };
-  const action = a => click(control(a));
+  const action = async a => {
+    if (process.env.ECONOMY_TRACE) console.log(width, at, a);
+    await click(control(a));
+  };
   const read = () => page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
   const checkOtherSaves = async () => assert.deepEqual(await page.evaluate(own => Object.fromEntries(
     Object.keys(localStorage).filter(name=>!own.includes(name)).map(name=>[name,localStorage.getItem(name)])),[key,settings]),old);
@@ -178,7 +299,7 @@ async function play(width,height,hero) {
     at = name;
     await page.waitForTimeout(160);
     if (shots) await page.screenshot({path:path.join(shots,width+'-'+name+'.png')});
-    const issues = await page.evaluate(() => {
+    const issues = await page.evaluate(classic => {
       const bad = [];
       if (document.documentElement.scrollWidth>innerWidth+1) bad.push('page wider than viewport');
       if (/\[object Object\]|undefined|NaN/.test(document.body.innerText)) bad.push('broken label');
@@ -191,6 +312,18 @@ async function play(width,height,hero) {
           bad.push('clipped: '+(button.innerText || button.id));
       }
       const detail = document.querySelector('#eco-goal-detail');
+      if (!classic && document.querySelector('#eco-modal').hidden && !document.querySelector('#eco-hud').hidden) {
+        const dock = [...document.querySelectorAll('.controls [data-action]')];
+        if (dock.map(b=>b.dataset.action).join(',')!=='palette,bag,village,homestead,menu')
+          bad.push('Bottom controls missing, duplicated or out of order');
+        for (const b of dock) {
+          const r = b.getBoundingClientRect();
+          if (r.width < 40 || r.height < 40 || r.top < bounds.height*.78 ||
+              r.bottom > bounds.bottom + 1 || r.right > bounds.right + 1 || r.left < bounds.left - 1 ||
+              document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==b)
+            bad.push('Bottom control obstructed: '+b.innerText);
+        }
+      }
       if (detail.scrollHeight>detail.clientHeight+1) bad.push('quest line clamped: '+detail.innerText);
       if (document.querySelector('#eco-modal').hidden && !document.querySelector('#eco-hud').hidden) {
         const bag = document.querySelector('.bag-button').getBoundingClientRect();
@@ -211,7 +344,7 @@ async function play(width,height,hero) {
         }
       }
       return bad;
-    });
+    },classic);
     for (const issue of issues) if (!layout.has(issue)) {
       console.warn('Layout',width,name,issue);
       layout.add(issue);
@@ -306,8 +439,8 @@ async function play(width,height,hero) {
     assert.equal(s.coins,coins,at);
     assert.equal(Number(await el('#eco-coins').innerText()),coins,at);
     assert.equal(Number(await el('#eco-sapphires').innerText()),s.sapphires,at);
-    assert.equal(Number(await el('#eco-xp').innerText()),s.xp,at);
-    assert.equal((await el('#eco-level').innerText()).trim(),'Ур. '+(1+Math.floor(s.xp/60)),at);
+    assert.equal(Number((await el('#eco-xp').innerText()).split('/')[0]),s.xp,at);
+    assert.equal((await el('#eco-level').innerText()).trim(),'Ур. '+(classic?1+Math.floor(s.xp/60):s.xp>=40?2:1),at);
     assert.ok((await el('#eco-goal-title').innerText()).trim(),at);
     assert.equal(await el('[data-action^="start-line-"], [data-action="stop-line"]').count(),0);
     console.log(width,stage,coins,'coins',s.sapphires,'sapphires',s.xp,'XP');
@@ -317,6 +450,7 @@ async function play(width,height,hero) {
   const checkCamera = async () => {
     const cam = await page.evaluate(()=>window.__qaCamera);
     if (!cam.frames) return;
+    if (realTime && !classic) assert.equal(cam.everRouted,false,'Guide enabled by default');
     travel=Math.max(travel,cam.maxY-cam.minY);
     jump=Math.max(jump,cam.step);
     assert.ok(cam.step<75,'Camera jumped: '+JSON.stringify(cam));
@@ -328,7 +462,7 @@ async function play(width,height,hero) {
     await el(world).waitFor();
     const now = await read();
     for (const prop of ['stage','hero','coins','sapphires','xp','inventory','cleaned','bed','crop','magic',
-      'potLevel','orders','extra','extraSold','settlement','history','cat','bellows','brewing','gardenLevel','village'])
+      'potLevel','orders','extra','extraSold','settlement','history','cat','bellows','brewing','gardenLevel','village','free','daily','nodes','trailOpen'])
       assert.deepEqual(now[prop],was[prop],'Reload changed '+prop);
     await checkOtherSaves();
   };
@@ -360,6 +494,11 @@ async function play(width,height,hero) {
     assert.ok(await banner.isVisible());
     assert.equal(await page.evaluate(()=>window.__qaCamera.route),false,'Path not opt-in');
     await action('book'); await switches(true,false);
+    if (realTime && !classic) {
+      await shot('08-journal'); await close();
+      assert.equal(await page.evaluate(()=>window.__qaCamera.route),false);
+      return;
+    }
     await action('toggle-route'); await switches(true,true); await close();
     await page.waitForFunction(()=>window.__qaCamera.route);
     await shot('08-route-on');
@@ -428,7 +567,7 @@ async function play(width,height,hero) {
     await close();
     const s = await read();
     assert.deepEqual([s.coins,s.sapphires,s.stage,s.orders],[before.coins,before.sapphires,before.stage,before.orders]);
-    await reload();
+    if (!realTime) await reload();
     console.log(width,'cat:',JSON.stringify(s.cat),cat.logical.toFixed(1)+' logical px');
   };
   const buyBellows = async () => {
@@ -495,21 +634,53 @@ async function play(width,height,hero) {
     return done;
   };
   // "К цели" is the same walk-and-interact button available to the player.
+  const chooseSpell = async spell => {
+    if (!classic) await action('palette');
+    await action('spell-'+spell);
+    if (classic) assert.equal(await control('spell-'+spell).getAttribute('aria-pressed'),'true');
+    else await page.locator('#eco-spells').waitFor({state:'hidden'});
+  };
+  // Actual input, projected from the terrain transform recorded above. A tap
+  // is never dispatched through another control or to an offscreen point.
+  const places = {
+    wood1:[1040,4728],stone1:[1027,4615],stone2:[677,4449],wood2:[588,4778],
+    hearth:[765,4906],'light-hearth':[765,4906],cauldron:[1075,5079],collect:[1075,5079],
+    Goran:[997,4759],'first payment':[997,4759],log:[746,4730],
+    herb1:[580,4656],herb2:[504,4422],herb3:[720,4338],herb4:[1579,4431],herb5:[2488,3955],
+    mushroom1:[746,4754],mushroom2:[400,4656],mushroom3:[800,4272],
+    mushroom4:[1008,4402],mushroom5:[616,4153],mushroom6:[2329,4570],board:[1397,4409],
+    resin1:[238,4661],resin2:[1956,4635],dust1:[242,4347],dust2:[1566,4681],
+    frost:[1472,3931],rare:[327,3731],plot2:[1185,4675],bed:[1185,4659],
+  };
+  const tapWorld = async id => {
+    if (!places[id]) return false;
+    await page.waitForTimeout(300);
+    const [x,y] = places[id];
+    const visible = await page.evaluate(({x,y,world})=>{
+      const c=document.querySelector(world), box=c.getBoundingClientRect(), cam=window.__qaCamera;
+      const px=box.x+(x-cam.x)*box.width/720, py=box.y+(y-cam.y)*box.width/720;
+      return document.elementFromPoint(px,py)===c ? {x:px,y:py} : null;
+    },{x,y,world});
+    if (!visible) return false;
+    console.log(width,'world tap:',id);
+    await tap(visible);
+    return true;
+  };
   const goal = async (name, button, {spell, direct}={}) => {
     at = name;
     await close();
     const before = await read();
     if (spell) {
-      await action('spell-'+spell);
-      assert.equal(await control('spell-'+spell).getAttribute('aria-pressed'),'true');
+      await chooseSpell(spell);
     }
     if (direct) {
       const obj = await sprite(direct);
       assert.ok(obj,'Missing '+name+' sprite');
       await tap(obj);
-    } else if (!mobile && name==='light-hearth') await page.keyboard.press('KeyE');
+    } else if (realTime && !classic && await tapWorld(name)) { /* direct tap */ }
+    else if (!mobile && name==='light-hearth') await page.keyboard.press('KeyE');
     else if (width===360 && name==='light-hearth') await click('#eco-interact');
-    else await click('#eco-guide');
+    else { if (realTime) console.log(width,'objective:',name); await click('#eco-guide'); }
     const art = {goran:['portrait-goran','robin-hurt'],veda:['portrait-veda'],bird:['robin']}[button];
     if (art) for (const asset of art) {
       const image = el('#eco-modal img[src$="/'+asset+'.webp"]').first();
@@ -524,9 +695,11 @@ async function play(width,height,hero) {
     await progress(before);
     if (button==='settle-repair') await shot('18-finish');
     // Keep the live timer visible for manual brewing and the first crop lesson.
+    if (!classic && button==='heal') await shot('12-first-payment');
     if (button!=='batch' && !(name==='plant' && width===360)) await close();
     const after = await read();
-    assert.equal(after.history.length,before.history.length+1,'Duplicate action: '+name);
+    const extra = !classic && button==='heal' && after.history.at(-1)?.type==='FREE_START';
+    assert.equal(after.history.length,before.history.length+1+Number(extra),'Duplicate action: '+name);
     return after;
   };
   const waitUntil = async (deadline, natural=false) => {
@@ -572,7 +745,7 @@ async function play(width,height,hero) {
       s = await accelerate(s);
     }
     await close();
-    if (first) {
+    if (first && !realTime) {
       await reload();
       assert.equal((await read()).brewing.readyAt,s.brewing.readyAt,'Brew restarted');
     }
@@ -731,6 +904,342 @@ async function play(width,height,hero) {
     assert.ok(await control('extra-P').isEnabled(),'Unrelated order unavailable');
     await close();
   };
+  // v0.3. Never seed the free phase here: both gates must be affordable on
+  // separate fresh accounts by playing the prologue and fulfilling real jobs.
+  const playFree = async () => {
+    const elapsed = () => Math.round((Date.now()-began)/1000);
+    const report = (...values) => console.log(width,elapsed()+'s',...values);
+    const event = async (before,type) => {
+      await progress(before);
+      const s = await read();
+      assert.equal(s.history.length,before.history.length+1,at+': action repeated');
+      assert.equal(s.history.at(-1).type,type,at);
+      return s;
+    };
+    const transact = async (button,type) => {
+      const before = await read();
+      await action(button);
+      return event(before,type);
+    };
+    const go = async id => {
+      await close();
+      if (!await control('walk-'+id).isVisible()) await action('homestead');
+      await action('walk-'+id);
+    };
+    const pick = async (id,checkTimer=false) => {
+      at = 'gather-'+id;
+      await close();
+      const before = await read();
+      const item = id.replace(/\d+$/,'');
+      const spell = {resin:'fire',dust:'telekinesis'}[item];
+      if (!await tapWorld(id)) {
+        await action('bag'); await action('item-'+item);
+        await action('walk-'+id);
+      }
+      if (spell) await action('hint-'+spell);
+      const s = await event(before,spell?'CAST':'GATHER');
+      const last = s.history.at(-1);
+      assert.equal(last.id||last.target,id,at);
+      const delay = {herb:180,mushroom:150,resin:150,dust:180,frost:480,rare:480}[item];
+      assert.equal(s.nodes[id].readyAt,last.now+delay*1000);
+      assert.ok(s.inventory[item]>before.inventory[item]);
+      if (before.nodes[id]) {
+        assert.ok(last.now>=before.nodes[id].readyAt);
+        report(id,'regrew; previous deadline passed by',(last.now-before.nodes[id].readyAt)/1000,'s');
+      }
+      await close();
+      if (checkTimer) {
+        const [x] = places[id];
+        await page.waitForFunction(x=>window.__qaVisibleTimers[x],x,{timeout:3500});
+        const timer = await page.evaluate(x=>window.__qaVisibleTimers[x],x);
+        const [min,sec] = timer.label.split(':').map(Number);
+        assert.ok(Math.abs((s.nodes[id].readyAt-timer.time)/1000-60*min-sec)<2,timer.label);
+        await shot('13-clock-'+id);
+        assert.ok(await tapWorld(id));
+        const source = el('[data-source="'+id+'"]');
+        assert.match(await source.innerText(),/\d+:\d\d/);
+        await shot('13-source-'+id); await close();
+        await action('bag'); await action('item-'+item);
+        assert.match(await source.innerText(),/\d+:\d\d/);
+        const value = await source.innerText();
+        await page.waitForFunction(([id,text])=>document.querySelector('[data-source="'+id+'"]')?.innerText!==text,[id,value],{timeout:3500});
+        assert.deepEqual((await read()).history,s.history,'Early second tap collected a resource');
+        report('canvas timer',timer.label,'and live bag',value,'→',await source.innerText());
+        await close();
+      }
+      return s;
+    };
+    const accept = async id => {
+      await close(); await action('village'); await action(id);
+      const s = await transact('accept','FREE_ACCEPT');
+      assert.ok(s.free.accepted.includes(id));
+      await close();
+    };
+    const sell = async (id,target,net,xp) => {
+      at = 'sale-'+id;
+      await close();
+      let s = await read();
+      if (!s.free.accepted.includes(id)) await accept(id);
+      await action('book'); await action(id);
+      await action('visit-'+target);
+      await el('#eco-modal .sheet[data-kind^="client"]').waitFor();
+      const noOtherClients = async () => assert.equal(
+        await el('#eco-modal [data-action^="visit-"]').count(),0,'Direct NPC hop');
+      await noOtherClients();
+      if (await control(id).isVisible()) await action(id);
+      await control('hand-in').waitFor();
+      await noOtherClients();
+      await shot('15-client-'+target);
+      const before = await read();
+      s = await transact('hand-in','FREE_SELL');
+      assert.deepEqual([s.coins,s.xp,s.orders],[before.coins+net,before.xp+xp,before.orders+1]);
+      assert.equal(s.history.at(-1).target,target);
+      await shot('15-receipt-'+id);
+      await close();
+      await action('village');
+      assert.equal(await control(id).count(),0,'Completed card still on board');
+      assert.ok(await control(id.replace(/-0$/,'-1')).isVisible(),'Replacement customer missing');
+      await close();
+      report('sale',id,'net',net,'coins',s.coins,'xp',s.xp);
+    };
+    const cook = async (kind,stock=false) => {
+      at = 'cook-'+kind;
+      const before = await read();
+      if (stock) assert.equal(before.free.accepted.length,0);
+      await go('cauldron');
+      await action('formula-'+kind);
+      await shot('14-formula-'+kind);
+      assert.ok(await control('cook-'+kind).isEnabled(),'Unjustified wait: '+kind);
+      const s = await transact('cook-'+kind,'FREE_BREW');
+      assert.equal(s.coins,before.coins,'Client packaging charged twice');
+      assert.equal(s.brewing.recipe.kind,kind);
+      assert.equal(s.brewing.readyAt-s.brewing.startedAt,s.brewing.recipe.ms);
+      assert.ok(await control('collect').isDisabled());
+      if (stock && s.crop) {
+        assert.deepEqual(s.crop,before.crop);
+        assert.ok(s.crop.readyAt>s.brewing.startedAt);
+        report('unassigned stock brew started with',Math.ceil((s.crop.readyAt-s.brewing.startedAt)/1000),'seconds remaining on crop');
+      }
+      await close();
+      await shot('14-live-'+kind);
+      assert.ok(await control('walk-cauldron').isVisible());
+      return s;
+    };
+    const collect = async () => {
+      const s = await read(), b=s.brewing;
+      await waitUntil(b.readyAt);
+      assert.equal((await read()).coins,s.coins);
+      await go('cauldron');
+      const after = await transact('collect','COLLECT');
+      assert.equal(after.brewing,null);
+      assert.equal(after.inventory[b.product],s.inventory[b.product]+b.count);
+      assert.equal(after.coins,s.coins,'Automatic sale');
+      await close();
+      report('collected',b.recipe.kind,Math.round((after.history.at(-1).now-b.startedAt)/1000)+'s after start');
+    };
+    const buy = async (what,cost) => {
+      await close();
+      const before = await read();
+      await action('homestead'); await action('grow-'+what);
+      await shot('16-buy-'+what);
+      if (what==='bed') {
+        await action('buy-bed');
+        await control('cancel-place').waitFor();
+        await el('#eco-modal').waitFor({state:'hidden'});
+        await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_(side|up|down)\./.test(k)));
+        await shot('16-choose-plot');
+        assert.ok(await tapWorld('plot2'));
+        await action('place');
+      } else await action('buy-'+what);
+      const s = await event(before,what==='bed'?'PLACE':'FREE_BUY');
+      assert.ok(s.free.upgrades[what]);
+      assert.equal(s.coins,before.coins-cost);
+      await close();
+      report('bought',what,'for',cost,'coins; remaining',s.coins);
+      return s;
+    };
+    const entry = await checkpoint('free',20);
+    assert.deepEqual([entry.sapphires,entry.xp,entry.inventory.dust],[5,30,1]);
+    assert.deepEqual(entry.free.accepted,[]);
+    report('robin saved; no compulsory next order');
+    await shot('12-open');
+    await action('village');
+    for (const id of ['P','A','B']) assert.ok(await control('job-'+id+'-0').isVisible());
+    assert.equal(await el('#eco-modal [data-action^="job-daily-"]').count(),1);
+    await shot('12-board');
+    await action('job-B-0'); await action('skip-order'); await transact('skip-confirm','FREE_SKIP');
+    assert.ok(await control('job-B-1').isVisible());
+    assert.ok(await control('job-P-0').isVisible());
+    await close();
+    await action('premium');
+    await shot('12-sapphire-shop');
+    await action('offer-knife');
+    assert.ok(await control('pay-knife').isDisabled());
+    await close();
+    await action('homestead');
+    assert.ok(await el('#eco-modal [data-action^="grow-"]').count()>=6);
+    await shot('12-upgrades');
+    await action('grow-hearth'); await action('save-goal-hearth');
+    await control('grow-hearth').waitFor();
+    await close();
+    await action('book'); await control('grow-hearth').waitFor(); await close();
+    await action('palette'); await action('grimoire'); await shot('12-grimoire');
+    await action('grow-tk');
+    assert.ok(await control('trial-tk').isDisabled(),'Level 1 may not buy TK II');
+    await close();
+    await accept('job-P-0');
+    await pick('herb2',true); await pick('herb3'); await pick('mushroom3'); await pick('mushroom4');
+    const order = await cook('P');
+    // Gather the next batch during the first one instead of waiting by the pot.
+    if (width===390) {
+      for (const id of ['herb4','dust2','resin2','herb5']) await pick(id);
+      assert.ok((await read()).brewing, 'Brew disappeared during exploration');
+    }
+    if (!realTime && width===360) {
+      await go('cauldron');
+      await accelerate(order);
+    }
+    await collect(); await sell('job-P-0','goran',40,10);
+    assert.equal((await el('#eco-level').innerText()).trim(),'Ур. 2');
+    // Accelerated dates only. No injected money, private APIs or mock payment:
+    // buy one permanent item with seven genuine, one-per-day reward actions.
+    const premiumCycle = async () => {
+      const first = await read();
+      for (const [i,reward] of [3,4,5,6,8,10,14].entries()) {
+        if (i) await waitUntil(await page.evaluate(()=>Date.now())+86400000);
+        const before = await read();
+        await action('menu'); await action('daily');
+        const s = await transact('daily-claim','DAILY');
+        assert.equal(s.sapphires,before.sapphires+reward);
+        assert.equal(s.daily.streak,i+1);
+        assert.ok(await control('daily-claim').isDisabled());
+        if (i===6) await shot('18-calendar');
+        await close();
+      }
+      await action('premium'); await action('offer-knife');
+      await shot('18-knife');
+      assert.equal((await read()).sapphires,first.sapphires+50);
+      await close();
+      assert.equal((await read()).sapphires,first.sapphires+50,'Charged for preview');
+      await action('premium'); await action('offer-knife');
+      const paid = await transact('pay-knife','FREE_PREMIUM');
+      assert.equal(paid.sapphires,first.sapphires);
+      assert.equal(paid.free.premium.knife,true);
+      assert.equal(await control('pay-knife').count(),0,'Repurchase available');
+      await close(); await reload();
+      // No hidden fourth-harvest limit. Verify each increment, not only the
+      // receipt count: the permanent knife doubles every second mushroom.
+      for (let i=1;i<=5;i++) {
+        const before = await read();
+        await waitUntil(before.nodes.mushroom3.readyAt);
+        const after = await pick('mushroom3');
+        assert.equal(after.nodes.mushroom3.uses,i);
+        assert.equal(after.inventory.mushroom,before.inventory.mushroom+(i%2===0?2:1));
+      }
+      report('accelerated 7 daily claims → permanent knife; 5 picks on one day, yield 1/2/1/2/1');
+    };
+    const unlock = async school => {
+      const fire = school==='fire';
+      const choices = fire?['ring','dim','stop']:['grip','lift','left'];
+      const target = fire?'spring':'trail', spell=fire?'fire':'telekinesis';
+      const before = await read();
+      await action('palette'); await action('grimoire'); await action('grow-'+school);
+      await shot('17-school-'+school);
+      await action('trial-'+school);
+      await shot('17-trial-'+school);
+      await action('choice-miss-'+choices[0]);
+      assert.deepEqual((await read()).history,before.history,'Failed training cost resources');
+      for (const id of choices) await transact('choice-'+id,'FREE_TRIAL');
+      await shot('17-trained-'+school);
+      const ready = await read();
+      assert.equal(ready.free.trials[school],3);
+      assert.deepEqual([ready.coins,ready.inventory.dust],[before.coins,before.inventory.dust]);
+      const bought = await transact('buy-'+school,'FREE_BUY');
+      assert.deepEqual([bought.magic[spell],bought.coins,bought.inventory.dust,bought.xp],
+        [2,ready.coins-60,ready.inventory.dust-1,ready.xp]);
+      assert.equal(bought.magic[fire?'telekinesis':'fire'],1,'Both schools required');
+      assert.equal(bought.coins,0,'Exercise zero-coin path');
+      await action('walk-'+target);
+      await control('hint-'+spell).waitFor();
+      await shot('17-arrival-'+target);
+      const opened = await transact('hint-'+spell,'CAST');
+      assert.equal(opened.history.at(-1).target,target);
+      assert.equal(opened[target+'Open'],true);
+      assert.equal(opened.sapphires,bought.sapphires+2);
+      await close(); await page.waitForTimeout(1400);
+      await shot('17-open-'+target);
+      await pick(fire?'frost':'rare',true);
+      report(school,'II opened',target,'at zero coins');
+    };
+    if (width===390) {
+      // The first garden is optional. Its timer must not lock recipes;
+      // gather, plant and make unassigned stock for another client.
+      const garden = await buy('bed',40);
+      assert.deepEqual(garden.bed,{x:1185,y:4714});
+      assert.ok(await sprite(/^bed\./));
+      assert.ok(await tapWorld('bed'));
+      const planted = await transact('plant','PLANT');
+      assert.equal(planted.crop.readyAt-planted.crop.plantedAt,90000);
+      assert.ok(await control('harvest').isDisabled());
+      await shot('16-planted'); await close();
+      const tonic = await cook('A',true);
+      assert.ok(tonic.crop.readyAt>tonic.brewing.startedAt);
+      assert.ok(await control('walk-bed').isVisible());
+      if (realTime) {
+        await action('menu'); await action('daily');
+        const daily = await transact('daily-claim','DAILY');
+        assert.equal(daily.sapphires,tonic.sapphires+3);
+        assert.ok(await control('daily-claim').isDisabled());
+        await close();
+      }
+      await action('village'); await shot('16-stock-on-board'); await close();
+      await collect();
+      await sell('job-A-0','veda',40,10);
+      await waitUntil(planted.crop.readyAt);
+      await go('bed');
+      const harvest = await transact('harvest','HARVEST');
+      assert.ok(!harvest.crop && harvest.inventory.herb>=2);
+      await close();
+      // Revisit a point from the first paid job, not a second point nearby.
+      await waitUntil(tonic.nodes.mushroom3.readyAt);
+      await pick('mushroom3');
+      await unlock('fire');
+      await cook('T',true); await collect(); await sell('job-T-0','gardener',90,20);
+      await go('bed');
+      const next = await transact('plant','PLANT');
+      await close();
+      const boosted = await buy('growth',40), time = boosted.history.at(-1).now;
+      assert.equal(boosted.crop.plantedAt,next.crop.plantedAt);
+      assert.equal(boosted.crop.readyAt,time+Math.ceil((next.crop.readyAt-time)*2/3));
+      await shot('18-faster-growth');
+      report('existing crop shortened by',next.crop.readyAt-boosted.crop.readyAt,'ms');
+    } else if (width===360) {
+      await unlock('tk');
+      await pick('dust1'); await pick('resin1');
+      await cook('F',true); await collect(); await sell('job-F-0','daughter',90,20);
+      if (!realTime) await premiumCycle();
+    } else {
+      await buy('mortar',50);
+      await pick('resin1');
+      await cook('S',true);
+      await collect(); await sell('job-S-0','miller',70,15);
+      await pick('herb4'); await pick('herb5'); await pick('resin2');
+      const base = await cook('A',true);
+      const updated = await buy('hearth',35);
+      assert.ok(updated.brewing.readyAt<base.brewing.readyAt);
+      assert.equal(updated.brewing.startedAt,base.brewing.startedAt);
+      await collect(); await sell('job-A-0','veda',40,10);
+    }
+    await checkCamera();
+    const done = await read();
+    assert.deepEqual(done.free.accepted,[]);
+    assert.equal(done.brewing,null);
+    assert.deepEqual([done.coins,done.xp],width===360?[90,60]:width===390?[50,70]:[85,65]);
+    await shot('18-finished');
+    await reload();
+    await checkOtherSaves();
+    report('completed',done.orders,'orders,',done.coins,'coins,',done.sapphires,'sapphires,',done.xp,'XP;',done.history.length,'events');
+  };
   const checkMenusAndReset = async () => {
     const before = await read();
     if (width===360) await page.emulateMedia({reducedMotion:'reduce'});
@@ -755,14 +1264,16 @@ async function play(width,height,hero) {
     assert.equal(await el('[data-action^="start-line-"]').count(),0);
     await close();
     assert.equal((await read()).history.length,before.history.length);
-    await action('menu'); await action('daily'); await shot('23-daily');
-    await action('daily-claim');
-    assert.ok(await control('daily-claim').isDisabled());
-    assert.equal((await read()).sapphires,before.sapphires+3);
-    await close(); await reload();
-    await action('menu'); await action('daily');
-    assert.ok(await control('daily-claim').isDisabled(),'Repeated daily claim');
-    await close();
+    if (classic || width!==360) {
+      await action('menu'); await action('daily'); await shot('23-daily');
+      await action('daily-claim');
+      assert.ok(await control('daily-claim').isDisabled());
+      assert.equal((await read()).sapphires,before.sapphires+3);
+      await close(); await reload();
+      await action('menu'); await action('daily');
+      assert.ok(await control('daily-claim').isDisabled(),'Repeated daily claim');
+      await close();
+    }
     await action('menu'); await action('reset'); await close();
     assert.equal((await read()).coins,before.coins,'Cancel reset changed wallet');
     await action('menu'); await action('reset'); await action('reset-confirm');
@@ -802,8 +1313,8 @@ async function play(width,height,hero) {
     assert.ok(await sprite(/^hearth-broken\./),'Missing damaged hearth');
     assert.ok(await sprite(/^pot-old\./),'Missing damaged cauldron');
     await motion();
-    if (width!==390) await meetCat();
-    if (width===390) {
+    if (width!==390 || realTime) await meetCat();
+    if (width===390 && !realTime) {
       await page.setViewportSize({width:720,height:1280});
       await shot('02-native-720');
       assert.ok(Math.abs((await sprite(heroFile)).height-120)<5);
@@ -818,13 +1329,13 @@ async function play(width,height,hero) {
       await page.waitForTimeout(700); // end of the actual 630 ms cleaning animation
       await shot('0'+(3+i)+'-'+id);
       assert.equal(await sprite(drawn),null,'Cleaned sprite still present: '+id);
-      if (i===0 && width===390) {
+      if (i===0 && width===390 && !realTime) {
         // The replay must restart on the tribunal without reloading the document.
         await action('menu'); await action('replay-intro'); await exile('03-cached-replay');
         await action('skip-cutscene');
         assert.deepEqual((await read()).history,s.history,'Cached replay changed cleanup');
       }
-      if (i===0) await reload();
+      if (i===0 && !realTime) await reload();
     }
     await checkpoint('repair',0);
     for (const id of ['wood1','stone1','stone2']) assert.ok((await goal(id)).gathered.includes(id),id);
@@ -832,9 +1343,9 @@ async function play(width,height,hero) {
     await shot('06-repaired');
     assert.equal(await sprite(/^hearth-broken\./),null);
     assert.ok(await sprite(/^hearth-repaired\./),'Unlit repaired hearth did not appear');
-    if (width===390) {
+    if (width===390 && !realTime) {
       const before = await read();
-      await action('spell-telekinesis'); await click('#eco-guide');
+      await chooseSpell('telekinesis'); await click('#eco-guide');
       assert.match(await el('#eco-toast').innerText(),/Огонь/);
       assert.deepEqual((await read()).history,before.history,'Wrong spell awarded progress');
     }
@@ -846,7 +1357,7 @@ async function play(width,height,hero) {
     assert.ok((await goal('wood2')).gathered.includes('wood2'));
     assert.equal((await goal('cauldron','repair')).potLevel,1);
     await checkpoint('goran',0);
-    await reload();
+    if (!realTime) await reload();
     await shot('08-home');
     await checkJournal();
     assert.ok(await sprite(/^pot-good\./),'Repaired cauldron did not persist');
@@ -860,7 +1371,7 @@ async function play(width,height,hero) {
     assert.ok((await goal('log',null,{spell:'telekinesis'})).logMoved);
     await shot('09-log');
     assert.equal((await goal('mushroom1')).inventory.mushroom,1);
-    await click('#eco-guide');
+    if (!realTime || classic || !await tapWorld('cauldron')) await click('#eco-guide');
     await control('add-herb').waitFor();
     await shot('10-recipe');
     if (await control('add-mushroom').isVisible() && await control('add-mushroom').isEnabled()) {
@@ -868,83 +1379,95 @@ async function play(width,height,hero) {
       assert.deepEqual((await read()).brew,[],'Wrong recipe accepted');
     }
     await action('add-herb');
-    if (width===390) {
+    if (width===390 && !realTime) {
       await close(); await reload();
       assert.deepEqual((await read()).brew,['herb']);
-      await click('#eco-guide');
+      if (!realTime || classic || !await tapWorld('cauldron')) await click('#eco-guide');
     }
     await action('add-mushroom'); await action('brew');
     await finishBrew(true);
     await checkpoint('heal',0);
+    // The automatic transition copies the exact pre-HEAL ledger into this
+    // slot's rollback key. No other key is exempt from the isolation check.
+    if (!classic) {
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),backup),null);
+      old[backup] = await page.evaluate(k=>localStorage.getItem(k),key);
+    }
     await goal('first payment','heal');
-    assert.equal((await checkpoint('contract',20)).sapphires,5);
-    await reload();
-    await shot('12-first-payment');
-    await goal('first contract','contract');
-    await checkpoint('order',20);
-    for (let i=0;i<4;i++) await goal('first batch ingredient '+i);
-    await goal('first batch','batch');
-    await finishBrew(false);
-    await checkpoint('sell',20);
-    await goal('manual sale','sell');
-    await checkpoint('veda',60);
-    assert.ok(await sprite(/^stall\./),'The travelling shop is missing');
-    const beforeBoard = await read();
-    const board = await sprite(/^prop_notice_board\./);
-    assert.ok(board,'Noticeboard missing next to the cart');
-    await tap(board);
-    await control('visit-gardener').waitFor();
-    await shot('13-noticeboard');
-    for (const id of ['gardener','baker','miller','scribe','well','daughter'])
-      assert.ok(await control('visit-'+id).isVisible(),'Missing village destination: '+id);
-    await close();
-    assert.deepEqual((await read()).history,beforeBoard.history,'Noticeboard changed the story');
-    await reload();
-    await shot('13-sale');
-    if (width===360) await buyBellows();
-    await goal('Veda','veda');
-    assert.ok(await sprite(/^npc-veda\./),'New Veda missing');
-    await checkpoint('place',60);
-    await click('#eco-guide');
-    await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_walk_/.test(k)));
-    await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_(side|up|down)\./.test(k)));
-    // The guide stops 100 units south of the middle plot. Tap a real plus,
-    // using the 720-unit camera width and 62% vertical anchor, not a save.
-    const box = await el(world).boundingBox();
-    const offset = width===360 ? -135 : mobile ? 0 : 135;
-    await shot('14-choose-plot');
-    await tap({x:box.x+box.width*(.5+offset/720),y:box.y+.62*box.height-139.5*box.width/720});
-    await control('place').waitFor();
-    await shot('14-plot');
-    await action('place');
-    await close();
-    assert.deepEqual((await checkpoint('plant',20)).bed,{x:1185+offset,y:4714});
-    await goal('plant','plant');
-    if (width===360) { await checkGarden(); await close(); }
-    const planted = await checkpoint('contract',20);
-    assert.ok(planted.crop?.readyAt);
-    await reload();
-    await shot('15-planted');
-    await goal('Veda contract','contract');
-    await goal('mushroom for Veda 1');
-    await goal('mushroom for Veda 2');
-    await waitUntil(planted.crop.readyAt);
-    await goal('harvest','harvest');
-    await shot('16-harvest');
-    assert.ok(await sprite(/^bed\./),'Placed herb bed is missing');
-    await goal('batch for Veda','batch');
-    await finishBrew(false);
-    await goal('manual sale to Veda','sell');
-    const bird = await checkpoint('bird',60);
-    await shot('17-second-order');
-    await restOfChapter(bird.sapphires);
-    await checkMenusAndReset();
+    await checkOtherSaves();
+    if (!classic) await playFree();
+    else {
+      assert.equal((await checkpoint('contract',20)).sapphires,5);
+      await reload();
+      await shot('12-first-payment');
+      await goal('first contract','contract');
+      await checkpoint('order',20);
+      for (let i=0;i<4;i++) await goal('first batch ingredient '+i);
+      await goal('first batch','batch');
+      await finishBrew(false);
+      await checkpoint('sell',20);
+      await goal('manual sale','sell');
+      await checkpoint('veda',60);
+      assert.ok(await sprite(/^stall\./),'The travelling shop is missing');
+      const beforeBoard = await read();
+      const board = await sprite(/^prop_notice_board\./);
+      assert.ok(board,'Noticeboard missing next to the cart');
+      await tap(board);
+      await control('visit-gardener').waitFor();
+      await shot('13-noticeboard');
+      for (const id of ['gardener','baker','miller','scribe','well','daughter'])
+        assert.ok(await control('visit-'+id).isVisible(),'Missing village destination: '+id);
+      await close();
+      assert.deepEqual((await read()).history,beforeBoard.history,'Noticeboard changed the story');
+      await reload();
+      await shot('13-sale');
+      if (width===360) await buyBellows();
+      await goal('Veda','veda');
+      assert.ok(await sprite(/^npc-veda\./),'New Veda missing');
+      await checkpoint('place',60);
+      await click('#eco-guide');
+      await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_walk_/.test(k)));
+      await page.waitForFunction(()=>Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_(side|up|down)\./.test(k)));
+      // The guide stops 100 units south of the middle plot. Tap a real plus,
+      // using the 720-unit camera width and 62% vertical anchor, not a save.
+      const box = await el(world).boundingBox();
+      const offset = width===360 ? -135 : mobile ? 0 : 135;
+      await shot('14-choose-plot');
+      await tap({x:box.x+box.width*(.5+offset/720),y:box.y+.62*box.height-139.5*box.width/720});
+      await control('place').waitFor();
+      await shot('14-plot');
+      await action('place');
+      await close();
+      assert.deepEqual((await checkpoint('plant',20)).bed,{x:1185+offset,y:4714});
+      await goal('plant','plant');
+      if (width===360) { await checkGarden(); await close(); }
+      const planted = await checkpoint('contract',20);
+      assert.ok(planted.crop?.readyAt);
+      await reload();
+      await shot('15-planted');
+      await goal('Veda contract','contract');
+      await goal('mushroom for Veda 1');
+      await goal('mushroom for Veda 2');
+      await waitUntil(planted.crop.readyAt);
+      await goal('harvest','harvest');
+      await shot('16-harvest');
+      assert.ok(await sprite(/^bed\./),'Placed herb bed is missing');
+      await goal('batch for Veda','batch');
+      await finishBrew(false);
+      await goal('manual sale to Veda','sell');
+      const bird = await checkpoint('bird',60);
+      await shot('17-second-order');
+      await restOfChapter(bird.sapphires);
+    }
+    if (realTime && !classic) assert.equal(skipped,0);
+    if (!realTime) await checkMenusAndReset();
     await checkOtherSaves();
     assert.deepEqual(errors,[]);
     assert.deepEqual([...layout],[]);
     console.log('PASS',width,height,hero,Math.round((Date.now()-began)/1000)+'s elapsed,',Math.round(skipped/1000)+'s idle time skipped');
   } catch (e) {
     if (shots) await page.screenshot({path:path.join(shots,width+'-failure.png')}).catch(()=>{});
+    console.error(width,'actions on failure',await el('[data-action]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.action)));
     console.error('FAIL',width,at,errors,await read().catch(()=>null),await el('body').innerText().catch(()=>''),e);
     throw e;
   } finally { await context.close(); }
@@ -954,7 +1477,7 @@ let browser;
 try {
   browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || process.env.CHROME_PATH});
   const checks = runs.map(args=>play(...args));
-  if (runs.some(([width])=>width===360)) checks.push(checkLegacy());
+  if (!realTime && runs.some(([width])=>width===360)) checks.push(checkLegacy());
   const results = await Promise.allSettled(checks);
   for (const test of results) if (test.status==='rejected') { console.error(test.reason); process.exitCode = 1; }
 } finally {

@@ -3,6 +3,7 @@
 import { RECIPES } from '../config/recipes.js';
 import { DAILY_POOL } from '../config/daily.js';
 import { applyVillage } from './village.js';
+import { applyFree, beginFree, depleted, freeGoal, freeOrder, freeUpgrades } from './freeEconomy.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 const VERSION = 1;
@@ -104,6 +105,7 @@ const speedPercent = s => (s.cat?.heat ? TERMS.heatPercent : 0) + (s.bellows ? T
 export function speedStatus(s) {
   const teachReason = !s.hearthLit ? 'Сначала зажги огонь в печке.' : s.cat?.heat ? 'Приём уже изучен.' : '';
   const reason = s.bellows ? 'Мехи уже установлены.'
+    : s.free ? 'Улучши очаг в хозяйстве за монеты.'
     : s.orders < 1 ? 'Выполни первый заказ лекаря.'
     : s.sapphires < TERMS.bellows ? 'Не хватает сапфиров.' : '';
   return { percent: speedPercent(s), canTeach: !teachReason, teachReason,
@@ -115,6 +117,14 @@ export function speedStatus(s) {
 export function growthStatus(s, now = s.now) {
   const level = s.gardenLevel ?? 0;
   const growMs = TERMS.garden[level - 1]?.growMs ?? TERMS.growMs;
+  if (s.free) {
+    const offer = freeUpgrades(s).find(q => q.id === 'growth');
+    const remainingMs = s.crop ? Math.max(0, s.crop.readyAt - (validTime(now) ? Math.max(now, s.now) : s.now)) : 0;
+    const nextMs = level ? growMs : 60000;
+    return { level, growMs, nextLevel: level ? null : 1, nextMs, requiredXP: 0, price: offer.price,
+      available: offer.available, reason: offer.reason, remainingMs, nextRemainingMs: Math.ceil(remainingMs * nextMs / growMs),
+      yield: TERMS.harvest + Number(!!s.free.upgrades.yield) + Number(!!s.free.premium.tray) };
+  }
   const next = TERMS.garden[level];
   const reserve = s.lanternLit ? 0 : TERMS.lampFee;
   const reason = !s.bed ? 'Сначала поставь грядку.'
@@ -154,6 +164,7 @@ export function extraOrders(s, now = s.now) {
 }
 
 export function getOrder(s) {
+  if (s.free) return freeOrder(s);
   if (s.extra) return extraOrders(s).find(job => job.kind === s.extra);
   return describe(s, ['first', 'heal', 'goran'].includes(s.stage) ? help : orders[s.orders]);
 }
@@ -187,11 +198,16 @@ function withSpeedUpgrade(s, patch) {
   const before = 100 - speedPercent(s);
   const after = 100 - speedPercent({ ...s, ...patch });
   const readyAt = s.now + Math.ceil((b.readyAt - s.now) * after / before);
+  if (s.free) {
+    const recipe = { ...b.recipe, ms: Math.round(b.recipe.baseMs * after / 100) };
+    return { ...patch, brewing: { ...b, recipe, readyAt } };
+  }
   return { ...patch, brewing: { ...b, readyAt } };
 }
 
 /** Модернизация необязательна. Не трогаем оплаченную варку и сырьё принятого заказа. */
 export function potUpgradeStatus(s) {
+  if (s.free) return freeUpgrades(s).find(q => q.id === 'pot');
   const unavailable = reason => ({ available: false, reason });
   if (!s.potLevel) return unavailable('Сначала почини старый котёл.');
   if (s.potLevel >= 2) return unavailable('Котёл уже улучшен.');
@@ -242,7 +258,7 @@ function unavailable(nodes, now) {
 function atTime(s, now) {
   if (s.now === now) return s;
   const streak = dailyStatus(s, now).streak;
-  return { ...s, now, gathered: unavailable(s.nodes, now), daily: { ...s.daily, streak } };
+  return { ...s, now, gathered: s.free ? depleted(s, now) : unavailable(s.nodes, now), daily: { ...s.daily, streak } };
 }
 
 function enough(s, needs) {
@@ -260,7 +276,14 @@ function apply(s, a) {
   const ok = (stage, message = '', patch = {}) => ({ ok: true, state: { ...s, ...patch, stage }, message });
   const fail = message => ({ ok: false, state: s, message });
   const type = a.type;
-  if (type === 'VILLAGE') return applyVillage(s, a, ok, fail, getOrder(s), dailyStatus(s).resetAt);
+  if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail);
+  if (type === 'VILLAGE') return applyVillage(s, a, ok, fail, s.free ? null : getOrder(s), dailyStatus(s).resetAt);
+  // Не пускаем старые однократные сюжетные награды и покупки в свободную
+  // сессию. Общие действия по-прежнему проверяются одним обработчиком.
+  if (s.free && !(type === 'CAST' && a.target === 'log') &&
+      !['DAILY', 'CAT_TALK', 'CAT_PET', 'CAT_TEACH', 'BREW_TEND', 'BREW_ACCELERATE', 'PLANT', 'HARVEST'].includes(type)) {
+    return applyFree(s, a, ok, fail);
+  }
   if (type === 'EXTRA') {
     const job = extraOrders(s).find(job => job.kind === a.kind);
     if (!job || (a.orderId !== undefined && job.id !== a.orderId)) return fail('Этот заказ уже недоступен.');
@@ -379,9 +402,10 @@ function apply(s, a) {
   }
   if (type === 'HARVEST' && s.crop) {
     if (s.crop.readyAt > now) return fail(`До урожая: ${timer(s.crop.readyAt - now)}`);
-    return ok(stage, `Лунная трава с грядки +${TERMS.harvest}`, {
+    const amount = s.free ? growthStatus(s).yield : TERMS.harvest;
+    return ok(stage, `Лунная трава с грядки +${amount}`, {
       crop: null, planted: false, harvested: true, harvests: s.harvests + 1,
-      inventory: exchange(s, { herb: TERMS.harvest }) });
+      inventory: exchange(s, { herb: amount }) });
   }
 
   if (stage === 'first' || stage === 'order') {
@@ -533,6 +557,7 @@ function sourceGoal(s, title, item, count) {
 }
 
 export function getGoal(s) {
+  if (s.free) return freeGoal(s);
   const { stage, inventory, cleaned, brewing, now, crop } = s;
   const r = getOrder(s);
   switch (stage) {

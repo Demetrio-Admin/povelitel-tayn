@@ -27,6 +27,7 @@ export const terrain = buildTerrain({
     ...map.roads.filter(r => ['cross', 'rd001', 'rd002', 'west'].includes(r.id)),
     lane('landing', 86, [[905, 4204], [1138, 4201], [1360, 4226], [1550, 4342], [1765, 4544]]),
     lane('cart-lane', 81, [[1256, 4553], [1286, 4407], [1246, 4218]]),
+    lane('spring-path', 58, [[1246, 4218], [1255, 4146], [1290, 4072], [1322, 4008]]),
     lane('village', 97, [[1560, 4571], [1800, 4539], [2000, 4459], [2220, 4458], [2390, 4483], [2622, 4482], [2810, 4395]]),
     lane('millers-way', 94, [[1980, 4461], [2030, 4320], [2160, 4210], [2296, 3983], [2394, 3854], [2523, 3807], [2690, 3782]]),
     lane('garden', 63, [[1788, 4551], [1770, 4390], [1750, 4208]]),
@@ -44,8 +45,8 @@ export const terrain = buildTerrain({
 });
 
 const solidAt = (x, y, w, h) => ({ x: x - w / 2, y: y - h, w, h });
-// Open only the former eastern forest wall. The player's house, the north-west
-// trail lock, old resource coordinates and all three existing beds stay put.
+// The player's house, north-west lock, old beds and village stay put. A short
+// spur on the east bank of the creek ends at the spring, not behind the rock.
 const original = map.colliders.filter(c => c.id !== 'c2' && c.x < glade.w && c.y + c.h >= glade.y && c.y < floor.y + floor.h);
 const hearth = coords(at('house_shelf'));
 const cauldron = coords(at('house_cauldron'));
@@ -76,7 +77,10 @@ export const villagers = neighbours.map(({ id, name, k }) => ({ id, name, k, ...
 const residents = [...docks, ...villagers].map(p => ({ ...p, resident: true }));
 const board = { id: 'board', name: 'Объявления', k: 'board', x: 1397, y: 4478, w: 117, h: 138 };
 const well = { id: 'well', name: 'Родник', k: 'well', x: 2275, y: 4363, w: 148, h: 163 };
-const rare = coords(map.props.find(p => p.id === 's112'));
+const rare = { ...coords(map.props.find(p => p.id === 's112')), id: 'rare', name: 'Светящийся гриб', k: 'rare', w: 124, h: 119 };
+export const spring = { id: 'spring', x: 1334, y: 3994, w: 264, h: 222, name: 'Замёрзший источник', k: 'ice', spell: 'fire', tier: 2 };
+const thawed = { ...spring, name: 'Тёплый источник', k: 'spring', spell: null, tier: 0 };
+const frost = { id: 'frost', x: 1472, y: 3987, name: 'Морозник', k: 'frost', w: 103, h: 112 };
 export const blockers = {
   log: { id: 'log', x: 746, y: 4786, w: 142, h: 112, k: 'resin_log_01', name: 'Бревно', to: { x: 715, y: 4686 } },
   trail: { id: 'trail', x: at('corrupted_roots').x, y: glade.y + 60, w: 221, h: 177,
@@ -102,14 +106,15 @@ export const resources = [
   { ...herb(0), id: 'herb4', x: 1579, y: 4473 }, { ...herb(0), id: 'herb5', x: 2488, y: 3997 },
   mushroom({ x: 2329, y: 4602 }, 5),
 ];
-const pocket = [
-  { ...rare, id: 'rare', name: 'Светящийся гриб', k: 'rare', w: 124, h: 119 },
-  ...[[296, 3992], [488, 3676]].map(([x, y], i) => ({
-    id: 'resin' + (i + 1), x, y, name: 'Смола', k: 'resin-stump', w: 122, h: 155, spell: 'fire',
-  })),
-  ...[[535, 3891], [245, 3638]].map(([x, y], i) => ({
-    id: 'dust' + (i + 1), x, y, name: 'Руническая пыль', k: 'rune-stone', w: 93, h: 130,
-  })),
+const resin = (id, x, y) => ({ id, x, y, name: 'Смола', k: 'resin-stump', w: 122, h: 155, spell: 'fire' });
+const dust = (id, x, y) => ({ id, x, y, name: 'Руническая пыль', k: 'rune-stone', w: 93, h: 130 });
+const pocket = [rare, resin('resin1', 296, 3992), resin('resin2', 488, 3676), dust('dust1', 535, 3891), dust('dust2', 245, 3638)];
+// Stable inventory/save keys, distinct locations for the free economy. Both
+// tier-I materials have two renewable sites OUTSIDE the locked mushroom grove.
+const clearings = [
+  resin('resin1', 238, 4738), resin('resin2', 1956, 4712),
+  { ...dust('dust1', 242, 4412), spell: 'telekinesis', approach: [91, 33] },
+  { ...dust('dust2', 1566, 4746), spell: 'telekinesis' },
 ];
 
 const obstacles = [
@@ -125,8 +130,10 @@ const obstacles = [
   solidAt(board.x, board.y, 82, 28), solidAt(well.x, well.y, 121, 71),
   solidAt(2520, 4316, 99, 73), solidAt(2823, 3654, 139, 120),
   // Preserve the north-west opening through the original 200px forest gap.
-  { x: 130, y: 3500, w: 64, h: 470 }, { x: 620, y: 3500, w: 1080, h: 510 },
-  { x: 146, y: 3960, w: 95, h: 90 }, { x: 590, y: 3950, w: 1100, h: 140 },
+  { x: 130, y: 3500, w: 64, h: 470 }, { x: 620, y: 3500, w: 1080, h: 343 },
+  { x: 146, y: 3960, w: 95, h: 90 }, { x: 620, y: 3840, w: 520, h: 150 },
+  { x: 590, y: 3950, w: 550, h: 140 },
+  solidAt(spring.x, spring.y - 17, 214, 141),
   solidAt(hearth.x, hearth.y, 111, 58), solidAt(cauldron.x, cauldron.y, 78, 42),
   solidAt(cart.x, cart.y, 151, 68), solidAt(goran.x, goran.y, 40, 35),
   solidAt(veda.x, veda.y, 38, 35), solidAt(lantern.x, lantern.y, 26, 22),
@@ -159,25 +166,29 @@ export function approach(p) {
     hearth: [99, 44], cauldron: [-99, 28], cat: p.left ? [-90, 0] : [91, 39], bellows: [107, 10],
     goran: [-88, 10], cart: [111, 49],
     veda: [86, 35], bird: [78, 16], herb2: [-76, 36], mushroom1: [-83, 27],
-    mushroom4: [-80, 27], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [87, 77] : [-87, -4],
+    // A step inside the trail mouth keeps the ordinary mushrooms by the
+    // landing out of hand reach as the passage opens to the luminous one.
+    mushroom4: [-80, 27], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [73, 47] : [-87, -4],
     cobweb: [-50, 78], rubbish: [-100, 8], broom: [95, -3],
     wood1: [-91, 28], wood2: [-80, 8], stone1: [-88, 22], stone2: [86, 32],
     lantern: [84, 36], resin1: [89, 39], resin2: [-94, 40], dust1: [-89, 28],
-    dust2: [80, 36], rare: [104, 51], bed: [0, 92],
+    dust2: [80, 36], rare: [104, 51], bed: [0, 92], spring: [-54, 89], frost: [7, 100],
     gardener: [-91, 48], baker: [85, 32], scribe: [90, 38], miller: [87, 30],
     daughter: [88, 42], ferryman: [92, 40], board: [80, 67], well: [-98, 36],
     herb4: [-87, 47], herb5: [88, 28], mushroom6: [-84, 25],
   };
-  const [dx, dy] = p.plot ? [0, 100] : offsets[p.id] || [80, 27];
+  const [dx, dy] = p.plot ? [0, 100] : p.approach || offsets[p.id] || [80, 27];
   return { x: p.x + dx, y: p.y + dy };
 }
 
-export function entities(state) {
+export function entities(state, placing = false) {
   const { stage, gathered = [], cleaned = [] } = state;
+  const free = stage === 'free';
+  const upgrades = state.free?.upgrades;
   const nodes = [
     { ...hearth, id: 'hearth', name: 'Печка', k: state.hearthLit ? 'hearth-lit' : state.hearthRepaired ? 'hearth-repaired' : 'hearth-broken',
       w: 156, h: 172, spell: state.hearthRepaired && !state.hearthLit ? 'fire' : null },
-    { ...cauldron, id: 'cauldron', name: 'Котёл', k: state.potLevel > 1 ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
+    { ...cauldron, id: 'cauldron', name: 'Котёл', k: state.potLevel > 1 || upgrades?.pot ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
     { ...(state.potLevel ? catByPot : catByHearth), id: 'cat', name: state.cat?.talked ? 'Уголёк' : 'Кот', k: 'cat', w: 97, h: 78,
       chat: !state.cat?.talked || (state.hearthLit && !state.cat?.heat) },
     { ...cart, id: 'cart', name: 'Тележка', k: 'stall', w: 177, h: 166 },
@@ -190,25 +201,41 @@ export function entities(state) {
   if (stage === 'repair') nodes.push(...repair.filter(p => !gathered.includes(p.id)));
   if (state.potLevel) nodes.push({ ...goran, id: 'goran', name: 'Горан', k: 'npc-goran', w: 92, h: 134 });
   if (!state.logMoved) nodes.push({ ...blockers.log, spell: state.potLevel ? 'telekinesis' : null });
-  if (state.potLevel && stage !== 'goran') nodes.push(...resources.filter(p =>
+  if (free || stage === 'first' || stage === 'heal') {
+    const sites = [...resources];
+    if (free) {
+      sites.push(...clearings);
+      if (state.trailOpen) sites.push(rare);
+      if (state.springOpen) sites.push(frost);
+      nodes.push(state.springOpen ? thawed : spring);
+    }
+    for (const p of sites) {
+      if (p.id === 'mushroom1' && !state.logMoved) continue;
+      nodes.push({ ...p, source: true, readyAt: state.nodes?.[p.id]?.readyAt || 0 });
+    }
+  } else if (state.potLevel && stage !== 'goran') nodes.push(...resources.filter(p =>
     !gathered.includes(p.id) && (p.id !== 'mushroom1' || state.logMoved)));
-  if (stage === 'place') nodes.push(...plots.map(p => ({ ...p, w: 119, h: 79, plot: true })));
+  if (stage === 'place' || (free && placing && !state.bed)) {
+    nodes.push(...plots.map(p => ({ ...p, w: 119, h: 79, plot: true })));
+  }
   if (state.bed) {
     const position = validBed(state.bed) || plots[1];
     nodes.push({ ...coords(position), id: 'bed', name: 'Грядка', k: 'bed', w: 160, h: 110 });
   }
-  if (stage === 'bird' || state.bird === 'returned') {
+  // The robin perches by the eaves after rescue. Showing her in free play
+  // does not replay the former “bird returned” quest or its one-time gift.
+  if (free || stage === 'bird' || state.bird === 'returned') {
     nodes.push({ ...bird, id: 'bird', name: 'Малиновка', k: 'robin', w: 76, h: 55 });
   }
-  if (!state.trailOpen) nodes.push({ ...blockers.trail, spell: stage === 'trail' ? 'telekinesis' : null });
+  if (!state.trailOpen) nodes.push({ ...blockers.trail, tier: free ? 2 : 0, spell: stage === 'trail' || free ? 'telekinesis' : null });
   else nodes.push({ id: 'trail', x: 504, y: 4016, name: 'Грибная тропа', k: 'signpost_01', w: 81, h: 109 },
-    ...pocket.filter(p => !gathered.includes(p.id)));
+    ...(free ? [] : pocket.filter(p => !gathered.includes(p.id))));
   return nodes;
 }
 
 // Layout art is projected onto the original world coordinates. Keep the house,
 // resource patches and road entrances clear of generated trees and stones.
-const reserved = [...repair, ...resources, ...pocket, ...plots, cart, veda, goran, bird, lantern, blockers.log.to, ...docks, board];
+const reserved = [...repair, ...resources, ...pocket, ...plots, ...clearings, spring, frost, cart, veda, goran, bird, lantern, blockers.log.to, ...docks, board];
 export const props = map.props.filter(p =>
   p.x < glade.w && p.y >= 3450 && p.y <= 5430 &&
   !(p.x >= 1425 && p.y < 4880) &&
@@ -242,6 +269,9 @@ export const art = {
   light: 'assets/v2/world/world_lantern_lit.webp',
   dark: 'assets/v2/world/world_lantern_dark.webp',
   rare: 'assets/v2/props/node_glow_mushroom.webp',
+  ice: 'assets/v2/props/prop_frozen_spring.webp',
+  spring: 'assets/v2/props/prop_hot_spring.webp',
+  frost: 'assets/v2/props/node_lunar_herb_frost.webp',
   board: 'assets/v2/props/prop_notice_board.webp',
   oven: 'assets/v2/props/prop_baker_hearth.webp',
   'oven-lit': 'assets/v2/props/prop_baker_hearth_lit.webp',

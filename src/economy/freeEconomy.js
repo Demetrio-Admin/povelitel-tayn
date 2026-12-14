@@ -1,0 +1,443 @@
+// Первая свободная сессия. Только локальные сделки и явные действия игрока.
+// Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
+const day = now => Math.floor((now + 5 * 3600000) / 86400000);
+const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
+const raw = (title, sell, buy, source, ids, delay, spell = null) =>
+  ({ title, sell, buy, source, ids, delay: delay * 1000, spell });
+
+export const freeItems = {
+  herb: raw('Лунная трава', 5, 18, 'Поляна или грядка', ids('herb', 5), 180),
+  mushroom: raw('Лесной гриб', 6, 20, 'Под деревьями и бревном', ids('mushroom', 6), 150),
+  resin: raw('Смола', 5, 20, 'Сосны · Огонь I', ids('resin', 2), 150, 'fire'),
+  dust: raw('Руническая пыль', 13, 50, 'Рунные камни · Телекинез I', ids('dust', 2), 180, 'telekinesis'),
+  rare: raw('Светящийся гриб', 16, 56, 'Тропа за валуном · Телекинез II', ['rare'], 480),
+  frost: raw('Морозник', 18, 74, 'Ледяной источник · Огонь II', ['frost'], 480),
+  potion: { title: 'Целебный настой' }, tonic: { title: 'Хвойный тоник' },
+  balm: { title: 'Заживляющая мазь' }, coating: { title: 'Смоляная пропитка' },
+  lantern: { title: 'Светящийся состав' }, essence: { title: 'Согревающая эссенция' },
+};
+const sourceMap = new Map(Object.entries(freeItems).flatMap(([k, v]) => (v.ids || []).map(id => [id, k])));
+const canonical = spell => spell === 'telekinesis' ? 'tk' : spell;
+const has = (s, id) => !!s.free?.upgrades[id];
+const magic = k => k === 'tk' ? 'telekinesis' : k;
+const inventory = (s, delta) => {
+  const inv = { ...s.inventory };
+  for (const [k, n] of Object.entries(delta)) inv[k] = (inv[k] || 0) + n;
+  return inv;
+};
+const supplyLock = (s, item) => item === 'rare' && !s.trailOpen ? 'Подними валун Телекинезом II.'
+  : item === 'frost' && !s.springOpen ? 'Отогрей источник Огнём II.' : '';
+export function freeSource(s, id, now = s.now) {
+  const item = sourceMap.get(id);
+  if (!item) return null;
+  const { spell, delay } = freeItems[item];
+  const readyAt = s.nodes[id]?.readyAt ?? 0;
+  const remainingMs = Math.max(0, readyAt - Math.max(now, s.now));
+  const lock = id === 'mushroom1' && !s.logMoved ? 'Подними бревно Телекинезом.'
+    : !s.free && ['resin', 'dust'].includes(item) && !s.trailOpen ? 'Сначала помоги малиновке.' : supplyLock(s, item);
+  const reason = lock || (remainingMs ? 'Снова через ' + Math.ceil(remainingMs / 1000) + ' с.' : '');
+  const amount = item === 'resin' ? 2 : item === 'herb' && has(s, 'sickle') && !s.free.cut ? 2 :
+    item === 'mushroom' && s.free?.premium.knife && s.free.knifeUses % 2 === 1 ? 2 : 1;
+  return { id, item, spell, readyAt, remainingMs, delay, amount, locked: !!lock, ready: !reason, reason };
+}
+export function depleted(s, now = s.now) {
+  return Object.keys(s.nodes).filter(id => !sourceMap.has(id) || s.nodes[id].readyAt > now);
+}
+
+export function freeLevel(s) {
+  // Порог для L ≥ 3: 180 + 110n + 10n², n = L − 3.
+  const n = Math.floor((Math.sqrt(49 + 0.4 * s.xp) - 11) / 2);
+  const level = s.xp < 40 ? 1 : s.xp < 180 ? 2 : n + 3;
+  const nextXP = level === 1 ? 40 : 180 + 110 * (level - 2) + 10 * (level - 2) ** 2;
+  return { level, nextXP };
+}
+
+// В тренировочном круге меняется именно состояние предмета. Неверный приём
+// не расходует пыль, время или деньги. У каждой фазы свой идентификатор.
+const trials = {
+  fire: [
+    ['Лёд плотно сжимает стебель. Сначала прогрей его вокруг корня.', 'ring', 'Греть лёд по кругу', 'Пустить пламя в бутон'],
+    ['Подо льдом показались корни. Проталина растёт слишком быстро!', 'dim', 'Убавить жар', 'Добавить огня'],
+    ['Вода зашевелилась. Льдинка отошла от стебля. Побереги росток.', 'stop', 'Погасить огонь', 'Вскипятить воду'],
+  ],
+  tk: [
+    ['Камень лежит в ямке. Зацепи обе стороны, чтобы он не покатился.', 'grip', 'Обхватить с двух сторон', 'Толкнуть сбоку'],
+    ['Камень в захвате. Край цепляется за корни. Выведи его из ямки.', 'lift', 'Поднять вверх', 'Тянуть по земле'],
+    ['Камень висит над ростком. Слева ровная площадка.', 'left', 'Уложить слева', 'Отпустить здесь'],
+  ],
+};
+export function freeTrial(s, spell) {
+  const id = canonical(spell);
+  if (!Object.hasOwn(trials, id)) return null;
+  const total = trials[id].length;
+  const step = s.magic[magic(id)] >= 2 ? total : s.free?.trials[id] || 0;
+  const passed = step === total;
+  const [text, key, good, bad] = trials[id][step] || ['Испытание пройдено.'];
+  const choices = passed ? [] : [{ id: key, title: good }, { id: 'miss-' + key, title: bad }];
+  if ((id === 'fire') !== (step === 1)) choices.reverse();
+  const reason = !s.free ? 'Спаси малиновку.' : passed ? 'Испытание пройдено.'
+    : s.xp < 40 ? 'Нужен уровень 2 · ' + s.xp + '/40 опыта. ' +
+      (s.logMoved ? 'Сдай обычный заказ.' : 'Подними бревно Телекинезом: +10 опыта.') : '';
+  return { title: id === 'fire' ? 'Росток во льду' : 'Камень над ростком', text, step, total, choices,
+    passed, reason, available: !reason };
+}
+
+const batches = [
+  ['P', 'potion', 2, { herb: 2, mushroom: 2 }, 60, 44, 4, 10],
+  ['A', 'tonic', 1, { herb: 2, resin: 1 }, 60, 44, 4, 10],
+  ['B', 'balm', 1, { mushroom: 2, resin: 1 }, 60, 44, 4, 10],
+  ['S', 'coating', 1, { resin: 2, dust: 1 }, 90, 76, 6, 15],
+  ['F', 'lantern', 1, { rare: 1, resin: 1, dust: 1 }, 90, 100, 10, 20],
+  ['T', 'essence', 1, { frost: 1, herb: 1, mushroom: 1 }, 90, 100, 10, 20],
+  ['PP', 'potion', 4, { herb: 4, mushroom: 4 }, 100, 88, 8, 20],
+];
+function recipe(s, [kind, product, count, input, seconds, gross, fee, xp]) {
+  const needs = { ...input };
+  const common = ['P', 'A', 'B', 'PP'].includes(kind);
+  const saving = s.free.premium.spoon && common && s.free.spoonUses % 3 === 2;
+  if (saving) needs[needs.herb ? 'herb' : 'mushroom']--;
+  if (s.dryer && kind === 'S') seconds = 65;
+  if (has(s, 'hearth') && common) seconds *= 0.75;
+  if (s.free.oldPot) seconds = Math.min(seconds, common ? kind === 'PP' ? 75 : 45 : kind === 'S' ? 52 : 70);
+  const baseMs = seconds * 1000;
+  const ms = Math.round(baseMs * (100 - (s.cat.heat ? 15 : 0) - (s.bellows ? 15 : 0)) / 100);
+  const lock = kind === 'S' && !s.mortar ? 'Купи ступку в хозяйстве.'
+    : kind === 'F' ? supplyLock(s, 'rare') : kind === 'T' ? supplyLock(s, 'frost')
+    : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : '';
+  const missing = Object.keys(needs).filter(k => (s.inventory[k] ?? 0) < needs[k]);
+  const reason = lock || (s.brewing ? 'Котёл занят.' : missing.length ?
+    'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (s.inventory[k] ?? 0))).join(', ') : '');
+  const title = kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
+  return { kind, title, product, count, needs, ms, baseMs, gross, fee, pay: gross - fee, xp, common,
+    saving, reason, available: !reason, unlocked: !lock, lock, missing, steps: [] };
+}
+export function freeRecipes(s) {
+  if (!s.free) return [];
+  return batches.filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b));
+}
+
+// У каждой карточки своя очередь. При продаже или отказе меняется только её
+// место. Принятая ежедневная просьба не исчезает в полночь.
+const commissions = {
+  P: [
+    ['goran', 'Горан', 'До дальней заставы', 'Следы ведут за овраг. Возьму два настоя для лесников.'],
+    ['veda', 'Веда', 'Шипы шиповника', 'Ученики принесли корзину ягод и десяток царапин. Выручишь парой настоев?'],
+    ['baker', 'Тихон', 'Жаркий день', 'Формы сегодня так и норовят обжечь руки. Два настоя оставлю у печи.'],
+  ],
+  A: [
+    ['veda', 'Веда', 'Севший голос', 'Всю ночь перекликалась с совами. Есть что-нибудь хвойное для горла?'],
+    ['baker', 'Тихон', 'Ночная смена', 'К рассвету мне печь двадцать караваев. Твой тоник пахнет утром в лесу.'],
+    ['goran', 'Горан', 'Туман в низине', 'В дозоре глаза слипаются. Оставь мне флакон хвойного тоника.'],
+  ],
+  B: [
+    ['ferryman', 'Савва', 'Руки в мозолях', 'Вёсла новые, а ладони старые. Сделаешь мазь?'],
+    ['gardener', 'Агафья', 'Колючая изгородь', 'Этот шиповник щиплется не хуже гуся. Найдётся мазь для рук?'],
+    ['miller', 'Гордей', 'Мука и занозы', 'Чинил крыло мельницы. Теперь пальцы щиплет от муки. Нужна мазь.'],
+  ],
+  S: [
+    ['miller', 'Гордей', 'Дождь на мельнице', 'По стыкам течёт вода. Спасти зерно может только смоляная пропитка.'],
+    ['ferryman', 'Савва', 'Сухой борт', 'Смола из швов вымылась. Пропитаю лодку до следующего рейса.'],
+    ['veda', 'Веда', 'Семена на зиму', 'Хочу защитить новые ящики с семенами от сырости. Готова купить пропитку.'],
+  ],
+  F: [
+    ['daughter', 'Лада', 'Два огонька', 'Папе не видно наш причал. Я зажгу фонарь и мигну ему дважды!'],
+    ['goran', 'Горан', 'Свет без дыма', 'На тропе нельзя разводить костёр. Сделай светящийся состав для лампы.'],
+  ],
+  T: [
+    ['gardener', 'Агафья', 'Ночь перед заморозком', 'Лёд уже на листьях. Согревающая эссенция спасёт первые яблони.'],
+    ['ferryman', 'Савва', 'Стылое утро', 'Из тумана ребята вернулись в инее. Попросили согревающую эссенцию.'],
+  ],
+  daily: [
+    ['scribe', 'Ровена', 'Письма на рассвете', 'До рассвета нужно переписать целый свиток. Принеси хвойный тоник.', 'A'],
+    ['daughter', 'Лада', 'Чайка с пристани', 'Она запуталась в сетях. Поможешь мне обработать ей лапку мазью?', 'B'],
+    ['scribe', 'Ровена', 'Посыльный из гильдии', 'Посыльный слетел с коня на повороте. Нужны два настоя.', 'P'],
+  ],
+};
+function slotId(slot, n) { return 'job-' + slot + '-' + n; }
+export function freeBoard(s) {
+  const f = s.free;
+  if (!f) return [];
+  const jobs = [];
+  for (const slot of Object.keys(commissions)) {
+    const daily = slot === 'daily';
+    if (daily && f.dailySold === day(s.now)) continue;
+    const n = daily ? f.dailyHeld ?? day(s.now) : f.turns[slot] || 0;
+    const pool = commissions[slot];
+    const [target, client, title, text, dailyKind] = pool[n % pool.length];
+    const kind = dailyKind || slot;
+    const batch = recipe(s, batches.find(b => b[0] === kind));
+    if (!batch.unlocked) continue;
+    const id = slotId(slot, n);
+    const accepted = f.accepted.includes(id);
+    const ready = s.inventory[batch.product] >= batch.count;
+    const prepaid = f.prepaid === kind ? batch.fee : 0;
+    const bonus = daily ? 5 : 0;
+    const previous = f.legacy?.id === id ? f.legacy : null;
+    jobs.push({ ...batch, id, slot, kind, client, target, title, text, ...previous, daily, accepted, ready,
+      gross: batch.gross + bonus, pay: batch.pay + bonus, proceeds: batch.pay + prepaid + bonus,
+      prepaid, available: true, reason: '', tracked: id === f.tracked });
+  }
+  return jobs;
+}
+export function freeOrder(s) {
+  if (!s.free) return null;
+  if (s.brewing) return { ...s.brewing.recipe, id: s.brewing.orderId };
+  const jobs = freeBoard(s);
+  return jobs.find(j => j.tracked) || jobs.find(j => j.accepted) || jobs[0];
+}
+
+const offers = [
+  ['bed', 'Первая грядка', 40, 'Выбери место. Две травы каждые 90 с при ручной посадке.'],
+  ['hearth', 'Хороший очаг', 35, 'Обычная варка: 60 → 45 с до урока кота. Действует и на остаток времени.'],
+  ['sickle', 'Острый серп', 45, 'Первая дикая трава в каждом обходе: 1 → 2. Новый обход после закладки в котёл.'],
+  ['mortar', 'Каменная ступка', 50, 'Новый рецепт: смоляная пропитка. Заказ приносит 70 монет чистыми.'],
+  ['tk', 'Телекинез II', 60, 'Подними валун. За ним светогриб для светящегося состава · 90 чистыми.'],
+  ['fire', 'Огонь II', 60, 'Разбуди ледяной источник. Морозник нужен для согревающей эссенции · 90 чистыми.'],
+  ['pot', 'Широкий котёл', 70, 'Сразу 4 настоя за 100 с вместо 120. Нужны 4 травы и 4 гриба.'],
+  ['growth', 'Компост', 40, 'Рост травы: 90 → 60 с. Ускорит и посаженную грядку.'],
+  ['yield', 'Плодородная почва', 85, 'С каждой грядки на одну траву больше: 2 → 3.'],
+  ['dryer', 'Сушильный стол', 100, 'Смоляная пропитка: 90 → 65 с до урока кота.'],
+];
+const premium = [
+  ['knife', 'Серебряный нож', 50, 'Каждый второй сбор лесных грибов даёт дополнительный гриб.'],
+  ['spoon', 'Мерная ложка', 50, 'Каждая третья обычная варка экономит траву или гриб.'],
+  ['tray', 'Лоток для рассады', 100, 'После каждого сбора с грядки получаешь ещё одну траву.'],
+];
+export function freeUpgrades(s) {
+  if (!s.free) return [];
+  return offers.map(([id, title, price, text]) => {
+    const owned = has(s, id);
+    const spell = ['tk', 'fire'].includes(id);
+    const trial = spell && freeTrial(s, id);
+    const lock = owned ? 'Уже приобретено.'
+      : id === 'mortar' && !s.free.sold.P ? 'Сдай один обычный заказ.'
+      : id === 'pot' && s.free.sold.P < 2 ? 'Сдай два обычных заказа.'
+      : id === 'growth' && s.harvests < 1 ? 'Собери первый урожай.'
+      : id === 'yield' && s.harvests < 3 ? 'Собери три урожая.'
+      : id === 'dryer' && !s.free.sold.S ? 'Сдай первую пропитку.'
+      : spell && !trial.passed ? trial.reason || 'Пройди испытание в гримуаре.'
+      : spell && !s.inventory.dust ? 'Нужна руническая пыль · 1.' : '';
+    const reason = lock || (s.coins < price ? 'Не хватает монет: ' + (price - s.coins) + '.' : '');
+    return { id, title, price, text, owned, available: !reason, reason, dust: +spell, requiredXP: spell ? 40 : 0 };
+  });
+}
+export function freePremium(s) {
+  if (!s.free) return [];
+  return premium.map(([id, title, price, text]) => {
+    const owned = !!s.free.premium[id];
+    const reason = owned ? 'Уже приобретено.' : id === 'tray' && !s.bed ? 'Сначала поставь грядку.'
+      : s.sapphires < price ? 'Не хватает сапфиров: ' + (price - s.sapphires) + '.' : '';
+    return { id, title, price, text, owned, available: !reason, reason };
+  });
+}
+
+export function freeGoal(s) {
+  const b = s.brewing;
+  if (b && b.readyAt <= s.now) return { title: freeItems[b.product].title, detail: 'Забери из котла', target: 'cauldron' };
+  const jobs = freeBoard(s);
+  const job = jobs.find(q => q.tracked) || jobs.find(q => q.accepted);
+  if (job?.ready) return { title: job.title, detail: 'Передай заказ · ' + job.client, target: job.target };
+  if (b && (!job || job.product === b.product)) return { title: freeItems[b.product].title,
+    detail: 'Варится · ' + Math.ceil((b.readyAt - s.now) / 1000) + ' с', target: 'cauldron' };
+  if (!job) return { title: 'Своё дело', detail: 'Выбери заказ на доске', target: 'board' };
+  const item = job.missing[0];
+  if (!item) return { title: job.title, detail: 'Свари: ' + freeItems[job.product].title, target: 'cauldron' };
+  if (item === 'herb' && s.crop && s.crop.readyAt <= s.now) return { title: job.title, detail: 'Собери урожай', target: 'bed' };
+  const node = freeItems[item].ids.map(id => freeSource(s, id)).filter(n => !n.locked)
+    .sort((a, b) => a.remainingMs - b.remainingMs)[0];
+  const detail = freeItems[item].title + ' · ' + s.inventory[item] + '/' + job.needs[item];
+  return { title: job.title, detail: node?.remainingMs ? detail + ' · ' + Math.ceil(node.remainingMs / 1000) + ' с' : detail,
+    target: node?.id || 'board' };
+}
+
+
+// Рубеж новой версии — отдельная запись в журнале. Старые операции, включая
+// списание тары для фонаря, сначала воспроизводятся по прежним правилам.
+export function beginFree(s, request, completed, ok, fail) {
+  if (s.free || !['away', 'returned'].includes(s.bird)) return fail('Сначала спаси малиновку.');
+  const pending = ['order', 'sell', 'deliver'].includes(s.stage) ? request : null;
+  const accepted = pending ? [slotId(pending.kind, 0)] : [];
+  // Старому покупателю не приходится искать свой заказ у другого жителя.
+  // Прежний адрес «фонарь» заменяется встречей с человеком у фонаря.
+  const legacy = pending ? { id: accepted[0], client: pending.client, target: pending.target,
+    title: pending.title, text: pending.text } : null;
+  if (legacy?.target === 'lantern') {
+    legacy.target = pending.kind === 'F' ? 'daughter' : 'ferryman';
+    legacy.client = pending.kind === 'F' ? 'Лада' : 'Савва';
+  }
+  if (pending?.id === 'p2') legacy.text = 'Ученики полезли в терновник. Нужны два настоя, траву бери хоть с поляны, хоть с грядки.';
+  const sold = { P: 0, A: 0, B: 0, S: 0, F: 0, T: 0 };
+  for (const q of completed) sold[q.kind]++;
+  const upgrades = { bed: !!s.bed, mortar: s.mortar, dryer: s.dryer, growth: s.gardenLevel >= 1,
+    pot: s.potLevel >= 2, hearth: s.potLevel >= 2, tk: s.magic.telekinesis >= 2, fire: s.magic.fire >= 2 };
+  const brewing = s.brewing ? { ...s.brewing, recipe: request, orderId: request.id } : null;
+  const free = { upgrades, sold, legacy, trials: { tk: upgrades.tk ? 3 : 0, fire: upgrades.fire ? 3 : 0 },
+    turns: {}, premium: {}, accepted, tracked: accepted[0] || null, dailyHeld: null, dailySold: null,
+    oldPot: s.potLevel >= 2, prepaid: pending?.fee && (s.brewing || s.stage === 'deliver') ? pending.kind : null,
+    brewSeq: 0, knifeUses: 0, spoonUses: 0, picked: 0, cut: false,
+    pathReward: s.trailOpen, deliveryReward: s.lanternLit };
+  const nodes = s.nodes.rare ? { ...s.nodes, rare: { ...s.nodes.rare, readyAt: s.nodes.rare.readyAt + freeItems.rare.delay } } : s.nodes;
+  return ok('free', '', { free, brewing, nodes, extra: null, springOpen: false, gathered: depleted({ nodes }, s.now),
+    inventory: { tonic: 0, balm: 0, frost: 0, essence: 0, ...s.inventory } });
+}
+
+function speedPatch(s, patch) {
+  const b = s.brewing;
+  if (!b || b.readyAt <= s.now) return patch;
+  const current = b.recipe;
+  const next = freeRecipes({ ...s, ...patch }).find(r => r.kind === current.kind);
+  if (!next || next.ms >= current.ms) return patch;
+  const readyAt = s.now + Math.ceil((b.readyAt - s.now) * next.ms / current.ms);
+  return { ...patch, brewing: { ...b, readyAt, recipe: { ...current, ms: next.ms, baseMs: next.baseMs } } };
+}
+
+function purchase(s, a, ok, fail) {
+  const f = s.free;
+  const id = a.type === 'PLACE' ? 'bed' : a.type === 'GARDEN_UPGRADE' ? 'growth' : a.id;
+  const offer = freeUpgrades(s).find(q => q.id === id);
+  if (!offer?.available) return fail(offer?.reason || 'Такого улучшения нет.');
+  const patch = { coins: s.coins - offer.price, free: { ...f, upgrades: { ...f.upgrades, [id]: true } } };
+  if (offer.dust) {
+    patch.inventory = inventory(s, { dust: -1 });
+    patch.magic = { ...s.magic, [magic(id)]: 2 };
+  }
+  if (id === 'bed') {
+    if (a.type !== 'PLACE' || !a.valid || ![1050, 1185, 1320].includes(a.position?.x) || a.position.y !== 4714)
+      return fail('Выбери свободное место для грядки.');
+    patch.bed = { ...a.position };
+  }
+  if (id === 'mortar' || id === 'dryer') patch[id] = true;
+  if (id === 'sickle') patch.free.cut = false;
+  if (id === 'pot') patch.potLevel = 2;
+  if (id === 'growth') {
+    if (a.type === 'GARDEN_UPGRADE' && a.step !== '1') return fail('Проверь уровень грядки.');
+    patch.gardenLevel = 1;
+    if (s.crop && s.crop.readyAt > s.now) patch.crop = {
+      ...s.crop, readyAt: s.now + Math.ceil((s.crop.readyAt - s.now) * 2 / 3),
+    };
+  }
+  const msg = offer.title + ' · −' + offer.price + ' монет' + (offer.dust ? ' и 1 пыль' : '');
+  return ok('free', msg, ['dryer', 'hearth'].includes(id) ? speedPatch(s, patch) : patch);
+}
+function jobAction(s, a, ok, fail) {
+  const job = freeBoard(s).find(q => q.id === a.orderId);
+  if (!job || (a.target !== undefined && job.target !== a.target)) return fail('Этой просьбы уже нет.');
+  const f = s.free;
+  if (a.type === 'FREE_ACCEPT') {
+    if (job.accepted) return fail('Заказ уже принят.');
+    return ok('free', 'Заказ принят: ' + job.title, { free: { ...f, accepted: [...f.accepted, job.id],
+      tracked: job.id, dailyHeld: job.daily ? day(s.now) : f.dailyHeld } });
+  }
+  if (a.type === 'FREE_TRACK') {
+    if (!job.accepted || job.tracked) return fail('Выбери другой принятый заказ.');
+    return ok('free', 'Цель: ' + job.title, { free: { ...f, tracked: job.id } });
+  }
+  const accepted = f.accepted.filter(id => id !== job.id);
+  const turns = job.daily ? f.turns : { ...f.turns, [job.slot]: (f.turns[job.slot] || 0) + 1 };
+  const free = { ...f, turns, accepted, tracked: job.tracked ? accepted[0] || null : f.tracked,
+    dailyHeld: job.daily ? null : f.dailyHeld };
+  if (f.legacy?.id === job.id) free.legacy = null;
+  if (a.type === 'FREE_SKIP') {
+    if (job.daily && !job.accepted) return fail('Новая особая просьба появится завтра.');
+    return ok('free', job.daily ? 'Просьба осталась на доске.' : 'На доске новая просьба.', { free });
+  }
+  if (!job.accepted) return fail('Сначала прими заказ.');
+  if (job.target !== a.target) return fail('Передай товар лично: ' + job.client + '.');
+  if (!job.ready) return fail('Ещё нужно приготовить: ' + freeItems[job.product].title + ' × ' + job.count + '.');
+  const group = job.common ? 'P' : job.kind;
+  free.sold = { ...f.sold, [group]: f.sold[group] + 1 };
+  if (job.common && job.kind !== 'P') free.sold[job.kind]++;
+  if (job.daily) free.dailySold = day(s.now);
+  if (job.prepaid) free.prepaid = null;
+  const reward = ['F', 'T'].includes(job.kind) && !f.deliveryReward ? 5 : 0;
+  if (reward) free.deliveryReward = true;
+  const msg = job.client + ': +' + job.proceeds + ' монет · +' + job.xp + ' опыта' + (reward ? ' · +5 сапфиров' : '');
+  return ok('free', msg, { free, orders: s.orders + 1, xp: s.xp + job.xp, coins: s.coins + job.proceeds,
+    sapphires: s.sapphires + reward, lanternLit: s.lanternLit || job.kind === 'F', inventory: inventory(s, { [job.product]: -job.count }) });
+}
+
+export function applyFree(s, a, ok, fail) {
+  const f = s.free;
+  const { type, spell, now } = a;
+  if (['FREE_ACCEPT', 'FREE_SKIP', 'FREE_SELL', 'FREE_TRACK'].includes(type)) return jobAction(s, a, ok, fail);
+  if (type === 'FREE_BUY' || type === 'PLACE' || type === 'GARDEN_UPGRADE') return purchase(s, a, ok, fail);
+  if (type === 'FREE_PREMIUM') {
+    const offer = freePremium(s).find(q => q.id === a.id);
+    if (!offer?.available) return fail(offer?.reason || 'Такого товара нет.');
+    return ok('free', offer.title + ' · −' + offer.price + ' сапфиров', { sapphires: s.sapphires - offer.price,
+      free: { ...f, premium: { ...f.premium, [offer.id]: true } } });
+  }
+  if (type === 'FREE_TRIAL') {
+    const id = canonical(spell);
+    const trial = freeTrial(s, id);
+    if (!trial?.available) return fail(trial?.reason || 'Неизвестная сила.');
+    if (a.choice !== trials[id][trial.step][1]) return fail(id === 'fire' ?
+      'Лёд треснул у стебля! Попробуй бережнее.' : 'Камень качнулся. Не зацепи росток!');
+    const next = trial.step + 1;
+    return ok('free', next === trial.total ? 'Испытание пройдено!' : '', {
+      free: { ...f, trials: { ...f.trials, [id]: next } },
+    });
+  }
+  if (type === 'CAST' && ['spring', 'trail'].includes(a.target)) {
+    const fire = a.target === 'spring';
+    const field = fire ? 'springOpen' : 'trailOpen';
+    const key = fire ? 'fire' : 'telekinesis';
+    if (s[field]) return fail('Путь уже открыт.');
+    if (magic(canonical(spell)) !== key || s.magic[key] < 2)
+      return fail(fire ? 'Здесь нужен Огонь II.' : 'Здесь нужен Телекинез II.');
+    const bonus = f.pathReward ? 0 : 2;
+    const message = fire ? 'Источник оттаял. Собери морозник!' : 'За валуном растёт светящийся гриб!';
+    return ok('free', message + (bonus ? ' +2 сапфира' : ''), { [field]: true, sapphires: s.sapphires + bonus,
+      free: { ...f, pathReward: true } });
+  }
+  if (type === 'GATHER' || type === 'CAST') {
+    const id = type === 'CAST' ? a.target : a.id;
+    const node = freeSource(s, id);
+    if (!node?.ready) return fail(node?.reason || 'Здесь нечего собирать.');
+    if (node.spell ? type !== 'CAST' || node.spell !== magic(canonical(spell)) : type !== 'GATHER')
+      return fail(node.spell ? freeItems[node.item].source : 'Собери вручную.');
+    const prev = s.nodes[id];
+    const uses = prev?.day === day(now) ? prev.uses + 1 : 1;
+    const nodes = { ...s.nodes, [id]: { uses, day: day(now), readyAt: now + node.delay } };
+    const free = { ...f, picked: f.picked + 1, cut: f.cut || node.item === 'herb',
+      knifeUses: f.knifeUses + Number(node.item === 'mushroom' && !!f.premium.knife) };
+    return ok('free', freeItems[node.item].title + ' +' + node.amount + ' · снова через ' + node.delay / 1000 + ' с',
+      { free, nodes, gathered: depleted({ nodes }, now), inventory: inventory(s, { [node.item]: node.amount }) });
+  }
+  if (type === 'FREE_RAW' || type === 'FREE_RESTOCK') {
+    const item = Object.hasOwn(freeItems, a.item) && freeItems[a.item];
+    if (!item?.sell) return fail('Можно обменять только сырьё.');
+    if (f.lastTrade?.now === now && f.lastTrade.item === a.item && f.lastTrade.type === type)
+      return fail('Этот обмен уже учтён.');
+    const buy = type === 'FREE_RESTOCK';
+    const reason = supplyLock(s, a.item);
+    if (buy && reason) return fail(reason);
+    if (buy ? s.coins < item.buy : !s.inventory[a.item]) return fail(buy ? 'Не хватает монет.' : 'В сумке пусто.');
+    const cost = buy ? -item.buy : item.sell;
+    return ok('free', item.title + (buy ? ' +1 · −' : ' −1 · +') + Math.abs(cost) + ' монет',
+      { coins: s.coins + cost, inventory: inventory(s, { [a.item]: buy ? 1 : -1 }),
+        free: { ...f, lastTrade: { now, type, item: a.item } } });
+  }
+  if (type === 'FREE_BREW') {
+    const r = freeRecipes(s).find(row => row.kind === a.kind);
+    if (!r?.available) return fail(r?.reason || 'Рецепт недоступен.');
+    const cost = Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [k, -n]));
+    const brewSeq = f.brewSeq + 1;
+    // Тара предоставляется заказчиком. Её стоимость удерживается из
+    // выручки только в момент передачи, в том числе при нулевом балансе.
+    return ok('free', 'Варка началась. Тару оплатит заказчик из выручки.', {
+      inventory: inventory(s, cost), brew: [], free: { ...f, cut: false, brewSeq,
+        spoonUses: f.spoonUses + Number(r.common && !!f.premium.spoon) },
+      brewing: { recipe: r, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
+    });
+  }
+  if (type === 'COLLECT') {
+    const b = s.brewing;
+    if (!b || a.orderId !== b.orderId) return fail('Эта варка уже закончилась.');
+    if (now < b.readyAt) return fail('До готовности ' + Math.ceil((b.readyAt - now) / 1000) + ' с.');
+    return ok('free', freeItems[b.product].title + ' +' + b.count, {
+      brewing: null, inventory: inventory(s, { [b.product]: b.count }),
+    });
+  }
+  return fail('Действие недоступно.');
+}

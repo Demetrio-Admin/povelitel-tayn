@@ -10,6 +10,7 @@ on:
       - 'vite.economy.config.js'
       - 'tests/economy-alpha-state-test.mjs'
       - 'tests/economy-village-test.mjs'
+      - 'tests/economy-free-state-test.mjs'
       - 'tests/e2e/economy-alpha.mjs'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
@@ -28,6 +29,7 @@ jobs:
       - run: npm ci
       - run: node tests/economy-alpha-state-test.mjs
       - run: node tests/economy-village-test.mjs
+      - run: node tests/economy-free-state-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs

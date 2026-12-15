@@ -172,7 +172,7 @@ export function approach(p) {
     cobweb: [-50, 78], rubbish: [-100, 8], broom: [95, -3],
     wood1: [-91, 28], wood2: [-80, 8], stone1: [-88, 22], stone2: [86, 32],
     lantern: [84, 36], resin1: [89, 39], resin2: [-94, 40], dust1: [-89, 28],
-    dust2: [80, 36], rare: [104, 51], bed: [0, 92], spring: [-54, 89], frost: [7, 100],
+    dust2: [80, 36], rare: [104, 51], bed: [0, 92], 'bed-site': [0, 92], spring: [-54, 89], frost: [7, 100],
     gardener: [-91, 48], baker: [85, 32], scribe: [90, 38], miller: [87, 30],
     daughter: [88, 42], ferryman: [92, 40], board: [80, 67], well: [-98, 36],
     herb4: [-87, 47], herb5: [88, 28], mushroom6: [-84, 25],
@@ -217,6 +217,10 @@ export function entities(state, placing = false) {
     !gathered.includes(p.id) && (p.id !== 'mushroom1' || state.logMoved)));
   if (stage === 'place' || (free && placing && !state.bed)) {
     nodes.push(...plots.map(p => ({ ...p, w: 119, h: 79, plot: true })));
+  } else if (free && !state.bed) {
+    // One sign opens the offer; choosing where to build still uses all three
+    // plots. An unbuilt garden never contributes a collision box.
+    nodes.push({ ...coords(plots[1]), id: 'bed-site', name: 'Место для грядки', w: 176, h: 102 });
   }
   if (state.bed) {
     const position = validBed(state.bed) || plots[1];
@@ -250,7 +254,7 @@ const originalKeys = [
   'hero_down', 'hero_side', 'hero_up', 'warlock_down', 'warlock_side', 'warlock_up',
   'candle_group_01', 'city_walk_cart',
   'mushroom_red_01', 'mushroom_blue_01', 'city_walk_woodpile', 'life_leaf',
-  'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin',
+  'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin', 'icon_coin',
   'rock_medium_01', 'reeds_01',
   'npc_ilaria', 'npc_rowena', 'signpost_01', 'city_final_cellar_exterior', 'city_final_lab_exterior', 'iva_hut',
   'city_walk_lamp', 'city_walk_pumpkins', 'city_walk_porch_pots', 'city_walk_sacks',

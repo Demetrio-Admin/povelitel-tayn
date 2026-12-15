@@ -344,6 +344,28 @@ function glints(c, p, time, size, count) {
   }
 }
 
+// One warm breathing ring over the scenery and the hero. The caller centres
+// it on the target's actual tap area in screen space.
+export function paintTutorialHalo(c, p, t) {
+  const pulse = .5 + .5 * Math.sin(t * 3);
+  const rx = p.w / 2 + 7 + 4 * pulse, ry = p.h / 2 + 7 + 4 * pulse;
+  c.save();
+  c.globalAlpha = .79 + .21 * pulse;
+  c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, tau);
+  c.fillStyle = '#ffcb4512'; c.fill();
+  c.strokeStyle = '#3e1a09a6'; c.lineWidth = 6; c.stroke();
+  c.shadowColor = '#ffac28'; c.shadowBlur = 7 + 4 * pulse;
+  c.strokeStyle = '#ffe795'; c.lineWidth = 3.4; c.stroke();
+  for (const sign of [-1, 1]) {
+    const x = sign * rx * .8, y = -sign * ry * .6;
+    const r = 6 + 3 * pulse;
+    c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * .6, y);
+    c.lineTo(x, y + r); c.lineTo(x - r * .6, y); c.closePath();
+    c.fillStyle = '#fff5c8'; c.fill();
+  }
+  c.restore();
+}
+
 // Labels are painted after the hero: collecting from a patch never hides its
 // return time. The badge itself stays inside the same tap target as the art.
 const wallTime = s => Math.max(s.now || 0, Date.now());
@@ -484,6 +506,24 @@ export function paintEntity(c, a, p, state, t) {
     c.restore();
     return;
   }
+  if (id === 'bed-site') {
+    // Not a growing crop: just an empty clearing with a small wooden price
+    // sign. The colour reflects affordability; tapping never buys anything.
+    // Inset the sign a little from the right edge in the rescue framing.
+    c.save(); c.translate(-11, 0);
+    oval(c, x, y - 14, 68, 16, '#1725135e');
+    sprite(c, a.city_walk_woodpile, x - 27, y - 6, 55, 37, false, false);
+    c.fillStyle = '#47301b'; c.fillRect(x - 7, y - 53, 14, 44);
+    c.fillStyle = '#b78343'; c.fillRect(x - 4, y - 53, 6, 41);
+    const cy = y - 56;
+    enamel(c, x, cy, 164, '#edc179', p.offer.available ? '#3d693d' : '#694129');
+    c.font = 'bold 24px Philosopher, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffedc5'; c.fillText('Грядка', x - 34, cy + 1);
+    sprite(c, a.icon_coin, x + 20, cy + 13, 26, 26, false, false);
+    c.fillText(String(p.offer.price), x + 53, cy + 1);
+    c.restore();
+    return;
+  }
   if (p.plot) {
     c.save();
     c.fillStyle = '#2c5529ac'; c.strokeStyle = '#ffdb71'; c.lineWidth = 3;
@@ -541,7 +581,16 @@ export function paintEntity(c, a, p, state, t) {
   if (id === 'hearth' && state.hearthLit) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
     if (state.free?.upgrades.hearth) {
-      sprite(c, a.city_walk_woodpile, x - 48, y + 16, 74, 51);
+      // The upgraded hearth keeps its brass collar and fire seal even when
+      // the player has motion disabled or isn't cooking.
+      c.save();
+      const cy = y - 108;
+      enamel(c, x, cy, 74, '#dda356', '#9d551d');
+      for (const dx of [-26, 26]) oval(c, x + dx, cy, 3.2, 3.2, '#f4c161');
+      glow(c, x, cy, 37, '#ffb52e85');
+      sprite(c, a.icon_fire, x, cy + 20, 40, 40, false, false);
+      c.restore();
+      sprite(c, a.city_walk_woodpile, x - 48, y + 16, 82, 56);
       glow(c, x + 2, y - 43, 107 + 9 * Math.sin(t * 4), '#ff8b3291');
       for (let i = 0; i < 9; i++) {
         const u = (i * .39 + t * .67) % 1;
@@ -565,8 +614,10 @@ export function paintEntity(c, a, p, state, t) {
     // Уровень чар заметен и между посадками: в тёплой земле тлеют
     // золотые искры, а после второго урока корни окружает светлая руна.
     const strong = state.gardenLevel === 2 || state.free?.upgrades.yield;
+    if (state.gardenLevel || state.free?.upgrades.growth) sprite(c, a.city_walk_sacks, x + 58, y - 3, 60, 44);
     glow(c, x, y - 45, (strong ? 109 : 88) + Math.sin(t * 2) * 5, strong ? '#ffb340be' : '#fca03d93');
     if (strong) {
+      sprite(c, a.city_walk_porch_pots, x - 63, y - 6, 48, 47);
       c.save(); c.strokeStyle = '#ffdb83c9'; c.lineWidth = 2;
       c.beginPath(); c.ellipse(x, y - 45, 59, 22, 0, 0, tau); c.stroke();
       c.restore();
@@ -591,6 +642,9 @@ export function paintEntity(c, a, p, state, t) {
       sprite(c, a.herb, x + dx, y - 26 - (i % 2) * 6, size, size, i % 2, false);
     }
     if (age >= 1) glints(c, p, t, 64, 6);
+  }
+  if (id === 'cauldron' && p.k === 'pot-upgrade' && !state.brewing) {
+    glow(c, x, y - 81, 52 + Math.sin(t * 2) * 5, '#76fce976');
   }
   if (id === 'cauldron' && state.brewing) {
     const age = timedObject(c, p, state.brewing.startedAt, state.brewing.readyAt, state.now);
@@ -646,6 +700,12 @@ export function paintEffect(c, a, effect, u) {
     const px = x + Math.cos(angle) * mix(18, 68, u);
     const py = y - h * .38 + Math.sin(angle) * 46 * u - u * 58;
     oval(c, px, py, 2 + i % 3, 2 + i % 3, effect.clean ? '#d5a570' : '#ffe59a');
+  }
+  if (effect.bonus) {
+    c.textAlign = 'center'; c.font = 'bold 31px Philosopher, Georgia, serif';
+    c.strokeStyle = '#2f1e0f'; c.lineWidth = 5; c.fillStyle = '#fff0a5';
+    const label = '+' + effect.bonus, top = y - h - 15 - 40 * u;
+    c.strokeText(label, x, top); c.fillText(label, x, top);
   }
   c.restore();
 }

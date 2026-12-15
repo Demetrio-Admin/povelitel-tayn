@@ -24,8 +24,9 @@ const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паут
 const modal=$('eco-modal'),intro=$('eco-intro');
 const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
 // A replay has its own ledger, controls and URL. Switching slots never resets either game.
-const trialProfile=new URL(location.href).searchParams.get('journey')==='trial';
-const slot=trialProfile?'.trial':'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
+const journey=new URL(location.href).searchParams.get('journey');
+const trialProfile=journey==='trial'||journey==='trial5';
+const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
 const storage={getItem:k=>localStorage.getItem(k+slot),setItem:(k,v)=>localStorage.setItem(k+slot,v),removeItem:k=>localStorage.removeItem(k+slot)};
 const persist=()=>saveState(state,storage);
 let state=loadState(storage), world, near=null, position=null, chosen=state.hero||'witch', cutscene=null,catLine=0,cutsceneReplay=false;
@@ -33,6 +34,7 @@ let placing=false,palette=false,spell=null, panel=null,panelData=null, toastTime
 try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{}
 settings.guideVisible=settings.guideVisible===true;
 settings.questVisible=settings.questVisible!==false;
+settings.investmentVisible=settings.investmentVisible!==false;
 const bgm=new Audio('./next/audio/home.mp3');bgm.loop=true;bgm.volume=.28;bgm.preload='none';
 function playMusic(){if(settings.music&&state.stage!=='select')bgm.play().catch(()=>{});}
 function saveSettings(){try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{}}
@@ -120,15 +122,45 @@ function drawSpells(){
 }
 function drawContext(){
   const goal=getGoal(state),id=near;
-  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||placing||state.stage==='place'||(state.stage==='cleanup'&&id!==goal.target&&id!=='cat');
+  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Выбрать дар'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready?'Собрать':'Действовать'));
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     $('eco-interact-label').textContent=label;
   }
   $('eco-guide').setAttribute('aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
 }
+const tutorial=()=>!state.free&&['cleanup','repair','goran','first','heal'].includes(state.stage);
+// Keep the ledger's destination, and use the same instruction in the
+// journal and on the map. A save resumes at exactly the pending step.
+function screenGoal(){
+  const g=getGoal(state),id=g.target;
+  if(state.free)return free.screenGoal(g);
+  if(!tutorial())return g;
+  const say=(title,detail)=>({...g,title,detail});
+  if(state.stage==='cleanup')return say(g.detail,{
+    cobweb:'Нажми на паутину над котлом.',
+    rubbish:'В куче досок что-то блестит.',
+    broom:'Возьми метлу у стены.',
+  }[id]);
+  if(state.stage==='repair'){
+    if(id.startsWith('wood'))return say('Собери дрова',state.hearthLit?'Ещё одна связка нужна для котла.':'Для печки нужна связка дров.');
+    if(id.startsWith('stone'))return say('Собери камни для печки','Камни: '+state.inventory.stone+' из 2');
+    if(id==='hearth')return state.hearthRepaired
+      ?say('Зажги печку','Коснись печки и примени Огонь.')
+      :say('Почини печку','Коснись печки. Всё для ремонта есть.');
+    if(id==='cauldron')return say('Почини котёл','Закрепи медный обруч над огнём.');
+  }
+  if(state.stage==='goran')return say('Поговори с Гораном','Охотник принёс раненую малиновку.');
+  if(state.stage==='heal')return say('Дай малиновке настой','Вернись к Горану у крыльца.');
+  if(id.startsWith('herb'))return say('Сорви лунную траву','Первый ингредиент настоя для малиновки.');
+  if(id==='log')return say('Подними бревно','Под ним гриб. Примени Телекинез.');
+  if(id.startsWith('mushroom'))return say('Собери лесной гриб','Последний ингредиент для настоя.');
+  if(id==='cauldron'&&!state.brewing)return say('Свари настой для малиновки',g.detail);
+  if(state.brewing&&state.brewing.readyAt<=state.now)return say('Настой готов','Забери его из котла.');
+  return g;
+}
 function drawHUD(){
-  const g=getGoal(state);
+  const g=screenGoal();
   $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   $('eco-coins').textContent=String(state.coins);$('eco-sapphires').textContent=String(state.sapphires);
   const {level,nextXP}=freeLevel(state);
@@ -139,6 +171,8 @@ function drawHUD(){
   const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
   $('eco-goal-title').textContent=g.title;$('eco-goal-detail').textContent=g.detail;
   $('eco-quest-banner').hidden=!settings.questVisible;
+  $('eco-quest-banner').classList.toggle('tutorial',tutorial());
+  free.drawInvestment(placing);
   if(panel==='book'){
     const detail=$('eco-journal-detail');
     if(detail&&detail.textContent!==g.detail)detail.textContent=g.detail;
@@ -167,6 +201,7 @@ function drawWork(){
 }
 function renderWorld(){
   const goal=getGoal(state);
+  world?.setTutorialVisible(settings.questVisible&&tutorial());
   world?.render(state,goal);world?.setSpell(spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
 function render(){drawHUD();renderWorld();}
@@ -196,6 +231,17 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
       <button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>
       <header class="sheet-head">${portrait?`<img class="portrait" src="${portrait}" alt="">`:''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div></header>
       <div class="sheet-body">${content}</div></section>`,focus);
+  if(tutorial()&&settings.questVisible){
+    // Only the next action. No prompts on optional bonuses, no highlighted
+    // controls until a waiting brew is ready for collection.
+    const g=getGoal(state),toPress={
+      clean:data===g.target?'clean':null,repair:data===g.target?'repair':null,
+      'magic-hint':data?.target===g.target?'hint-'+data?.need:null,
+      goran:'goran',heal:'heal',
+      recipe:g.target==='cauldron'?(state.brewing?'collect':(['add-herb','add-mushroom','brew'][state.brew.length])):null,
+    }[kind];
+    if(toPress)modal.querySelector('[data-action="'+toPress+'"]')?.classList.add('tutorial-action');
+  }
   world?.setPaused(true);world?.setPlacement(false);drawContext();
 }
 function showSelection(){
@@ -216,7 +262,7 @@ function endIntro(){
   if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
   if(!dispatch({type:'INTRO'}))return;
   intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
-  toast('Уголёк: «Нажми на меня, поболтаем!» Для ходьбы потяни по карте.');
+  toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
 }
 const cleanupText={
   cobweb:['Паутина','На старой стене серебрится паутина. Уголёк проводит её взглядом.','Снять паутину'],
@@ -236,7 +282,7 @@ function repairSheet(id){
   const description=isHearth?'Камни рассыпались, дымоход осыпался. Сложи камни заново, чтобы огонь больше не гас.':'В хламе нашёлся медный обруч. Закрепи его и установи котёл над огнём. Старый котёл ещё послужит.';
   const visuals=isHearth?[art('hearth-broken'),art('hearth-repaired')]:[oldPot(),goodPot()];
   sheet('repair',isHearth?'Восстановление печки':'Починка котла','Первое улучшение дома',
-    `<div class="art-compare"><div>${img(visuals[0])}<strong>Сломано</strong></div><b class="arrow">→</b><div>${img(visuals[1])}<strong>Работает</strong></div></div><p>${description}</p>${requirementRows(req)}${actions(btn(isHearth?'Восстановить печку':'Починить котёл','repair',{disabled:!enough(req)}))}`,{data:id});
+    `<div class="art-compare"><div>${img(visuals[0])}<strong>Сломано</strong></div><b class="arrow">→</b><div>${img(visuals[1])}<strong>Работает</strong></div></div><p>${description}</p>${requirementRows(req)}${actions(btn(isHearth?'Восстановить печку':'Починить котёл','repair',{disabled:!enough(req)||(!isHearth&&!state.hearthLit)}),getGoal(state).target!==id?btn(screenGoal().title,'go',{secondary:true}):'')}`,{data:id});
 }
 function goranSheet(){
   if(state.stage==='goran'){
@@ -271,6 +317,7 @@ function recipeIngredients(o){
   return `<div class="ingredients">${Object.entries(o.needs).map(([id,n])=>`<div class="ingredient ${owned(id,n)>=n?'ready':'missing'}">${itemImg(id)}<span>${name(id)}</span><b>${state.inventory[id]||0} / ${n}</b></div>`).join('')}</div>`;
 }
 function catDialogue(){
+  if(state.free&&state.cat.talked&&state.orders===0&&catLine===0)return '«У гильдии на вывеске золотой грифон. А у нас будет малиновка. Под её крылом найдётся место для каждого».';
   if(!state.cat.talked)return '«Ну наконец-то! Печать отняли, а руки-то у тебя остались. И магия. Мне кажется, у нас ещё всё получится».';
   if(!state.hearthLit)return ['«Камни держат тепло, дрова дают огонь. А когда печь оживёт, покажу тебе маленький ведьминский секрет».','«Я нашёл здесь неплохой дом. Правда, пока паукам он нравится больше, чем мне».','«Гильдия? Ух, лучше не произноси это слово. Давай устроимся по-своему».'][catLine%3];
   if(!state.cat.heat)return '«Видишь, как огонь то разгорается, то слабеет? Можно научиться удерживать нужный жар. Варить получится заметно быстрее!»';
@@ -297,7 +344,7 @@ function heatLesson(){
   sheet('heat-lesson','Секрет жаркого очага','Урок Уголька',
     `<div class="hero-art">${img(art('cat'))}<span>«Разожги ровное пламя, чтобы настой томился, а не кипел. Это магия, а не соревнование, кто сильнее дует!»</span></div>
      <p>Поймай золотой жар в котле. Ты сможешь вручную поддерживать жар каждой варки. Освоенная настройка останется навсегда.</p>
-     ${stats(row('Обычная партия','60 с'),row('После урока',seconds(TERMS.pMs*(1-TERMS.heatPercent/100)),'ready'))}
+     ${state.free?free.lessonPreview():stats(row('Обычная партия','60 с'),row('После урока',seconds(TERMS.pMs*(1-TERMS.heatPercent/100)),'ready'))}
      ${actions(btn('Освоить приём · бесплатно','teach-confirm'),btn('Назад к Угольку','open-cat',{secondary:true}))}`);
 }
 function workshopSheet(){
@@ -367,21 +414,21 @@ function recipeSheet(){
     sheet('recipe','Котёл · '+name(o.product),state.free?'Варка · '+o.count+' шт.':o.title,
       `<div class="hero-art brew-heat-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'} · магический настой</span></div>
       ${timerMarkup(state.brewing,'brew')}${heatMarkup(b)}
-      ${state.free?'':speedSummary()}
-      ${actions(btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):btn('Мастерская · улучшения','open-workshop',{secondary:true}),btn('Выйти в мир','close',{secondary:true}))}`);
+      ${state.free?free.potLinks():speedSummary()}
+      ${actions(btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):!state.free?btn('Улучшения','open-workshop',{secondary:true}):'',btn('Выйти в мир','close',{secondary:true}))}`);
     refreshBrewUI();return;
   }
   const next=o.steps[state.brew.length],canStart=enough(o.needs)&&(o.id!=='p2'||state.harvested)&&state.coins>=o.fee;
   const kind=o.kind==='G'?'brew':o.kind==='F'?'craft':'batch';
   let steps='';
   if(o.steps.length){
-    steps=`<p class="small">Первый раз осваиваем этот состав вручную.</p><div class="ingredients">${o.steps.map(id=>`<button type="button" class="ingredient ingredient-button ${state.brew.includes(id)?'ready':''}" data-action="add-${id}" ${id!==next||!canStart?'disabled':''}>${itemImg(id)}<span>${name(id)}</span><b>${state.brew.includes(id)?'В котле':id===next?'Добавить':'Следом'}</b></button>`).join('')}</div>`;
+    steps=`<p class="small">${tutorial()?(canStart?(next?'Добавь в котёл: '+name(next).toLowerCase()+'.':'Всё в котле. Можно варить!'):screenGoal().title):'Первый раз осваиваем этот состав вручную.'}</p><div class="ingredients">${o.steps.map(id=>`<button type="button" class="ingredient ingredient-button ${state.brew.includes(id)?'ready':''}" data-action="add-${id}" ${id!==next||!canStart?'disabled':''}>${itemImg(id)}<span>${name(id)}</span><b>${state.brew.includes(id)?'В котле':!canStart?(state.inventory[id]||0)+' / '+o.needs[id]:id===next?'Добавить':'Следом'}</b></button>`).join('')}</div>`;
   } else steps='<p class="small">Рецепт знаком. Отмерь ингредиенты и начни варку самостоятельно.</p>';
   sheet('recipe',name(o.product),o.title,
     `<div class="hero-art">${itemImg(o.product)}<span>Приготовь ${o.count===1?'одну порцию':o.count+' настоя'}. ${seconds(o.ms)} варки.</span></div>
-    ${speedSummary()}${recipeIngredients(o)}${o.id==='p2'&&!state.harvested?note('Собери первый урожай с грядки.'):''}${steps}
+    ${speedSummary()}${tutorial()?'':recipeIngredients(o)}${o.id==='p2'&&!state.harvested?note('Собери первый урожай с грядки.'):''}${steps}
     ${o.fee?note('Расходники для фонаря: '+o.fee+' монет.'):''}
-    ${actions(btn(o.kind==='G'?'Сварить настой':o.kind==='F'?'Смешать светящийся состав':o.kind==='S'?'Сварить пропитку':'Сварить два настоя',kind,{disabled:!canStart||!!next}),btn('Улучшения мастерской','open-workshop',{secondary:true}),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade',{secondary:true}):'')}`);
+    ${actions(tutorial()&&!canStart?btn('Найти ингредиент','go'):'',btn(o.kind==='G'?'Сварить настой':o.kind==='F'?'Смешать светящийся состав':o.kind==='S'?'Сварить пропитку':'Сварить два настоя',kind,{disabled:!canStart||!!next}),btn('Улучшения мастерской','open-workshop',{secondary:true}),state.orders>=TERMS.potUpgradeOrders&&state.potLevel===1?btn('Улучшить котёл','open-pot-upgrade',{secondary:true}):'')}`);
 }
 function vedaSheet(){
   if(state.stage==='veda'){
@@ -479,20 +526,23 @@ function optionSwitch(label,actionName,checked){
 }
 function changeGuidance(actionName){
   const route=actionName==='toggle-route';
-  const key=route?'guideVisible':'questVisible';
-  settings[key]=actionName==='hide-quest'?false:!settings[key];
+  const key=route?'guideVisible':actionName.endsWith('-investment')?'investmentVisible':'questVisible';
+  settings[key]=actionName.startsWith('hide-')?false:!settings[key];
   saveSettings();
   if(route)world.setGuideVisible(settings.guideVisible);
-  else $('eco-quest-banner').hidden=!settings.questVisible;
+  else {
+    world.setTutorialVisible(settings.questVisible&&tutorial());
+    drawHUD();
+  }
   // Do not redraw the entire journal when only a switch has changed.
   modal.querySelector(`[data-action="${actionName}"]`)?.setAttribute('aria-checked',String(settings[key]));
-  if(actionName==='hide-quest'){
+  if(actionName.startsWith('hide-')){
     document.querySelector('.topbar [data-action="book"].hud-button')?.focus({preventScroll:true});
-    toast('Задание осталось в журнале. Там его можно вернуть на экран.');
+    toast(key==='questVisible'?'Задание осталось в журнале. Там его можно вернуть на экран.':'Вернуть улучшение на экран можно в журнале.');
   }
 }
 function bookSheet(){
-  const g=getGoal(state),o=['first','heal','contract','order','sell','deliver'].includes(state.stage)?order():null;
+  const g=screenGoal(),o=['first','heal','contract','order','sell','deliver'].includes(state.stage)?order():null;
   sheet('book','Журнал',actor()+' · Своя печать',
     `<div class="notice journal-goal"><b>${g.title}</b><br><span id="eco-journal-detail">${g.detail}</span></div>
     ${btn('Идти к цели','go')}
@@ -502,13 +552,13 @@ function bookSheet(){
     </div>
     ${stats(row(`${img(SPRITE+'icon_fire.webp')} Огонь`,roman(state.magic.fire)),row(`${img(SPRITE+'icon_telekinesis.webp')} Телекинез`,roman(state.magic.telekinesis)),row('Опыт',String(state.xp)))}
     ${o?`<h3>Текущий рецепт</h3><div class="hero-art">${itemImg(o.product)}<span>${name(o.product)} × ${o.count}</span></div>${recipeIngredients(o)}`:''}
-    ${actions(state.stage==='upgrade'?btn('Усилить Телекинез','open-upgrade'):'',btn('Соседи · Заказы','village',{secondary:true}),btn('Хозяйство','homestead',{secondary:true}))}`);
+    ${actions(state.stage==='upgrade'?btn('Усилить Телекинез','open-upgrade'):'',btn('Соседи · Заказы','village',{secondary:true}),btn('Улучшения','homestead',{secondary:true}))}`);
 }
 function homesteadSheet(){
   if(state.bird==='injured'){
-    sheet('homestead','Хозяйство','Сейчас у тебя есть хибара',
+    sheet('homestead','Улучшения','Твоя хижина',
       stats(row('Печь',state.hearthLit?'Горит':state.hearthRepaired?'Починена':'Сломана'),row('Котёл',state.potLevel?'Починен':'Старый'))
-      +note('После спасения малиновки можно выбрать первое вложение: улучшить очаг, поставить грядку или купить серп.')
+      +note('Спаси малиновку, чтобы улучшить очаг, разбить грядку или открыть новые силы.')
       +actions(btn('К текущей цели','go')));return;
   }
   sheet('homestead','Хозяйство','Всё начинается с хижины',
@@ -526,7 +576,7 @@ function dailySheet(){
 function menuSheet(){
   const d=dailyStatus(state,validNow());
   sheet('menu','Главное меню','Ведьминское меню',
-    actions(btn('Журнал','book'),btn('Гримуар','grimoire'),state.free?btn('Лавка сапфиров','premium'):'',btn('Хозяйство','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn(trialProfile?'Вернуться к своей игре':'Пробное прохождение','trial-profile',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+    actions(btn('Журнал','book'),btn('Гримуар','grimoire'),state.free?btn('Лавка сапфиров','premium'):'',btn('Улучшения','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn(trialProfile?'Вернуться к своей игре':'Пробное прохождение','trial-profile',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
 }
 function confirmReset(){
   sheet('reset','Начать заново?',trialProfile?'Только пробное прохождение':'Только текущая альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
@@ -543,11 +593,11 @@ function magicHint(id,need){
       {data:{target:id,need}});return;
   }
   if(spell&&spell!==need){toast('Здесь нужен '+SPELL[need][0]+'. Выбери нужный дар.',true);return;}
-  sheet('magic-hint',NAMES[id]||'Магия','Применение дара',`<div class="hero-art">${img(SPRITE+SPELL[need][1])}<span>${need==='fire'?'Огонь оживляет старые вещи и помогает создавать составы.':'Телекинез позволяет сдвигать предметы и открывать проходы.'}</span></div><p>Выбери дар, затем коснись цели.</p>${actions(btn('Выбрать '+SPELL[need][0],'hint-'+need))}`);
+  sheet('magic-hint',NAMES[id]||'Магия','Применение дара',`<div class="hero-art">${img(SPRITE+SPELL[need][1])}<span>${need==='fire'?'Зажги дрова. На этом огне можно будет варить зелья.':'Подними бревно, чтобы достать гриб для малиновки.'}</span></div>${actions(btn('Применить: '+SPELL[need][0],'hint-'+need))}`,{data:{target:id,need}});
 }
 function castAt(id,need){
   if(spell!==need){magicHint(id,need);return;}
-  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);if(id==='hearth'&&!state.cat.heat)toast('В печке тепло. Уголёк хочет показать секрет быстрой варки!');}
+  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);}
 }
 const village=villageUI({read:()=>state,place:()=>position,walk:id=>world.interact(id),
   closeSheet,sheet,btn,actions,dispatch,itemImg,name,toast,lanternSheet});
@@ -613,7 +663,7 @@ function action(actionName){
         actions(btn('Открыть пробную игру','trial-profile'),btn('Назад','menu',{secondary:true})));return;
     }
     const url=new URL(location.href);
-    if(trialProfile)url.searchParams.delete('journey');else url.searchParams.set('journey','trial');
+    if(trialProfile)url.searchParams.delete('journey');else url.searchParams.set('journey','trial5');
     if(persist())location.assign(url.href);else toast('Сохранение недоступно. Сейчас переключаться небезопасно.',true);
     return;
   }
@@ -631,7 +681,7 @@ function action(actionName){
   if(actionName==='skip-cutscene'){endIntro();return;}
   if(actionName==='close'){closeSheet();return;}
   if(actionName==='book'){bookSheet();return;}
-  if(['hide-quest','toggle-quest','toggle-route'].includes(actionName)){changeGuidance(actionName);return;}
+  if(['hide-quest','toggle-quest','toggle-route','hide-investment','toggle-investment'].includes(actionName)){changeGuidance(actionName);return;}
   if(actionName==='bag'){bagSheet();return;}
   if(actionName==='menu'){menuSheet();return;}
   if(actionName==='homestead'){homesteadSheet();return;}
@@ -639,12 +689,12 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;saveSettings();persist();closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.investmentVisible=true;saveSettings();persist();closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
   if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){if(near)world?.interact(near);else goToGoal();return;}
   if(actionName.startsWith('spell-')){chooseSpell(actionName.slice(6));return;}
-  if(actionName.startsWith('hint-')&&state.free&&data?.target&&data.need===actionName.slice(5)){
+  if(actionName.startsWith('hint-')&&panel==='magic-hint'&&data?.target&&data.need===actionName.slice(5)){
     closeSheet();spell=data.need;castAt(data.target,data.need);return;
   }
   if(actionName.startsWith('hint-')){closeSheet();const id=actionName.slice(5);spell=null;chooseSpell(id);return;}
@@ -667,7 +717,10 @@ function action(actionName){
   if(actionName.startsWith('extra-')){const kind=actionName.slice(6),o=extraOrders(state,validNow()).find(x=>x.kind===kind);if(o)dispatch({type:'EXTRA',kind,orderId:o.id});return;}
   if(actionName==='clean'){dispatch({type:'CLEAN',id:data});return;}
   if(actionName==='repair'){dispatch({type:'REPAIR',target:data});return;}
-  if(actionName==='place'){dispatch({type:'PLACE',position:data,valid:true});return;}
+  if(actionName==='place'){
+    if(dispatch({type:'PLACE',position:data,valid:true},{silent:!!state.free})&&state.free)free.builtBed();
+    return;
+  }
   if(actionName==='garden-back'){bedSheet();return;}
   if(actionName==='garden-upgrade-2'){confirmGarden();return;}
   if(actionName==='garden-upgrade-1'||actionName==='garden-confirm-2'){

@@ -112,3 +112,87 @@
 #eco-hud .controls{grid-template-rows:minmax(0,1fr)}
 .controls .dock,.controls .dock img{min-height:0;max-height:100%}
 .controls .dock img{height:clamp(29px,9.3cqw,50px)}
+
+
+/* One target in the prologue. A second, independently dismissible row
+   afterwards names a concrete, optional improvement instead of a menu tour. */
+.quest-banner.tutorial .quest-main{
+  border-color:#ffdc81;background:linear-gradient(100deg,#482819ed,#4d3021f5 63%,#31191ef5);
+}
+.quest-banner.tutorial .quest-copy strong{color:#ffebae;font-size:clamp(16px,4.6cqw,22px)}
+.quest-banner.tutorial .quest-copy small{color:#ffeacb;font-size:clamp(13px,3.55cqw,16px)}
+.sheet .tutorial-action:enabled{
+  border-color:#ffda69;outline:2px solid #995715;outline-offset:1px;
+  box-shadow:inset 0 0 0 2px #ffc14e90,0 0 10px #fabe37;
+}
+.sheet .ingredient.tutorial-action:enabled{color:#fff7d1;background:linear-gradient(#785331,#492820)}
+.ingredient.tutorial-action b{color:#fae3a8}
+@media (prefers-reduced-motion:no-preference){
+  .tutorial-action:enabled{animation:next-action 1.9s ease-in-out infinite alternate}
+  @keyframes next-action{to{box-shadow:inset 0 0 0 2px #ffdc72,0 0 12px #fb971aaa}}
+}
+.controls .dock.has-upgrade:before{
+  content:'↑';position:absolute;right:9%;top:5%;z-index:1;
+  width:16px;height:16px;border:1px solid #ffe7a7;border-radius:50%;
+  display:grid;place-items:center;font:700 14px/1 Arial,sans-serif;
+  color:#381f0c;background:linear-gradient(#ffe797,#efa639);text-shadow:none;
+  box-shadow:0 2px 6px #160907ae;
+}
+.investment{position:relative;margin-top:4px}
+.investment-main{
+  width:100%;min-height:45px;padding:4px 44px 4px 7px;display:grid;
+  grid-template-columns:clamp(31px,9cqw,47px) minmax(0,1fr) auto;gap:7px;align-items:center;
+  text-align:left;color:#ffefc6;background:linear-gradient(110deg,#352022ec,#30292af5 60%,#271821ef);
+  border:1px solid #d5ab62;border-radius:14px;box-shadow:0 2px 6px #16070699;
+}
+.investment-main:active{filter:brightness(1.13)}
+.investment-main>img{width:100%;height:clamp(31px,9cqw,47px)}
+.investment-copy{display:grid;gap:2px}
+.investment-copy strong{font:700 clamp(14px,4.05cqw,20px)/1.07 var(--title)}
+.investment-copy small{font:400 clamp(12px,3.3cqw,16px)/1.1 var(--body);color:#ebd5b5}
+.investment-funds{display:grid;gap:3px;min-width:clamp(55px,15cqw,80px)}
+.investment-funds span{display:flex;align-items:center;justify-content:center;gap:3px;color:#ffdb86;font-size:clamp(14px,3.8cqw,19px)}
+.investment-funds img{width:17px;height:17px}
+.investment-funds progress{appearance:none;display:block;width:100%;min-width:0;height:5px;border:none;border-radius:8px;overflow:hidden;background:#795941}
+.investment-funds progress::-webkit-progress-bar{background:#795941}
+.investment-funds progress::-webkit-progress-value{background:linear-gradient(#ffeb9c,#e59e33)}
+.investment-funds progress::-moz-progress-bar{background:#eeb752}
+.investment.is-ready .investment-main{background:linear-gradient(100deg,#303821f2,#21342bf5);border-color:#e4c66d}
+.investment.is-ready .investment-copy strong{color:#e2f5af}
+.investment.is-pinned .investment-main{border-color:#ffda81}
+.first-choice,.pot-links button,.upgrade-earned{
+  display:flex;align-items:center;gap:7px;text-align:left;padding:4px 5px;
+  width:100%;min-height:47px;border:0;background:none;color:#512f1b;
+}
+.first-choice+.first-choice{border-top:1px solid #b98f5b77}
+.first-choice>img,.pot-links img,.upgrade-earned img{
+  width:clamp(35px,10.5cqw,50px);height:clamp(35px,10.5cqw,50px);flex:none;
+  filter:drop-shadow(0 2px 2px #42251640)
+}
+.first-choice>span,.pot-links span,.upgrade-earned span{
+  flex:1;display:grid;gap:2px;font:700 clamp(15px,4.35cqw,20px)/1.1 var(--title);
+}
+.first-choice small,.pot-links small,.upgrade-earned small{font:400 clamp(12px,3.5cqw,16px)/1.12 var(--body)}
+.first-choice strong{display:flex;align-items:center;gap:2px;color:#77380f;font-size:14px}
+.first-choice strong img{width:17px;height:17px}
+.first-choice:active,.pot-links button:active{background:#ffeeae91}
+.pot-links{display:flex;gap:5px;margin-bottom:8px}
+.pot-links button{border:1px solid #96633687;border-radius:8px;background:#b67d391d;gap:4px}
+.pot-links span{font-size:clamp(13px,3.6cqw,18px)}
+.pot-links img{width:clamp(28px,8cqw,44px)}
+.upgrade-earned{background:#78965324;border:1px solid #6c894b70;color:#305328;padding:10px 8px;border-radius:9px;margin:3px 0 10px}
+.sheet[data-kind="handoff"] .folio-bird{grid-template-columns:22% auto}
+.sheet[data-kind="handoff"] .folio-bird img{height:68px}
+.sheet[data-kind="handoff"] .folio-bird p{margin:3px 0}
+.sheet[data-kind="handoff"] .reward-line{margin:6px 0;padding:4px}
+.sheet[data-kind="handoff"] .actions{margin-top:4px}
+@container(max-width:335px){
+  .first-choice{gap:4px;padding-inline:2px}
+  .first-choice>img{width:29px}
+  .investment-main{gap:4px;padding-left:4px}
+  .investment-copy strong{font-size:13px}
+}
+
+#eco-app:has(.quest-banner.tutorial):has(#eco-spells[hidden]) .toast{
+  bottom:calc(clamp(58px,16.3cqw,82px) + 18px + env(safe-area-inset-bottom,0px));
+}

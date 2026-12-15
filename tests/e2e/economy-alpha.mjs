@@ -7,7 +7,7 @@
  * ECONOMY_VIEWPORTS=360,390,1280. All runs start in a clean browser context.
  * 360 and 390 check the two alternate schools, desktop the production route.
  * Set ECONOMY_REAL_TIME=1 ECONOMY_VIEWPORTS=390 for the separate unaccelerated
- * route, including natural resource regrowth and no quest trail.
+ * ?journey=trial5 route, including natural resource regrowth and no quest trail.
  * ECONOMY_CLASSIC=1 targets pre-free-mode builds (e.g. ca086625) and runs
  * the historical 11-order story regression instead of the new routes.
  * The default is NOT a playtime measurement. We skip idle time only; all gameplay
@@ -29,9 +29,9 @@ const shots = process.env.ECONOMY_SCREENSHOTS;
 const classic = process.env.ECONOMY_CLASSIC === '1';
 const realTime = process.env.ECONOMY_REAL_TIME === '1';
 const trial = realTime && !classic;
-const key = 'koldovstvo.economy.alpha.v1'+(trial?'.trial':'');
-const settings = 'koldovstvo.economy.alpha.settings'+(trial?'.trial':'');
-const backup = 'koldovstvo.economy.alpha.v1.pre-free-v1'+(trial?'.trial':'');
+const key = 'koldovstvo.economy.alpha.v1'+(trial?'.trial5':'');
+const settings = 'koldovstvo.economy.alpha.settings'+(trial?'.trial5':'');
+const backup = 'koldovstvo.economy.alpha.v1.pre-free-v1'+(trial?'.trial5':'');
 const runs = [[360,640,'warlock'], [390,844,'witch'], [1280,800,'warlock']]
   .filter(([w]) => !process.env.ECONOMY_VIEWPORTS || process.env.ECONOMY_VIEWPORTS.split(',').includes(String(w)));
 assert.ok(runs.length, 'No matching viewports');
@@ -57,7 +57,7 @@ const server = createServer(async (req,res) => {
 });
 await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
 const origin = 'http://127.0.0.1:'+server.address().port;
-const url = origin+'/'+entry+(trial?'?journey=trial':'');
+const url = origin+'/'+entry+(trial?'?journey=trial5':'');
 
 // The second journal is an exact ca086625 save: an upgraded batch and a crop
 // both running, one paid bellows, a lesson, a daily and an accepted side job.
@@ -78,8 +78,12 @@ async function checkUpgradedLegacy(original, instant, both) {
     for (const action of [{type:'GATHER',id:'mushroom4'},{type:'GATHER',id:'mushroom5'},'BATCH','PLANT']) append(action);
   }
   const legacy = {version:1,now,history};
+  const priorTrial = JSON.stringify({...legacy,history:[{...history[0],hero:'warlock'},...history.slice(1)]});
+  const priorSettings = JSON.stringify({music:false,questVisible:true,guideVisible:false});
+  const saved = [{name:key,value:JSON.stringify(legacy)}];
+  if (both) saved.push({name:key+'.trial',value:priorTrial},{name:settings+'.trial',value:priorSettings});
   const context = await browser.newContext({viewport:{width:360,height:640},hasTouch:true,isMobile:true,
-    storageState:{cookies:[],origins:[{origin,localStorage:[{name:key,value:JSON.stringify(legacy)}]}]}});
+    storageState:{cookies:[],origins:[{origin,localStorage:saved}]}});
   const page = await context.newPage(), errors=[];
   page.on('pageerror', e=>errors.push(e.message));
   page.on('response', r=>{if(r.status()>=400) errors.push(r.url());});
@@ -87,11 +91,13 @@ async function checkUpgradedLegacy(original, instant, both) {
   const read = suffix=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key+(suffix||''));
   const button = name=>page.locator('[data-action="'+name+'"]:visible').last();
   const oldBatch = both ? [now-1000,now+41000] : [now,now+60000];
-  const verify = async () => {
+  const raw = name => page.evaluate(k=>localStorage.getItem(k),name);
+  const verify = async (visitedTrial=false) => {
     await page.locator('#eco-guide').waitFor();
     const s = await read();
     assert.equal(await page.evaluate(k=>localStorage.getItem(k),backup),JSON.stringify(legacy),'Migration did not preserve the original save');
-    assert.equal(await page.evaluate(k=>localStorage.getItem(k+'.trial'),backup),null,'Trial touched the wrong backup');
+    assert.equal(await raw(backup+'.trial5'),null,'New trial touched the wrong backup');
+    assert.equal(await raw(backup+'.trial'),visitedTrial?priorTrial:null,'Lost the previous trial backup');
     assert.deepEqual(s.history.slice(0,history.length),history,'Original event records changed');
     assert.deepEqual(s.history.slice(history.length).map(e=>e.type),['FREE_START'],'Migration must run exactly once');
     assert.deepEqual([s.hero,s.stage,s.orders,s.coins,s.sapphires,s.xp,s.inventory.dust],
@@ -114,20 +120,33 @@ async function checkUpgradedLegacy(original, instant, both) {
       await button('trial-profile').tap();
       await button('trial-profile').tap();
       await button('choose-warlock').waitFor();
-      assert.equal(new URL(page.url()).searchParams.get('journey'),'trial');
+      assert.equal(new URL(page.url()).searchParams.get('journey'),'trial5');
       await button('choose-warlock').tap(); await button('start-story').tap(); await button('skip-cutscene').tap();
       await page.locator('#eco-guide').waitFor();
       await button('hide-quest').tap();
-      const trial = await read('.trial');
+      const trial = await read('.trial5');
       assert.deepEqual([trial.stage,trial.hero,trial.coins,trial.sapphires],['cleanup','warlock',0,0]);
       await button('menu').tap(); await button('trial-profile').tap();
-      await page.waitForURL(u=>u.searchParams.get('journey')!=='trial');
+      await page.waitForURL(u=>!u.searchParams.has('journey'));
       await verify();
-      assert.deepEqual((await read('.trial')).history,trial.history);
-      assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k))?.questVisible,settings+'.trial'),false);
+      assert.equal(await raw(key+'.trial'),priorTrial);
+      assert.equal(await raw(settings+'.trial'),priorSettings);
       assert.ok(await page.locator('#eco-quest-banner').isVisible(),'Trial hid the regular profile goal');
+      await page.goto(url+'?journey=trial');
+      await page.locator('#eco-guide').waitFor();
+      const previous = await read('.trial');
+      assert.deepEqual([previous.stage,previous.hero,previous.orders,previous.coins],['free','warlock',1,20]);
+      assert.deepEqual(previous.history.slice(0,-1),JSON.parse(priorTrial).history);
+      assert.equal(previous.history.at(-1).type,'FREE_START');
+      assert.ok(await page.locator('#eco-quest-banner').isVisible(),'New trial hid the old trial goal');
+      await button('menu').tap(); await button('trial-profile').tap();
+      await page.waitForURL(u=>!u.searchParams.has('journey'));
+      await verify(true);
+      assert.deepEqual((await read('.trial5')).history,trial.history);
+      assert.equal(JSON.parse(await raw(settings+'.trial5')).questVisible,false);
+      console.log('PASS isolated profiles: regular → trial5 → regular; old trial → regular');
     }
-    await page.reload(); await verify();
+    await page.reload(); await verify(both);
     await button('walk-cauldron').tap();
     const collect = button('collect');
     await collect.waitFor();
@@ -218,8 +237,30 @@ function observeCanvas() {
   const frame = window.__qaFrame = {};
   const camera = window.__qaCamera = {everRouted:false,frames:0, minY:Infinity, maxY:-Infinity, step:0, route:false};
   const timer = window.__qaVisibleTimers = {};
+  // Observe actual tutorial drawing separately from the optional dotted trail.
+  // Keep the measurements in canvas pixels, then use the real camera for taps.
+  const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+  const stroke = CanvasRenderingContext2D.prototype.stroke;
+  const point = (ctx,x=0,y=0) => {
+    const m=ctx.getTransform();
+    return {x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f};
+  };
+  let center;
+  CanvasRenderingContext2D.prototype.ellipse = function(x,y,...rest) {
+    if (this.canvas.parentElement?.id==='eco-world') center=point(this,x,y);
+    return ellipse.call(this,x,y,...rest);
+  };
+  CanvasRenderingContext2D.prototype.stroke = function(...args) {
+    if (this.canvas.parentElement?.id==='eco-world') {
+      if (this.strokeStyle==='#ffe795') camera.halo=center;
+      if (this.strokeStyle==='#fff2ae') camera.arrows.push(point(this));
+    }
+    return stroke.apply(this,args);
+  };
   const fill = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function(label,x,y,...rest) {
+    if (this.canvas.parentElement?.id==='eco-world' && x===14 && y===1)
+      camera.edge={...point(this),label};
     if (this.canvas.parentElement?.id==='eco-world' && /^\d+:\d\d$/.test(label)) {
       const m = this.getTransform(), px = m.a*x+m.e, py = m.d*y+m.f;
       if (px>=0 && px<this.canvas.width && py>=0 && py<this.canvas.height)
@@ -243,7 +284,7 @@ function observeCanvas() {
       // A viewport change intentionally reframes the visible play area.
       if (camera.width===this.canvas.width && camera.height===this.canvas.height)
         camera.step=Math.max(camera.step, Math.hypot(x-camera.x,y-camera.y));
-      Object.assign(camera,{x,y,width:this.canvas.width,height:this.canvas.height,route:false});
+      Object.assign(camera,{x,y,width:this.canvas.width,height:this.canvas.height,route:false,halo:null,arrows:[],edge:null});
       camera.minY=Math.min(camera.minY,y); camera.maxY=Math.max(camera.maxY,y); camera.frames++;
     }
     if (!image.src || args.length < 4 || image.src.startsWith('data:')) return;
@@ -280,7 +321,10 @@ async function play(width,height,hero) {
     }
   });
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', e => { if (e.type()==='error') errors.push(e.text()); });
+  page.on('console', e => {
+    if (e.type()==='error') errors.push(e.text());
+    if (e.type()==='warning') console.warn('Browser warning',width,e.text());
+  });
   page.on('response', r => { if (r.status()>=400) errors.push(r.status()+' '+r.url()); });
   const el = selector => page.locator(selector);
   const control = a => el('[data-action="'+a+'"]:visible').last();
@@ -301,6 +345,7 @@ async function play(width,height,hero) {
     if (shots) await page.screenshot({path:path.join(shots,width+'-'+name+'.png')});
     const issues = await page.evaluate(classic => {
       const bad = [];
+      if (document.querySelector('vite-error-overlay, nextjs-portal')) bad.push('framework error overlay');
       if (document.documentElement.scrollWidth>innerWidth+1) bad.push('page wider than viewport');
       if (/\[object Object\]|undefined|NaN/.test(document.body.innerText)) bad.push('broken label');
       const bounds = document.querySelector('#eco-app').getBoundingClientRect();
@@ -320,8 +365,26 @@ async function play(width,height,hero) {
           const r = b.getBoundingClientRect();
           if (r.width < 40 || r.height < 40 || r.top < bounds.height*.78 ||
               r.bottom > bounds.bottom + 1 || r.right > bounds.right + 1 || r.left < bounds.left - 1 ||
+              b.scrollWidth>b.clientWidth+2 ||
               document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==b)
             bad.push('Bottom control obstructed: '+b.innerText);
+        }
+        if (dock[3].innerText.trim()!=='Улучшения') bad.push('Hidden upgrade menu');
+        if (!document.querySelector('#eco-gems').disabled) {
+          const cam=window.__qaCamera;
+          if (cam.route||cam.arrows.length||cam.halo||cam.edge) bad.push('Unexpected route after rescue');
+          const banner=document.querySelector('#eco-investment');
+          if (!banner.hidden) {
+            const r=banner.getBoundingClientRect();
+            if (r.top<document.querySelector('#eco-quest-banner').getBoundingClientRect().bottom-1 ||
+                r.bottom>bounds.height*.36) bad.push('Investment panel overlaps map or quest');
+            for (const b of banner.querySelectorAll('button')) {
+              const p=b.getBoundingClientRect();
+              if (p.width<30||p.height<30||b.scrollWidth>b.clientWidth+2||
+                  document.elementFromPoint(p.x+p.width/2,p.y+p.height/2)?.closest('button')!==b)
+                bad.push('Investment control obstructed: '+b.innerText);
+            }
+          }
         }
       }
       if (detail.scrollHeight>detail.clientHeight+1) bad.push('quest line clamped: '+detail.innerText);
@@ -643,9 +706,10 @@ async function play(width,height,hero) {
   // Actual input, projected from the terrain transform recorded above. A tap
   // is never dispatched through another control or to an offscreen point.
   const places = {
+    cobweb:[1025,4897],rubbish:[1063,5201.5],broom:[820,5210],
     wood1:[1040,4728],stone1:[1027,4615],stone2:[677,4449],wood2:[588,4778],
     hearth:[765,4906],'light-hearth':[765,4906],cauldron:[1075,5079],collect:[1075,5079],
-    Goran:[997,4759],'first payment':[997,4759],log:[746,4730],
+    Goran:[997,4759],'first payment':[1062,4792.5],log:[746,4730],
     herb1:[580,4656],herb2:[504,4422],herb3:[720,4338],herb4:[1579,4431],herb5:[2488,3955],
     mushroom1:[746,4754],mushroom2:[400,4656],mushroom3:[800,4272],
     mushroom4:[1008,4402],mushroom5:[616,4153],mushroom6:[2329,4570],board:[1397,4409],
@@ -666,6 +730,34 @@ async function play(width,height,hero) {
     await tap(visible);
     return true;
   };
+  const tutorialLabels = {
+    cobweb:'Паутина',rubbish:'Хлам',broom:'Метла',wood1:'Дрова',wood2:'Дрова',stone1:'Камень',stone2:'Камень',
+    hearth:'Печка','light-hearth':'Печка',cauldron:'Котёл',collect:'Котёл',Goran:'Горан','first payment':'Горан',
+    herb1:'Лунная трава',log:'Бревно',mushroom1:'Лесной гриб',
+  };
+  const tutorial = async id => {
+    if (classic) return;
+    await page.waitForFunction(()=>window.__qaCamera.arrows?.length,null,{timeout:4000});
+    const mark = await page.evaluate(world=>{
+      const canvas=document.querySelector(world), box=canvas.getBoundingClientRect(), cam=window.__qaCamera;
+      const marker=cam.edge||cam.arrows[0];
+      const x=box.x+marker.x*box.width/canvas.width, y=box.y+marker.y*box.height/canvas.height;
+      return {x,y,count:cam.arrows.length,route:cam.route,edge:cam.edge?.label,visible:document.elementFromPoint(x,y)===canvas,
+        center:cam.halo&&[cam.x+cam.halo.x*720/canvas.width,cam.y+cam.halo.y*720/canvas.width]};
+    },world);
+    const why=id+' '+JSON.stringify(mark);
+    assert.equal(mark.count,1,'Expected a single tutorial arrow: '+why);
+    assert.equal(mark.route,false,'Tutorial enabled full route: '+why);
+    assert.ok(mark.visible,'HUD overlaps tutorial marker: '+why);
+    if (mark.edge) {
+      assert.equal(mark.edge,tutorialLabels[id],why);
+      if (width===360) await shot('edge-'+id);
+    } else {
+      const [x,y]=places[id];
+      assert.ok(mark.center&&Math.hypot(mark.center[0]-x,mark.center[1]-y)<8,'Wrong halo: '+why);
+    }
+    return mark;
+  };
   const goal = async (name, button, {spell, direct}={}) => {
     at = name;
     await close();
@@ -673,10 +765,19 @@ async function play(width,height,hero) {
     if (spell) {
       await chooseSpell(spell);
     }
+    const mark = await tutorial(name);
     if (direct) {
       const obj = await sprite(direct);
       assert.ok(obj,'Missing '+name+' sprite');
       await tap(obj);
+    } else if (mark && width===360 && name!=='light-hearth') {
+      await tap(mark);
+      if (mark.edge) {
+        await page.waitForFunction(()=>window.__qaCamera.halo&&!window.__qaCamera.edge &&
+          Object.keys(window.__qaFrame).some(k=>/^(hero|warlock)_(side|up|down)\./.test(k)));
+        assert.deepEqual((await read()).history,before.history,'Edge hint spent an action');
+        await tap(await tutorial(name));
+      }
     } else if (realTime && !classic && await tapWorld(name)) { /* direct tap */ }
     else if (!mobile && name==='light-hearth') await page.keyboard.press('KeyE');
     else if (width===360 && name==='light-hearth') await click('#eco-interact');
@@ -691,16 +792,33 @@ async function play(width,height,hero) {
       await control(button).waitFor();
       await shot('panel-'+name.replaceAll(' ','-'));
     }
-    if (button) await action(button);
+    if (button) {
+      if (!classic) await highlighted(button);
+      await action(button);
+    }
     await progress(before);
     if (button==='settle-repair') await shot('18-finish');
     // Keep the live timer visible for manual brewing and the first crop lesson.
-    if (!classic && button==='heal') await shot('12-first-payment');
+    if (!classic && button==='heal') {
+      await shot('12-first-payment');
+      const panel = el('.sheet[data-kind="handoff"]');
+      assert.ok(await panel.isVisible());
+      for (const id of ['grow-hearth','grow-bed','grimoire','village'])
+        assert.ok(await panel.locator('[data-action="'+id+'"]').isVisible(),'Missing post-rescue option: '+id);
+      assert.match(await panel.innerText(),/20\s*монет/);
+      assert.match(await panel.innerText(),/5\s*сапфир/);
+    }
     if (button!=='batch' && !(name==='plant' && width===360)) await close();
     const after = await read();
     const extra = !classic && button==='heal' && after.history.at(-1)?.type==='FREE_START';
     assert.equal(after.history.length,before.history.length+1+Number(extra),'Duplicate action: '+name);
     return after;
+  };
+  const highlighted = async actionName => {
+    if (classic) return;
+    await control(actionName).waitFor();
+    assert.deepEqual(await el('.tutorial-action:enabled:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.action)),
+      [actionName],'Wrong next highlighted action: '+actionName);
   };
   const waitUntil = async (deadline, natural=false) => {
     const delay = Math.ceil(deadline - await page.evaluate(()=>Date.now()));
@@ -909,6 +1027,63 @@ async function play(width,height,hero) {
   const playFree = async () => {
     const elapsed = () => Math.round((Date.now()-began)/1000);
     const report = (...values) => console.log(width,elapsed()+'s',...values);
+    const investment = el('#eco-investment');
+    const funding = async (id,coins,pinned) => {
+      const price=id==='bed'?40:35;
+      const actual=await investment.evaluate(b=>{
+        const progress=b.querySelector('progress');
+        return [!b.hidden,b.dataset.id,b.classList.contains('is-pinned'),b.classList.contains('is-ready'),
+          b.querySelector('b').textContent,progress.value,progress.max];
+      });
+      assert.deepEqual(actual,[true,id,pinned,coins>=price,coins+'/'+price,Math.min(coins,price),price]);
+      const text=await investment.innerText();
+      if (coins<price) assert.ok(text.includes('Ещё '+(price-coins)),text);
+      if (id==='bed') assert.match(text,/2 травы за 90 с/);
+      else assert.match(text,mobile?/60 → 45 с/:/51 → 39 с/);
+      assert.equal(await el('.dock.has-upgrade[data-action="homestead"]').count(),Number(coins>=35));
+    };
+    const inspectSavings = async () => {
+      const before=await read();
+      await funding('hearth',20,false);
+      await action('inspect-goal');
+      assert.ok(await control('buy-hearth').isDisabled());
+      await shot('12-first-idea'); await close();
+      if (width===390&&!realTime) {
+        assert.ok(await tapWorld('bed'),'Garden sign not visible from the porch');
+        await control('buy-bed').waitFor();
+        assert.ok(await control('buy-bed').isDisabled());
+        await shot('12-sign-offer');
+        await action('save-goal-bed'); await close();
+        await funding('bed',20,true);
+        await action('hide-investment'); await reload();
+        assert.ok(await investment.isHidden());
+        assert.ok(await el('#eco-quest-banner').isVisible());
+        await action('book');
+        assert.ok(await control('grow-bed').isVisible(),'Hiding the goal removed it from the journal');
+        assert.equal(await control('toggle-investment').getAttribute('aria-checked'),'false');
+        await action('toggle-investment'); await close();
+        await funding('bed',20,true);
+        await action('inspect-goal'); await action('save-goal-bed'); await close();
+        await funding('hearth',20,false);
+        assert.ok(await tapWorld('hearth'));
+        await control('buy-hearth').waitFor();
+        await shot('12-hearth-offer'); await close();
+      }
+      assert.deepEqual((await read()).history,before.history,'Looking at an upgrade changed progress');
+    };
+    const improvement = async (id,before,after) => {
+      const result=el('[data-improved="'+id+'"]');
+      await result.waitFor();
+      const text=await result.innerText();
+      assert.ok(text.includes('Монеты: '+before.coins+' → '+after.coins),text);
+      if (['growth','hearth'].includes(id)) {
+        const timer=id==='growth'?'crop':'brewing';
+        const saved=Math.ceil((before[timer].readyAt-after[timer].readyAt)/1000);
+        assert.ok(saved>0&&text.includes('на '+saved+' с'),text);
+      }
+      assert.equal(await control('buy-'+id).count(),0,'Repurchase still available: '+id);
+      await shot('16-built-'+id);
+    };
     const event = async (before,type) => {
       await progress(before);
       const s = await read();
@@ -995,6 +1170,10 @@ async function play(width,height,hero) {
       assert.deepEqual([s.coins,s.xp,s.orders],[before.coins+net,before.xp+xp,before.orders+1]);
       assert.equal(s.history.at(-1).target,target);
       await shot('15-receipt-'+id);
+      if (id==='job-P-0') {
+        assert.ok(await el('.sheet[data-kind="receipt"] [data-action="grow-hearth"]').isVisible());
+        assert.match(await el('#eco-modal .reward-line').innerText(),/40 монет/);
+      }
       await close();
       await action('village');
       assert.equal(await control(id).count(),0,'Completed card still on board');
@@ -1007,6 +1186,11 @@ async function play(width,height,hero) {
       const before = await read();
       if (stock) assert.equal(before.free.accepted.length,0);
       await go('cauldron');
+      if (kind==='P') {
+        await control('grow-hearth').waitFor();
+        assert.ok(await control('grow-pot').isVisible());
+        await shot('14-cauldron-upgrades');
+      }
       await action('formula-'+kind);
       await shot('14-formula-'+kind);
       assert.ok(await control('cook-'+kind).isEnabled(),'Unjustified wait: '+kind);
@@ -1015,6 +1199,7 @@ async function play(width,height,hero) {
       assert.equal(s.brewing.recipe.kind,kind);
       assert.equal(s.brewing.readyAt-s.brewing.startedAt,s.brewing.recipe.ms);
       assert.ok(await control('collect').isDisabled());
+      if (kind==='P') assert.ok(await control('grow-hearth').isVisible(),'Lost upgrade entry during active brew');
       if (stock && s.crop) {
         assert.deepEqual(s.crop,before.crop);
         assert.ok(s.crop.readyAt>s.brewing.startedAt);
@@ -1054,6 +1239,8 @@ async function play(width,height,hero) {
       const s = await event(before,what==='bed'?'PLACE':'FREE_BUY');
       assert.ok(s.free.upgrades[what]);
       assert.equal(s.coins,before.coins-cost);
+      if (what==='bed') assert.match(await el('#eco-toast').innerText(),/Грядка готова/);
+      else await improvement(what,before,s);
       await close();
       report('bought',what,'for',cost,'coins; remaining',s.coins);
       return s;
@@ -1063,6 +1250,7 @@ async function play(width,height,hero) {
     assert.deepEqual(entry.free.accepted,[]);
     report('robin saved; no compulsory next order');
     await shot('12-open');
+    await inspectSavings();
     await action('village');
     for (const id of ['P','A','B']) assert.ok(await control('job-'+id+'-0').isVisible());
     assert.equal(await el('#eco-modal [data-action^="job-daily-"]').count(),1);
@@ -1082,12 +1270,15 @@ async function play(width,height,hero) {
     await action('grow-hearth'); await action('save-goal-hearth');
     await control('grow-hearth').waitFor();
     await close();
+    await funding('hearth',20,true);
+    await shot('12-pinned');
     await action('book'); await control('grow-hearth').waitFor(); await close();
     await action('palette'); await action('grimoire'); await shot('12-grimoire');
     await action('grow-tk');
     assert.ok(await control('trial-tk').isDisabled(),'Level 1 may not buy TK II');
     await close();
     await accept('job-P-0');
+    await funding('hearth',20,true);
     await pick('herb2',true); await pick('herb3'); await pick('mushroom3'); await pick('mushroom4');
     const order = await cook('P');
     // Gather the next batch during the first one instead of waiting by the pot.
@@ -1100,6 +1291,8 @@ async function play(width,height,hero) {
       await accelerate(order);
     }
     await collect(); await sell('job-P-0','goran',40,10);
+    await funding('hearth',60,true);
+    await shot('15-funded');
     assert.equal((await el('#eco-level').innerText()).trim(),'Ур. 2');
     // Accelerated dates only. No injected money, private APIs or mock payment:
     // buy one permanent item with seven genuine, one-per-day reward actions.
@@ -1155,6 +1348,7 @@ async function play(width,height,hero) {
       assert.equal(ready.free.trials[school],3);
       assert.deepEqual([ready.coins,ready.inventory.dust],[before.coins,before.inventory.dust]);
       const bought = await transact('buy-'+school,'FREE_BUY');
+      await improvement(school,ready,bought);
       assert.deepEqual([bought.magic[spell],bought.coins,bought.inventory.dust,bought.xp],
         [2,ready.coins-60,ready.inventory.dust-1,ready.xp]);
       assert.equal(bought.magic[fire?'telekinesis':'fire'],1,'Both schools required');
@@ -1176,8 +1370,11 @@ async function play(width,height,hero) {
       // gather, plant and make unassigned stock for another client.
       const garden = await buy('bed',40);
       assert.deepEqual(garden.bed,{x:1185,y:4714});
+      await funding('hearth',20,true);
       assert.ok(await sprite(/^bed\./));
       assert.ok(await tapWorld('bed'));
+      await control('grow-growth').waitFor();
+      assert.ok(await control('grow-yield').isVisible());
       const planted = await transact('plant','PLANT');
       assert.equal(planted.crop.readyAt-planted.crop.plantedAt,90000);
       assert.ok(await control('harvest').isDisabled());
@@ -1228,7 +1425,17 @@ async function play(width,height,hero) {
       const updated = await buy('hearth',35);
       assert.ok(updated.brewing.readyAt<base.brewing.readyAt);
       assert.equal(updated.brewing.startedAt,base.brewing.startedAt);
-      await collect(); await sell('job-A-0','veda',40,10);
+      assert.equal(updated.brewing.recipe.ms,Math.round(base.brewing.recipe.ms*.75));
+      assert.ok(await sprite(/^icon_fire\./),'No permanent hearth badge');
+      assert.equal(await page.evaluate(name=>JSON.parse(localStorage.getItem(name)).saving,settings),null,
+        'Purchased goal still pinned');
+      assert.ok(await investment.isHidden(),'Unpinned suggestion should yield to the active brew');
+      await shot('17-hearth-faster');
+      await collect();
+      await investment.waitFor();
+      assert.notEqual(await investment.getAttribute('data-id'),'hearth','Already bought the hearth');
+      assert.equal(await el('#eco-investment.is-pinned').count(),0);
+      await sell('job-A-0','veda',40,10);
     }
     await checkCamera();
     const done = await read();
@@ -1283,6 +1490,8 @@ async function play(width,height,hero) {
   };
   try {
     await page.goto(url);
+    assert.equal(page.url(),url);
+    assert.match(await page.title(),/Колдовство/);
     await control('choose-'+hero).waitFor();
     await shot('00-choose');
     await action('choose-'+hero);
@@ -1310,6 +1519,18 @@ async function play(width,height,hero) {
     await close();
     await checkpoint('cleanup',0);
     await shot('02-abandoned');
+    if (!classic) {
+      await tutorial('cobweb');
+      assert.equal(await el('#eco-investment:visible').count(),0,'Premature free phase');
+      if (width===360 && !realTime) {
+        await action('hide-quest');
+        await reload();
+        await shot('02-hidden-hints');
+        assert.equal(await page.evaluate(()=>window.__qaCamera.arrows.length),0,'Hidden hints still drawn');
+        await action('book'); await action('toggle-quest'); await close();
+        await tutorial('cobweb');
+      }
+    }
     assert.ok(await sprite(/^hearth-broken\./),'Missing damaged hearth');
     assert.ok(await sprite(/^pot-old\./),'Missing damaged cauldron');
     await motion();
@@ -1349,7 +1570,8 @@ async function play(width,height,hero) {
       assert.match(await el('#eco-toast').innerText(),/Огонь/);
       assert.deepEqual((await read()).history,before.history,'Wrong spell awarded progress');
     }
-    assert.ok((await goal('light-hearth',null,{spell:'fire'})).hearthLit);
+    const light=realTime&&!classic?await goal('light-hearth','hint-fire'):await goal('light-hearth',null,{spell:'fire'});
+    assert.ok(light.hearthLit);
     await page.waitForTimeout(900);
     await shot('07-lit');
     assert.ok(await sprite(/^hearth-lit\./),'Lit hearth did not appear');
@@ -1368,9 +1590,11 @@ async function play(width,height,hero) {
     assert.ok(await sprite(/^robin-hurt\./),'Injured bird missing');
     await checkpoint('first',0);
     assert.equal((await goal('herb1')).inventory.herb,1);
-    assert.ok((await goal('log',null,{spell:'telekinesis'})).logMoved);
+    const lifted=width===360&&!classic?await goal('log','hint-telekinesis'):await goal('log',null,{spell:'telekinesis'});
+    assert.ok(lifted.logMoved);
     await shot('09-log');
     assert.equal((await goal('mushroom1')).inventory.mushroom,1);
+    await tutorial('cauldron');
     if (!realTime || classic || !await tapWorld('cauldron')) await click('#eco-guide');
     await control('add-herb').waitFor();
     await shot('10-recipe');
@@ -1378,13 +1602,15 @@ async function play(width,height,hero) {
       await action('add-mushroom');
       assert.deepEqual((await read()).brew,[],'Wrong recipe accepted');
     }
+    await highlighted('add-herb');
     await action('add-herb');
     if (width===390 && !realTime) {
       await close(); await reload();
       assert.deepEqual((await read()).brew,['herb']);
       if (!realTime || classic || !await tapWorld('cauldron')) await click('#eco-guide');
     }
-    await action('add-mushroom'); await action('brew');
+    await highlighted('add-mushroom'); await action('add-mushroom');
+    await highlighted('brew'); await action('brew');
     await finishBrew(true);
     await checkpoint('heal',0);
     // The automatic transition copies the exact pre-HEAL ledger into this

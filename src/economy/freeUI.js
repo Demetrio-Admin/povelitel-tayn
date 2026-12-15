@@ -65,13 +65,97 @@ export function createFreeUI({
   const personPic = target => ['goran','veda'].includes(target)
     ? './assets/economy/ui/portrait-'+target+'.webp' : art(people[target]?.[2] || 'board');
 
+  // Compare the same player with and without a single improvement. Reuse
+  // recipe math including the cat's lesson and older saves with bellows.
+  const time=(who,kind)=>freeRecipes(who).find(r=>r.kind===kind).ms;
+  function lessonPreview(){
+    const s=read(),taught={...s,cat:{...s.cat,heat:true}};
+    return stats(row('Обычная партия',seconds(time(s,'P'))),row('После урока',seconds(time(taught,'P')),'ready'));
+  }
+  function benefit(s,id) {
+    const withUpgrade=flag=>({...s, dryer:id==='dryer'?flag:s.dryer,
+      free:{...s.free,upgrades:{...s.free.upgrades,[id]:flag}}});
+    const arrow=(a,b)=>Math.ceil(a/1000)+' → '+seconds(b);
+    if(id==='hearth'||id==='dryer'){
+      const kind=id==='hearth'?'P':'S';
+      return (id==='hearth'?'Обычная варка: ':'Пропитка: ')+arrow(time(withUpgrade(false),kind),time(withUpgrade(true),kind));
+    }
+    if(id==='pot')return '4 настоя: '+arrow(2*time(s,'P'),time(withUpgrade(true),'PP'));
+    if(id==='growth')return 'Рост травы: '+arrow(TERMS.growMs,TERMS.garden[0].growMs);
+    if(id==='yield'){
+      const first=growthStatus(withUpgrade(false)).yield;
+      return 'Урожай: '+first+' → '+(first+1)+' травы';
+    }
+    if(id==='bed')return growthStatus(s).yield+' травы за '+seconds(growthStatus(s).growMs);
+    if(paths[id])return (id==='fire'?'Морозник':'Светящийся гриб')+' · заказ +'+recipe(paths[id].kind).pay;
+    if(id==='sickle')return 'Первый сбор травы: 1 → 2';
+    if(id==='mortar')return 'Пропитка · заказ +'+recipe('S').pay;
+    return '';
+  }
+  const savingGoal=list=>list.find(u=>u.id===settings.saving&&!u.owned);
+  function suggested(list){
+    const choices=['hearth','bed','fire','tk','mortar','sickle','pot','growth','yield','dryer']
+      .map(id=>list.find(u=>u.id===id&&!u.owned)).filter(Boolean);
+    return savingGoal(list)||choices.find(u=>u.available)||choices[0];
+  }
+  function screenGoal(g){
+    // Accepted jobs and ready batches keep their normal controls. Only
+    // the idle board prompt shows an example of what one job would earn.
+    if(g.target!=='board'||read().free.accepted.length)return g;
+    const o=freeBoard(read()).find(q=>q.kind==='P'&&!q.daily);
+    if(!o)return g;
+    return {...g,title:'Доска заказов · +'+money(o.pay),detail:o.client+' ждёт: '+label(o).toLowerCase()};
+  }
+  function drawInvestment(placing) {
+    const s=read(), list=freeUpgrades(s);
+    const dock=document.querySelector('.dock[data-action="homestead"]');
+    const available=list.some(u=>u.available);
+    dock.classList.toggle('has-upgrade',available);
+    dock.setAttribute('aria-label',available?'Улучшения · можно купить':'Улучшения');
+    const box=document.getElementById('eco-investment');
+    const saved=savingGoal(list), u=suggested(list);
+    // Suggestions yield to real jobs. An explicit pin can be followed
+    // alongside a quest, not instead of it.
+    box.hidden=!u||placing||!settings.investmentVisible||(!saved&&!!(s.brewing||s.free?.accepted.length));
+    if(!u){delete box.dataset.id;return;}
+    if(box.hidden)return;
+    const main=box.querySelector('.investment-main');
+    const set=(sel,text)=>{const el=main.querySelector(sel);if(el.textContent!==text)el.textContent=text;};
+    const src=upgradeIcon[u.id], image=main.querySelector('img');
+    if(image.getAttribute('src')!==src)image.src=src;
+    const bar=main.querySelector('progress');
+    if(bar.max!==u.price)bar.max=u.price;
+    if(bar.value!==Math.min(s.coins,u.price))bar.value=Math.min(s.coins,u.price);
+    box.dataset.id=u.id;
+    box.classList.toggle('is-ready',u.available);
+    box.classList.toggle('is-pinned',!!saved);
+    const short=s.coins<u.price;
+    const hint=u.available?'':short?'Ещё '+(u.price-s.coins):needs(u);
+    set('strong',(u.available?'Доступно':saved?'Моя цель':short?'Копить':'Открыть')+' · '+u.title);
+    set('small',benefit(s,u.id)+(hint?' · '+hint:''));
+    set('b',s.coins+'/'+u.price);
+  }
+  function choice(id) {
+    const u=known(id);
+    return `<button type="button" class="first-choice" data-action="grow-${id}">
+      ${img(upgradeIcon[id])}<span><b>${u.title}</b><small>${benefit(read(),id)}</small></span>
+      <strong>${read().coins}/${u.price}${img(sprite('coin'))}</strong></button>`;
+  }
   function welcome() {
-    sheet('handoff','Первый полёт','У крыльца',
-      `<div class="folio-bird">${img(art('robin'))}<p>Малиновка рванулась вверх и села на вывеску. Горан молча снял шапку.</p></div>
-      <p>«Слышишь? Это она. Первая, кому твоя печать из гильдии и даром не нужна», — мурлыкнул Уголёк.</p>
+    const o=freeBoard(read()).find(q=>q.kind==='P'&&!q.daily);
+    sheet('handoff','Малиновка взлетела!','Первый заработок',
+      `<div class="folio-bird">${img(art('robin'))}<p>Уголёк замурлыкал: «Гляди, уже на крыше! Вот тут и откроем свою лавку. А птицу на вывеске нарисуем».</p></div>
       ${reward(coin(TERMS.help),gems(5))}
-      ${note('Горан просит ещё два настоя для лесников. Это 40 монет чистыми. Хватит на первую грядку. А можно накопить на новую силу.')}
-      ${actions(btn('Посмотреть заказы','village'),btn('Исследовать поляну','close',secondary))}`);
+      ${sub('На что копить?')}
+      <div class="folio-list first-choices">
+        ${choice('hearth')}${choice('bed')}
+        <button type="button" class="first-choice" data-action="grimoire">
+          ${img(sprite('fire'))}<span><b>Магия II</b><small>Редкие заказы · +${recipe('T').pay} монет</small></span>
+          <strong>${known('fire').price}${img(sprite('coin'))} + 1${itemImg('dust')}</strong>
+        </button>
+      </div>
+      <p class="small">Горан заплатит ещё ${money(o.pay)} за два настоя. Или просто оглядись, теперь решать тебе.</p>
+      ${actions(btn('Посмотреть заказы','village'),btn('На поляну','close',secondary))}`,{portrait:art('cat')});
   }
 
   function progress() {
@@ -85,16 +169,17 @@ export function createFreeUI({
       scrollRow('walk-'+v.id,personPic(v.id),v.title,v.name,'Встретиться'))) : '';
   }
   function journal() {
-    const s = read(), goal = getGoal(s), accepted = freeBoard(s).filter(o => o.accepted);
+    const s = read(), goal = screenGoal(getGoal(s)), accepted = freeBoard(s).filter(o => o.accepted);
     const saved = settings.saving && known(settings.saving);
     sheet('book','Журнал','Личные цели и поручения',
       `<div class="notice journal-goal"><b>${goal.title}</b><br><span id="eco-journal-detail">${goal.detail}</span></div>
       ${btn('Идти к цели','go')}
       <div class="journal-options">${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
+      ${optionSwitch('Улучшение на экране','toggle-investment',settings.investmentVisible)}
       ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
       ${saved && !saved.owned ? sub('На что коплю')+upgradeRow(saved) : ''}
       ${accepted.length ? sub('Мои заказы')+stack(...accepted.map(orderRow)) : ''}${pendingErrands(s)}
-      ${actions(btn('Доска объявлений','village',secondary),btn('Гримуар · развитие сил','grimoire',secondary),btn('Хозяйство','homestead',secondary))}`);
+      ${actions(btn('Доска объявлений','village',secondary),btn('Гримуар · развитие сил','grimoire',secondary),btn('Улучшения','homestead',secondary))}`);
   }
 
   function sourceData(item) {
@@ -252,24 +337,23 @@ export function createFreeUI({
       F:o.target==='daughter'?'«Папа ответил с другого берега! Видишь? Два огонька. Значит, всё хорошо».':'«Теперь в лесу не придётся искать дорогу на ощупь».',
       T:'«Держи флакон вот так. Даже сквозь рукавицы греет!»',
     }[o.kind];
-    const savings = settings.saving && known(settings.saving);
-    const next = savings&&!savings.owned ? savings : freeUpgrades(s).find(u=>!u.owned&&u.available);
+    const next=suggested(freeUpgrades(s));
     sheet('receipt',o.client,'Заказ выполнен',
       `<p>${text||'«Спасибо. На тебя можно положиться!»'}</p>
       ${reward(coin(s.coins-before.coins),'+'+(s.xp-before.xp)+' опыта',s.sapphires>before.sapphires?gems(s.sapphires-before.sapphires):'')}
       ${freeLevel(s).level>freeLevel(before).level ? note('Новый уровень: '+freeLevel(s).level+'! В гримуаре видны испытания и новые возможности.') : ''}
-      ${next ? sub('Твой кошелёк · '+account())+upgradeRow(next) : ''}
+      ${next ? sub((next.available?'Уже по карману':'Следующая цель')+' · '+account())+upgradeRow(next) : ''}
       ${actions(btn('До встречи','close'))}`,{portrait:personPic(o.target)});
   }
 
   function recipes() {
     const s = read(), list = freeRecipes(s), jobs = freeBoard(s).filter(q=>q.accepted&&!q.ready);
     const line = r => scrollRow('formula-'+r.kind,icon(r.product),label(r),
-      r.unlocked ? seconds(r.ms)+' · В сумке: '+(s.inventory[r.product]||0) : r.lock,
+      r.unlocked ? seconds(r.ms)+' · В сумке: '+(s.inventory[r.product]||0) : r.kind==='S'?'Нужна каменная ступка.':r.lock,
       (jobs.some(q=>q.kind===r.kind)?'Для заказа · ':'')+(r.available ? 'Можно варить' : r.unlocked ? r.reason : 'Открыть рецепт'),
       r.available ? 'is-ready' : '');
     sheet('formulas','Котёл','Вари впрок или под заказ',
-      stack(...list.filter(r=>r.unlocked).sort((a,b)=>Number(jobs.some(j=>j.kind===b.kind))-Number(jobs.some(j=>j.kind===a.kind))).map(line))
+      potLinks()+stack(...list.filter(r=>r.unlocked).sort((a,b)=>Number(jobs.some(j=>j.kind===b.kind))-Number(jobs.some(j=>j.kind===a.kind))).map(line))
       +(list.some(r=>!r.unlocked)?sub('Следующие рецепты')+stack(...list.filter(r=>!r.unlocked).map(line)):'')
       +actions(btn('Улучшить мастерскую','homestead',secondary)));
   }
@@ -284,55 +368,119 @@ export function createFreeUI({
       `${pair('Получится: '+r.count+' шт.',seconds(r.ms))}
       ${supplies(r.needs)}
       ${r.saving ? note('Мерная ложка сэкономила один ингредиент.') : ''}
-      ${note(ready)}
+      ${note(!r.unlocked&&kind==='S'?'Открой каменную ступку в «Улучшениях».':ready)}
       <p class="small">Тара: ${money(r.fee)}. При сдаче заказа вычтем из оплаты. Варить можно и без заказа.</p>
       ${actions(result, atPot ? btn('Все рецепты','open-recipe',secondary) : btn('В сумку','bag',secondary))}`,
       {data:{kind,atPot},portrait:icon(r.product)});
   }
-  function upgradeRow(u) {
-    const status = u.owned ? 'Уже есть' : money(u.price)+(u.dust?' + 1 пыль':'')+
-      (u.available ? ' · Доступно' : read().coins<u.price ? ' · Ещё '+(u.price-read().coins) : ' · Есть условия');
-    return scrollRow('grow-'+u.id,upgradeIcon[u.id],u.title,u.text,status,u.owned?'is-owned':u.available?'is-ready':'');
+  function potLinks(){
+    const s=read(), next=['hearth','pot'].map(known).filter(u=>!u.owned);
+    if(!next.length)return '';
+    return `<div class="pot-links">${next.map(u=>`<button type="button" data-action="grow-${u.id}">
+      ${img(upgradeIcon[u.id])}<span>${u.id==='hearth'?'Улучшить очаг':'Широкий котёл'}
+      <small>${benefit(s,u.id).replace('Обычная варка: ','')}</small></span></button>`).join('')}</div>`;
   }
-  function home() {
-    const s = read(), list = freeUpgrades(s), saved = settings.saving && known(settings.saving);
-    const top = list.filter(q=>['bed','hearth','sickle','mortar'].includes(q.id)&&!q.owned);
-    const other = list.filter(q=>!top.includes(q)&&!q.owned);
-    const owned = list.filter(q=>q.owned);
-    const topic = (title,upgrades) => upgrades.length ? sub(title)+stack(...upgrades.map(upgradeRow)) : '';
-    sheet('homestead','Хозяйство',account()+' · '+s.sapphires+' сапф.',
+  function needs(u){
+    const s=read(), parts=[];
+    if(u.owned)return 'Уже есть';
+    if(u.available)return 'Доступно';
+    if(s.coins<u.price)parts.push('Ещё '+money(u.price-s.coins));
+    if(u.dust){
+      const t=freeTrial(s,u.id);
+      if(s.xp<u.requiredXP)parts.push('ур. 2: '+s.xp+'/'+u.requiredXP+' опыта');
+      if(!t.passed)parts.push('испытание '+t.step+'/'+t.total);
+      if(s.inventory.dust<u.dust)parts.push('нет пыли');
+    }else if(u.id==='pot'&&s.free.sold.P<2)parts.push('обычные заказы '+s.free.sold.P+'/2');
+    else if(u.id==='yield'&&s.harvests<3)parts.push('урожаи '+s.harvests+'/3');
+    else if(u.reason&&!u.reason.startsWith('Не хватает монет'))parts.push(u.reason);
+    return parts.join(' · ');
+  }
+  function upgradeRow(u){
+    const s=read(), price=money(u.price)+(u.dust?' + 1 пыль':'');
+    const status=u.owned?'Уже есть':u.available?'Можно купить · '+price:needs(u);
+    return scrollRow('grow-'+u.id,upgradeIcon[u.id],u.title,
+      benefit(s,u.id)+(!u.available&&!u.owned?' · '+price:''),status,u.owned?'is-owned':u.available?'is-ready':'');
+  }
+  function home(){
+    const s=read(), list=freeUpgrades(s), saved=savingGoal(list);
+    const section=(title,rows)=>rows.length?sub(title)+stack(...rows.map(upgradeRow)):'';
+    const group=(title,ids)=>section(title,ids.map(id=>list.find(u=>u.id===id)).filter(u=>!u.owned&&u!==saved));
+    const first=!list.some(u=>u.owned);
+    sheet('homestead','Улучшения',account()+' · '+(s.inventory.dust||0)+' пыли · '+s.sapphires+' сапф.',
       `<div class="folio-actions">${side(s.brewing?'Котёл · '+timer(s.brewing.readyAt):'К котлу','walk-cauldron')}
-       ${s.bed ? side(s.crop?'Грядка · '+timer(s.crop.readyAt):'К грядке','walk-bed'):side('Лавка сапфиров','premium')}</div>
-       ${saved&&!saved.owned?sub('На что коплю')+upgradeRow(saved):''}
-       ${topic('Первые вложения',top.filter(q=>q.id!==saved?.id))}
-       ${topic('Магия и мастерская',other.filter(q=>q.id!==saved?.id))}
-       ${topic('В усадьбе',owned)}
-       ${sub('Дальше')}
-       <p>Когда наладишь сбыт, пригодятся прилавок и первые помощники. Им можно будет доверить знакомые рецепты.</p>
+       ${s.bed?side(s.crop?'Грядка · '+timer(s.crop.readyAt):'К грядке','walk-bed'):side('К заказам','village')}</div>
+       ${saved?sub('Моя цель')+upgradeRow(saved):''}
+       ${first?group('С чего начать',['hearth','bed']):''}
+       ${group('Магия · новые места',['fire','tk'])}
+       ${group('Варка',first?['pot','mortar','dryer']:['hearth','pot','mortar','dryer'])}
+       ${group('Сад и сбор',first?['sickle','growth','yield']:['bed','sickle','growth','yield'])}
+       ${section('Уже в усадьбе',list.filter(u=>u.owned))}
+       ${sub('Мечта · своя волшебная лавка')}
+       <div class="item-summary">${img(art('cat'))}<p>«Сначала наладим дело дома. А когда-нибудь над дверью будет наша вывеска. Без герба гильдии!»</p></div>
+       <p class="small">Лавка пока только в планах.</p>
        ${actions(btn('Лавка сапфиров','premium',secondary),btn('Гримуар','grimoire',secondary))}`);
   }
-  const saveButton = id => side(settings.saving===id?'Убрать цель из журнала':'Копить на это · в журнал','save-goal-'+id);
-  function upgrade(id) {
-    if (paths[id]) { school(id); return; }
+  const saveButton=id=>btn(settings.saving===id?'Убрать цель':'Выбрать целью','save-goal-'+id,secondary);
+  function earningButton(u){
+    const s=read();
+    if(u.owned||u.available)return '';
+    if(['growth','yield'].includes(u.id)&&(!s.bed||s.harvests<(u.id==='growth'?1:3)))
+      return s.bed?pathButton('bed','К грядке'):btn('Сначала разбить грядку','grow-bed');
+    if(u.id==='dryer'&&!s.mortar)return btn('Открыть рецепт: ступка','grow-mortar');
+    if(u.dust&&s.xp<u.requiredXP&&!s.logMoved)return pathButton('log','Поднять бревно · +10 опыта');
+    if(s.coins<u.price||s.xp<u.requiredXP||!u.dust){
+      const o=freeBoard(s).find(q=>q.kind===(u.id==='dryer'&&!s.free.sold.S?'S':'P')&&!q.daily);
+      return btn('К заказам'+(o?' · +'+money(o.pay):''),'village');
+    }
+    return '';
+  }
+  const tips={
+    hearth:'Очаг ускорит настои, тоники и мази, даже если варка уже идёт.',
+    bed:'Выбери участок у дома. После посадки лунная трава вырастет здесь, а не только в лесу.',
+    growth:'Компост ускорит и траву, которая уже растёт.',
+    yield:'После каждой посадки можно срезать на одну траву больше.',
+    pot:'Две партии за одну варку. На четыре настоя нужны четыре травы и четыре гриба.',
+    dryer:'Ускоряет варку смоляной пропитки.',
+    mortar:'Открывает рецепт смоляной пропитки и новые заказы.',
+    sickle:'После каждой закладки в котёл первый сбор в лесу даёт две травы вместо одной.',
+  };
+  function finishGoal(id) {
+    if(settings.saving===id){settings.saving=null;saveSettings();}
+  }
+  function builtBed(){
+    finishGoal('bed');
+    toast('Грядка готова! Посади лунную траву: '+benefit(read(),'bed')+'.');
+  }
+  function improvement(id,before){
+    const s=read(),u=known(id);
+    const saved=['brewing','crop'].reduce((total,k)=>total+Math.max(0,(before[k]?.readyAt||0)-(s[k]?.readyAt||0)),0);
+    return `<div class="upgrade-earned" data-improved="${id}">
+      ${img(upgradeIcon[id])}<span><b>${benefit(s,id)}</b>
+      <small>${saved?'Оставшееся время сократилось на '+seconds(saved)+' · ':''}Монеты: ${before.coins} → ${s.coins}${u.dust?' · Пыль: '+before.inventory.dust+' → '+s.inventory.dust:''}</small></span></div>`;
+  }
+  function upgrade(id,before=null) {
+    if(paths[id]){school(id,before);return;}
     const s=read(), u=known(id);
-    if (!u) return;
-    const where = {bed:'bed',growth:'bed',yield:'bed',hearth:'cauldron',pot:'cauldron',dryer:'cauldron',mortar:'cauldron'};
-    const after = where[id] ? pathButton(where[id],where[id]==='bed'?'К грядке':'К котлу') : btn('Осмотреть поляну','close');
-    const status = u.owned ? 'Улучшение установлено' : account()+' · постоянное улучшение';
+    if(!u)return;
+    const dest=['bed','growth','yield'].includes(id)?'bed':id==='sickle'?null:'cauldron';
+    const after=dest?pathButton(dest,dest==='bed'?'К грядке':'К котлу'):btn('Собрать траву','item-herb');
+    const status=before?'Готово!':u.owned?'Улучшение установлено':'Постоянное улучшение';
+    const more=suggested(freeUpgrades(s));
     sheet('improve-'+id,u.title,status,
-      `<div class="item-showcase">${img(upgradeIcon[id])}</div><p>${u.text}</p>
-       ${u.owned ? '' : stats(row('Монеты',`${s.coins} / ${u.price}`,s.coins>=u.price?'ready':'missing'),
+      `${before?improvement(id,before):`<div class="item-summary">${img(upgradeIcon[id])}<p><b>${benefit(s,id)}</b><br>${tips[id]}</p></div>`}
+       ${u.owned?'':stats(row('Монеты',s.coins+' / '+u.price,s.coins>=u.price?'ready':'missing'),
          s.coins>=u.price?row('Останется',String(s.coins-u.price)):'')}
-       ${!u.owned&&u.reason ? note(u.reason) : ''}
+       ${!u.owned&&!u.available?note(needs(u)):''}
        ${actions(u.owned?after:btn(id==='bed'?'Выбрать место · '+u.price:'Улучшить · '+money(u.price),'buy-'+id,{disabled:!u.available}),
-         !u.owned ? saveButton(id) : '',btn('Хозяйство','homestead',secondary))}`,{data:{id}});
+         earningButton(u),!u.owned?saveButton(id):'',btn('Все улучшения','homestead',secondary))}
+       ${before&&more?sub('Следующая идея')+upgradeRow(more):''}`,{data:{id}});
   }
 
   function grimoire() {
     const s = read(), rowSchool = ([id,p]) => {
       const owned=s.magic[p.name]>=2;
-      return scrollRow((s.free?'grow-':'first-')+id,upgradeIcon[id],p.title+(owned?' II':' I'),owned?p.second:p.first,
-        !s.free ? 'Выбрать дар' : owned ? s[p.unlocked]?'Путь открыт':'Применить дар в мире' : 'II ступень · '+(id==='fire'?'Отогреть родник':'Открыть тропу'),
+      return scrollRow((s.free?'grow-':'first-')+id,upgradeIcon[id],p.title+(owned?' II':' I'),!s.free?p.first:p.second,
+        !s.free ? 'Выбрать дар' : owned ? s[p.unlocked]?'Путь открыт':'Применить дар в мире' : 'II ступень · '+money(known(id).price)+' + 1 пыль · '+needs(known(id)),
         owned?'is-ready':'');
     };
     sheet('grimoire','Гримуар','Магия и мастерство',
@@ -342,24 +490,23 @@ export function createFreeUI({
       <div class="folio-preview">${img(sprite('astral_lens'))}<div><b>Астрал · ур. 4</b><br>Увидеть след, которого прежде не было.</div></div>
       <p class="small">Опыт дают за помощь жителям. Новая ступень требует уровня, испытания и ресурсов. Опыт не тратится.</p>`);
   }
-  function school(id) {
+  function school(id,before=null) {
     const s=read(), p=paths[id], u=known(id), trial=freeTrial(s,id);
     if (!p || !u) return;
     const open = s[p.unlocked];
     const quest = open ? pathButton(p.item,'Собрать: '+product(p.item)) : pathButton(p.target,p.journey);
-    const req = stats(row('Уровень',freeLevel(s).level+' / 2',s.xp>=u.requiredXP?'ready':'missing'),
+    const req = stats(row('Уровень 2',s.xp+' / '+u.requiredXP+' опыта',s.xp>=u.requiredXP?'ready':'missing'),
       row('Испытание',trial.passed?'Пройдено':trial.step+' / '+trial.total,trial.passed?'ready':''),
       row(itemImg('dust')+' Пыль',amount('dust',u.dust),s.inventory.dust>=u.dust?'ready':'missing'),
       row('Монеты',s.coins+' / '+u.price,s.coins>=u.price?'ready':'missing'));
     const next = trial.passed ? btn('Изучить · '+money(u.price)+' и 1 пыль','buy-'+id,{disabled:!u.available})
       : btn((trial.step?'Продолжить':'Пройти')+' испытание','trial-'+id,{disabled:!trial.available});
     sheet('school-'+id,p.title+' II','Гримуар · вторая ступень из пяти',
-      `<div class="item-summary">${img(art(open?p.item:p.gate))}<p>${p.second}</p></div>
+      `${before?improvement(id,before):''}<div class="item-summary">${img(art(open?p.item:p.gate))}<p>${p.second}</p></div>
       ${note('Новый заказ: '+recipe(p.kind).title+' · '+money(recipe(p.kind).pay)+' чистыми.')}
       ${u.owned ? '' : req}
-      ${!u.owned&&u.reason?note(u.reason):''}
-      ${actions(u.owned ? quest : next, !u.owned&&!s.inventory.dust ? btn('Найти руническую пыль','item-dust',secondary):'',
-        !u.owned?saveButton(id):'',btn('К гримуару','grimoire',secondary))}`,{data:{id}});
+      ${actions(u.owned ? quest : next, earningButton(u), !u.owned&&!s.inventory.dust ? btn('Найти руническую пыль','item-dust',secondary):'',
+        !u.owned?saveButton(id):'',btn('К гримуару','grimoire',secondary),btn('Все улучшения','homestead',secondary))}`,{data:{id}});
   }
   function trialSheet(id) {
     const t = freeTrial(read(),id);
@@ -405,6 +552,7 @@ export function createFreeUI({
     if (id==='board') board();
     else if (Object.hasOwn(people,id)) encounterClient(id);
     else if (id==='bed') garden();
+    else if (id==='bed-site') upgrade('bed');
     else if (id==='cauldron') recipeSheet();
     else if (id==='hearth') upgrade('hearth');
     else if (id==='bellows') home();
@@ -439,6 +587,10 @@ export function createFreeUI({
       if(dispatch(event,{keep:true,silent:true})) done();
     };
     if(key==='book') journal();
+    else if(key==='inspect-goal'){
+      const u=suggested(freeUpgrades(s));
+      if(u)upgrade(u.id);
+    }
     else if(key==='bag') bag();
     else if(key==='village') board();
     else if(key==='homestead'||key==='open-workshop') home();
@@ -469,12 +621,13 @@ export function createFreeUI({
     else if(key.startsWith('save-goal-')) {
       const id=key.slice(10);
       settings.saving=settings.saving===id ? null : id;
+      if(settings.saving)settings.investmentVisible=true;
       saveSettings(); journal();
     } else if(key==='buy-bed' && panel==='improve-bed') startPlacement();
     else if(key.startsWith('buy-') && data?.id===key.slice(4)) {
       transact({type:'FREE_BUY',id:data.id},()=>{
-        if (settings.saving===data.id) { settings.saving=null; saveSettings(); }
-        upgrade(data.id);
+        finishGoal(data.id);
+        upgrade(data.id,s);
       });
     } else if(key.startsWith('trial-')) trialSheet(key.slice(6));
     else if(key.startsWith('choice-') && panel==='trial-'+data.id) {
@@ -506,5 +659,5 @@ export function createFreeUI({
       update(node,points.filter(id=>freeSource(s,id,now()).ready).length+' из '+points.length);
     }
   }
-  return {welcome,action,encounter,tick,recipes,garden,active,board,home,grimoire};
+  return {welcome,action,encounter,tick,recipes,garden,active,board,home,grimoire,screenGoal,drawInvestment,builtBed,potLinks,lessonPreview};
 }

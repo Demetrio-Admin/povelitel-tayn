@@ -1,8 +1,8 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks } from './worldArt.js';
-import { freeBoard } from './freeEconomy.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo } from './worldArt.js';
+import { freeBoard, freeUpgrades } from './freeEconomy.js';
 
 export const WORLD_ASSETS = [...new Set(Object.values(art))];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -19,23 +19,30 @@ const reach = 125;
 
 // A small floating jewel on the object, or a labelled direction at the safe
 // edge. A single main quest banner sits separately in the app HUD.
-function drawGuide(c, p, pos, width, height, zoom, time) {
+function drawGuide(c, p, pos, width, height, zoom, time, tutorial) {
   const scale = clamp(zoom, .49, 1);
   const label = p.plot ? 'Участок' : p.name;
   c.save();
   c.font = 'bold 26px Philosopher, Georgia, serif';
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  const safeTop = Math.max(294 * zoom, height * .17);
-  const safeBottom = height * .8;
-  const offscreen = pos.x < 14 || pos.x > width - 14 || pos.y < safeTop || pos.y > safeBottom;
+  const safeTop = Math.max(Math.min(tutorial ? 148 : 195, height * .34), (tutorial ? 296 : 390) * zoom, height * .17);
+  const safeBottom = height * .705;
+  const offscreen = !pos.visible || pos.x < 14 || pos.x > width - 14 || pos.y < safeTop || pos.y > safeBottom;
+  if (tutorial && !offscreen) {
+    c.save(); c.translate(pos.x, pos.y); c.scale(zoom, zoom);
+    paintTutorialHalo(c, p, time); c.restore();
+  }
   const w = (offscreen ? Math.ceil(c.measureText(label).width) + 77 : 48) * scale;
-  const above = pos.y - p.h * zoom / 2 - 30 * scale;
+  const gap = tutorial ? 38 : 30;
+  const above = pos.y - p.h * zoom / 2 - gap * scale;
   // When the HUD leaves no space above a target, point from the side
   // instead of clamping a downward arrow over the person's face.
   const side = !offscreen && above < safeTop + 21 * scale;
-  const offset = side ? (pos.x > width / 2 ? -1 : 1) * (p.w / 2 + 28) * zoom : 0;
+  const offset = side ? (pos.x > width / 2 ? -1 : 1) * (p.w / 2 + gap) * zoom : 0;
   const x = clamp(pos.x + offset, w / 2 + 12, width - w / 2 - 12);
-  const y = clamp(side ? pos.y : above - Math.sin(time * 3) * 4 * scale, safeTop + 21 * scale, safeBottom - 22 * scale);
+  // Keep the edge label clear of the action medallion and the bottom toast.
+  const bottom = offscreen && x + w / 2 > width * .74 ? height * .59 : safeBottom;
+  const y = clamp(offscreen || side ? pos.y : above - Math.sin(time * 3) * 4 * scale, safeTop + 28 * scale, bottom - 28 * scale);
   c.translate(x, y);
   c.scale(scale, scale);
   if (offscreen) {
@@ -46,14 +53,14 @@ function drawGuide(c, p, pos, width, height, zoom, time) {
     c.beginPath(); c.roundRect(-half, -24, half * 2, 48, 23); c.fill(); c.stroke();
     c.fillStyle = '#fff0bd'; c.fillText(label, 14, 1);
     c.translate(-half + 25, 0);
-    c.rotate(Math.atan2(pos.y - y, pos.x - x));
-  } else c.rotate(side ? Math.atan2(pos.y - y, pos.x - x) : Math.PI / 2);
+  }
+  c.rotate(Math.atan2(pos.y - y, pos.x - x));
   c.shadowColor = '#2c1809'; c.shadowBlur = 4;
   c.beginPath(); c.moveTo(16, 0); c.lineTo(-12, 14); c.lineTo(-7, 0); c.lineTo(-12, -14); c.closePath();
   c.strokeStyle = '#552806'; c.lineWidth = 5; c.stroke();
-  c.fillStyle = '#f6b134'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff0ab'; c.stroke();
+  c.fillStyle = '#f6b134'; c.fill(); c.lineWidth = 2; c.strokeStyle = tutorial ? '#fff2ae' : '#fff0ab'; c.stroke();
   c.restore();
-  return { x, y, w, offscreen };
+  return { x, y, w, offscreen, id: p.plot ? 'place' : p.id, focusOnly: offscreen || !!p.plot };
 }
 
 // Unlike the HUD buttons, the stick lives in screen coordinates. The base is
@@ -83,7 +90,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   // Pathfinding for walking works independently of the optional map overlay.
-  let guideVisible = false;
+  let guideVisible = false, tutorialVisible = true, tutorialNode = null;
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
@@ -106,9 +113,19 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       // Recompute only on state changes, not for each animated frame.
       const deliveries = new Set(freeBoard(state).filter(q => q.accepted && q.ready).map(q => q.target));
       nodes = nodes.map(p => deliveries.has(p.id) ? { ...p, delivery: true } : p);
+      const site = node('bed-site');
+      if (site) site.offer = freeUpgrades(state).find(q => q.id === 'bed');
     }
     if (pin && !node(pin)) pin = null;
     goalNode = placement ? node('place') : destination(pin || goal.target);
+    // The marker follows only the next objective, never the last prop the
+    // player happened to inspect. HEAL uses Goran's existing bird hit area.
+    tutorialNode = !state.free && ['cleanup', 'repair', 'goran', 'first', 'heal'].includes(state.stage)
+      ? destination(goal.target) : null;
+    if (tutorialNode?.id === 'goran' && state.stage === 'heal' && state.bird === 'injured') {
+      const g = tutorialNode;
+      tutorialNode = { ...g, x: g.x + patient.x, y: g.y + patient.y, w: patient.w, h: patient.h };
+    }
     if (pending && !node(pending)) pending = null;
   }
   const pose = p => {
@@ -123,12 +140,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     return cat;
   };
   function reactCat() { if (!noMotion) catReaction = 1; }
-  const target = id => {
-    const p = pose(node(id));
+  const project = p => {
     if (!p || !origin) return null;
     const x = (p.x - origin.x) * zoom, y = (p.y - p.h / 2 - origin.y) * zoom;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p.y) && roofAlpha() > .5) };
   };
+  const target = id => project(pose(node(id)));
   const nearby = p => p && distance(hero, p) <= reach && inside(hero.y) === inside(p.y);
   function closest() {
     if (placement) return nearby(goalNode) ? 'place' : null;
@@ -141,9 +158,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
   function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest() }); }
   function updateGuide() {
-    if (!guideVisible || !goalNode || nearby(goalNode)) guidePath = [];
-    else if (pending === goalNode.id && route.length) guidePath = route;
-    else guidePath = findPath(nav, hero, approach(goalNode))?.points ?? [];
+    const p = tutorialVisible && tutorialNode ? node(tutorialNode.id) : goalNode;
+    if (!guideVisible || !p || nearby(p)) guidePath = [];
+    else if (pending === p.id && route.length) guidePath = route;
+    else guidePath = findPath(nav, hero, approach(p))?.points ?? [];
   }
   function camera() {
     const viewW = width / zoom, viewH = height / zoom;
@@ -159,7 +177,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     };
   }
   function roofAlpha() {
-    if (!images?.cottage || inside(goalNode?.y)) return 0;
+    if (!images?.cottage || inside(goalNode?.y) || (tutorialVisible && inside(tutorialNode?.y))) return 0;
     return clamp((floor.y - hero.y - 35) / 145, 0, 1);
   }
   function resize() {
@@ -300,7 +318,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       const changed = cleaned || collected || (next.hearthRepaired && !state.hearthRepaired && 'hearth') ||
         ((next.potLevel > state.potLevel || gained('pot')) && 'cauldron') || (state.crop && !next.crop && 'bed');
       if (changed && changed !== id && node(changed)) {
-        effect = { object: node(changed), clean: Boolean(cleaned), start: performance.now(), duration: 630 };
+        const item = changed.match(/^(herb|mushroom)/)?.[1];
+        const amount = item && next.inventory[item] - state.inventory[item];
+        const bonus = amount > 1 ? amount : 0;
+        effect = { object: node(changed), clean: Boolean(cleaned), bonus, start: performance.now(), duration: bonus ? 1000 : 630 };
       }
     }
     const bed = next.bed && (validBed(next.bed) || plots[1]);
@@ -328,9 +349,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     paintVillageLife(c, images, state, t);
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof);
-    if (guideVisible && goalNode && progress >= .65) {
-      const p = pose(goalNode);
-      if (!p.plot) {
+    const tutorial = tutorialVisible && tutorialNode;
+    const marker = tutorial || (guideVisible && pose(goalNode));
+    if (guideVisible && marker && progress >= .65) {
+      const p = marker;
+      if (!tutorial && !p.plot) {
         c.strokeStyle = '#ffdc89b0'; c.lineWidth = 2.4;
         c.beginPath(); c.ellipse(p.x, p.y - 4, p.w * .55 + Math.sin(t * 3) * 3, 14, 0, 0, Math.PI * 2); c.stroke();
       }
@@ -377,8 +400,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       width / 2, height / 2, Math.hypot(width, height) / 2);
     shade.addColorStop(0, 'transparent'); shade.addColorStop(1, '#150f1a61');
     c.fillStyle = shade; c.fillRect(0, 0, width, height);
-    badge = guideVisible && goalNode && progress >= .65 && !inactive(state.stage)
-      ? drawGuide(c, goalNode, target(goalNode.id), width, height, zoom, t) : null;
+    badge = marker && progress >= .65 && !inactive(state.stage)
+      ? drawGuide(c, marker, project(marker), width, height, zoom, t, !!tutorial) : null;
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
   }
@@ -393,8 +416,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
 
   function pick(x, y) {
-    const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= 19;
-    if (badgeHit) return { id: goalNode?.plot ? 'place' : goalNode?.id, focusOnly: badge.offscreen || !!goalNode?.plot };
+    const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= Math.max(22, zoom * 24);
+    if (badgeHit) return badge;
     const hits = [];
     // Doors lead to their own resident. The lamp, its keeper and his daughter
     // are three distinct targets: no actor changes identity with the quest.
@@ -421,7 +444,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       if (p.id === 'baker') test(2520 - p.x, 4240 - p.y + p.h / 2, 116, 144);
       if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
-    return hits.sort((a, b) => a.d - b.d)[0];
+    if (hits.length) return hits.sort((a, b) => a.d - b.d)[0];
+    if (tutorialVisible && tutorialNode && badge && !badge.offscreen) {
+      const p = tutorialNode, pos = project(p);
+      if (Math.hypot((x - pos.x) / (p.w / 2 + 14), (y - pos.y) / (p.h / 2 + 14)) <= zoom) return badge;
+    }
   }
   // Match the original game's tap/drag split in *world* units, not CSS or
   // device pixels. Capturing only the primary pointer keeps HUD taps separate.
@@ -518,6 +545,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat,
+    setTutorialVisible(value) {
+      if (tutorialVisible === Boolean(value)) return;
+      tutorialVisible = Boolean(value);
+      badge = null;
+      updateGuide();
+      if (ready && state) draw(performance.now());
+    },
     setGuideVisible(value) {
       guideVisible = value === true;
       badge = null;

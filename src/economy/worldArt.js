@@ -6,9 +6,11 @@ import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
 import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
+import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
 
-export function loadArt() {
-  return Promise.all(Object.entries(art).map(async ([key, file]) => {
+export function loadArt(trial7 = false) {
+  const files = trial7 ? { ...art, ...springArt } : art;
+  return Promise.all(Object.entries(files).map(async ([key, file]) => {
     const img = new Image();
     img.src = new URL(file, document.baseURI).href;
     await img.decode();
@@ -204,6 +206,7 @@ function forest(c, a) {
     vegetation.push({ x, y, k: rnd() < .3 ? 'rock_medium_01' : 'reeds_01', w: 57, h: 34 + rnd() * 39 });
   }
   for (const p of vegetation.sort((a, b) => a.y - b.y)) {
+    if (a['water-sleep'] && p.x > 1930 && p.x < 2920 && p.y > 4710 && p.y < 5520) continue;
     // Thin the stand on the eastern bank, leaving existing trees and flowers
     // everywhere else at their original seeded positions.
     if (p.y > 3840 && p.y < 4130 && p.x > 1130 && p.x < 1540 && p.h > 85) continue;
@@ -211,6 +214,46 @@ function forest(c, a) {
       distToRoad(terrain, p.x, p.y - p.h * .33) < 14) continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
     if (p.light) glow(c, p.x, p.y - p.h * .75, p.light, '#ffb2396b');
+  }
+}
+
+// Composited once into the terrain. No per-frame foliage simulation or
+// extra full-size textures; the trail enters along the walkable west bank.
+function paintCove(c, a) {
+  const random = mulberry32(731), { x, y } = shrine;
+  glow(c, x, y, 465, '#1b293f8c');
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = tile(c, seamless(a.path), 585);
+  for (const width of [136, 108, 81]) {
+    c.globalAlpha = width > 90 ? .15 : .41;
+    c.lineWidth = width;
+    c.beginPath(); c.moveTo(2152, 4485);
+    c.bezierCurveTo(2240, 4624, 2062, 4760, 2130, 5060);
+    c.bezierCurveTo(2209, 5247, 2460, 5205, 2690, 5170); c.stroke();
+  }
+  c.restore();
+  glow(c, x, y + 93, 305, '#ffb05461');
+  const row = [];
+  for (let i = 0; i < 38; i++) {
+    const side = i % 2 ? -1 : 1;
+    const px = x + side * (371 + random() * 130);
+    const py = 4780 + i * 21;
+    row.push([px, py, 226 + random() * 112]);
+  }
+  for (let i = 0; i < 13; i++) row.push([x - 414 + i * 70, 5517 + random() * 77, 212 + random() * 84]);
+  for (const x0 of [2330, 2488, 2622, 2764]) row.push([x0, 4745 + random() * 36, 216 + random() * 60]);
+  for (const [px, py, size] of row.sort((a, b) => a[1] - b[1])) {
+    const kind = ['gold-oak', 'red-maple', 'forest-pine', 'maple'][Math.floor(random() * 4)];
+    sprite(c, a[kind], px, py, size, size, random() < .5);
+  }
+  for (let i = 0; i < 70; i++) {
+    const angle = random() * tau, span = random() * 41;
+    const px = x + Math.cos(angle) * (306 + span);
+    const py = y - 25 + Math.sin(angle) * (304 + span);
+    if (px < 2215 && py > 5030 && py < 5230) continue;
+    const size = 25 + random() * 62;
+    sprite(c, i % 3 ? a.flora : a.bush, px, py, size * 1.33, size, i % 2, false);
   }
 }
 
@@ -283,6 +326,7 @@ export function paintBase(a) {
   const c = canvas.getContext('2d');
   terrainLayer(c, a);
   forest(c, a);
+  if (a['water-sleep']) paintCove(c, a);
   paintVillage(c, a);
   // Keep the entire indoor layer separate. Dissolving it must hide its floor
   // and side walls without clipping the path, the hero or the outside actors.
@@ -476,6 +520,26 @@ function paintCat(c, a, p, t) {
   }
 }
 
+// A small shift of weight, a nod and occasionally a step across the path.
+// The feet keep their place on the walk grid; neither partner nor tap area
+// is ever swapped as a quest changes. No extra animation sheets or timers.
+function paintResident(c, a, p, t) {
+  const { x, y, w, h } = p;
+  const phase = ((x * 7 + y * 13) % 161) / 161;
+  const local = t * (.88 + phase * .26) + phase * 14;
+  const breath = Math.sin(local * 2.26) * .013;
+  const nod = Math.max(0, Math.sin(local * 1.53)) ** 14;
+  const step = Math.max(0, Math.cos(local * .78)) ** 6;
+  const shift = step * (p.id === 'goran' ? -9 : phase < .5 ? 13 : -13);
+  const lift = Math.sin(step * Math.PI) * 2.5;
+  const sway = .018 * Math.sin(local * 1.36) + nod * .026 + shift * .0024;
+  c.save();
+  c.translate(x + shift, y - lift);
+  c.transform(1 - step * .055, 0, sway, 1 + breath - nod * .028, 0, 0);
+  sprite(c, a[p.k], 0, 0, w, h);
+  c.restore();
+}
+
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
   if (p.source && p.readyAt > wallTime(state)) {
@@ -488,9 +552,11 @@ export function paintEntity(c, a, p, state, t) {
     return;
   }
   if (id === 'cat') return paintCat(c, a, p, t);
+  const alive = t && a['water-sleep'] && (p.resident || id === 'goran' || id === 'veda');
   if (p.resident) {
     const breath = Math.sin(t * 2.3 + x) * 1.6;
-    sprite(c, a[p.k], x, y, w, h + breath);
+    if (alive) paintResident(c, a, p, t);
+    else sprite(c, a[p.k], x, y, w, h + breath);
     if (state.village?.[id]?.accepted) {
       c.save();
       const y0 = y - h - 23 + Math.sin(t * 2.5) * 3;
@@ -584,7 +650,8 @@ export function paintEntity(c, a, p, state, t) {
     return;
   }
   const hop = id === 'bird' ? Math.sin(t * 4) * 2.5 : 0;
-  sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
+  if (alive) paintResident(c, a, p, t);
+  else sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
   if (id === 'hearth' && state.hearthLit) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
     if (state.free?.upgrades.hearth) {
@@ -672,23 +739,30 @@ export function paintEntity(c, a, p, state, t) {
 
 export function paintWeather(c, a, t, hero) {
   // Outdoors: a few drifting amber leaves, fireflies and ripples in the creek.
+  const lively = !!a['water-sleep'];
+  if (lively && (!t || hero.y > 4880 && hero.x < 1795)) return;
+  const east = lively && hero.x > 1480;
   for (let i = 0; i < 30; i++) {
-    const x = 220 + (i * 197 % 1187) + Math.sin(i + t) * 14;
-    const y = 3519 + (i * 337 % 1690) - Math.sin(i * 5 + t * .67) * 31;
+    const x = (east ? 1630 : 220) + (i * 197 % 1187) + Math.sin(i + t) * 14;
+    const y = (east ? 3660 : 3519) + (i * 337 % 1690) - Math.sin(i * 5 + t * .67) * 31;
     if (Math.abs(x - hero.x) > 400 || Math.abs(y - hero.y) > 940) continue;
     c.globalAlpha = .45 + .37 * Math.sin(i * 4 + t * 1.6);
+    if (lively) oval(c, x, y, 5, 5, '#ffc65e5c');
     oval(c, x, y, 2.3, 2.3, '#ffe592');
   }
-  if (hero.y < 4860) for (let i = 0; i < 14; i++) {
+  if (east || hero.y < 4860) for (let i = 0; i < 14; i++) {
     const u = (t * .06 + i * .7) % 1;
-    const x = 323 + i * 93 + Math.sin(i + 7 * u) * 56;
-    const y = 3430 + i * 69 + u * 501;
+    const x = (east ? 1630 : 323) + i * 93 + Math.sin(i + 7 * u) * 56;
+    const y = (east ? 3900 : 3430) + i * 69 + u * 501;
+    if (lively && (Math.abs(x - hero.x) > 400 || Math.abs(y - hero.y) > 940)) continue;
     c.globalAlpha = .6 * Math.sin(Math.PI * u);
-    sprite(c, a.life_leaf, x, y, 16, 13, true, false);
+    sprite(c, a.life_leaf, x, y, lively ? 22 : 16, lively ? 16 : 13, true, false);
   }
-  for (let i = 0; i < 35; i++) {
-    const x = 715 + (i * 73 % 95) + Math.sin(t + i) * 5;
-    const y = 3430 + i * 18;
+  const river = east ? 2890 : 750;
+  if (!lively || Math.abs(hero.x - river) < 510) for (let i = 0; i < 35; i++) {
+    const x = (east ? 2808 + i * 4 : 715) + (i * 73 % 95) + Math.sin(t + i) * 5;
+    const y = (east ? 3640 : 3430) + i * 18;
+    if (lively && (Math.abs(x - hero.x) > 375 || Math.abs(y - hero.y) > 940)) continue;
     c.globalAlpha = .3 + Math.sin(i + t * 2) * .28;
     oval(c, x, y, 5 + Math.sin(i + t) * 2, 1.3, '#ffe785');
   }
@@ -802,3 +876,172 @@ export function paintCast(c, art, cast, progress) {
   c.restore();
 }
 
+
+// The carvings are legible at half scale and stay visible through the lift:
+// the stone in the player's hand does not obscure the matching socket.
+function carve(c, p) {
+  c.save();
+  c.translate(p.x, p.y - 5);
+  c.fillStyle = c.strokeStyle = '#b7fff5';
+  c.lineWidth = 3.8; c.lineCap = c.lineJoin = 'round';
+  c.beginPath();
+  if (p.id === 'spiral') {
+    for (let j = 0; j <= 37; j++) {
+      const r = 1 + j * .52;
+      c.lineTo(Math.cos(j / 3) * r, Math.sin(j / 3) * r * .78);
+    }
+    c.stroke();
+  } else {
+    if (p.id === 'star') {
+      for (let i = 0; i < 16; i++) {
+        const r = i % 2 ? 6 : (i % 4 ? 15 : 21);
+        c.lineTo(Math.cos(i * tau / 16) * r, Math.sin(i * tau / 16) * r * .81);
+      }
+    } else {
+      c.moveTo(15, -12);
+      c.bezierCurveTo(-26, -28, -26, 28, 15, 11);
+      c.bezierCurveTo(-10, 14, -10, -14, 15, -12);
+    }
+    c.fill();
+  }
+  c.restore();
+}
+
+function trace(c, p, color, size, t) {
+  c.beginPath();
+  c.ellipse(p.x, p.y - 2, size, size * .82 + 2 * Math.sin(t * 3), 0, 0, tau);
+  c.strokeStyle = '#162036a6'; c.lineWidth = 6; c.stroke();
+  c.strokeStyle = color; c.lineWidth = 2.7; c.stroke();
+}
+
+export function paintShrine(c, a, ritual, t, wake) {
+  const { x, y, w, h } = shrine;
+  const { stage, awake, sensed, claimed } = ritual;
+  const warm = awake || stage === 'awaken';
+  if (!awake || wake < 1) sprite(c, a['water-sleep'], x, y, w, h);
+  if (awake) {
+    c.save(); c.globalAlpha = wake;
+    sprite(c, a['water-awake'], x, y, w, h);
+    // Warm ink ripples replace the ice. Only two strokes; no blurring pass.
+    for (let j = 0; j < 2; j++) {
+      const u = (t * .57 + j * .5) % 1;
+      c.globalAlpha = wake * (1 - u);
+      c.strokeStyle = '#fff6b8'; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(x + 4, y - 122, 8 + u * 77, 4 + u * 32, 0, 0, tau); c.stroke();
+    }
+    c.restore();
+    if (wake < 1) glow(c, x, y - 108, 99 + 204 * wake, '#ffefadb0');
+  }
+  if (stage === 'available' || stage === 'awaken') {
+    glow(c, x, y - 118, 102 + Math.sin(t * 2) * 14, warm ? '#ffb431bf' : '#56dbf3ab');
+    glints(c, { x, y, h }, t, 80, 7);
+  }
+  for (const p of braziers) {
+    const lit = ritual.flames.includes(p.id);
+    if (lit) glow(c, p.x, p.y, 90 + 5 * Math.sin(t * 5 + p.x), '#ffad40d8');
+    sprite(c, a[lit ? 'water-lit' : 'water-cold'], p.x, p.y + 52, 94, 105);
+    if (lit) {
+      for (let i = 0; i < 3; i++) {
+        const u = (i / 3 + t * .63 + p.x * .007) % 1;
+        oval(c, p.x + 14 * Math.sin(i + t * 1.7), p.y - 14 - u * 98, 1.7, 3 * (1 - u), '#ffe589');
+      }
+    }
+  }
+  if (stage !== 'locked') for (const p of sockets) {
+    const placed = ritual.stones.includes(p.id);
+    sprite(c, a[placed ? 'water-' + p.id : 'water-socket'], p.x, p.y + 42, 105, 85);
+    if (placed) glow(c, p.x, p.y - 10, 51, warm ? '#ffd65e8c' : '#82ffcf8a');
+    else carve(c, p);
+  }
+  if (sensed) {
+    const { x, y, w, h } = foxCache;
+    if (!claimed) glow(c, x, y - 39, 104 + Math.cos(t * 3) * 7, '#63eaffcf');
+    sprite(c, a[claimed ? 'cache-open' : 'cache-closed'], x, y, w, h);
+    if (!claimed) glints(c, foxCache, t, 59, 5);
+  }
+}
+
+function paintGauge(c, p, heat) {
+  // Always over the pool, never beneath the finger on a side brazier.
+  const x = shrine.x - 148, y = shrine.y - 123;
+  const offset = n => x + 2.96 * n;
+  const good = heat >= p.min && heat <= p.max;
+  c.save();
+  c.beginPath(); c.roundRect(x - 9, y - 21, 314, 42, 18);
+  c.fillStyle = '#29191efa'; c.fill();
+  c.strokeStyle = '#f9d782'; c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.roundRect(x, y - 12, 296, 24, 10);
+  const ramp = c.createLinearGradient(x, y, x + 296, y);
+  ramp.addColorStop(0, '#415da2'); ramp.addColorStop(.58, '#ad4b25'); ramp.addColorStop(1, '#e34a28');
+  c.fillStyle = ramp; c.fill();
+  c.fillStyle = good ? '#a8fa69' : '#65af55';
+  c.fillRect(offset(p.min), y - 12, offset(p.max) - offset(p.min), 24);
+  for (const v of [p.min, p.max]) {
+    c.fillStyle = '#ffe8af'; c.fillRect(offset(v) - 2, y - 14, 4, 28);
+  }
+  c.translate(offset(heat), y); c.beginPath();
+  c.moveTo(0, -23); c.lineTo(9, 0); c.lineTo(0, 23); c.lineTo(-9, 0); c.closePath();
+  c.strokeStyle = '#2c1a21'; c.lineWidth = 5; c.stroke(); c.fillStyle = '#fff8d5'; c.fill();
+  c.restore();
+}
+
+export function paintRitual(c, a, ritual, t, hand, now, hint, hero) {
+  const placing = ritual.stage === 'stones';
+  const remaining = (placing ? stones : braziers).filter(p => !(placing ? ritual.stones : ritual.flames).includes(p.id));
+  const source = hand ? remaining.find(p => p.id === hand.id) : hint ? remaining[0] : null;
+  if (placing) {
+    for (const p of remaining) {
+      if (p.id === hand?.id) continue;
+      const up = Math.sin(t * 2 + p.x) * 3;
+      glow(c, p.x, p.y, 77, '#40dab6a8');
+      sprite(c, a['water-' + p.id], p.x, p.y + 43 + up, 116, 95);
+    }
+    if (!source) return;
+    const dest = sockets.find(p => p.id === source.id);
+    trace(c, dest, '#abffea', 55, t);
+    if (hand) {
+      const p = socketAt(hand);
+      if (p && p !== dest) trace(c, p, '#ff9079', 56, t);
+      c.save(); c.lineCap = 'round'; c.strokeStyle = '#85ffe6ae'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(hero.x - 20, hero.y - 65); c.quadraticCurveTo(hand.x, hero.y - 130, hand.x, hand.y); c.stroke(); c.restore();
+      glow(c, hand.x, hand.y, 94, '#8affebce');
+      sprite(c, a['water-' + hand.id], hand.x, hand.y + 30, 128, 104, false, false);
+    } else {
+      trace(c, source, '#fff3b4', 62, t);
+      c.save(); c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#c9fff3';
+      c.setLineDash([6, 12]); c.lineDashOffset = -t * 44;
+      c.beginPath(); c.moveTo(source.x, source.y - 34); c.lineTo(dest.x, dest.y + 35); c.stroke();
+      c.restore();
+    }
+  } else {
+    for (const p of remaining) trace(c, p, '#ffd584', 52, t);
+    if (!source) return;
+    const heat = hand ? fireHeat(now - hand.start) : 0;
+    if (hand) {
+      glow(c, source.x, source.y, 56 + heat, heat > source.max ? '#ff642cbf' : '#ffba41cc');
+      c.save(); c.globalAlpha = .23 + heat * .007;
+      sprite(c, a['water-lit'], source.x, source.y + 52, 94, 105, false, false); c.restore();
+    } else trace(c, source, '#fff6ba', 65, t);
+    paintGauge(c, source, heat);
+  }
+}
+
+export function paintFox(c, a, p, t, stage) {
+  const running = p.moving && t;
+  const stride = t * 12;
+  const looking = stage === 'cache';
+  const k = running ? (Math.sin(stride) > 0 ? 'fox-step' : 'fox-walk') : p.idle > 3 && !looking ? 'fox-sit' : 'fox';
+  const hop = running ? Math.abs(Math.sin(stride)) * 5 : 1 + Math.cos(t * 2.3);
+  glow(c, p.x, p.y - 33, 75, '#63dcf366');
+  sprite(c, a['water-' + k], p.x, p.y - hop, p.w, p.h, p.left);
+  if (stage === 'sense') glints(c, p, t, 52, 5);
+  if (!looking) return;
+  const dx = foxCache.x - p.x, dy = foxCache.y - p.y;
+  const span = Math.min(1, 150 / Math.max(1, Math.hypot(dx, dy)));
+  for (let i = 0; i < 5; i++) {
+    const u = (t * .65 + i / 5) % 1;
+    const x = p.x + dx * span * u, y = p.y - 43 + dy * span * u - 31 * Math.sin(u * Math.PI);
+    oval(c, x, y, 4, 6, '#2da9c9');
+    oval(c, x - 1, y - 1, 2.5, 3.5, '#d8fffb');
+  }
+}

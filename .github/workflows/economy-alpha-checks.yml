@@ -12,8 +12,10 @@ on:
       - 'tests/economy-village-test.mjs'
       - 'tests/economy-free-state-test.mjs'
       - 'tests/economy-story-state-test.mjs'
+      - 'tests/economy-spring-state-test.mjs'
       - 'tests/e2e/economy-alpha.mjs'
       - 'tests/e2e/economy-story.mjs'
+      - 'tests/e2e/economy-spring.mjs'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
 permissions:
@@ -21,7 +23,7 @@ permissions:
 jobs:
   alpha:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,6 +35,7 @@ jobs:
       - run: node tests/economy-village-test.mjs
       - run: node tests/economy-free-state-test.mjs
       - run: node tests/economy-story-state-test.mjs
+      - run: node tests/economy-spring-state-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -41,6 +44,9 @@ jobs:
       - run: node tests/e2e/economy-story.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/story
+      - run: node tests/e2e/economy-spring.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/spring
       - if: always()
         uses: actions/upload-artifact@v4
         with:

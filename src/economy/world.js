@@ -1,10 +1,12 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo } from './worldArt.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
+import { springStatus } from './springAdventure.js';
+import { shrine, springArt, springSpell, springHit, springGesture, followFox } from './springWorld.js';
 
-export const WORLD_ASSETS = [...new Set(Object.values(art))];
+export const WORLD_ASSETS = [...new Set(Object.values({ ...art, ...springArt }))];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aliases = { doctor: 'cart', grove: 'trail', place: plots[1].id };
@@ -14,7 +16,7 @@ const keys = {
 };
 const inactive = stage => stage === 'select' || stage === 'expulsion' || !stage;
 const hasSources = stage => stage === 'free' || stage === 'first' || stage === 'heal';
-const inside = y => y >= floor.y + 16;
+const inside = p => p?.x < 1795 && p.y >= floor.y + 16;
 const reach = 125;
 
 // A small floating jewel on the object, or a labelled direction at the safe
@@ -75,7 +77,7 @@ function drawStick(c, pointer, zoom) {
   c.restore();
 }
 
-export function createWorld(container, { onInteract, onPosition, onPlaceBed } = {}) {
+export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure, onAdventureHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
   canvas.tabIndex = 0;
@@ -94,10 +96,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
+  let ritual, fox, hintUntil = 0, idleSince = 0, hintedStage = null, awakenedAt = null;
   let paused = false, placement = false, ready = false, frame;
   let lastTime = 0, lastGuideTime = 0;
 
-  const node = id => nodes.find(p => p.id === (aliases[id] || id));
+  const node = id => id === 'kapel' ? fox : nodes.find(p => p.id === (aliases[id] || id));
   // Closed resources direct a requested walk to the obstacle, never through it.
   // Once open, the landmark and its harvest have separate hit areas.
   function destination(id) {
@@ -143,10 +146,19 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   const project = p => {
     if (!p || !origin) return null;
     const x = (p.x - origin.x) * zoom, y = (p.y - p.h / 2 - origin.y) * zoom;
-    return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p.y) && roofAlpha() > .5) };
+    return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p) && roofAlpha() > .5) };
   };
   const target = id => project(pose(node(id)));
-  const nearby = p => p && distance(hero, p) <= reach && inside(hero.y) === inside(p.y);
+  const nearby = p => p && distance(hero, p) <= reach && inside(hero) === inside(p);
+  const atShrine = () => !!ritual && !placement && nearby(shrine);
+  const practicing = () => atShrine() && springSpell(ritual.stage);
+  function hintAdventure() {
+    if (!practicing()) return false;
+    hintUntil = performance.now() + 5000;
+    idleSince = performance.now();
+    stickDirty = true;
+    return true;
+  }
   function closest() {
     if (placement) return nearby(goalNode) ? 'place' : null;
     if ((state?.stage !== 'free' || guideVisible || pin) && nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
@@ -156,7 +168,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const p = nodes.filter(nearby).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
     return p?.plot ? 'place' : p?.id || null;
   }
-  function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest() }); }
+  function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest(), atShrine: atShrine() }); }
   function updateGuide() {
     const p = tutorialVisible && tutorialNode ? node(tutorialNode.id) : goalNode;
     if (!guideVisible || !p || nearby(p)) guidePath = [];
@@ -167,17 +179,22 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const viewW = width / zoom, viewH = height / zoom;
     // Keep the entire floor visible inside. Blend back to the original .62
     // horizon through the doorway without a camera jump between zones.
-    const r = clamp((hero.y - floor.y + 12) / 118, 0, 1);
+    const r = hero.x < 1795 ? clamp((hero.y - floor.y + 12) / 118, 0, 1) : 0;
     const blend = r * r * (3 - 2 * r);
-    const x = hero.x + (start.x - hero.x) * blend;
-    const y = hero.y + (start.y - hero.y) * blend;
+    // Ease into a centred view of all three stones as the player approaches
+    // the spring by hand. Leave the scale and the rest of the camera intact.
+    const aim = ritual && approach(shrine);
+    const focus = aim ? clamp((245 - distance(hero, aim)) / 135, 0, 1) : 0;
+    const x = hero.x + (start.x - hero.x) * blend + (focus ? (aim.x - hero.x) * focus : 0);
+    const y = hero.y + (start.y - hero.y) * blend + (focus ? (aim.y - hero.y) * focus : 0);
     origin = {
       x: clamp(x - viewW / 2, bounds.x, bounds.x + bounds.w - viewW),
       y: clamp(y - viewH * CAMERA.heroScreenY, bounds.y, bounds.y + bounds.h - viewH),
     };
   }
   function roofAlpha() {
-    if (!images?.cottage || inside(goalNode?.y) || (tutorialVisible && inside(tutorialNode?.y))) return 0;
+    if (hero.x >= 1795) return 1;
+    if (!images?.cottage || inside(goalNode) || (tutorialVisible && inside(tutorialNode))) return 0;
     return clamp((floor.y - hero.y - 35) / 145, 0, 1);
   }
   function resize() {
@@ -195,9 +212,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     pointer = null;
     stickX = stickY = 0;
     if (!old) return;
-    if (old.moved) {
+    if (old.moved || old.hand) {
       stickDirty = true;
       delete canvas.dataset.joystick;
+      delete canvas.dataset.ritual;
       canvas.style.cursor = '';
     }
     if (canvas.hasPointerCapture(old.id)) canvas.releasePointerCapture(old.id);
@@ -216,6 +234,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }
   function visit(id, activate = false) {
     if (paused || inactive(state?.stage)) return false;
+    if (id === 'kapel' && fox) {
+      if (activate) onInteract?.('kapel');
+      return true;
+    }
     if (placement && !node(id)?.plot) id = 'place';
     if (id === 'place' && activate && placement) {
       id = plots.slice().sort((a, b) => distance(a, hero) - distance(b, hero))[0].id;
@@ -225,7 +247,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     cancel();
     pin = p.id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();
-    if (activate && nearby(p) && !p.plot) {
+    if (activate && nearby(p) && !p.plot && (p.id !== 'shrine' || distance(hero, approach(shrine)) < 22)) {
       arrive(p);
       return true;
     }
@@ -285,6 +307,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       report();
       if (!hero.moving || now - lastGuideTime > 200) { updateGuide(); lastGuideTime = now; }
     }
+    if (fox) followFox(fox, hero, ritual.stage === 'cache', dt, noMotion, walkable);
+    if (practicing() && !hero.moving && !pointer) {
+      if (!idleSince) idleSince = now;
+      if (hintedStage !== ritual.stage && now - idleSince >= 10000) {
+        hintedStage = ritual.stage;
+        hintAdventure();
+        onAdventureHint?.();
+      }
+    } else idleSince = 0;
   }
 
   function render(next, nextGoal = {}) {
@@ -328,7 +359,23 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       }
     }
     const bed = next.bed && (validBed(next.bed) || plots[1]);
-    if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved ||
+    if (trial7) {
+      const current = next.free?.adventure ? springStatus(next) : null;
+      if (current?.stage !== ritual?.stage) {
+        idleSince = hintUntil = 0;
+        if (pointer?.hand) resetPointer();
+      }
+      if (current?.fox && !fox) {
+        const emerging = ritual?.stage === 'awaken' && !noMotion && nearby(shrine);
+        awakenedAt = emerging ? performance.now() : null;
+        fox = { id: 'kapel', name: 'Капель', w: 108, h: 90, x: emerging ? shrine.x : hero.x - 90,
+          y: emerging ? shrine.y - 100 : hero.y + 23, side: -1, idle: 0 };
+      }
+      if (!current?.fox) { fox = null; awakenedAt = null; }
+      if (!current) hintedStage = null;
+      ritual = current;
+    }
+    if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved || !!state?.free?.adventure !== !!next.free?.adventure ||
         state?.trailOpen !== next.trailOpen) nav = navigation(bed, next);
     if (state?.stage !== next.stage || goal?.target !== nextGoal.target) pin = null;
     // At the two western plots the robin is closer than the fresh soil.
@@ -353,7 +400,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof);
     const tutorial = tutorialVisible && tutorialNode;
-    const marker = tutorial || (guideVisible && pose(goalNode));
+    const marker = tutorial || (guideVisible && !practicing() && pose(goalNode));
     if (guideVisible && marker && progress >= .65) {
       const p = marker;
       if (!tutorial && !p.plot) {
@@ -374,30 +421,35 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       p.x - p.w - 130 <= origin.x + width / zoom && p.y + 130 >= origin.y &&
       p.y - p.h - 130 <= origin.y + height / zoom);
     const layers = [...visible, hero];
+    if (fox) layers.push(fox);
     for (const id of ['log', 'trail']) {
       if (cast?.id === id || !(id === 'log' ? state.logMoved : state.trailOpen)) continue;
       layers.push({ ...blockers[id], ...blockers[id].to, moved: true });
     }
     for (const p of layers.sort((a, b) => a.y - b.y)) {
-      if (roof && inside(p.y) && roof >= 1) continue;
-      if (roof && inside(p.y)) { c.save(); c.globalAlpha = 1 - roof; }
+      if (roof && inside(p) && roof >= 1) continue;
+      if (roof && inside(p)) { c.save(); c.globalAlpha = 1 - roof; }
       // Avoid losing the hero behind a stall or a sign on the way through
       // the village. Never dim residents or replace them with a marker.
       const cover = (p.id === 'cart' || p.id === 'board' || p.id === 'well')
         && hero.y <= p.y && Math.abs(hero.x - p.x) < p.w * .49 && p.y - hero.y < p.h - 40;
       if (cover) { c.save(); c.globalAlpha *= .61; }
       if (p === hero) paintHero(c, images, hero, state.hero, t);
+      else if (p === fox) paintFox(c, images, fox, t, ritual.stage);
+      else if (p.id === 'shrine') paintShrine(c, images, ritual, t, awakenedAt === null ? 1 : clamp((now - awakenedAt) / 1050, 0, 1));
+      else if (p.id === 'fox-cache') continue; // Already painted with the spring.
       else if (p.id === cast?.id && progress < .25) paintEntity(c, images, cast.object, state, t);
       else paintEntity(c, images, p, state, t);
       if (spell && p.spell === spell && !(p.readyAt > Math.max(state.now, Date.now()))) paintAttunement(c, images, p, t);
       if (cover) c.restore();
-      if (roof && inside(p.y)) c.restore();
+      if (roof && inside(p)) c.restore();
     }
     if (cast) paintCast(c, images, cast, progress);
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof) paintRoof(c, images, roof);
     paintWeather(c, images, t, hero);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guideVisible ? goalNode : null);
+    if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero);
     c.restore();
     const shade = c.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .28,
       width / 2, height / 2, Math.hypot(width, height) / 2);
@@ -411,7 +463,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   function tick(now) {
     const dt = Math.min(.055, (now - lastTime) * .001);
     const timerTick = (state?.brewing || state?.crop || hasSources(state?.stage)) && now - lastTime >= 1000;
-    if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || !noMotion && dt >= .03)))) {
+    if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || (!noMotion || pointer?.hand) && dt >= .03)))) {
       if (!paused && !inactive(state.stage)) advance(dt, now);
       draw(now); lastTime = now;
     }
@@ -448,6 +500,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
     if (hits.length) return hits.sort((a, b) => a.d - b.d)[0];
+    if (fox && !placement) {
+      const pos = project(fox);
+      if (pos.visible && Math.abs(x - pos.x) < Math.max(23, zoom * fox.w / 2)
+        && Math.abs(y - pos.y) < Math.max(23, zoom * fox.h / 2)) return fox;
+    }
     if (tutorialVisible && tutorialNode && badge && !badge.offscreen) {
       const p = tutorialNode, pos = project(p);
       if (Math.hypot((x - pos.x) / (p.w / 2 + 14), (y - pos.y) / (p.h / 2 + 14)) <= zoom) return badge;
@@ -459,6 +516,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     const r = canvas.getBoundingClientRect();
     return { x: (e.clientX - r.left) * width / r.width, y: (e.clientY - r.top) * height / r.height };
   }
+  const unproject = p => ({ x: origin.x + p.x / zoom, y: origin.y + p.y / zoom });
+  const propAt = p => practicing() && springHit(ritual, unproject(p), zoom);
   canvas.addEventListener('contextmenu', e => e.preventDefault(), { signal });
   // Pointer events already handle the entire gesture. A generated mouse click
   // after pointerup could otherwise hit a *new* dialog directly under the tap.
@@ -468,17 +527,30 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   canvas.addEventListener('pointerdown', e => {
     if (paused || pointer || e.button !== 0 || !e.isPrimary || inactive(state?.stage)) return;
     canvas.style.outline = 'none';
-    pointer = { ...point(e), id: e.pointerId, time: performance.now(), moved: false };
+    const pos = point(e), prop = propAt(pos);
+    if (prop) cancel();
+    pointer = { ...pos, id: e.pointerId, time: performance.now(), moved: false };
+    if (prop && spell === practicing() && state.magic?.[spell] >= 1) {
+      pointer.hand = { id: prop.id, x: prop.x, y: prop.y, spell, start: pointer.time };
+      canvas.dataset.ritual = spell;
+      canvas.style.cursor = spell === 'telekinesis' ? 'grabbing' : 'progress';
+      stickDirty = true;
+    }
     canvas.setPointerCapture(e.pointerId);
   }, { signal });
   canvas.addEventListener('pointermove', e => {
     if (paused || inactive(state?.stage)) return;
     const pos = point(e);
     if (!pointer) {
-      if (e.pointerType === 'mouse') canvas.style.cursor = pick(pos.x, pos.y) ? 'pointer' : 'default';
+      if (e.pointerType === 'mouse') canvas.style.cursor = propAt(pos) ? (practicing() === 'telekinesis' ? 'grab' : 'pointer') : pick(pos.x, pos.y) ? 'pointer' : 'default';
       return;
     }
     if (e.pointerId !== pointer.id) return;
+    if (pointer.hand) {
+      if (pointer.hand.spell === 'telekinesis') Object.assign(pointer.hand, unproject(pos));
+      stickDirty = true;
+      return;
+    }
     const dx = (pos.x - pointer.x) / zoom, dy = (pos.y - pointer.y) / zoom;
     const d = Math.hypot(dx, dy), r = CONTROLS.joystickRadius;
     if (!pointer.moved) {
@@ -502,6 +574,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   canvas.addEventListener('pointerup', e => {
     if (!pointer || e.pointerId !== pointer.id) return;
     const { x, y } = point(e);
+    if (pointer.hand) {
+      const { hand } = pointer;
+      resetPointer();
+      if (paused || hand.spell !== practicing() || spell !== hand.spell || x < 0 || x > width || y < 0 || y > height) return;
+      const ok = onAdventure?.(springGesture(hand, unproject({ x, y }), performance.now() - hand.start));
+      if (!ok) hintAdventure();
+      else idleSince = hintUntil = 0;
+      return;
+    }
     const tap = !pointer.moved && performance.now() - pointer.time <= CONTROLS.tapMaxMs &&
       distance(pointer, { x, y }) <= CONTROLS.tapMaxMove * zoom;
     resetPointer();
@@ -519,7 +600,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   }, { signal });
   window.addEventListener('keydown', e => {
     canvas.style.outline = '';
-    if (paused || inactive(state?.stage) || e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.('input, textarea, select')) return;
+    if (paused || pointer?.hand || inactive(state?.stage) || e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.('input, textarea, select')) return;
     if (keys[e.code]) {
       e.preventDefault(); route = []; pending = null; held.add(e.code);
     } else if (!e.repeat && (e.code === 'KeyE' || e.code === 'Space' && e.target === canvas)) {
@@ -535,7 +616,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
   const observer = new ResizeObserver(resize);
   observer.observe(container); resize();
 
-  const loaded = loadArt().then(assets => {
+  const loaded = loadArt(trial7).then(assets => {
     if (signal.aborted) return;
     images = assets; base = paintBase(images);
     container.replaceChildren(canvas);
@@ -547,7 +628,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
-    render, target, getTarget: target, loaded, visit, setDirection, reactCat,
+    render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure,
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

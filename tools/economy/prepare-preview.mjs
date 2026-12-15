@@ -7,9 +7,13 @@ const dest=path.resolve(process.argv[2]||'dist-economy-preview');
 if(source===dest)throw new Error('Choose a separate output directory');
 await fs.mkdir(dest,{recursive:true});
 await fs.copyFile(path.join(source,'economy.html'),path.join(dest,'index.html'));
+// The Site card can discard query parameters. A stable path gives the owner
+// a second explicit way into the new independent save without changing /.
+await fs.writeFile(path.join(dest,'trial7.html'), '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./?journey=trial7"><title>Колдовство · Альфа 7</title></head><body><a href="./?journey=trial7">Открыть альфу 7</a></body></html>');
 const assets=await fs.readdir(path.join(source,'assets'),{withFileTypes:true});
 const uiArt=await fs.readdir(path.join(source,'assets/economy/ui'),{withFileTypes:true});
 const files=new Set([...assets.filter(e=>e.isFile()).map(e=>'assets/'+e.name),...WORLD_ASSETS,
+  ...['sleep','awake','moon','star','spiral','socket','cold','lit','fox','fox-walk','fox-step','fox-sit'].map(k=>'assets/economy/world/spring/'+k+'.webp'),
   'favicon.ico','assets/ui/craft-bag.webp','assets/chapter3/icon_companion_robin.webp','next/audio/home.mp3',
   'assets/v2/ui/ui_tab_hero.webp','assets/v2/ui/ui_tab_tasks.webp','assets/v2/ui/ui_tab_settings.webp','assets/v2/ui/ui_icon_grimoire.webp',
   ...uiArt.filter(e=>e.isFile()&&e.name.endsWith('.webp')).map(e=>'assets/economy/ui/'+e.name),
@@ -21,4 +25,4 @@ for(const filename of files){
  await fs.mkdir(path.dirname(dst),{recursive:true});
  await fs.copyFile(path.join(source,filename),dst);
 }
-console.log(`Prepared ${files.size+1} files for an isolated preview at ${dest}`);
+console.log(`Prepared ${files.size+2} files for an isolated preview at ${dest}`);

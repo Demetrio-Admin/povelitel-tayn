@@ -3,6 +3,7 @@ import { art as images, entities } from './worldData.js';
 import { neighbours } from './village.js';
 import { money } from './villageUI.js';
 import { getGoal, growthStatus, TERMS } from './state.js';
+import { springGuide } from './springUI.js';
 import { firstOrders, sealSpell, sealMemory, sealNote, storyId } from './firstOrders.js';
 import {
   freeBoard, freeRecipes, freeUpgrades, freePremium, freeSource, freeTrial, freeLevel, freeItems,
@@ -100,6 +101,11 @@ export function createFreeUI({
     return savingGoal(list)||choices.find(u=>u.available)||choices[0];
   }
   function screenGoal(g){
+    // Only the immediate ritual has priority on-site. Jobs, timers and
+    // pins keep running and come back into focus when we walk away.
+    const a=springGuide(read());
+    if(a && !a.claimed && (g.target==='shrine'||g.target==='fox-cache'||
+      (where()?.atShrine && read().free.adventure.started)))return a;
     // Accepted jobs and ready batches keep their normal controls. Only
     // the idle board prompt shows an example of what one job would earn.
     if(g.target!=='board'||read().free.accepted.length)return g;
@@ -115,9 +121,11 @@ export function createFreeUI({
     dock.setAttribute('aria-label',available?'Улучшения · можно купить':'Улучшения');
     const box=document.getElementById('eco-investment');
     const saved=savingGoal(list), u=suggested(list);
-    // Suggestions yield to real jobs. An explicit pin can be followed
-    // alongside a quest, not instead of it.
-    box.hidden=!u||placing||!settings.investmentVisible||(!saved&&!!(s.brewing||s.free?.accepted.length));
+    // In trial7 the player can compare an investment during a job or
+    // brew. Older profiles retain their original unpinned behaviour.
+    const busy=!!(s.brewing||s.free?.accepted.length);
+    box.hidden=!u||placing||!settings.investmentVisible||(!s.free?.adventure&&!saved&&busy);
+    box.classList.toggle('is-compact',!!s.free?.adventure&&busy);
     if(!u){delete box.dataset.id;return;}
     if(box.hidden)return;
     const main=box.querySelector('.investment-main');
@@ -151,6 +159,22 @@ export function createFreeUI({
   function storyAside(text){
     return `<div class="item-summary chapter-aside">${img(art('cat'),'Уголёк')}<p>«${text}»</p></div>`;
   }
+  function springInvitation(before) {
+    const a=springGuide(read());
+    if(before.orders || a?.stage!=='available')return '';
+    return storyAside(a.hint)+btn(a.link,a.action);
+  }
+  function springJournal(s) {
+    const a=springGuide(s);
+    if(!a)return '';
+    const title=sub('Спящий родник');
+    if(a.stage==='locked')return title+note('За мельницей скулит зверёк. Выполни один заказ с доски, чтобы отправиться на поиски.');
+    const picture='./assets/economy/world/spring/'+(a.fox?'fox':'sleep')+'.webp';
+    const detail=a.claimed?'В тайнике под гербом Гильдии лежал светящийся гриб. Теперь Капель может отыскать руническую пыль.':'Уголёк: «'+a.hint+'»';
+    const progress=a.claimed?'Родник пробуждён':a.spell?a.title:'';
+    return title+stack(scrollRow(a.action,picture,a.stage==='available'?'Пойти за мельницу':a.link,
+      detail,progress,a.claimed?'is-ready':'is-active'));
+  }
   function welcome() {
     const o=freeBoard(read()).find(q=>q.kind==='P'&&!q.daily);
     if (o.story) {
@@ -158,6 +182,7 @@ export function createFreeUI({
         `<div class="folio-bird">${img(art('robin'))}<p>Малиновка вспорхнула на крышу. На ладони Горана осталось перо с крошечной золотой луной.</p></div>
         ${reward(coin(TERMS.help),gems(5),'+'+TERMS.milestoneXP+' опыта')}
         <p>Уголёк: «На доске появилась просьба Агафьи. По-моему, у нас первый покупатель!»</p>
+        ${read().free.adventure?'<p class="small">После первого заказа за мельницей откроется Спящий родник.</p>':''}
         ${actions(btn('Просьба Агафьи · +'+money(o.pay),o.id),btn('Посмотреть заказы','village',secondary))}
         ${sub('На что копить?')}
         <div class="folio-list first-choices">${choice('hearth')}${choice('bed')}${magicChoice()}</div>
@@ -211,6 +236,7 @@ export function createFreeUI({
       <div class="journal-options">${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
       ${optionSwitch('Улучшение на экране','toggle-investment',settings.investmentVisible)}
       ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
+      ${springJournal(s)}
       ${saved && !saved.owned ? sub('На что коплю')+upgradeRow(saved) : ''}
       ${accepted.length ? sub('Мои заказы')+stack(...accepted.map(orderRow)) : ''}${pendingErrands(s)}
       ${chapterJournal(s)}
@@ -408,6 +434,7 @@ export function createFreeUI({
     sheet('receipt',o.client,'Заказ выполнен · '+o.title,
       `<p>«${o.thanks}»</p>
       ${reward(coin(s.coins-before.coins),'+'+(s.xp-before.xp)+' опыта')}
+      ${springInvitation(before)}
       ${freeLevel(s).level>freeLevel(before).level ? note('Уровень '+freeLevel(s).level+'! В гримуаре открылись испытания для усиления магии.') : ''}
       ${o.story==='goran' ? side('Тайна Печати · запись в журнале','seal-memory') : ''}
       ${o.story==='veda' ? side('Как посадить лунную траву','seed-lesson') : ''}
@@ -430,6 +457,7 @@ export function createFreeUI({
     sheet('receipt',o.client,'Заказ выполнен',
       `<p>${text||'«Спасибо. На тебя можно положиться!»'}</p>
       ${reward(coin(s.coins-before.coins),'+'+(s.xp-before.xp)+' опыта',s.sapphires>before.sapphires?gems(s.sapphires-before.sapphires):'')}
+      ${springInvitation(before)}
       ${freeLevel(s).level>freeLevel(before).level ? note('Новый уровень: '+freeLevel(s).level+'! В гримуаре видны испытания и новые возможности.') : ''}
       ${next ? sub((next.available?'Уже по карману':'Следующая цель')+' · '+account())+upgradeRow(next) : ''}
       ${actions(btn('До встречи','close'))}`,{portrait:personPic(o.target)});
@@ -469,7 +497,9 @@ export function createFreeUI({
       const current = card(s.free.tracked);
       if (current?.runePending) task = side('Пока варится: осмотреть камень','walk-seal');
       else if (current?.story==='veda') task = s.bed ? side('Пока варится: к грядке','walk-bed') : side('Пока варится: совет Веды','seed-lesson');
-      else if (!s.orders || current?.story) task = side('Пока варится: сравнить улучшения','homestead');
+      const a=springGuide(s);
+      if(a?.link && !a.claimed) task = side('Пока варится: '+a.link,a.action)+task;
+      else if (!task && (!s.orders || current?.story)) task = side('Пока варится: сравнить улучшения','homestead');
     }
     if(!next.length)return task;
     return task+`<div class="pot-links">${next.map(u=>`<button type="button" data-action="grow-${u.id}">
@@ -763,5 +793,5 @@ export function createFreeUI({
       update(node,points.filter(id=>freeSource(s,id,now()).ready).length+' из '+points.length);
     }
   }
-  return {welcome,action,encounter,tick,recipes,garden,active,board,home,grimoire,screenGoal,drawInvestment,builtBed,potLinks,lessonPreview};
+  return {welcome,action,encounter,tick,recipes,garden,active,board,home,grimoire,screenGoal,drawInvestment,builtBed,potLinks,lessonPreview,sourceData};
 }

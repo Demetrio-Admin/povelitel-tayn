@@ -9,6 +9,7 @@ import { buildTerrain, distToRoad, distToWater } from '../world/terrain.js';
 import { buildNav } from '../world/nav.js';
 import { neighbours } from './village.js';
 import { sealSpell } from './firstOrders.js';
+import { shrine, foxCache } from './springWorld.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -118,6 +119,14 @@ const clearings = [
   { ...dust('dust2', 1566, 4746), spell: 'telekinesis' },
 ];
 
+const south = { x: 1795, y: 4840, w: 1390, h: 500 };
+// The hidden clearing is south of the village, on the same map. It doesn't
+// open a back door into the house or bypass either tier-II obstacle.
+const cove = [
+  { ...south, w: 280 }, { ...south, x: 2780, w: 405 },
+  { ...south, x: 2075, w: 705, y: 5294, h: 46 },
+  solidAt(shrine.x, shrine.y + 71, 508, 371),
+];
 const obstacles = [
   { x: 0, y: 3310, w: 3150, h: 181 },
   { x: 0, y: 3310, w: 1950, h: 226 },
@@ -125,7 +134,7 @@ const obstacles = [
   { x: 1875, y: 3470, w: 510, h: 145 },
   { x: 2837, y: 3360, w: 350, h: 450 },
   { x: 3020, y: 3760, w: 175, h: 1140 },
-  { x: 1795, y: 4840, w: 1390, h: 500 },
+  south,
   ...villagers.map(({ home: p }) => solidAt(p.x, p.y, p.w * .91, p.h * .87)),
   ...residents.map(p => solidAt(p.x, p.y, 37, 29)),
   solidAt(board.x, board.y, 82, 28), solidAt(well.x, well.y, 121, 71),
@@ -147,13 +156,14 @@ export const plots = [1050, 1185, 1320].map((x, i) => ({ x, y: 4714, id: 'plot' 
     && distToRoad(terrain, p.x, p.y - 26) > 60 && distToWater(terrain, p.x, p.y - 26) > 60);
 export const validBed = p => plots.find(q => q.x === p?.x && q.y === p?.y);
 
-export function navigation(bed, { logMoved, trailOpen } = {}) {
+export function navigation(bed, { logMoved, trailOpen, free } = {}) {
   const log = logMoved ? blockers.log.to : blockers.log;
   const rock = trailOpen ? blockers.trail.to : blockers.trail;
   return buildNav({
     ...grid,
     solids: [
-      ...original, ...obstacles, ...terrain.waterRects,
+      ...original, ...(free?.adventure ? [...obstacles.filter(p => p !== south), ...cove] : obstacles),
+      ...terrain.waterRects,
       solidAt(log.x, log.y, 108, 48), solidAt(rock.x, rock.y, 210, 105),
       ...(bed ? [bedRect(bed)] : []),
     ],
@@ -209,6 +219,10 @@ export function entities(state, placing = false) {
       if (state.trailOpen) sites.push(rare);
       if (state.springOpen) sites.push(frost);
       nodes.push(state.springOpen ? thawed : spring);
+      if (state.free?.adventure) {
+        nodes.push(state.free.adventure.fox ? { ...shrine, name: 'Живой родник' } : shrine);
+        if (state.free.adventure.sensed && !state.free.adventure.claimed) nodes.push(foxCache);
+      }
       if (state.free?.chapter) {
         const { rune } = state.free.chapter;
         nodes.push({ id: 'seal', x: 748, y: 4539, approach: [94, 19], w: 126, h: 89,

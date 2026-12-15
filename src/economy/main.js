@@ -5,6 +5,7 @@ import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dail
 import {createWorld} from './world.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
+import {springGuide} from './springUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -26,12 +27,20 @@ const modal=$('eco-modal'),intro=$('eco-intro');
 const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
 // A replay has its own ledger, controls and URL. Switching slots never resets either game.
 const journey=new URL(location.href).searchParams.get('journey');
-const trial6=journey==='trial6';
-if(trial6)modal.dataset.journey='trial6';
-const trialProfile=journey==='trial'||journey==='trial5'||trial6;
+const trial7=journey==='trial7', storyProfile=journey==='trial6'||trial7;
+const trial7Label='Альфа 7 · новое приключение';
+if(storyProfile)modal.dataset.journey=journey;
+if(trial7){
+  $('eco-app').dataset.journey=journey;
+  $('eco-alpha').hidden=false;
+  document.title='Колдовство · Альфа 7 · Спящий родник';
+}
+const trialProfile=journey==='trial'||journey==='trial5'||storyProfile;
 const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
 const storage={getItem:k=>localStorage.getItem(k+slot),setItem:(k,v)=>localStorage.setItem(k+slot,v),removeItem:k=>localStorage.removeItem(k+slot)};
-const persist=()=>saveState(state,storage);
+// Following the new-profile link from a blank landing screen must not
+// create (or overwrite) the regular user's save.
+const persist=()=> (!trialProfile && state.stage==='select') || saveState(state,storage);
 let state=loadState(storage), world, near=null, position=null, chosen=state.hero||'witch', cutscene=null,catLine=0,cutsceneReplay=false;
 let placing=false,palette=false,spell=null, panel=null,panelData=null, toastTimer,settings={music:true,questVisible:true,guideVisible:false};
 try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{}
@@ -52,7 +61,7 @@ function enterFree(){
         if(original)storage.setItem(backup,original);
       }
     }catch{ /* restricted local storage: runtime state still works */ }
-    const migrated=reduce(state,{type:'FREE_START',id:trial6?'trial6':undefined,now:Math.max(state.now,Date.now())});
+    const migrated=reduce(state,{type:'FREE_START',id:storyProfile?journey:undefined,now:Math.max(state.now,Date.now())});
     if(migrated.ok)state=migrated.state;
   }
 }
@@ -108,10 +117,14 @@ function requiredSpell(id){
   if(id?.startsWith('resin')&&state.trailOpen)return 'fire';
   return null;
 }
+// A nearby ritual attunes the hand temporarily. Walking away restores
+// the spell the player was using elsewhere; ordinary magic stays manual.
+const ritualSpell=()=>position?.atShrine && !placing && springGuide(state)?.spell;
 function drawSpells(){
   const target=getGoal(state).target,needed=requiredSpell(target);
+  const selected=ritualSpell()||spell;
   const el=$('eco-spells');
-  const html=Object.entries(SPELL).map(([id,[label,file]])=>`<button class="medal spell-button${spell===id?' selected':''}${needed===id&&!spell?' suggested':''}" type="button" data-action="spell-${id}" aria-label="${label} ${roman(state.magic[id])}" aria-pressed="${spell===id}">${img(SPRITE+file)}<span>${label} ${roman(state.magic[id])}</span></button>`).join('');
+  const html=Object.entries(SPELL).map(([id,[label,file]])=>`<button class="medal spell-button${selected===id?' selected':''}${needed===id&&!selected?' suggested':''}" type="button" data-action="spell-${id}" aria-label="${label} ${roman(state.magic[id])}" aria-pressed="${selected===id}">${img(SPRITE+file)}<span>${label} ${roman(state.magic[id])}</span></button>`).join('');
   if(el.dataset.markup!==html){
     el.innerHTML=html+'<button type="button" class="medal spell-button" data-action="grimoire">'+img('./assets/v2/ui/ui_icon_grimoire.webp')+'<span>Гримуар</span></button>';
     el.dataset.markup=html;
@@ -119,16 +132,16 @@ function drawSpells(){
   el.hidden=!palette;
   const toggle=document.querySelector('[data-action="palette"]');
   toggle.setAttribute('aria-expanded',String(palette));
-  toggle.classList.toggle('selected',!!spell);
-  const icon=spell?SPRITE+SPELL[spell][1]:'./assets/v2/ui/ui_tab_hero.webp';
+  toggle.classList.toggle('selected',!!selected);
+  const icon=selected?SPRITE+SPELL[selected][1]:'./assets/v2/ui/ui_tab_hero.webp';
   if($('eco-spell-icon').getAttribute('src')!==icon)$('eco-spell-icon').src=icon;
-  $('eco-spell-label').textContent=spell?SPELL[spell][0]:'Магия';
+  $('eco-spell-label').textContent=selected?SPELL[selected][0]:'Магия';
 }
 function drawContext(){
   const goal=getGoal(state),id=near;
-  const contextual=$('eco-context');contextual.hidden=!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
+  const contextual=$('eco-context');contextual.hidden=(id==='shrine' && position?.atShrine && state.free?.adventure?.started)||!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({shrine:'Родник','fox-cache':'Открыть',kapel:'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     $('eco-interact-label').textContent=label;
   }
   $('eco-guide').setAttribute('aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
@@ -165,6 +178,7 @@ function screenGoal(){
 }
 function drawHUD(){
   const g=screenGoal();
+  if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   $('eco-coins').textContent=String(state.coins);$('eco-sapphires').textContent=String(state.sapphires);
   const {level,nextXP}=freeLevel(state);
@@ -184,15 +198,28 @@ function drawHUD(){
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&dailyStatus(state,validNow()).claimable);
   drawWork();drawSpells();drawContext();
 }
+function springControl(){
+  const a=springGuide(state);
+  if(!a?.link || (!settings.questVisible && !position?.atShrine && !a.fox))return '';
+  const help=a.spell && position?.atShrine;
+  const key=help?'spring-hint':a.action;
+  const label=help?'Подсказка':a.stage==='cache'?(near==='fox-cache'?'Открыть':'Тайник')
+    :a.fox?'Чутьё':a.stage==='awaken'?'Пробудить':'Родник';
+  const picture=help?'cat':a.fox?'spring/fox-sit':a.spell?'spring/moon':'spring/sleep';
+  const title=help?'Подсказка Уголька':a.link;
+  return `<button class="spring-control" type="button" data-action="${key}" aria-label="${title}">${img(art(picture))}${label}</button>`;
+}
 function drawWork(){
   const el=$('eco-work');
   const tasks=state.free?[['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop]].filter(([, ,t])=>t):[];
-  const stamp=placing?'placing':tasks.map(([id])=>id).join(':');
+  const control=springControl();
+  const badge=control ? [springGuide(state).stage,!!position?.atShrine,near==='fox-cache'].join(':') : '';
+  const stamp=placing?'placing':tasks.map(([id])=>id).join(':')+badge;
   el.hidden=!stamp||palette;
   if(el.dataset.tasks!==stamp){
     el.dataset.tasks=stamp;
     el.innerHTML=placing?'<button type="button" data-action="cancel-place">Выбери участок · Отмена ×</button>':
-      tasks.map(([id,title])=>`<button type="button" data-action="walk-${id}">${title} <b></b></button>`).join('');
+      tasks.map(([id,title])=>`<button type="button" data-action="walk-${id}">${title} <b></b></button>`).join('')+control;
   }
   if(!placing)tasks.forEach(([, ,t],i)=>{
     const left=t.readyAt-validNow(), b=el.children[i].firstElementChild;
@@ -204,9 +231,9 @@ function drawWork(){
     !!state.free&&freeBoard(state).some(o=>o.accepted&&o.ready));
 }
 function renderWorld(){
-  const goal=getGoal(state);
+  const goal=state.free?.adventure?screenGoal():getGoal(state);
   world?.setTutorialVisible(settings.questVisible&&tutorial());
-  world?.render(state,goal);world?.setSpell(spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
+  world?.render(state,goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
 function render(){drawHUD();renderWorld();}
 function dispatch(action,{keep=false,silent=false}={}){
@@ -253,13 +280,14 @@ function showSelection(){
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
-    <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}${trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">Вернуться к своей игре</button>':''}</div>`;
+    <div class="intro-start"><p>${trial7?'Альфа 7 · Спящий родник':'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">Вернуться к своей игре</button>':
+      '<button type="button" class="slot-return" data-action="trial7-profile">'+trial7Label+'</button>'}</div>`;
 }
 function showExile(replay=false){
   cutscene?.cancel();
   cutsceneReplay=replay;
   intro.hidden=false;intro.className='intro-screen eco-cinematic';world?.setPaused(true);drawHUD();
-  cutscene=playExpulsion(intro,state.hero,replay,endIntro,trial6);
+  cutscene=playExpulsion(intro,state.hero,replay,endIntro,storyProfile);
 }
 function endIntro(){
   cutscene?.cancel();cutscene=null;
@@ -290,7 +318,7 @@ function repairSheet(id){
 }
 function goranSheet(){
   if(state.stage==='goran'){
-    const line=trial6?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
+    const line=storyProfile?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
       'Вот ты где. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“';
     sheet('goran','Горан','Охотник',`<p>«${line}»</p>
       <div class="hero-art">${img(art('robin-hurt'))}<span>Горан бережно поднимает с травы дрожащую малиновку.</span></div>
@@ -323,9 +351,11 @@ function recipeIngredients(o){
   return `<div class="ingredients">${Object.entries(o.needs).map(([id,n])=>`<div class="ingredient ${owned(id,n)>=n?'ready':'missing'}">${itemImg(id)}<span>${name(id)}</span><b>${state.inventory[id]||0} / ${n}</b></div>`).join('')}</div>`;
 }
 function catDialogue(){
-  if(trial6){
+  if(storyProfile){
     const boy=state.hero==='warlock';
     const chapter=state.free?.chapter;
+    const a=springGuide(state);
+    if(a && catLine%3===0)return '«'+a.hint+'»';
     const line=!state.hearthLit
       ? [`А ты и правда ${boy?'отдал':'отдала'} мальчишке последний флакон? Я бы тоже отдал. Только никому не говори.`,
         'Мою подстилку не выбрасывай, пожалуйста. Да, это вот эта куча тряпок.',
@@ -356,12 +386,12 @@ function speedSummary(){
   return `<div class="speed-strip" aria-label="Скорость варки"><span>${img(SPRITE+'icon_fire.webp')} Скорость варки</span><b data-speed-percent="${v.percent}">${v.percent?'−'+v.percent+'% времени':'Обычная'}</b></div>`;
 }
 function catSheet(){
-  const status=speedStatus(state);
+  const status=speedStatus(state), a=springGuide(state);
   sheet('cat','Уголёк','Твой первый союзник',
     `<div class="cat-dialogue">${img(art(state.cat.petted?'cat-play':'cat'),'Уголёк')}<p>${catDialogue()}</p></div>
       ${state.cat.petted?'<div class="cat-affection">♥ Уголёк доверяет тебе</div>':''}${state.hearthLit?speedSummary():''}
       ${status.canTeach?note('Бесплатный урок: навсегда сократи время варки на '+TERMS.heatPercent+'%.'):''}
-      ${actions(btn(state.cat.talked?'Поболтать ещё':'Поговорить','cat-talk'),btn('Погладить','cat-pet',{secondary:true}),status.canTeach?btn('Научи управлять жаром','cat-teach'):'',state.hearthLit?btn('Улучшения мастерской','open-workshop',{secondary:true}):'',state.brewing?btn('Вернуться к варке','open-recipe',{secondary:true}):btn('До встречи','close',{secondary:true}))}`,
+      ${actions(a?.link?btn(a.link,a.action):'',btn(state.cat.talked?'Поболтать ещё':'Поговорить','cat-talk'),btn('Погладить','cat-pet',{secondary:true}),status.canTeach?btn('Научи управлять жаром','cat-teach'):'',state.hearthLit?btn('Улучшения мастерской','open-workshop',{secondary:true}):'',state.brewing?btn('Вернуться к варке','open-recipe',{secondary:true}):btn('До встречи','close',{secondary:true}))}`,
     {portrait:art('cat')});
 }
 function heatLesson(){
@@ -600,8 +630,8 @@ function dailySheet(){
 }
 function menuSheet(){
   const d=dailyStatus(state,validNow());
-  sheet('menu','Главное меню','Ведьминское меню',
-    actions(btn('Журнал','book'),btn('Гримуар','grimoire'),state.free?btn('Лавка сапфиров','premium'):'',btn('Улучшения','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn(trialProfile?'Вернуться к своей игре':'Пробное прохождение','trial-profile',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+  sheet('menu','Главное меню',trial7?'Альфа 7 · Спящий родник':'Ведьминское меню',
+    actions(trial7?'':btn(trial7Label,'trial7-profile'),btn('Журнал','book'),btn('Гримуар','grimoire'),state.free?btn('Лавка сапфиров','premium'):'',btn('Улучшения','homestead'),btn(d.claimable?'Лунный календарь · награда':'Лунный календарь','daily'),btn('Сумка','bag',{secondary:true}),btn(settings.music?'Музыка: включена':'Музыка: выключена','music',{secondary:true}),btn('Посмотреть вступление','replay-intro',{secondary:true}),btn(trialProfile?'Вернуться к своей игре':'Пробное прохождение','trial-profile',{secondary:true}),btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
 }
 function confirmReset(){
   sheet('reset','Начать заново?',trialProfile?'Только пробное прохождение':'Только текущая альфа-версия',`<p>Будет удалено сохранение этого испытательного начала. Основная игра, другие демо и их прогресс не изменятся.</p>${actions(btn('Удалить прогресс альфы','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
@@ -624,7 +654,7 @@ function magicHint(id,need){
 }
 function castAt(id,need){
   if(spell!==need){magicHint(id,need);return;}
-  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(null);}
+  if(dispatch({type:'CAST',spell,target:id})){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}
 }
 const village=villageUI({read:()=>state,place:()=>position,walk:id=>world.interact(id),
   closeSheet,sheet,btn,actions,dispatch,itemImg,name,toast,lanternSheet});
@@ -632,11 +662,63 @@ const free=createFreeUI({read:()=>state,where:()=>position,now:validNow,clock,sh
   walk:id=>world.interact(id),startPlacement:()=>{placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:item=>SPRITE+ITEM[item][1],
-  clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(id);drawSpells();drawContext();},
+  clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(ritualSpell()||id);drawSpells();drawContext();},
 });
+function springHint(highlight=true){
+  const a=springGuide(state);
+  if(!a || panel || !position?.atShrine)return;
+  if(highlight)world.hintAdventure?.();
+  toast('Уголёк: «'+a.hint+'»');
+}
+function touchSpring(){
+  const a=springGuide(state);
+  if(a.stage==='available'){dispatch({type:'SPRING_START'});return;}
+  if(a.stage==='awaken'){dispatch({type:'SPRING_AWAKEN'});return;}
+  if(a.spell){springHint();return;}
+  toast(a.hint);
+}
+// Only the world's completed pointer gestures enter this callback. No
+// button, elapsed timer or guided walk can solve either part of the ritual.
+function onAdventure(event){
+  if(panel || !trial7 || !playing() || cutsceneReplay || placing || !position?.atShrine)return false;
+  if(!['SPRING_MOVE','SPRING_HEAT'].includes(event.type))return false;
+  return dispatch(event);
+}
+function followSpring(){
+  const a=springGuide(state);
+  if(!a?.link)return;
+  if(a.action==='fox-sense'){foxSense();return;}
+  if(a.stage==='cache' && near!=='fox-cache'){
+    // Following the fox is not the same as opening the treasure.
+    world.focus(a.target);
+    toast('Иди за каплями. Коснись тайника, чтобы открыть его.');
+    return;
+  }
+  if(!world.interact(a.target))toast(a.detail);
+}
+function foxSense(){
+  const a=springGuide(state);
+  if(!a?.fox)return;
+  if(a.stage==='sense'){dispatch({type:'FOX_SENSE'});return;}
+  if(a.stage==='cache'){followSpring();return;}
+  // Once the unique clue is found, the same ability can still lead us
+  // to a harvestable rune, without gathering or bypassing its cooldown.
+  const source=free.sourceData('dust').find(n=>!n.locked);
+  if(!source || !source.ready){
+    toast(source?'Капель ждёт. Пыль появится через '+clock(source.remainingMs)+'.':'Капель не чует новых следов.');
+    return;
+  }
+  world.focus(source.id);
+  toast('Капель чует руническую пыль! Коснись камня и примени Телекинез.');
+}
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
   if(palette){palette=false;drawSpells();drawWork();}
+  if(state.free?.adventure){
+    if(id==='shrine'){touchSpring();return;}
+    if(id==='kapel'){foxSense();return;}
+    if(id==='fox-cache'){dispatch({type:'FOX_CACHE'});return;}
+  }
   if(free.encounter(id)||village.encounter(id))return;
   const source=freeSource(state,id,validNow());
   if(source?.remainingMs){toast(name(source.item)+' · снова через '+clock(source.remainingMs));return;}
@@ -673,30 +755,39 @@ function onInteract(id){
 }
 function chooseSpell(id){
   if(!SPELL[id]||!playing())return;
+  if(ritualSpell()){palette=false;drawSpells();drawWork();springHint();return;}
   palette=false;drawWork();spell=spell===id?null:id;drawSpells();world?.setSpell(spell);drawContext();
   if(spell)toast(SPELL[spell][0]+' выбран. Коснись нужного объекта.');
 }
 function goToGoal(){
-  closeSheet();const goal=getGoal(state);
+  closeSheet();const goal=screenGoal();
+  if(goal.target==='shrine'||goal.target==='fox-cache'){followSpring();return;}
   if(goal.target==='place'){world?.focus('place');toast('Коснись одного из свободных участков на поляне.');return;}
   if(!world?.interact(goal.target)){world?.focus(goal.target);toast(goal.detail);}
 }
 function action(actionName){
   const data=panelData;
-  if(actionName==='trial-profile'){
-    if(!trialProfile && panel!=='slot'){
+  if(actionName==='trial-profile'||actionName==='trial7-profile'){
+    if(actionName==='trial-profile' && !trialProfile && panel!=='slot'){
       sheet('slot','Пробное прохождение','Отдельное сохранение',
         '<p>Здесь можно пройти начало ещё раз. Текущая игра сохранится. Если уже пробовал, продолжишь с того же места.</p>'+
         actions(btn('Открыть пробную игру','trial-profile'),btn('Назад','menu',{secondary:true})));return;
     }
     const url=new URL(location.href);
-    if(trialProfile)url.searchParams.delete('journey');else url.searchParams.set('journey','trial5');
+    if(actionName==='trial7-profile')url.searchParams.set('journey','trial7');
+    else if(trialProfile)url.searchParams.delete('journey');
+    else url.searchParams.set('journey','trial5');
     if(persist())location.assign(url.href);else toast('Сохранение недоступно. Сейчас переключаться небезопасно.',true);
     return;
   }
   if(actionName==='palette'){if(placing){placing=false;render();}palette=!palette;drawSpells();drawWork();return;}
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
+  if(state.free?.adventure && !cutsceneReplay){
+    if(actionName==='spring-go'){closeSheet();followSpring();return;}
+    if(actionName==='spring-hint'){springHint();return;}
+    if(actionName==='fox-sense'){closeSheet();foxSense();return;}
+  }
   if(playing()&&!cutsceneReplay&&(free.action(actionName,panel,data)||village.action(actionName,panel,data)))return;
   if(actionName==='grimoire'){free.grimoire();return;}
   if(actionName==='first-fire'||actionName==='first-tk'){
@@ -716,7 +807,7 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.investmentVisible=true;saveSettings();persist();closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.investmentVisible=true;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
   if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){if(near)world?.interact(near);else goToGoal();return;}
@@ -729,7 +820,7 @@ function action(actionName){
   if(actionName==='cat-talk'){
     const first=!state.cat.talked;
     if(first)dispatch({type:'CAT_TALK'},{keep:true});
-    if(trial6||!first)catLine++;
+    if(storyProfile||!first)catLine++;
     world?.reactCat?.();catSheet();return;
   }
   if(actionName==='cat-pet'){if(!state.cat.petted)dispatch({type:'CAT_PET'},{keep:true});else toast('Уголёк довольно мурлычет.');world?.reactCat?.();catSheet();return;}
@@ -797,11 +888,17 @@ function tick(){
 }
 $('eco-app').addEventListener('click',e=>{const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;e.preventDefault();action(el.dataset.action)});
 $('eco-guide').addEventListener('click',goToGoal);
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(null);}else if(playing())menuSheet();}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing())menuSheet();}});
 window.addEventListener('pagehide',()=>{persist();bgm.pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();bgm.pause()}else{tick();playMusic();}});
 $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
-world=createWorld($('eco-world'),{onInteract,onPosition:update=>{near=update.near;position=update;drawContext()},onPlaceBed:placeSheet});
+world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>springHint(false),trial7,
+  onPosition:update=>{
+    const crossed=trial7 && !!position?.atShrine!==!!update.atShrine;
+    near=update.near;position=update;
+    if(crossed){drawHUD();world?.setSpell(ritualSpell()||spell);}
+    else drawContext();
+  },onPlaceBed:placeSheet});
 world.setGuideVisible(settings.guideVisible);
 world.loaded.then(()=>render());
 render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;

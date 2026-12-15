@@ -1,6 +1,7 @@
 // Первая свободная сессия. Только локальные сделки и явные действия игрока.
 // Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
 import { firstOrders, sealSpell, storyId } from './firstOrders.js';
+import { applySpring, newAdventure, springStatus } from './springAdventure.js';
 
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
@@ -256,6 +257,10 @@ export function freeGoal(s) {
   if (b && b.readyAt <= s.now) return { title: freeItems[b.product].title, detail: 'Забери из котла', target: 'cauldron' };
   const jobs = freeBoard(s);
   const job = jobs.find(q => q.tracked) || jobs.find(q => q.accepted);
+  if (!job && s.free.adventure?.started && !s.free.adventure.claimed) {
+    const { title, detail, target } = springStatus(s);
+    return { title, detail, target };
+  }
   if (job?.runePending) return { title: job.title, detail: s.free.chapter.rune === 0
     ? 'Высуши мох · Огонь I' : 'Переверни камень · Телекинез I', target: 'seal' };
   if (job?.ready) return { title: job.title, detail: 'Передай заказ · ' + job.client, target: job.target };
@@ -300,7 +305,8 @@ export function beginFree(s, request, completed, ok, fail, profile) {
     pathReward: s.trailOpen, deliveryReward: s.lanternLit };
   // Keep the legacy shape and replay rules when the original event has no
   // profile. A URL alone must never change the contents of an older save.
-  if (profile === 'trial6') free.chapter = { done: [], rune: 0 };
+  if (profile === 'trial6' || profile === 'trial7') free.chapter = { done: [], rune: 0 };
+  if (profile === 'trial7') free.adventure = newAdventure();
   const nodes = s.nodes.rare ? { ...s.nodes, rare: { ...s.nodes.rare, readyAt: s.nodes.rare.readyAt + freeItems.rare.delay } } : s.nodes;
   return ok('free', '', { free, brewing, nodes, extra: null, springOpen: false, gathered: depleted({ nodes }, s.now),
     inventory: { tonic: 0, balm: 0, frost: 0, essence: 0, ...s.inventory } });
@@ -388,6 +394,7 @@ function jobAction(s, a, ok, fail) {
 export function applyFree(s, a, ok, fail) {
   const f = s.free;
   const { type, spell, now } = a;
+  if (f.adventure && (type.startsWith('SPRING_') || type.startsWith('FOX_'))) return applySpring(s, a, ok, fail);
   if (['FREE_ACCEPT', 'FREE_SKIP', 'FREE_SELL', 'FREE_TRACK'].includes(type)) return jobAction(s, a, ok, fail);
   if (type === 'FREE_BUY' || type === 'PLACE' || type === 'GARDEN_UPGRADE') return purchase(s, a, ok, fail);
   if (type === 'FREE_PREMIUM') {

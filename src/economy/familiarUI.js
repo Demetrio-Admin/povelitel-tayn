@@ -1,5 +1,6 @@
 import './familiarUI.css';
 import { familiarStatus, WATER_ITEM } from './familiarProgress.js';
+import { expansionFamiliars } from './expansionProgress.js';
 
 const SPRITES = './assets/sprites/';
 const SPRING = './assets/economy/world/spring/';
@@ -39,13 +40,15 @@ const gardenText = (g,clock) => g.available
 export function gardenBlessing(s, now, clock, btn) {
   if (!s.free?.adventure?.claimed) return '';
   const f = familiarStatus(s,now);
+  if (s.free?.expansion && expansionFamiliars(s).active!=='kapel') return '';
   if (f.branches.garden.level < 2) return '';
   return `<div class="familiar-ability familiar-garden">${pic(FOX)}<div>
       <strong>Садовая роса</strong><small data-fox-garden-reason>${gardenText(f.garden,clock)}</small>
     </div>${btn('Попросить росу','fox-bless',{disabled:!f.garden.available})}</div>`;
 }
 
-export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatch,walk,focus,toast,itemImg,showGarden,findRare}) {
+export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatch,walk,focus,toast,itemImg,showGarden,findRare,collection,getActive}) {
+  const active=()=>!read().free?.expansion || getActive?.()==='kapel';
   const view = () => familiarStatus(read(),now());
   const canOpen = () => read().free?.adventure?.claimed === true;
   const say = words => words ? `<p class="familiar-result" role="status">${words}</p>` : '';
@@ -79,6 +82,7 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
   }
 
   function ability(s,f,id) {
+    if (!active())return btn('Позвать Капеля','exp-familiar-kapel',secondary);
     if (id==='sense') {
       const q = f.cache2;
       if (q.claimed) return `<p class="familiar-ability-note">Тайник у старой ели открыт. Капель теперь может найти готовые к сбору редкости.</p>`+btn('Искать магические следы','fox-rare');
@@ -111,11 +115,12 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
     if (!canOpen()) return;
     const s = read(), f = view(), least = f.branches.sense.tiers[1];
     sheet('familiar','Капель','Водяной лисёнок',
-      bonding(f,s)+say(message)+
+      bonding(f,s)+say(message)+(s.free?.expansion?actions(
+        btn('Сменить спутника','exp-familiars',secondary),!active()?btn('Позвать Капеля','exp-familiar-kapel'):''):'')+
       `<section class="familiar-tip">${f.xp<least.xp
         ? `<p><b>Первое усиление близко.</b> Примени Телекинез к новому рунному камню вместе с Капелем: +5 опыта связи.</p>`
         : '<p>Опыт связи не тратится. Ветки можно освоить все, решай, какую усилить первой.</p>'}
-        ${actions(btn(f.xp<least.xp?'Найти рунный камень · +5 связи':'Найти руническую пыль','fox-sense',secondary),
+        ${actions(btn(f.xp<least.xp?'Найти рунный камень · +5 связи':'Найти руническую пыль','fox-sense',{secondary:true,disabled:!active()}),
           btn('Все 5 ступеней','fox-tiers',secondary))}</section>`+
       heading('Три направления')+
       Object.values(f.branches).map(b=>branch(s,f,b)).join('')+
@@ -141,6 +146,10 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
   }
 
   function water(message='') {
+    if(!active()){
+      sheet('familiar-water','Тихий омут','Водная магия',
+        `<p>Для испытания и сбора позови Капеля.</p>${actions(btn('Фамильяры','exp-familiars'))}`);return;
+    }
     const q = view().water;
     const art = `<div class="familiar-pool">${pic(q.ready?WATER_LILY_ART:SPRING+'sleep.webp')}</div>`;
     if (q.canTrial && q.trial) {
@@ -161,6 +170,9 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
 
   function action(key, panel, data) {
     if (!canOpen()) return false;
+    if(!active()&&/^fox-(sense2|rare|water|bless|find-cache2)/.test(key)){
+      collection?.();return true;
+    }
     if (key==='familiar') open();
     else if (key==='fox-tiers') tiers();
     else if (key.startsWith('fox-upgrade-') && panel==='familiar') {

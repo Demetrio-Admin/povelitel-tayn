@@ -4,6 +4,9 @@ import { firstOrders, sealSpell, storyId } from './firstOrders.js';
 import { applySpring, newAdventure, springStatus } from './springAdventure.js';
 import { applyFamiliar, isFamiliarAction, recordFamiliarLesson, waterStatus,
   WATER_ITEM, WATER_TARGET, WATER_REFRESH_MS, WATER_SELL, WATER_BUY } from './familiarProgress.js';
+import * as EE from './expansionEconomy.js';
+import { homeInventory, consumeHome } from './expansionInventory.js';
+import { expansionStatus } from './expansionProgress.js';
 
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
@@ -22,8 +25,9 @@ export const freeItems = {
   potion: { title: 'Целебный настой' }, tonic: { title: 'Хвойный тоник' },
   balm: { title: 'Заживляющая мазь' }, coating: { title: 'Смоляная пропитка' },
   lantern: { title: 'Светящийся состав' }, essence: { title: 'Согревающая эссенция' },
+  ...EE.expansionItemDefinitions,
 };
-const sourceMap = new Map(Object.entries(freeItems).flatMap(([k, v]) => (v.ids || []).map(id => [id, k])));
+const sourceMap = new Map(Object.entries(freeItems).filter(([id]) => !Object.hasOwn(EE.expansionItemDefinitions, id)).flatMap(([k, v]) => (v.ids || []).map(id => [id, k])));
 const canonical = spell => spell === 'telekinesis' ? 'tk' : spell;
 const has = (s, id) => !!s.free?.upgrades[id];
 const magic = k => k === 'tk' ? 'telekinesis' : k;
@@ -34,7 +38,8 @@ const inventory = (s, delta) => {
 };
 const supplyLock = (s, item) => item === 'rare' && !s.trailOpen ? 'Подними валун Телекинезом II.'
   : item === 'frost' && !s.springOpen ? 'Отогрей источник Огнём II.'
-  : item === WATER_ITEM ? waterStatus(s).lock : '';
+  : item === WATER_ITEM ? waterStatus(s).lock
+  : Object.hasOwn(EE.expansionItemDefinitions, item) ? (EE.expandedSupplyLock?.(s, item) || '') : '';
 export function freeSource(s, id, now = s.now) {
   const item = sourceMap.get(id);
   if (!item || (item === WATER_ITEM && !s.free?.adventure)) return null;
@@ -100,28 +105,35 @@ const batches = [
   ['PP', 'potion', 4, { herb: 4, mushroom: 4 }, 100, 88, 8, 20],
 ];
 function recipe(s, [kind, product, count, input, seconds, gross, fee, xp]) {
-  const needs = { ...input };
-  const common = ['P', 'A', 'B', 'PP'].includes(kind);
+  let needs = { ...input };
+  const common = ['P', 'A', 'B', 'PP', 'PPP'].includes(kind);
   const saving = s.free.premium.spoon && common && s.free.spoonUses % 3 === 2;
   if (saving) needs[needs.herb ? 'herb' : 'mushroom']--;
   if (s.dryer && kind === 'S') seconds = 65;
   if (has(s, 'hearth') && common) seconds *= 0.75;
-  if (s.free.oldPot) seconds = Math.min(seconds, common ? kind === 'PP' ? 75 : 45 : kind === 'S' ? 52 : 70);
+  if (s.free.oldPot) seconds = Math.min(seconds, common ? kind === 'PPP' ? 100 : kind === 'PP' ? 75 : 45 : kind === 'S' ? 52 : 70);
   const baseMs = seconds * 1000;
-  const ms = Math.round(baseMs * (100 - (s.cat.heat ? 15 : 0) - (s.bellows ? 15 : 0)) / 100);
+  let ms = Math.round(baseMs * (100 - (s.cat.heat ? 15 : 0) - (s.bellows ? 15 : 0)) / 100);
+  if (s.free.expansion && EE.premBrewModifiers) {
+    const modified = EE.premBrewModifiers(s, kind, needs, ms);
+    if (modified) { if (Number.isFinite(modified.ms)) ms = Math.max(1000, Math.round(modified.ms)); if (modified.needs) needs = { ...modified.needs }; }
+  }
+  for (const k of Object.keys(needs)) if (needs[k]===0) delete needs[k];
   const lock = kind === 'S' && !s.mortar ? 'Купи ступку в хозяйстве.'
     : kind === 'F' ? supplyLock(s, 'rare') : kind === 'T' ? supplyLock(s, 'frost')
-    : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : '';
-  const missing = Object.keys(needs).filter(k => (s.inventory[k] ?? 0) < needs[k]);
+    : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : s.free.expansion ? (EE.expandedRecipeLock?.(s, kind) || '') : '';
+  const stock = s.free.expansion ? homeInventory(s) : s.inventory;
+  const missing = Object.keys(needs).filter(k => (stock[k] ?? 0) < needs[k]);
   const reason = lock || (s.brewing ? 'Котёл занят.' : missing.length ?
-    'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (s.inventory[k] ?? 0))).join(', ') : '');
-  const title = kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
+    'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (stock[k] ?? 0))).join(', ') : '');
+  const title = kind === 'PPP' ? 'Три партии настоев' : kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
   return { kind, title, product, count, needs, ms, baseMs, gross, fee, pay: gross - fee, xp, common,
     saving, reason, available: !reason, unlocked: !lock, lock, missing, steps: [] };
 }
 export function freeRecipes(s) {
   if (!s.free) return [];
-  return batches.filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b));
+  const extra = s.free.expansion ? EE.expandedRecipes(s) : [];
+  return [...batches, ...extra].filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b));
 }
 
 // У каждой карточки своя очередь. При продаже или отказе меняется только её
@@ -203,6 +215,14 @@ export function freeBoard(s) {
       gross: batch.gross + bonus, pay: batch.pay + bonus, proceeds: batch.pay + prepaid + bonus,
       prepaid, available: true, reason: '', tracked: id === f.tracked });
   }
+  if (f.expansion) {
+    const all = [...batches, ...EE.expandedRecipes(s)];
+    jobs.push(...EE.expandedJobs(s, kind => { const b=all.find(q=>q[0]===kind); return b ? recipe(s,b) : null; }));
+  }
+  if (f.expansion && EE.expandedPayoutBonus) return jobs.map(job => {
+    const bonus = Math.max(0, Math.floor(EE.expandedPayoutBonus(s, job) || 0));
+    return bonus ? { ...job, gross:job.gross+bonus, pay:job.pay+bonus, proceeds:job.proceeds+bonus, expansionBonus:bonus } : job;
+  });
   return jobs;
 }
 export function freeOrder(s) {
@@ -247,11 +267,19 @@ export function freeUpgrades(s) {
     return { id, title, price, text, owned, available: !reason, reason, dust: +spell, requiredXP: spell ? 40 : 0 };
   });
 }
+export function freeTradePrice(s,item,buy) {
+  const spec = freeItems[item];
+  if (!spec?.sell) return 0;
+  if (!buy) return spec.sell;
+  return s.free?.expansion && EE.expandedTradeBuy ? EE.expandedTradeBuy(s,item,spec.buy) : spec.buy;
+}
 export function freePremium(s) {
   if (!s.free) return [];
-  return premium.map(([id, title, price, text]) => {
+  return premium.map(([id, title, originalPrice, text]) => {
     const owned = !!s.free.premium[id];
-    const reason = owned ? 'Уже приобретено.' : id === 'tray' && !s.bed ? 'Сначала поставь грядку.'
+    const price = s.free.expansion && id==='spoon' && !owned ? 100 : originalPrice;
+    const later = s.free.expansion && id==='tray' && expansionStatus(s).day < 2;
+    const reason = owned ? 'Уже приобретено.' : later ? 'Откроется после первого дня.' : id === 'tray' && !s.bed ? 'Сначала поставь грядку.'
       : s.sapphires < price ? 'Не хватает сапфиров: ' + (price - s.sapphires) + '.' : '';
     return { id, title, price, text, owned, available: !reason, reason };
   });
@@ -275,11 +303,12 @@ export function freeGoal(s) {
   const item = job.missing[0];
   if (!item) return { title: job.title, detail: 'Свари: ' + freeItems[job.product].title, target: 'cauldron' };
   if (item === 'herb' && s.crop && s.crop.readyAt <= s.now) return { title: job.title, detail: 'Собери урожай', target: 'bed' };
-  const node = freeItems[item].ids.map(id => freeSource(s, id)).filter(n => !n.locked)
+  const node = (freeItems[item].ids || []).map(id => freeSource(s, id)).filter(n => n && !n.locked)
     .sort((a, b) => a.remainingMs - b.remainingMs)[0];
-  const detail = freeItems[item].title + ' · ' + s.inventory[item] + '/' + job.needs[item];
+  const stock = s.free.expansion ? homeInventory(s) : s.inventory;
+  const detail = freeItems[item].title + ' · ' + (stock[item] || 0) + '/' + job.needs[item];
   return { title: job.title, detail: node?.remainingMs ? detail + ' · ' + Math.ceil(node.remainingMs / 1000) + ' с' : detail,
-    target: node?.id || 'board' };
+    target: node?.id || (s.free.expansion && EE.expandedSourceTarget ? EE.expandedSourceTarget(item) : null) || 'board' };
 }
 
 
@@ -370,7 +399,7 @@ function jobAction(s, a, ok, fail) {
   }
   const accepted = f.accepted.filter(id => id !== job.id);
   const turns = job.daily || job.story ? f.turns : { ...f.turns, [job.slot]: (f.turns[job.slot] || 0) + 1 };
-  const free = { ...f, turns, accepted, tracked: job.tracked ? accepted[0] || null : f.tracked,
+  let free = { ...f, turns, accepted, tracked: job.tracked ? accepted[0] || null : f.tracked,
     dailyHeld: job.daily ? null : f.dailyHeld };
   if (f.legacy?.id === job.id) free.legacy = null;
   if (a.type === 'FREE_SKIP') {
@@ -383,22 +412,33 @@ function jobAction(s, a, ok, fail) {
   if (job.target !== a.target) return fail('Передай товар лично: ' + job.client + '.');
   if (job.runePending) return fail('Сначала осмотри камень у тропы.');
   if (!job.ready) return fail('Ещё нужно приготовить: ' + freeItems[job.product].title + ' × ' + job.count + '.');
+  // Marfa's demand is an explicit choice, never a hidden loss or forced discount.
+  const haggle = !!job.haggle;
+  if (haggle && !['insist','discount','decline'].includes(a.choice)) return fail('Выбери: настоять на цене, уступить или оставить товар себе.');
+  if (haggle && a.choice==='decline') {
+    if (EE.expandedJobOutcome) free = EE.expandedJobOutcome(s,a,job,free) || free;
+    return ok('free','Товар остался у тебя. Можно продать другому жителю.',{free});
+  }
+  const proceeds = haggle && a.choice==='discount' ? Math.max(0,job.proceeds-10) : job.proceeds;
   const group = job.common ? 'P' : job.kind;
-  free.sold = { ...f.sold, [group]: f.sold[group] + 1 };
+  free.sold = { ...f.sold, [group]: (f.sold[group] || 0) + 1 };
   if (job.common && job.kind !== 'P') free.sold[job.kind]++;
   if (job.story) free.chapter = { ...f.chapter, done: [...f.chapter.done, job.story] };
   if (job.daily) free.dailySold = day(s.now);
   if (job.prepaid) free.prepaid = null;
   const reward = ['F', 'T'].includes(job.kind) && !f.deliveryReward ? 5 : 0;
   if (reward) free.deliveryReward = true;
-  const msg = job.client + ': +' + job.proceeds + ' монет · +' + job.xp + ' опыта' + (reward ? ' · +5 сапфиров' : '');
-  return ok('free', msg, { free, orders: s.orders + 1, xp: s.xp + job.xp, coins: s.coins + job.proceeds,
+  if (f.expansion && EE.expandedJobOutcome) free=EE.expandedJobOutcome(s,a,job,free)||free;
+  const msg = job.client + ': +' + proceeds + ' монет · +' + job.xp + ' опыта' + (reward ? ' · +5 сапфиров' : '');
+  return ok('free', msg, { free, orders: s.orders + 1, xp: s.xp + job.xp, coins: s.coins + proceeds,
     sapphires: s.sapphires + reward, lanternLit: s.lanternLit || job.kind === 'F', inventory: inventory(s, { [job.product]: -job.count }) });
 }
 
 export function applyFree(s, a, ok, fail) {
   const f = s.free;
   const { type, spell, now } = a;
+  if (f.expansion && f.adventure?.fox && type.startsWith('FOX_') && type!=='FOX_UPGRADE' && f.expansion.active && f.expansion.active!=='kapel')
+    return fail('Выбери Капель активным фамильяром.');
   if (isFamiliarAction(type)) return f.adventure ? applyFamiliar(s, a, ok, fail) : fail('Действие недоступно.');
   if (f.adventure && (type.startsWith('SPRING_') || type.startsWith('FOX_'))) return applySpring(s, a, ok, fail);
   if (['FREE_ACCEPT', 'FREE_SKIP', 'FREE_SELL', 'FREE_TRACK'].includes(type)) return jobAction(s, a, ok, fail);
@@ -455,7 +495,7 @@ export function applyFree(s, a, ok, fail) {
     const nodes = { ...s.nodes, [id]: { uses, day: day(now), readyAt: now + node.delay } };
     const free = { ...f, picked: f.picked + 1, cut: f.cut || node.item === 'herb',
       knifeUses: f.knifeUses + Number(node.item === 'mushroom' && !!f.premium.knife) };
-    const lesson = type === 'CAST' ? recordFamiliarLesson(s, id) : null;
+    const lesson = type === 'CAST' && (!f.expansion || !f.expansion.active || f.expansion.active==='kapel') ? recordFamiliarLesson(s, id) : null;
     if (lesson) free.adventure = lesson;
     const bond = lesson ? ' · связь с Капелем +5 опыта' : '';
     return ok('free', freeItems[node.item].title + ' +' + node.amount + ' · снова через ' + node.delay / 1000 + ' с' + bond,
@@ -463,27 +503,32 @@ export function applyFree(s, a, ok, fail) {
   }
   if (type === 'FREE_RAW' || type === 'FREE_RESTOCK') {
     const item = Object.hasOwn(freeItems, a.item) && freeItems[a.item];
-    if (!item?.sell || (a.item === WATER_ITEM && !f.adventure)) return fail('Можно обменять только сырьё.');
+    if (!item?.sell || (a.item === WATER_ITEM && !f.adventure) || (Object.hasOwn(EE.expansionItemDefinitions, a.item) && !f.expansion)) return fail('Можно обменять только сырьё.');
     if (f.lastTrade?.now === now && f.lastTrade.item === a.item && f.lastTrade.type === type)
       return fail('Этот обмен уже учтён.');
     const buy = type === 'FREE_RESTOCK';
     const reason = supplyLock(s, a.item);
     if (buy && reason) return fail(reason);
-    if (buy ? s.coins < item.buy : !s.inventory[a.item]) return fail(buy ? 'Не хватает монет.' : 'В сумке пусто.');
-    const cost = buy ? -item.buy : item.sell;
+    const price=freeTradePrice(s,a.item,buy);
+    if (!Number.isSafeInteger(price) || price <= 0) return fail(buy?'Этот ингредиент нельзя купить.':'Этот предмет нельзя продать.');
+    if (buy ? s.coins < price : !s.inventory[a.item]) return fail(buy ? 'Не хватает монет.' : 'В сумке пусто.');
+    const cost = buy ? -price : price;
     return ok('free', item.title + (buy ? ' +1 · −' : ' −1 · +') + Math.abs(cost) + ' монет',
       { coins: s.coins + cost, inventory: inventory(s, { [a.item]: buy ? 1 : -1 }),
         free: { ...f, lastTrade: { now, type, item: a.item } } });
   }
   if (type === 'FREE_BREW') {
+    if (f.expansion?.scene) return fail('Чтобы варить, вернись к котлу в усадьбе.');
     const r = freeRecipes(s).find(row => row.kind === a.kind);
     if (!r?.available) return fail(r?.reason || 'Рецепт недоступен.');
     const cost = Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [k, -n]));
+    const sourced = f.expansion ? consumeHome(s, r.needs) : { inventory: inventory(s, cost), free: f };
+    if (!sourced) return fail('Не хватает ингредиентов в сумке и сундуке.');
     const brewSeq = f.brewSeq + 1;
     // Тара предоставляется заказчиком. Её стоимость удерживается из
     // выручки только в момент передачи, в том числе при нулевом балансе.
     return ok('free', 'Варка началась. Тару оплатит заказчик из выручки.', {
-      inventory: inventory(s, cost), brew: [], free: { ...f, cut: false, brewSeq,
+      inventory: sourced.inventory, brew: [], free: { ...sourced.free, cut: false, brewSeq,
         spoonUses: f.spoonUses + Number(r.common && !!f.premium.spoon) },
       brewing: { recipe: r, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
     });

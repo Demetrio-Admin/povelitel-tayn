@@ -305,8 +305,9 @@ async function play(browser, origin, width, height, hero) {
     sentinels[backup] = await page.evaluate(k => localStorage.getItem(k), key);
     await guidance();
     await highlighted('heal');
-    const s = await change(before, 'HEAL', 'FREE_START');
-    assert.equal(s.history.at(-1).id, 'trial7');
+    const s = await change(before, 'HEAL', 'FREE_START', 'EXPANSION_START');
+    assert.equal(s.history.at(-2).id, 'trial7');
+    assert.ok(s.free.expansion?.storage);
     assert.ok(s.free.adventure && !s.free.adventure.started);
     assert.deepEqual([s.coins, s.sapphires, s.xp, s.orders, s.free.accepted], [20, 5, 30, 0, []]);
     const panel = el('.sheet[data-kind="handoff"]');

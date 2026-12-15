@@ -113,7 +113,8 @@ export function familiarStatus(s, now = s.now) {
   const a = s.free?.adventure;
   const present = hasFox(s);
   const marks = familiar(s)?.marks ?? [];
-  const xp = present ? (a.claimed ? 10 : 0) + 5 * marks.length : 0;
+  const extraXP=Math.max(0,s.free?.expansion?.pets?.entries?.kapel?.xp||0);
+  const xp = present ? (a.claimed ? 10 : 0) + 5 * marks.length + extraXP : 0;
   const rank = present ? XP.reduce((value, threshold) => value + Number(xp >= threshold), 0) : 0;
   const nextXP = XP[Math.max(1, rank)] ?? null;
   const branches = Object.fromEntries(BRANCHES.map(([id, title, ingredients, effects]) => {

@@ -4,6 +4,9 @@ import { RECIPES } from '../config/recipes.js';
 import { DAILY_POOL } from '../config/daily.js';
 import { applyVillage } from './village.js';
 import { applyFree, beginFree, depleted, freeGoal, freeOrder, freeUpgrades } from './freeEconomy.js';
+import { newExpansion, isExpansionAction, applyExpansion } from './expansionProgress.js';
+import { newExpansionEconomy, applyExpansionEconomy, expansionAfterAction, expandedGrowMs, expandedHeatWindow } from './expansionEconomy.js';
+import { settleExpansionInventory } from './expansionInventory.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 const VERSION = 1;
@@ -116,11 +119,12 @@ export function speedStatus(s) {
 // уже нужны на обязательные покупки, поэтому первый урок бесплатный.
 export function growthStatus(s, now = s.now) {
   const level = s.gardenLevel ?? 0;
-  const growMs = TERMS.garden[level - 1]?.growMs ?? TERMS.growMs;
+  const baseGrowMs = TERMS.garden[level - 1]?.growMs ?? TERMS.growMs;
+  const growMs=s.free?.expansion ? expandedGrowMs(s,baseGrowMs) : baseGrowMs;
   if (s.free) {
     const offer = freeUpgrades(s).find(q => q.id === 'growth');
     const remainingMs = s.crop ? Math.max(0, s.crop.readyAt - (validTime(now) ? Math.max(now, s.now) : s.now)) : 0;
-    const nextMs = level ? growMs : 60000;
+    const nextMs = level ? growMs : s.free.expansion ? expandedGrowMs(s,60000) : 60000;
     return { level, growMs, nextLevel: level ? null : 1, nextMs, requiredXP: 0, price: offer.price,
       available: offer.available, reason: offer.reason, remainingMs, nextRemainingMs: Math.ceil(remainingMs * nextMs / growMs),
       yield: TERMS.harvest + Number(!!s.free.upgrades.yield) + Number(!!s.free.premium.tray) };
@@ -181,7 +185,9 @@ export function brewStatus(s, now = s.now) {
   const price = Math.ceil(remainingMs / TERMS.sapphireMs);
   const tended = b.tendedAt !== undefined;
   const canTend = !ready && !tended;
-  const { tendCycleMs: cycleMs, tendZoneStart: zoneStart, tendZoneEnd: zoneEnd } = TERMS;
+  const { tendCycleMs: cycleMs, tendZoneStart, tendZoneEnd } = TERMS;
+  const width = s.free?.expansion ? Math.max(0,Math.min(.2,expandedHeatWindow(s)||0)) : 0;
+  const zoneStart=Math.max(0,tendZoneStart-width), zoneEnd=Math.min(1,tendZoneEnd+width);
   const phase = ((b.tendedAt ?? Math.min(at, b.readyAt)) - b.startedAt) % cycleMs / cycleMs;
   const inZone = canTend && phase >= zoneStart && phase <= zoneEnd;
   const savingMs = canTend ? Math.min(remainingMs, Math.round(request.ms * TERMS.tendPercent / 100)) : 0;
@@ -199,7 +205,7 @@ function withSpeedUpgrade(s, patch) {
   const after = 100 - speedPercent({ ...s, ...patch });
   const readyAt = s.now + Math.ceil((b.readyAt - s.now) * after / before);
   if (s.free) {
-    const recipe = { ...b.recipe, ms: Math.round(b.recipe.baseMs * after / 100) };
+    const recipe = { ...b.recipe, ms: Math.round(s.free.expansion ? b.recipe.ms * after / before : b.recipe.baseMs * after / 100) };
     return { ...patch, brewing: { ...b, recipe, readyAt } };
   }
   return { ...patch, brewing: { ...b, readyAt } };
@@ -277,6 +283,23 @@ function apply(s, a) {
   const fail = message => ({ ok: false, state: s, message });
   const type = a.type;
   if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail, a.id);
+  // A new explicit ledger boundary preserves the exact replay of all actions
+  // in earlier trial7 saves. The regular, trial5 and trial6 profiles cannot
+  // acquire this marker, even if an event is supplied by hand.
+  if (type === 'EXPANSION_START') {
+    if (!s.free?.adventure || s.free.expansion) return fail('Расширение уже доступно или нужно спасти малиновку.');
+    return ok('free', '', { free: { ...s.free, expansion: {
+      ...newExpansion(s), ...newExpansionEconomy(s),
+    } } });
+  }
+  if (isExpansionAction(type)) {
+    if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
+    return applyExpansion(s, a, ok, fail);
+  }
+  if (/^(ECON_|STORE_|PET_)/.test(type)) {
+    if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
+    return applyExpansionEconomy(s, a, ok, fail);
+  }
   if (type === 'VILLAGE') return applyVillage(s, a, ok, fail, s.free ? null : getOrder(s), dailyStatus(s).resetAt);
   // Не пускаем старые однократные сюжетные награды и покупки в свободную
   // сессию. Общие действия по-прежнему проверяются одним обработчиком.
@@ -401,6 +424,7 @@ function apply(s, a) {
       crop: { plantedAt: now, readyAt: now + growthStatus(s).growMs }, planted: true });
   }
   if (type === 'HARVEST' && s.crop) {
+    if (s.free?.expansion && s.crop.item && s.crop.item!=='herb') return fail('Собери выращенный сорт в меню грядки.');
     if (s.crop.readyAt > now) return fail(`До урожая: ${timer(s.crop.readyAt - now)}`);
     const amount = s.free ? growthStatus(s).yield : TERMS.harvest;
     return ok(stage, `Лунная трава с грядки +${amount}`, {
@@ -646,6 +670,17 @@ function eventFor(action, now) {
   return event;
 }
 
+// The same post-action capacity and familiar progression rules run both on
+// live actions and on saved ledger replay. Old pre-expansion receipts are
+// not reinterpreted, and unique rewards are never silently lost.
+function applyLedger(s, event) {
+  let result = apply(s, event);
+  if (!result.ok || !s.free?.expansion) return result;
+  result = expansionAfterAction(s, result, event);
+  if (!result.ok) return result;
+  return settleExpansionInventory(s, result, event);
+}
+
 export function reduce(s, action) {
   const now = action?.now === undefined ? s.now : action.now;
   const fail = message => ({ ok: false, state: s, message });
@@ -655,7 +690,7 @@ export function reduce(s, action) {
     : { ok: true, state: current, message: '' };
   const event = eventFor(action, now);
   if (!event) return fail('Действие недоступно.');
-  const result = apply(current, event);
+  const result = applyLedger(current, event);
   if (!result.ok) return fail(result.message);
   result.state.history = [...s.history, event];
   return result;
@@ -668,7 +703,7 @@ function restore(data) {
   for (const action of data.history) {
     const event = eventFor(action, action?.now);
     if (!event || !validTime(event.now) || event.now < state.now || event.now > data.now) return null;
-    const result = apply(atTime(state, event.now), event);
+    const result = applyLedger(atTime(state, event.now), event);
     if (!result.ok) return null;
     state = result.state;
     history.push(event);

@@ -10,6 +10,8 @@ import { buildNav } from '../world/nav.js';
 import { neighbours } from './village.js';
 import { sealSpell } from './firstOrders.js';
 import { shrine, foxCache, foxCache2, waterPool } from './springWorld.js';
+import { EXPANSION_PORTALS } from './expansionWorld.js';
+import { expansionStatus } from './expansionProgress.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -166,6 +168,7 @@ export function navigation(bed, { logMoved, trailOpen, free } = {}) {
       ...terrain.waterRects,
       solidAt(log.x, log.y, 108, 48), solidAt(rock.x, rock.y, 210, 105),
       ...(bed ? [bedRect(bed)] : []),
+      ...Object.values(free?.expansion?.economy?.plots || {}).filter(validBed).map(bedRect),
     ],
   });
 }
@@ -192,7 +195,7 @@ export function approach(p) {
   return { x: p.x + dx, y: p.y + dy };
 }
 
-export function entities(state, placing = false) {
+export function entities(state, placing = false, expansion = state.free?.expansion ? expansionStatus(state) : null) {
   const { stage, gathered = [], cleaned = [] } = state;
   const free = stage === 'free';
   const upgrades = state.free?.upgrades;
@@ -237,6 +240,19 @@ export function entities(state, placing = false) {
         nodes.push({ id: 'seal', x: 748, y: 4539, approach: [94, 19], w: 126, h: 89,
           name: rune === 2 ? 'Старая Печать' : 'Камень под золой',
           k: ['moss-rock', 'rock_medium_01', 'rune_sigil_01'][rune], spell: sealSpell(state) });
+      }
+      if (expansion?.enabled) {
+        for (const [id, p] of Object.entries(EXPANSION_PORTALS)) {
+          if (expansion.scenes[id]?.available) nodes.push({ ...p, kind: id });
+        }
+        nodes.push({ id: 'marfa', name: 'Марфа', k: 'npc-marfa', x: 1507, y: 4322, w: 97, h: 137,
+          approach: [-60, 54], resident: true });
+        if (expansion.lens.owned) nodes.push({ id: 'house-chest', name: 'Домашний сундук',
+          k: 'cache-closed', x: 1166, y: 5200, w: 105, h: 88, approach: [-91, -6] });
+        for (const [id, p] of Object.entries(state.free.expansion.economy?.plots || {})) {
+          if (validBed(p)) nodes.push({ ...p, id, name: id === 'bed2' ? 'Грядка II' : 'Грядка III',
+            approach: [0, 89], k: 'bed', w: 160, h: 110, extraBed: true });
+        }
       }
     }
     for (const p of sites) {

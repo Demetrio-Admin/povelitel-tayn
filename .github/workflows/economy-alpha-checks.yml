@@ -15,10 +15,16 @@ on:
       - 'tests/economy-story-state-test.mjs'
       - 'tests/economy-spring-state-test.mjs'
       - 'tests/economy-familiar-state-test.mjs'
+      - 'tests/economy-expansion-progress-test.mjs'
+      - 'tests/economy-expansion-economy-test.mjs'
+      - 'tests/economy-expansion-world-test.mjs'
+      - 'tests/economy-days-compat-test.mjs'
+      - 'tests/fixtures/economy-v06-baseline-49f7b19.json'
       - 'tests/e2e/economy-alpha.mjs'
       - 'tests/e2e/economy-story.mjs'
       - 'tests/e2e/economy-spring.mjs'
       - 'tests/e2e/economy-familiar.mjs'
+      - 'tests/e2e/economy-days.mjs'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
 permissions:
@@ -26,7 +32,7 @@ permissions:
 jobs:
   alpha:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +46,10 @@ jobs:
       - run: node tests/economy-story-state-test.mjs
       - run: node tests/economy-spring-state-test.mjs
       - run: node tests/economy-familiar-state-test.mjs
+      - run: node tests/economy-expansion-progress-test.mjs
+      - run: node tests/economy-expansion-economy-test.mjs
+      - run: node tests/economy-expansion-world-test.mjs
+      - run: node tests/economy-days-compat-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -55,6 +65,9 @@ jobs:
       - run: node tests/e2e/economy-familiar.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/familiar
+      - run: node tests/e2e/economy-days.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/days
       - if: always()
         uses: actions/upload-artifact@v4
         with:

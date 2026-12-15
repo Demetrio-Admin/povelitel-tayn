@@ -365,6 +365,7 @@ const fixture = {
 };
 const saveRoot = 'koldovstvo.economy.alpha.v1', settingsRoot = 'koldovstvo.economy.alpha.settings';
 const key = saveRoot + '.trial7', backup = saveRoot + '.pre-familiar-v1.trial7';
+const expansionBackup = saveRoot + '.pre-expansion-v1.trial7';
 const types = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html; charset=utf-8',
   '.woff':'font/woff', '.woff2':'font/woff2', '.webp':'image/webp', '.png':'image/png', '.ico':'image/x-icon',
   '.svg':'image/svg+xml', '.jpg':'image/jpeg', '.json':'application/json', '.mp3':'audio/mpeg', '.ogg':'audio/ogg' };
@@ -449,7 +450,7 @@ async function play(browser, origin, width, height, hero) {
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
   const protectedStorage = async () => assert.deepEqual(await page.evaluate(k => Object.fromEntries(
     Object.keys(localStorage).filter(name => name !== k).map(name => [name, localStorage.getItem(name)])), key),
-  { ...protectedKeys, [backup]: old }, 'An old profile, settings or backup changed');
+  { ...protectedKeys, [backup]: old, [expansionBackup]:old }, 'An old profile, settings or backup changed');
   const stable = s => {
     const { now, gathered, ...onlyLedger } = s;
     return onlyLedger;
@@ -495,13 +496,16 @@ async function play(browser, origin, width, height, hero) {
     const before = seed.save;
     // Clocks, regenerating pickups and derived bond metadata may change.
     // The existing economy and exact settled ledger must not.
-    for (const field of ['hero', 'stage', 'history', 'xp', 'coins', 'sapphires', 'inventory',
+    for (const field of ['hero', 'stage', 'xp', 'coins', 'sapphires', 'inventory',
       'orders', 'bed', 'crop', 'brewing', 'magic', 'trailOpen', 'springOpen', 'daily']) {
       assert.deepEqual(after[field], before[field], 'Old ' + field + ' was altered');
     }
     const { adventure, ...baselineFree } = before.free;
-    const { adventure: nowAdventure, ...newFree } = after.free;
+    const { adventure: nowAdventure, expansion, ...newFree } = after.free;
     assert.deepEqual(newFree, baselineFree);
+    assert.ok(expansion?.storage);
+    assert.deepEqual(after.history.slice(0,-1),before.history);
+    assert.equal(after.history.at(-1).type,'EXPANSION_START');
     for (const field of Object.keys(adventure)) assert.deepEqual(nowAdventure[field], adventure[field], field);
     assert.equal(after.history.filter(a => a.type === 'FOX_CACHE').length, 1);
     assert.equal(after.familiarRevision, 1);

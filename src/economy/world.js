@@ -1,12 +1,18 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool } from './worldArt.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
+  loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
 import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox } from './springWorld.js';
+import { expansionStatus } from './expansionProgress.js';
+import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, HOME_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
+  sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneRange, sceneHit, gestureKind,
+  createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
+import { expandedMovementBonus, houseStage, hasExpansionUpgrade } from './expansionEconomy.js';
 
-export const WORLD_ASSETS = [...new Set(Object.values({ ...art, ...springArt }))];
+export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aliases = { doctor: 'cart', grove: 'trail', place: plots[1].id };
@@ -77,7 +83,8 @@ function drawStick(c, pointer, zoom) {
   c.restore();
 }
 
-export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure, onAdventureHint } = {}) {
+export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure, onAdventureHint,
+  onExpansion, onExitExpansion, onExpansionHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
   canvas.tabIndex = 0;
@@ -98,6 +105,20 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let catRun = null, catReaction = 0;
   let ritual, fox, hintUntil = 0, idleSince = 0, hintedStage = null, awakenedAt = null;
   let foxTrail = null;
+  let expansion = null, activeScene = null, scenePlate = null, sceneLoading = false, sceneSerial = 0;
+  let scenePoints = [], localNav = null, navStamp = '', overworldHero = null, localHint = null, localHintUntil = 0;
+  let pet = null, petId = null;
+  let home = null, movement = PLAYER.speed, plotsStamp = '', worldEpoch = null;
+  const optionalArt = new Map(), requestedArt = new Set();
+  const loadOptional = (key, file) => {
+    if (!file || requestedArt.has(key)) return;
+    requestedArt.add(key);
+    loadOptionalArt(file).then(asset => {
+      if (!asset || signal.aborted) return;
+      optionalArt.set(key, asset);
+      if (ready) { images[key] = asset; stickDirty = true; }
+    });
+  };
   let paused = false, placement = false, ready = false, frame;
   let lastTime = 0, lastGuideTime = 0;
 
@@ -112,7 +133,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     return node(id);
   }
   function projectNodes() {
-    nodes = entities(state, placement);
+    nodes = entities(state, placement, expansion);
     if (state.stage === 'free') {
       // Recompute only on state changes, not for each animated frame.
       const deliveries = new Set(freeBoard(state).filter(q => q.accepted && q.ready).map(q => q.target));
@@ -149,9 +170,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const x = (p.x - origin.x) * zoom, y = (p.y - p.h / 2 - origin.y) * zoom;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p) && roofAlpha() > .5) };
   };
-  const target = id => project(pose(node(id)));
+  const target = id => {
+    if (!activeScene) return project(pose(node(id)));
+    const p = sceneTarget(id);
+    if (!p || !origin) return null;
+    const x = (p.x - origin.x) * zoom, y = (p.y - origin.y) * zoom;
+    return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height };
+  };
   const nearby = p => p && distance(hero, p) <= reach && inside(hero) === inside(p);
-  const atShrine = () => !!ritual && !placement && nearby(shrine);
+  const atShrine = () => !!ritual && !activeScene && !placement && nearby(shrine);
   const practicing = () => atShrine() && springSpell(ritual.stage);
   function hintAdventure() {
     if (!practicing()) return false;
@@ -169,8 +196,22 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const p = nodes.filter(p => !p.passive && nearby(p)).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
     return p?.plot ? 'place' : p?.id || null;
   }
-  function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest(), atShrine: atShrine() }); }
+  const sceneNear = p => p && distance(hero, p) <= sceneRange;
+  const sceneTarget = id => scenePoints.find(p => p.id === id);
+  function localClosest() {
+    let winner, shortest = sceneRange;
+    for (const p of scenePoints) {
+      const d = distance(p, hero);
+      if (d < shortest) { winner = p; shortest = d; }
+    }
+    return winner;
+  }
+  function report() {
+    onPosition?.({ x: hero.x, y: hero.y, near: activeScene ? null : closest(), atShrine: atShrine(),
+      scene: activeScene, sceneTarget: activeScene ? localClosest()?.id ?? null : null, sceneLoading });
+  }
   function updateGuide() {
+    if (activeScene) { guidePath = []; return; }
     const p = tutorialVisible && tutorialNode ? node(tutorialNode.id) : goalNode;
     if (!guideVisible || !p || nearby(p)) guidePath = [];
     else if (pending === p.id && route.length) guidePath = route;
@@ -178,6 +219,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function camera() {
     const viewW = width / zoom, viewH = height / zoom;
+    if (activeScene) {
+      origin = { x: 0, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
+        : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
+      return;
+    }
     // Keep the entire floor visible inside. Blend back to the original .62
     // horizon through the doorway without a camera jump between zones.
     const r = hero.x < 1795 ? clamp((hero.y - floor.y + 12) / 118, 0, 1) : 0;
@@ -213,10 +259,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     pointer = null;
     stickX = stickY = 0;
     if (!old) return;
-    if (old.moved || old.hand) {
+    if (old.moved || old.hand || old.sceneHand) {
       stickDirty = true;
       delete canvas.dataset.joystick;
       delete canvas.dataset.ritual;
+      delete canvas.dataset.expansionGesture;
       canvas.style.cursor = '';
     }
     if (canvas.hasPointerCapture(old.id)) canvas.releasePointerCapture(old.id);
@@ -224,6 +271,104 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   function cancel() {
     held.clear(); route = []; pending = null; hero.moving = false;
     resetPointer();
+  }
+  function projectScene() {
+    if (!activeScene) { scenePoints = []; localNav = null; navStamp = ''; return; }
+    const e = state?.free?.expansion;
+    if (!e) return;
+    const signature = activeScene + '/' + Number(e.swamp.water) + Number(e.swamp.roots) + Number(e.forest.restored);
+    if (signature !== navStamp) { localNav = sceneNav(activeScene, e); navStamp = signature; }
+    scenePoints = sceneTargets(activeScene, state, expansion);
+  }
+  function setScene(id, resume = false) {
+    id ||= null;
+    if (id === activeScene) return true;
+    if (id && (!SCENE_LAYOUT[id] || !expansion?.scenes[id]?.available)) return false;
+    cancel();
+    pin = badge = localHint = null; localHintUntil = 0;
+    if (id && !activeScene) {
+      overworldHero = resume ? { ...hero, ...approach(EXPANSION_PORTALS[id]) } : { ...hero };
+    }
+    activeScene = id;
+    scenePlate = null;
+    sceneLoading = !!id;
+    const serial = ++sceneSerial;
+    if (id) {
+      Object.assign(hero, SCENE_LAYOUT[id].spawn, { facing: 'up', flip: false, moving: false, walked: 0 });
+      canvas.setAttribute('aria-label', sceneTitle(id) + '. Коснись площадки, чтобы подойти, затем взаимодействуй с предметом.');
+      if (id === 'garden' || id === 'mill') for (const [k, file] of Object.entries(EXPANSION_PROPS)) {
+        if (id === 'garden' ? !k.startsWith('sluice') : k.startsWith('sluice')) loadOptional('exp-' + k, file);
+      }
+      loadScenePlate(id).then(plate => {
+        if (signal.aborted || serial !== sceneSerial) return;
+        scenePlate = plate; sceneLoading = false; stickDirty = true;
+        report();
+      });
+    } else {
+      Object.assign(hero, overworldHero || start, { moving: false });
+      overworldHero = null;
+      canvas.setAttribute('aria-label', 'Усадьба и поляна. Коснись предмета или места. Для джойстика потяни в любую сторону. Стрелки или WASD — идти, E — действие.');
+    }
+    pet = null;
+    if (fox && !id) Object.assign(fox, { x: hero.x - 85, y: hero.y + 21 });
+    projectScene(); updateGuide(); camera(); report();
+    if (ready) draw(performance.now());
+    return true;
+  }
+  const sceneControl = p => expansion?.scenes[activeScene]?.controls.find(q => q.id === p?.id);
+  function markScene(p, text) {
+    localHint = { p, text };
+    localHintUntil = performance.now() + 4200;
+    stickDirty = true;
+    if (text) onExpansionHint?.(text);
+  }
+  function sceneAction(p, choice = p.choice) {
+    if (!activeScene || paused || sceneLoading || !sceneNear(p)) return false;
+    if (p.kind === 'exit') {
+      if (onExitExpansion) onExitExpansion(activeScene);
+      else setScene(null);
+      return true;
+    }
+    if (p.id === 'herbalist' && state.free.expansion.swamp.herbalist) {
+      onInteract?.('bog-herbalist'); return true;
+    }
+    const spec = sceneControl(p);
+    if (spec && !spec.available) { markScene(p, spec.reason); return false; }
+    if (p.kind === 'resource' && p.source.readyAt > Math.max(state.now, Date.now())) {
+      markScene(p, 'Снова через ' + Math.ceil((p.source.readyAt - Math.max(state.now, Date.now())) / 1000) + ' с.');
+      return false;
+    }
+    const event = p.kind === 'resource'
+      ? { type: 'EXP_GATHER', target: activeScene, id: p.id }
+      : { type: 'EXP_PUZZLE', target: activeScene, id: p.id, choice };
+    return onExpansion?.(event) ?? false;
+  }
+  function visitScene(p, activate = false, autoTalk = false) {
+    if (!p || paused || sceneLoading || !localNav) return false;
+    if (activate && sceneNear(p) && sceneControl(p)?.available === false && p.id !== 'herbalist')
+      return sceneAction(p);
+    if (activate && sceneNear(p) && (!gestureKind(p) || p.kind === 'mirror')) return sceneAction(p);
+    if (activate && sceneNear(p)) {
+      markScene(p, { drag: 'Перетащи на свободное место у берега.', hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
+        trace: 'Проведи по живому корню от первой светлой точки.' }[p.kind]);
+      return true;
+    }
+    cancel();
+    const result = findPath(localNav, hero, sceneApproach(p));
+    if (!result?.points.length) return false;
+    route = result.points;
+    if (autoTalk) pending = 'herbalist';
+    return true;
+  }
+  function hintScene(id) {
+    if (!activeScene || sceneLoading || paused) return false;
+    const p = sceneTarget(id) || scenePoints.find(p => {
+      const q = sceneControl(p);
+      return q?.available && !q.solved && p.id !== 'herbalist';
+    }) || sceneTarget('scene-exit');
+    if (!p) return false;
+    markScene(p, expansion.scenes[activeScene].hint);
+    return sceneNear(p) || visitScene(p);
   }
   function arrive(p) {
     // A conversation is a detour, not a new quest. Return the line to the
@@ -235,8 +380,16 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function visit(id, activate = false) {
     if (paused || inactive(state?.stage)) return false;
+    if (activeScene) {
+      if (id === 'bog-herbalist') return visitScene(sceneTarget('herbalist'), activate, activate);
+      return visitScene(sceneTarget(id), activate);
+    }
     if (id === 'kapel' && fox) {
       if (activate) onInteract?.('kapel');
+      return true;
+    }
+    if (id === 'familiar' && pet) {
+      if (activate) onInteract?.('familiar');
       return true;
     }
     if (placement && !node(id)?.plot) id = 'place';
@@ -259,7 +412,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     return true;
   }
   function setDirection(x = 0, y = 0) {
-    if (paused || inactive(state?.stage)) return;
+    if (paused || sceneLoading || inactive(state?.stage)) return;
     if (x || y) { route = []; pending = null; }
     stickX = clamp(Number(x) || 0, -1, 1); stickY = clamp(Number(y) || 0, -1, 1);
   }
@@ -271,8 +424,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     hero.flip = hero.facing === 'side' && dx < 0;
   }
   function walkable(x, y) {
-    const i = Math.round((x - nav.x) / nav.cell), j = Math.round((y - nav.y) / nav.cell);
-    return i >= 0 && j >= 0 && i < nav.cols && j < nav.rows && !nav.blocked[j * nav.cols + i];
+    const g = activeScene ? localNav : nav;
+    if (!g) return false;
+    const i = Math.round((x - g.x) / g.cell), j = Math.round((y - g.y) / g.cell);
+    return i >= 0 && j >= 0 && i < g.cols && j < g.rows && !g.blocked[j * g.cols + i];
   }
   const guidedCache = () => ritual?.stage === 'cache' ? foxCache : node(foxCache2.id) ? foxCache2 : null;
   function foxWaypoint(cache, now) {
@@ -289,9 +444,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     return path[0] || cache;
   }
   function advance(dt, now) {
+    if (sceneLoading) return;
     if (catRun && (catRun.phase += dt / 1.15) >= 1) catRun = null;
     if (catReaction) catReaction = Math.max(0, catReaction - dt / 1.6);
-    const step = dt * PLAYER.speed;
+    const step = dt * (activeScene ? PLAYER.speed : movement);
     const wasMoving = hero.moving || route.length > 0;
     hero.moving = false;
     if (held.size || stickX || stickY) {
@@ -310,9 +466,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (f === 1) route.shift();
       hero.moving = route.length > 0;
       if (!route.length && pending) {
-        const p = node(pending);
+        const p = activeScene ? sceneTarget(pending) : node(pending);
         pending = null;
-        if (p?.plot && placement && validBed(p) && nearby(p)) {
+        if (activeScene && sceneNear(p)) sceneAction(p);
+        else if (p?.plot && placement && validBed(p) && nearby(p)) {
           onPlaceBed?.({ x: p.x, y: p.y });
         } else if (nearby(p) && !p.plot) arrive(p);
       }
@@ -322,7 +479,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       report();
       if (!hero.moving || now - lastGuideTime > 200) { updateGuide(); lastGuideTime = now; }
     }
-    if (fox) {
+    if (activeScene || petId && petId !== 'kapel') {
+      if (petId) {
+        if (!pet) pet = { x: hero.x - 86, y: hero.y + 30, w: 108, h: 90, side: -1, idle: 0 };
+        followFox(pet, hero, null, dt, noMotion, walkable);
+      }
+    } else if (fox) {
       const cache = guidedCache();
       if (!cache) foxTrail = null;
       fox.waypoint = foxWaypoint(cache, now);
@@ -339,12 +501,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function render(next, nextGoal = {}) {
+    const resumedFromDisk = !state;
     if (inactive(next.stage) && state?.stage !== next.stage) {
       cancel(); Object.assign(hero, start, { facing: 'down', flip: false, walked: 0 });
       effect = null; cast = null; spell = null; pin = null;
       catRun = null; catReaction = 0;
     }
-    if (state && !noMotion && ready && !inactive(next.stage)) {
+    if (state && !activeScene && !noMotion && ready && !inactive(next.stage)) {
       if (!state.potLevel && next.potLevel) catRun = { ...node('cat'), phase: 0 };
       if (['talked', 'petted', 'heat'].some(key => next.cat?.[key] && !state.cat?.[key])) reactCat();
       const upgrades = next.free?.upgrades;
@@ -388,6 +551,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       }
     }
     const bed = next.bed && (validBed(next.bed) || plots[1]);
+    const newerPlots = Object.values(next.free?.expansion?.economy?.plots || {}).map(p => [p.x, p.y].join('/')).join('-');
     if (trial7) {
       const current = next.free?.adventure ? springStatus(next) : null;
       if (current?.stage !== ritual?.stage) {
@@ -405,20 +569,45 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       ritual = current;
     }
     if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved || !!state?.free?.adventure !== !!next.free?.adventure ||
-        state?.trailOpen !== next.trailOpen) nav = navigation(bed, next);
+        state?.trailOpen !== next.trailOpen || plotsStamp !== newerPlots) nav = navigation(bed, next);
+    plotsStamp = newerPlots;
     if (state?.stage !== next.stage || goal?.target !== nextGoal.target) pin = null;
     // At the two western plots the robin is closer than the fresh soil.
     // Keep the first contextual action on the bed the player just built.
     if (state?.stage === 'free' && !state.bed && next.bed) pin = 'bed';
     state = next; goal = nextGoal;
+    expansion = trial7 && next.free?.expansion ? expansionStatus(next, Math.max(next.now, Date.now())) : null;
+    const companion = expansion?.familiar?.active ?? null;
+    if (companion !== petId) { petId = companion; pet = null; }
+    if (expansion) {
+      worldEpoch ??= next.history?.find(a => a.type === 'EXPANSION_START')?.now ?? next.now;
+      const step = houseStage(next);
+      home = { step, floor: hasExpansionUpgrade(next,'floor'), window: hasExpansionUpgrade(next,'window'),
+        roof: hasExpansionUpgrade(next,'roof'), workshop: hasExpansionUpgrade(next,'workshop'), land: hasExpansionUpgrade(next,'land'),
+        facade: hasExpansionUpgrade(next,'facade') || hasExpansionUpgrade(next,'showcase') };
+      if (step) loadOptional('exp-house-' + step, HOME_ART[step - 1]);
+      if (next.free.expansion.garden.done) loadOptional('exp-moonflower-bloom', EXPANSION_PROPS['moonflower-bloom']);
+      for (const [k, file] of Object.entries(EXTRA_ACTOR_ART)) loadOptional(k, file);
+      loadOptional('familiar-' + companion, COMPANION_ART[companion]);
+      if (expansion.scenes.forest.available && !expansion.familiar.owned.veresk)
+        loadOptional('familiar-veresk', COMPANION_ART.veresk);
+      if (expansion.scenes.swamp.available && !expansion.familiar.owned.owl)
+        loadOptional('familiar-owl', COMPANION_ART.owl);
+    } else { home = null; worldEpoch = null; }
+    movement = PLAYER.speed * clamp(expandedMovementBonus(next) || 1, 1, 1.2);
     placement = next.stage === 'place' || (placement && next.stage === 'free' && !next.bed);
     projectNodes();
+    if (activeScene !== (expansion?.scene || null)) {
+      setScene(expansion?.scene || null, resumedFromDisk);
+    }
+    projectScene();
     updateGuide(); report(); camera();
     if (ready) draw(performance.now());
   }
 
   function draw(now) {
     const t = noMotion ? 0 : now * .001;
+    if (activeScene) { drawLocal(now, t); return; }
     const progress = cast ? Math.max(0, (now - cast.start) / cast.duration) : 1;
     if (progress >= 1) cast = null;
     if (effect && now - effect.start >= effect.duration) effect = null;
@@ -427,7 +616,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.drawImage(base, bounds.x, bounds.y);
     paintVillageLife(c, images, state, t);
     const roof = roofAlpha();
-    paintHome(c, images, state, t, roof);
+    paintHome(c, images, state, t, roof, home);
     const tutorial = tutorialVisible && tutorialNode;
     const marker = tutorial || (guideVisible && !practicing() && pose(goalNode));
     if (guideVisible && marker && progress >= .65) {
@@ -450,7 +639,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       p.x - p.w - 130 <= origin.x + width / zoom && p.y + 130 >= origin.y &&
       p.y - p.h - 130 <= origin.y + height / zoom);
     const layers = [...visible, hero];
-    if (fox) layers.push(fox);
+    if (fox && (!petId || petId === 'kapel')) layers.push(fox);
+    else if (pet) layers.push(pet);
     const clue = fox && guidedCache();
     for (const id of ['log', 'trail']) {
       if (cast?.id === id || !(id === 'log' ? state.logMoved : state.trailOpen)) continue;
@@ -466,10 +656,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (cover) { c.save(); c.globalAlpha *= .61; }
       if (p === hero) paintHero(c, images, hero, state.hero, t);
       else if (p === fox) paintFox(c, images, fox, t, ritual.stage, clue && (fox.waypoint || clue));
+      else if (p === pet) paintSceneCompanion(c, images, pet, petId, t);
       else if (p.id === 'shrine') paintShrine(c, images, ritual, t, awakenedAt === null ? 1 : clamp((now - awakenedAt) / 1050, 0, 1));
       else if (p.id === 'fox-cache') continue; // Already painted with the spring.
       else if (p.id === foxCache2.id) paintFoxCache(c, images, p, t, p.passive);
       else if (p.id === waterPool.id) paintWaterPool(c, images, p, t, Math.max(state.now, Date.now()));
+      else if (p.portal) paintExpansionPortal(c, images, p, t);
       else if (p.id === cast?.id && progress < .25) paintEntity(c, images, cast.object, state, t);
       else paintEntity(c, images, p, state, t);
       if (spell && p.spell === spell && !(p.readyAt > Math.max(state.now, Date.now()))) paintAttunement(c, images, p, t);
@@ -478,11 +670,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     if (cast) paintCast(c, images, cast, progress);
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
-    if (roof) paintRoof(c, images, roof);
+    if (roof) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guideVisible ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero);
     c.restore();
+    if (!inside(hero)) paintDaylight();
     const shade = c.createRadialGradient(width / 2, height / 2, Math.min(width, height) * .28,
       width / 2, height / 2, Math.hypot(width, height) / 2);
     shade.addColorStop(0, 'transparent'); shade.addColorStop(1, '#150f1a61');
@@ -492,10 +685,64 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
   }
+  function drawLocal(now, t) {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#292a23'; c.fillRect(0, 0, width, height);
+    c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
+    if (scenePlate) c.drawImage(scenePlate, 0, 0);
+    if (!sceneLoading) {
+      const tip = localHintUntil > now ? localHint : null;
+      paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip);
+      if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
+      paintHero(c, images, hero, state.hero, t);
+      if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
+    }
+    c.restore();
+    if (activeScene !== 'chamber' && !sceneLoading) paintDaylight();
+    if (sceneLoading) {
+      c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
+      c.fillText('Открывается тропа…', width / 2, height * .53);
+    } else if (localHint?.text && localHintUntil > now && !onExpansionHint) {
+      const text = localHint.text;
+      c.save(); c.textAlign = 'center'; c.font = '14px PT Sans, sans-serif';
+      const lines = [''];
+      for (const word of text.split(' ')) {
+        const i = lines.length - 1;
+        const line = lines[i] ? lines[i] + ' ' + word : word;
+        if (c.measureText(line).width > width - 58 && lines[i]) lines.push(word);
+        else lines[i] = line;
+      }
+      const h = 16 + 17 * lines.length, y = height * .82 - h;
+      c.fillStyle = '#231710f2'; c.strokeStyle = '#e5c27d'; c.lineWidth = 1;
+      c.beginPath(); c.roundRect(16, y, width - 32, h, 11); c.fill(); c.stroke();
+      c.fillStyle = '#fff0d4';
+      lines.forEach((line, i) => c.fillText(line, width / 2, y + 20 + i * 17));
+      c.restore();
+    }
+    if (pointer?.moved) drawStick(c, pointer, zoom);
+    stickDirty = false;
+  }
+  function paintDaylight() {
+    if (worldEpoch === null) return;
+    // Clock relative to this story's start, not the player's time of day.
+    // The light never changes a puzzle window, yield, price or collision.
+    const minute = Math.max(0, Math.max(state.now, Date.now()) - worldEpoch) % 1440000 / 60000;
+    const phase = minute < 4 ? 'Утро' : minute < 14 ? 'День' : minute < 18 ? 'Вечер' : 'Ночь';
+    const mix = minute < 1 ? .13 * (1 - minute) : minute < 16 ? 0
+      : minute < 19 ? (minute - 16) * .045 : .135;
+    if (mix) { c.fillStyle = `rgba(30,43,86,${mix})`; c.fillRect(0, 0, width, height); }
+    if (activeScene) return;
+    c.save();
+    c.fillStyle = '#211b16a4'; c.strokeStyle = '#e5c47899'; c.lineWidth = 1;
+    const y = height * .77;
+    c.beginPath(); c.roundRect(11, y, 65, 20, 9); c.fill(); c.stroke();
+    c.font = '12px PT Sans, sans-serif'; c.fillStyle = '#fff0bd'; c.textAlign = 'center';
+    c.fillText(phase, 43, y + 14); c.restore();
+  }
   function tick(now) {
     const dt = Math.min(.055, (now - lastTime) * .001);
     const timerTick = (state?.brewing || state?.crop || hasSources(state?.stage)) && now - lastTime >= 1000;
-    if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || (!noMotion || pointer?.hand) && dt >= .03)))) {
+    if (state && (cast || effect || stickDirty || (!paused && (held.size || route.length || stickX || stickY || hero.moving || timerTick || (!noMotion || pointer?.hand || pointer?.sceneHand) && dt >= .03)))) {
       if (!paused && !inactive(state.stage)) advance(dt, now);
       draw(now); lastTime = now;
     }
@@ -503,6 +750,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function pick(x, y) {
+    if (activeScene) return sceneHit(scenePoints, unproject({ x, y }), zoom);
     const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= Math.max(22, zoom * 24);
     if (badgeHit) return badge;
     const hits = [];
@@ -532,10 +780,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
     if (hits.length) return hits.sort((a, b) => a.d - b.d)[0];
-    if (fox && !placement) {
-      const pos = project(fox);
-      if (pos.visible && Math.abs(x - pos.x) < Math.max(23, zoom * fox.w / 2)
-        && Math.abs(y - pos.y) < Math.max(23, zoom * fox.h / 2)) return fox;
+    const familiar = petId && petId !== 'kapel' ? pet : fox;
+    if (familiar && !placement) {
+      const pos = project(familiar);
+      if (pos.visible && Math.abs(x - pos.x) < Math.max(23, zoom * familiar.w / 2)
+        && Math.abs(y - pos.y) < Math.max(23, zoom * familiar.h / 2))
+        return { id: familiar === fox ? 'kapel' : 'familiar' };
     }
     if (tutorialVisible && tutorialNode && badge && !badge.offscreen) {
       const p = tutorialNode, pos = project(p);
@@ -557,12 +807,21 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (e.cancelable) e.preventDefault();
   }, { passive: false, signal });
   canvas.addEventListener('pointerdown', e => {
-    if (paused || pointer || e.button !== 0 || !e.isPrimary || inactive(state?.stage)) return;
+    if (paused || sceneLoading || pointer || e.button !== 0 || !e.isPrimary || activeScene && !e.isTrusted || inactive(state?.stage)) return;
     canvas.style.outline = 'none';
     const pos = point(e), prop = propAt(pos);
     if (prop) cancel();
     pointer = { ...pos, id: e.pointerId, time: performance.now(), moved: false };
-    if (prop && spell === practicing() && state.magic?.[spell] >= 1) {
+    if (activeScene) {
+      const at = unproject(pos), p = sceneHit(scenePoints, at, zoom);
+      if (gestureKind(p) && sceneNear(p) && sceneControl(p)?.available) {
+        route = []; pending = null; hero.moving = false;
+        pointer.sceneHand = createSceneHand(p, at, pointer.time);
+        canvas.dataset.expansionGesture = p.kind;
+        canvas.style.cursor = p.kind === 'hold' ? 'progress' : 'grabbing';
+        stickDirty = true;
+      }
+    } else if (prop && spell === practicing() && state.magic?.[spell] >= 1) {
       pointer.hand = { id: prop.id, x: prop.x, y: prop.y, spell, start: pointer.time };
       canvas.dataset.ritual = spell;
       canvas.style.cursor = spell === 'telekinesis' ? 'grabbing' : 'progress';
@@ -578,6 +837,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       return;
     }
     if (e.pointerId !== pointer.id) return;
+    if (pointer.sceneHand) {
+      updateSceneHand(pointer.sceneHand, unproject(pos)); stickDirty = true; return;
+    }
     if (pointer.hand) {
       if (pointer.hand.spell === 'telekinesis') Object.assign(pointer.hand, unproject(pos));
       stickDirty = true;
@@ -606,6 +868,17 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   canvas.addEventListener('pointerup', e => {
     if (!pointer || e.pointerId !== pointer.id) return;
     const { x, y } = point(e);
+    if (pointer.sceneHand) {
+      const hand = pointer.sceneHand;
+      resetPointer();
+      if (!activeScene || paused || x < 0 || x > width || y < 0 || y > height) return;
+      const choice = finishSceneHand(hand, unproject({ x, y }), performance.now());
+      if (choice !== null) sceneAction(hand.control, choice);
+      else markScene(hand.control, { drag: 'Камень не попал на берег. Перетащи его в светлое кольцо.',
+        trace: 'Палец сошёл с живого корня. Проведи по трём светлым узлам по порядку.',
+        hold: 'Не отпускай, пока кольцо не замкнётся.' }[hand.control.kind]);
+      return;
+    }
     if (pointer.hand) {
       const { hand } = pointer;
       resetPointer();
@@ -621,6 +894,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!tap || paused || inactive(state?.stage) || x < 0 || x > width || y < 0 || y > height) return;
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
+    else if (activeScene) {
+      cancel();
+      route = findPath(localNav, hero, unproject({ x, y }))?.points || [];
+    }
     else if (placement) onPlaceBed?.(null);
     else {
       cancel();
@@ -632,12 +909,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }, { signal });
   window.addEventListener('keydown', e => {
     canvas.style.outline = '';
-    if (paused || pointer?.hand || inactive(state?.stage) || e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.('input, textarea, select')) return;
+    if (paused || sceneLoading || pointer?.hand || pointer?.sceneHand || inactive(state?.stage) || e.altKey || e.ctrlKey || e.metaKey || e.target.matches?.('input, textarea, select')) return;
     if (keys[e.code]) {
       e.preventDefault(); route = []; pending = null; held.add(e.code);
     } else if (!e.repeat && (e.code === 'KeyE' || e.code === 'Space' && e.target === canvas)) {
       e.preventDefault();
-      visit(placement ? 'place' : closest() || goal.target, true);
+      if (activeScene) visitScene(localClosest(), true);
+      else visit(placement ? 'place' : closest() || goal.target, true);
     }
   }, { signal });
   window.addEventListener('keyup', e => held.delete(e.code), { signal });
@@ -650,7 +928,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
 
   const loaded = loadArt(trial7).then(assets => {
     if (signal.aborted) return;
-    images = assets; base = paintBase(images);
+    images = assets;
+    for (const [k, value] of optionalArt) images[k] = value;
+    base = paintBase(images);
     container.replaceChildren(canvas);
     ready = true; resize();
     frame = requestAnimationFrame(tick);
@@ -660,7 +940,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
-    render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure,
+    render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene,
+    setScene, getScene: () => activeScene,
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

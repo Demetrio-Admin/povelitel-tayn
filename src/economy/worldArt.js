@@ -7,6 +7,7 @@ import { mulberry32 } from '../world/geometry.js';
 import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
+import { SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS } from './expansionWorld.js';
 
 export function loadArt(trial7 = false) {
   const files = trial7 ? { ...art, ...springArt } : art;
@@ -289,7 +290,7 @@ export function paintVillageLife(c, a, s, t) {
   if (s.free?.chapter && !s.free.chapter.done.includes('agafya')) {
     for (const x of [1668, 1844]) glow(c, x, 4132, 55 + Math.cos(t * 3) * 3, '#ffb248b5');
   }
-  const running = helped('miller');
+  const running = helped('miller') || s.free?.expansion?.mill.done;
   c.save();
   c.translate(2801, 3599);
   if (running) c.rotate(t * .69);
@@ -339,11 +340,24 @@ export function paintBase(a) {
   return canvas;
 }
 
-export function paintHome(c, a, state, time, roof) {
+export function paintHome(c, a, state, time, roof, home) {
   if (roof >= 1) return;
   c.save();
   c.globalAlpha = 1 - roof;
   c.drawImage(a.room, interior.x - interior.w / 2, interior.y - interior.h);
+  if (home?.floor) {
+    c.save(); c.globalAlpha *= .75;
+    c.fillStyle = '#ad7242b5';
+    c.beginPath(); c.roundRect(817, 5081, 200, 185, 7); c.fill();
+    c.clip();
+    for (let row = 0; row < 7; row++) {
+      const y = 5081 + row * 28;
+      c.fillStyle = row % 2 ? '#f8ae634c' : '#f1a4662e'; c.fillRect(817, y, 200, 26);
+      c.fillStyle = '#66372384'; c.fillRect(817, y + 26, 200, 2);
+      c.fillRect(842 + row % 3 * 43, y, 2, 26);
+    }
+    c.restore();
+  }
   if (!state.cleaned?.includes('broom')) {
     const rnd = mulberry32(811);
     for (let i = 0; i < 43; i++) {
@@ -353,13 +367,27 @@ export function paintHome(c, a, state, time, roof) {
   }
   if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
   if (state.dryer) sprite(c, a.dryer, 1062, 4905, 121, 78, false, false);
+  if (home?.window) glow(c, 1100, 4984, 144, '#ffd779a7');
+  if (home?.workshop) sprite(c, a.mortar, 702, 5147, 86, 74);
   if (state.hearthLit) glow(c, 797, 5087, 211 + Math.cos(time * 4) * 10, '#ffae4c53');
   c.restore();
 }
 
-export function paintRoof(c, a, amount) {
+export function paintRoof(c, a, amount, home) {
   c.save(); c.globalAlpha = amount;
-  sprite(c, a.cottage, 900, 5336, 613, 455);
+  const facade = a['exp-house-' + home?.step];
+  if (facade) {
+    oval(c, 900, 5316, 242, 25, '#21170f76');
+    // Keep the walkable threshold and roof fade coordinates in place.
+    c.drawImage(facade, 643, 4881, 514, 455);
+  } else sprite(c, a.cottage, 900, 5336, 613, 455);
+  if (home?.window) glow(c, 758, 5123, 92, '#ffb65c9f');
+  if (home?.roof) {
+    const gutter = [shortPt(1021, 5094), shortPt(1088, 5130), shortPt(1091, 5188), shortPt(1117, 5205)];
+    strokeSeries(c, gutter, '#513826', 9);
+    strokeSeries(c, gutter, '#d6a875', 5);
+    sprite(c, a.city_barrel, 1114, 5250, 62, 58, false);
+  }
   glow(c, 809, 5164, 112, '#ffc45859');
   c.restore();
 }
@@ -536,7 +564,7 @@ function paintResident(c, a, p, t) {
   c.save();
   c.translate(x + shift, y - lift);
   c.transform(1 - step * .055, 0, sway, 1 + breath - nod * .028, 0, 0);
-  sprite(c, a[p.k], 0, 0, w, h);
+  sprite(c, a[p.k] || a.npc_ilaria, 0, 0, w, h);
   c.restore();
 }
 
@@ -556,7 +584,7 @@ export function paintEntity(c, a, p, state, t) {
   if (p.resident) {
     const breath = Math.sin(t * 2.3 + x) * 1.6;
     if (alive) paintResident(c, a, p, t);
-    else sprite(c, a[p.k], x, y, w, h + breath);
+    else sprite(c, a[p.k] || a.npc_ilaria, x, y, w, h + breath);
     if (state.village?.[id]?.accepted) {
       c.save();
       const y0 = y - h - 23 + Math.sin(t * 2.5) * 3;
@@ -706,16 +734,19 @@ export function paintEntity(c, a, p, state, t) {
       oval(c, px, py, r * 1.35, r * .5, '#fff5c3');
     }
   }
-  if (id === 'bed' && state.crop) {
-    const age = timedObject(c, p, state.crop.plantedAt, state.crop.readyAt, state.now);
+  const crop = p.extraBed ? p.crop : state.crop;
+  if ((id === 'bed' || p.extraBed) && crop) {
+    const age = timedObject(c, p, crop.plantedAt, crop.readyAt, state.now);
     const size = 17 + 51 * age;
     glow(c, x, y - 37, 63 + age * 28, state.gardenLevel ? '#ffde8e72' : '#75d9f47c');
     const count = 2 + Number(!!state.free?.upgrades.yield) + Number(!!state.free?.premium?.tray);
     for (let i = 0; i < count; i++) {
       const dx = (i - (count - 1) / 2) * Math.min(44, 104 / (count - 1));
-      sprite(c, a.herb, x + dx, y - 26 - (i % 2) * 6, size, size, i % 2, false);
+      const plant = crop.item === 'lunarflower' ? a['exp-moonflower-bloom'] || a.herb
+        : crop.item === 'forestroot' ? a.resin_log_01 : a.herb;
+      sprite(c, plant, x + dx, y - 26 - (i % 2) * 6, size, size, i % 2, false);
     }
-    if (state.crop.blessed) {
+    if (crop.blessed) {
       for (let i = 0; i < 4; i++) {
         const px = x - 47 + i * 31, py = y - 37 - size * .29 + (i % 2) * 13;
         oval(c, px, py, 4.8, 7.4, '#47b5c8');
@@ -1126,4 +1157,415 @@ export function paintFox(c, a, p, t, stage, clue) {
     oval(c, x, y, 4, 6, '#2da9c9');
     oval(c, x - 1, y - 1, 2.5, 3.5, '#d8fffb');
   }
+}
+
+// Scene plates are opened on demand; keep only the current plate alive.
+// No full-size animation texture is needed to move a gate or light a rune.
+export async function loadOptionalArt(file) {
+  try {
+    const im = new Image();
+    im.src = new URL(file, document.baseURI).href;
+    await im.decode();
+    return im;
+  } catch { return null; }
+}
+
+export async function loadScenePlate(id) {
+  const img = await loadOptionalArt(SCENE_ART[id]);
+  if (!img) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = SCENE_WIDTH; canvas.height = SCENE_HEIGHT;
+  canvas.getContext('2d').drawImage(img, 0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+  return canvas;
+}
+
+const petSizes = { veresk: [127, 125], owl: [91, 94], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111] };
+const petColors = { veresk: '#aaffa059', owl: '#acdbff77', salamander: '#ffac418a',
+  griffin: '#ffe7b358', dragon: '#bf9df983' };
+
+export function paintSceneCompanion(c, a, p, id, t) {
+  if (id === 'kapel') return paintFox(c, a, p, t, 'done', null);
+  const img = a['familiar-' + id];
+  if (!img || !petSizes[id]) return;
+  const [w, h] = petSizes[id];
+  const stride = p.moving ? Math.abs(Math.sin(t * 11.6)) : 0;
+  const overhead = id === 'owl' ? 13 + Math.cos(t * 2.4) * 4 : stride * 5;
+  oval(c, p.x, p.y - 5, w * .27, 8, '#17251a72');
+  glow(c, p.x, p.y - h * .38 - overhead, w * .58, petColors[id]);
+  c.save();
+  c.translate(p.x, p.y - overhead);
+  if (t) c.rotate(Math.sin(t * (p.moving ? 11.6 : 1.8)) * (p.moving ? .055 : .015));
+  sprite(c, img, 0, 0, w, h, p.left, false);
+  c.restore();
+}
+
+function strokeSeries(c, pts, color, width) {
+  if (!pts?.length) return;
+  c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+  c.strokeStyle = color; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.stroke();
+}
+
+function smallRing(c, x, y, rx, ry, ink, width = 3.2) {
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, tau);
+  c.strokeStyle = ink; c.lineWidth = width; c.stroke();
+}
+
+function magicGlyph(c, type, x, y, r, color) {
+  c.save(); c.translate(x, y); c.scale(r, r); c.lineWidth = .12; c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = c.fillStyle = color;
+  c.beginPath();
+  if (type === 'moon') {
+    c.moveTo(.59, -.85); c.bezierCurveTo(-1.28, -.8, -1.05, 1.07, .67, .69);
+    c.bezierCurveTo(-.17, .7, -.42, -.29, .59, -.85); c.fill();
+  } else if (type === 'eye') {
+    c.moveTo(-1, 0); c.quadraticCurveTo(0, -1, 1, 0); c.quadraticCurveTo(0, 1, -1, 0); c.stroke();
+    c.beginPath(); c.arc(0, 0, .24, 0, tau); c.fill();
+  } else if (type === 'leaf') {
+    c.moveTo(-.64, .75); c.quadraticCurveTo(-.94, -.69, .88, -.86);
+    c.quadraticCurveTo(.8, .83, -.64, .75); c.moveTo(-.9, .93); c.lineTo(.48, -.42); c.stroke();
+  } else if (type === 'roots') {
+    c.moveTo(0, -.87); c.lineTo(0, .82); c.moveTo(0, .14); c.lineTo(-.72, .79);
+    c.moveTo(0, .14); c.lineTo(.73, .79); c.moveTo(0,-.52); c.lineTo(-.49,-.13);
+    c.moveTo(0, -.52); c.lineTo(.48, -.13); c.stroke();
+  } else {
+    for (const f of [-.42, .08, .58]) {
+      c.moveTo(-.85, f);
+      c.bezierCurveTo(-.32, f - .45, .26, f + .45, .85, f - .11);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+const shortPt = (x, y) => ({ x, y });
+const GARDEN_LAMP = shortPt(98, 124);
+const GARDEN_BED = shortPt(433, 356);
+const edgeDirection = [[188,-107], [146,143], [-176,97], [-144,-131]];
+
+function beam(c, from, to, ink = '#c9ffe3') {
+  c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y);
+  c.lineCap = 'round'; c.strokeStyle = '#7ce5ff3e'; c.lineWidth = 19; c.stroke();
+  c.strokeStyle = '#9de9edab'; c.lineWidth = 8; c.stroke();
+  c.strokeStyle = ink; c.lineWidth = 3.5; c.stroke();
+}
+
+function paintMirror(c, a, p, angle, live) {
+  const sided = angle % 2 !== 0;
+  const img = a[sided ? 'exp-mirror-edge' : 'exp-mirror'];
+  if (img) sprite(c, img, p.x, p.y + 43, 110, 150, angle >= 2, false);
+  else {
+    c.save(); c.translate(p.x, p.y); c.rotate((angle === 1 || angle === 2 ? 1 : -1) * .28);
+    oval(c, 0, 0, sided ? 16 : 29, 47, '#624633'); oval(c, 0, 0, sided ? 12 : 24, 42, '#d2bc75');
+    oval(c, 0, 0, sided ? 8 : 19, 37, live ? '#bce6ec' : '#74aeda');
+    oval(c, -4, -10, sided ? 2 : 5, 23, '#effaff9f');
+    c.restore();
+  }
+  smallRing(c, p.x, p.y + 39, 38, 13, live ? '#dbf0b5b8' : '#97bed2a8');
+}
+
+function drawGarden(c, a, q, cfg, t) {
+  const west = cfg['mirror-west'], east = cfg['mirror-east'];
+  const w = q.mirrors.west, e = q.mirrors.east;
+  const wLive = w === 1, eLive = wLive && e === 3;
+  const plant = a[q.done ? 'exp-moonflower-bloom' : 'exp-moonflower-wilt'] || (q.done ? a.herb : a.reeds_01);
+  sprite(c, plant, GARDEN_BED.x, GARDEN_BED.y + 40, q.done ? 150 : 115, q.done ? 167 : 93, false, false);
+  if (q.done) glow(c, GARDEN_BED.x, GARDEN_BED.y - 19, 69 + Math.cos(t * 2) * 6, '#d0fff2b0');
+  beam(c, GARDEN_LAMP, west);
+  if (wLive) beam(c, west, east);
+  else beam(c, west, shortPt(west.x + edgeDirection[w][0], west.y + edgeDirection[w][1]), '#acdce9b8');
+  if (wLive) {
+    if (eLive) beam(c, east, GARDEN_BED, '#ffefc8');
+    else beam(c, east, shortPt(east.x + edgeDirection[e][0], east.y + edgeDirection[e][1]), '#acdce9b8');
+  }
+  paintMirror(c, a, west, w, wLive);
+  paintMirror(c, a, east, e, eLive);
+}
+
+const millStreams = [
+  [[331,474],[429,447],[429,515],[437,555],[459,592],[457,628],[472,666],[392,682],[375,645],[359,609],[342,582],[319,544],[321,507]],
+  [[239,449],[288,446],[298,463],[284,503],[285,545],[304,580],[329,622],[349,660],[348,692],[320,736],
+    [313,788],[328,832],[293,816],[271,785],[269,733],[287,682],[287,654],[261,616],[219,586],[184,560],[163,526],[172,502],[204,475]],
+  [[378,715],[471,708],[460,756],[438,793],[437,840],[449,885],[482,916],[437,901],[393,884],[361,861],
+    [345,828],[346,784],[356,747]],
+];
+const millCurrents = [
+  [shortPt(384,479), shortPt(378,533), shortPt(403,585), shortPt(423,631)],
+  [shortPt(214,506), shortPt(238,568), shortPt(305,631), shortPt(307,711), shortPt(294,780)],
+  [shortPt(411,733), shortPt(391,799), shortPt(399,847), shortPt(440,890)],
+];
+const gateNames = ['west', 'center', 'east'];
+const millTexture = new WeakMap();
+
+function paintMillWater(c, a, banks, flow, t) {
+  let pattern = millTexture.get(c);
+  if (!pattern) { pattern = tile(c, a.water, 310); millTexture.set(c, pattern); }
+  c.save();
+  c.beginPath(); c.moveTo(...banks[0]);
+  for (let i = 1; i < banks.length; i++) c.lineTo(...banks[i]);
+  c.closePath();
+  c.fillStyle = '#224a4c'; c.fill();
+  c.clip();
+  c.globalAlpha = .9; c.fillStyle = pattern; c.fillRect(141, 425, 401, 522);
+  c.globalAlpha = .77;
+  for (let j = 0; j < flow.length - 1; j++) {
+    const u = (t * .47 + j * .36) % 1;
+    const px = mix(flow[j].x, flow[j + 1].x, u), py = mix(flow[j].y, flow[j + 1].y, u);
+    c.beginPath(); c.moveTo(px - 14, py + 1); c.quadraticCurveTo(px - 4, py + 6, px + 13, py - 1);
+    c.strokeStyle = '#c9ffe1a6'; c.lineWidth = 2.2; c.stroke();
+  }
+  c.restore();
+}
+
+function waterRibbon(c, pts, t, width) {
+  strokeSeries(c, pts, '#133b42d9', width + 10);
+  strokeSeries(c, pts, '#397e7dce', width);
+  strokeSeries(c, pts, '#91e0c58c', width * .24);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const from = pts[i], to = pts[i + 1], u = (t * .52 + i * .38) % 1;
+    oval(c, mix(from.x, to.x, u), mix(from.y, to.y, u), 10, 2.3, '#def7d1bb');
+  }
+}
+
+function paintLever(c, a, p, open) {
+  const { x, y } = p;
+  const im = a[open ? 'exp-sluice-open' : 'exp-sluice-closed'];
+  if (im) { sprite(c, im, x, y + 38, 105, 117, false, false); return; }
+  c.save(); c.translate(x, y);
+  c.fillStyle = '#312116'; c.fillRect(-42, -24, 9, 75); c.fillRect(33, -24, 9, 75);
+  const lip = open ? -28 : -5;
+  c.fillStyle = '#6f492f'; c.fillRect(-34, lip, 68, 34);
+  c.strokeStyle = '#382414'; c.lineWidth = 2.5;
+  for (let i = -26; i <= 28; i += 13) { c.beginPath(); c.moveTo(i, lip + 2); c.lineTo(i, lip + 32); c.stroke(); }
+  strokeSeries(c, [shortPt(-17, lip + 3), shortPt(open ? -25 : 6, lip - 26)], '#c99f63', 6.5);
+  oval(c, 11, lip + 9, 3.5, 3.5, '#d2b279');
+  c.restore();
+}
+
+function drawMill(c, a, mill, cfg, t, hand) {
+  for (let i = 0; i < 3; i++) {
+    const gate = gateNames[i];
+    const stone = gate === 'center' || mill.stones[gate] === 'bank';
+    if (mill.gates[gate] === 'open' && stone) paintMillWater(c, a, millStreams[i], millCurrents[i], t + i * .47);
+  }
+  const moving = mill.done;
+  c.save();
+  c.translate(448, 364);
+  if (moving) c.rotate(t * 1.42);
+  oval(c, 0, 0, 101, 114, '#241a1377');
+  c.drawImage(a.riverside, 785, 143, 464, 486, -107, -113, 214, 225);
+  c.restore();
+  for (const id of gateNames) paintLever(c, a, cfg['gate-' + id], mill.gates[id] === 'open');
+  for (const id of ['west','east']) {
+    const p = cfg['stone-' + id];
+    if (p.id === hand?.control.id) continue;
+    const at = mill.stones[id] === 'bank' ? p.drop : p;
+    sprite(c, a['moss-rock'], at.x, at.y + 28, 91, 78);
+  }
+}
+
+function drawChamber(c, a, q, layout, t) {
+  if (q.mural) glow(c, 158, 264, 87, '#a7f3e87a');
+  if (q.record) glow(c, 578, 373, 80, '#ffd89f7c');
+  for (const [id, glyph] of [['ember-roots','roots'], ['ember-moon','moon'], ['ember-tide','tide']]) {
+    const p = layout[id], lit = q.braziers.includes(id);
+    magicGlyph(c, glyph, p.x, p.y - 5, 17, lit ? '#fff2a1' : '#cbb17c');
+    if (lit) {
+      glow(c, p.x, p.y - 20, 72 + Math.sin(t * 7 + p.x) * 6, '#ff9249ac');
+      for (let i = 0; i < 3; i++) {
+        const u = (i / 3 + t * .63) % 1;
+        oval(c, p.x + 9 * Math.sin(i + t * 5), p.y - 9 - u * 40, 3, 5 * (1 - u), '#ffefb6');
+      }
+    }
+  }
+  if (q.braziers.length === 3) {
+    c.save();
+    c.beginPath(); c.moveTo(300, 444); c.lineTo(300, 267);
+    c.quadraticCurveTo(366, 176, 451, 264); c.lineTo(451, 444); c.closePath();
+    const shade = c.createLinearGradient(0, 226, 0, 445);
+    shade.addColorStop(0, '#23282e'); shade.addColorStop(1, '#201a17');
+    c.fillStyle = shade; c.fill();
+    c.strokeStyle = '#79583e'; c.lineWidth = 6; c.stroke(); c.clip();
+    glow(c, 374, 367, 111, '#6d9db699');
+    c.restore();
+    glow(c, 365, 365, 135, '#f4c76792');
+    magicGlyph(c, 'moon', 361, 351, 28, '#fff0b8');
+  }
+}
+
+function drawForest(c, a, e, cfg, t, hand) {
+  const q = e.forest;
+  const branch = cfg['root-trace'].trace;
+  if (e.lens.equipped || q.trace) {
+    strokeSeries(c, branch, '#77dbac31', 18);
+    strokeSeries(c, branch, q.restored ? '#e1ffb7' : '#9cdfafc8', q.restored ? 6 : 3.8);
+    for (let i = 0; i < branch.length; i++) {
+      const k = branch[i];
+      smallRing(c, k.x, k.y, 13 + 2 * Math.sin(t * 2.6 + i), 8, q.trace ? '#c1f7cda2' : '#c0f6b8');
+      if (q.restored) oval(c, k.x + Math.cos(t + i) * 12, k.y - 19, 2.5, 3.5, '#f5ffd4');
+    }
+    strokeSeries(c, [branch[2], shortPt(463, 506), shortPt(508, 518), shortPt(522, 479)], '#847561a6', 4.2);
+  }
+  const stone = cfg['tree-stones'], thorn = cfg['tree-bramble'], fawn = cfg.fawn;
+  if (hand?.control.id !== stone.id) {
+    const at = q.stones ? stone.drop : stone;
+    sprite(c, a['moss-rock'], at.x, at.y + 23, 100, 91);
+  }
+  if (!q.bramble) {
+    sprite(c, a.resin_log_01, thorn.x, thorn.y + 28, 115, 77);
+    glow(c, thorn.x, thorn.y, 45, '#473f5391');
+  }
+  if (q.trace && !q.veresk) {
+    const img = a['familiar-veresk'];
+    if (img) sprite(c, img, fawn.x, fawn.y + 45, 136, 133);
+    glow(c, fawn.x, fawn.y + 20, 72, '#c7ff9f91');
+    smallRing(c, fawn.x, fawn.y + 36, 44, 18, '#b8eca187');
+  }
+  if (q.roots) glow(c, 344, 435, q.restored ? 126 : 83, '#9cff8f91');
+  if (q.restored) {
+    for (const [x, y, h] of [[292, 470, 65], [445, 533, 54], [359, 667, 39], [234, 734, 72]]) {
+      sprite(c, a.flora, x, y, h * 1.5, h, x > 300, false);
+    }
+    glints(c, { x: 353, y: 460, h: 68 }, t, 87, 7);
+  }
+}
+
+const swampReflectionPairs = [['leaf', 'moon', 277, 401], ['eye', 'leaf', 395, 365], ['moon', 'eye', 516, 414]];
+const swampBank = [
+  shortPt(245, 861), shortPt(288, 839), shortPt(337, 839), shortPt(381, 860), shortPt(446, 870)
+];
+
+function drawSwamp(c, a, q, cfg, t) {
+  if (!q.water) {
+    waterRibbon(c, swampBank, t, 29);
+    smallRing(c, cfg['swamp-water'].x, cfg['swamp-water'].y, 51, 24, '#95e3e1b5');
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const x = 299 + i * 32, y = 846 + (i % 2) * 12;
+      sprite(c, a.rock_medium_01, x, y, 55, 37, i % 2);
+    }
+  }
+  if (q.roots) {
+    const p = cfg['swamp-roots'];
+    strokeSeries(c, [shortPt(p.x - 58, p.y + 43), shortPt(p.x - 8, p.y + 17), shortPt(p.x + 14, p.y - 19), shortPt(p.x + 69, p.y - 53)],
+      '#b2ec90b6', 7);
+    glow(c, p.x, p.y - 4, 90, '#7ce8a779');
+  } else {
+    glow(c, 402, 595, 70, '#3955509b');
+    smallRing(c, cfg['swamp-roots'].x, cfg['swamp-roots'].y, 53, 24, '#c1ed9680');
+  }
+  const herb = cfg.herbalist;
+  sprite(c, a['npc-herbalist'] || a['npc-veda'], herb.x, herb.y + 52 + Math.sin(t * 2.4) * 2, 91, 136);
+  if (q.water && q.roots) for (const [real, falseMark, x, y] of swampReflectionPairs) {
+    const p = cfg['reflect-' + real], lit = q.reflections.includes(p.id);
+    // Faint symbols on stone are deliberately not the ones reflected.
+    magicGlyph(c, falseMark, x, y + 2, 17, '#e8a96ea6');
+    glow(c, p.x, p.y + 3, 51 + Math.cos(t * 1.9 + p.x) * 7, lit ? '#99fbbb82' : '#78dff46b');
+    smallRing(c, p.x, p.y + 9, 42, 16, lit ? '#f4ffc0' : '#c6f4fee5');
+    magicGlyph(c, real, p.x, p.y, 19, lit ? '#eeffc6' : '#b5fcff');
+  }
+  if (q.reflected && !q.owl && a['familiar-owl']) {
+    const p = cfg.owl;
+    sprite(c, a['familiar-owl'], p.x, p.y + 23 + Math.sin(t * 2.9) * 4, 108, 108, true);
+    glow(c, p.x, p.y - 19, 72, '#acebff87');
+  }
+  if (q.owl) {
+    glow(c, cfg['astral-echo'].x, cfg['astral-echo'].y, 72, '#adaeffaa');
+    magicGlyph(c, q.echo ? 'roots' : 'moon', cfg['astral-echo'].x, cfg['astral-echo'].y, 23, '#eee6ff');
+  }
+}
+
+const sourceLook = {
+  forestroot: ['resin_log_01', 72, 41], pollen: ['life_leaf', 72, 62], treesap: ['herb', 64, 78],
+  marshreed: ['reeds_01', 69, 90], mistflower: ['flora', 74, 65], astraldust: ['rune_sigil_01', 70, 65]
+};
+
+function drawSceneSources(c, a, points, state, t) {
+  for (const p of points) {
+    if (p.kind !== 'resource') continue;
+    const [key, w, h] = sourceLook[p.id] || ['herb', 78, 70];
+    const ms = p.source.readyAt - wallTime(state);
+    if (ms > 0) {
+      sprite(c, a[key], p.x, p.y + 25, w * .52, h * .52, false, false);
+      const sec = Math.ceil(ms / 1000), label = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      c.save(); enamel(c, p.x, p.y + 18, 78, '#caad75', '#51301fea');
+      c.fillStyle = '#fff0bd'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 24px Georgia, serif';
+      c.fillText(label, p.x, p.y + 19); c.restore();
+    } else {
+      glow(c, p.x, p.y, 48, '#88dacf82');
+      sprite(c, a[key], p.x, p.y + 21, w, h, false, false);
+      glints(c, { x: p.x, y: p.y + 12, h }, t, 38, 3);
+    }
+  }
+}
+
+function drawSceneHand(c, a, hand, now) {
+  if (!hand) return;
+  const p = hand.control;
+  if (p.kind === 'hold') {
+    const u = Math.min(1, (now - hand.started) / HOLD_MS);
+    const color = { fire:'#ffe18b', life:'#d5ffc0', astral:'#e2ccff' }[p.choice];
+    glow(c, p.x, p.y, 55 + 55 * u, color + '80');
+    smallRing(c, p.x, p.y, 51, 51, '#31251ad0', 8);
+    c.beginPath(); c.arc(p.x, p.y, 51, -Math.PI / 2, -Math.PI / 2 + tau * u);
+    c.lineWidth = 5; c.strokeStyle = color; c.stroke();
+  } else if (p.kind === 'drag') {
+    const valid = Math.hypot(hand.at.x - p.drop.x, hand.at.y - p.drop.y) <= 68;
+    smallRing(c, p.drop.x, p.drop.y, 56, 32, valid ? '#fff9b2' : '#a9eec7');
+    strokeSeries(c, [p, hand.at], '#88fff297', 3.3);
+    glow(c, hand.at.x, hand.at.y, 78, '#80eada7a');
+    sprite(c, a['moss-rock'], hand.at.x, hand.at.y + 25, 100, 94);
+  } else if (p.kind === 'trace') {
+    for (let i = 1; i < hand.traced; i++) beam(c, p.trace[i - 1], p.trace[i], '#ddfff1');
+    const k = p.trace[Math.min(hand.traced, p.trace.length - 1)];
+    smallRing(c, k.x, k.y, 24, 16, '#eeffc9');
+    oval(c, hand.at.x, hand.at.y, 8, 8, '#c4ffe4');
+  } else {
+    smallRing(c, p.x, p.y, 48, 48, '#c8faff', 3);
+    strokeSeries(c, [p, hand.at], '#b6faffad', 4);
+  }
+}
+
+export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint) {
+  const e = state.free.expansion, config = SCENE_LAYOUT[id];
+  if (id === 'garden') drawGarden(c, a, e.garden, config.controls, t);
+  else if (id === 'mill') drawMill(c, a, e.mill, config.controls, t, hand);
+  else if (id === 'chamber') drawChamber(c, a, e.chamber, config.controls, t);
+  else if (id === 'forest') drawForest(c, a, e, config.controls, t, hand);
+  else drawSwamp(c, a, e.swamp, config.controls, t);
+  drawSceneSources(c, a, points, state, t);
+  if (hint?.p) {
+    const { x, y, w } = hint.p;
+    smallRing(c, x, y, w * .55 + Math.sin(t * 3) * 3, w * .38, '#fff0aaca', 3.6);
+  }
+  drawSceneHand(c, a, hand, now);
+  const p = config.exit;
+  c.save(); enamel(c, p.x, p.y, 173, '#bf9d65', '#4b3b24ef');
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#ffedc5'; c.font = 'bold 26px Philosopher, Georgia, serif';
+  c.fillText('К выходу', p.x, p.y + 1); c.restore();
+}
+
+export function paintExpansionPortal(c, a, p, t) {
+  const { x, y, kind } = p;
+  if (kind === 'chamber') {
+    c.save(); c.translate(x, y - 10); c.scale(1, .52);
+    oval(c, 0, 0, 63, 53, '#493321');
+    oval(c, 0, 0, 57, 48, '#986841');
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath(); c.moveTo(i * 19, -36); c.lineTo(i * 21 - 5, 38);
+      c.strokeStyle = '#553828'; c.lineWidth = 3.4; c.stroke();
+    }
+    smallRing(c, 4, 8, 10, 12, '#f2d69b', 4);
+    c.restore();
+  } else if (kind === 'forest') {
+    sprite(c, a['moss-rock'], x - 49, y, 101, 100);
+    sprite(c, a['moss-rock'], x + 47, y + 7, 96, 91, true);
+    sprite(c, a.signpost_01, x + 64, y - 18, 61, 110);
+  } else {
+    sprite(c, a.signpost_01, x, y, 85, 117);
+    if (kind === 'garden') sprite(c, a.flora, x + 36, y + 12, 81, 68);
+    if (kind === 'swamp') sprite(c, a.reeds_01, x - 49, y + 6, 79, 106);
+  }
+  smallRing(c, x, y + 8, 45 + Math.sin(t * 2.3) * 3, 13, '#fdde9dbf');
 }

@@ -210,7 +210,7 @@ test('Two free entrance alternatives and all three installments, resource gates,
     assert.equal(s.history.filter(a=>a.type==='EXPANSION_START').length,1);
     assert.ok(!s.history.some(a=>a.type==='PET_DEMO'||a.type==='STORE_EXPAND'||a.type==='ECON_PREMIUM'));
     for(const id of ['floor','workshop','facade']) assert.equal(expansionShop(s).offers.find(o=>o.id===id).available,true);
-    assert.deepEqual(Object.values(expansionBudget).map(x=>[x.income,x.spending]),[[280,620],[380,730],[420,980]]);
+    assert.deepEqual(Object.values(expansionBudget).map(x=>[x.income,x.spending]),[[280,620],[380,730],[420,1140]]);
   }
 });
 

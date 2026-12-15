@@ -4,10 +4,59 @@ import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
-import { SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
+import { HOME_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
+import { hasExpansionUpgrade } from './expansionEconomy.js';
+
+// A repair is not a new whole house. Keep each physical part independent
+// even on old ledgers where the shop front was bought before the roof.
+const visibleRepairs = ['floor','window','roof','facade','showcase','workshop','stocktable','land',
+  'greenhouse','gemfloor','gemwindow','gemroof','gemglass','enchantedhearth','alchemy','capacity'];
+export function homeVisual(s, after) {
+  const h = { hearth: !!s.free?.upgrades?.hearth || after === 'hearth' };
+  for (const id of visibleRepairs) h[id] = id === after || hasExpansionUpgrade(s, id);
+  // The result preview always includes the prerequisite, even on a newly
+  // unlocked tab. It never writes to the actual save or its project timers.
+  if (h.gemfloor) h.floor = true;
+  if (h.gemwindow) h.window = true;
+  if (h.gemroof) h.roof = true;
+  if (h.gemglass) h.greenhouse = true;
+  if (h.greenhouse) h.land = true;
+  if (h.alchemy) h.workshop = true;
+  return h;
+}
+const estatePath = name => 'assets/economy/expansion/' + name + '.webp';
+export function estateAssets(h) {
+  const files = [['exp-house-1', HOME_ART[0]]];
+  if (h.window || h.roof) files.push(['exp-house-2', HOME_ART[1]]);
+  if (h.facade || h.showcase) files.push(['exp-house-3', HOME_ART[2]]);
+  if (h.floor && !h.gemfloor) files.push(['parquet', estatePath('parquet')]);
+  for (const key of ['gemfloor','gemwindow','gemroof','gemglass']) if (h[key]) files.push([key, estatePath(key)]);
+  if (h.land && !h.gemglass) files.push(['greenhouse', estatePath('greenhouse')]);
+  if (h.land && !h.greenhouse) files.push(['glassframe', estatePath('glassframe')]);
+  if (h.stocktable) files.push(['coven_table', estatePath('coven_table')]);
+  if (h.workshop) files.push(['society_workbench', estatePath('society_workbench')]);
+  if (h.alchemy || h.capacity) {
+    files.push(['flask-blue','assets/sprites/icon_potion_mana.webp'], ['flask-gold','assets/sprites/icon_potion_warm.webp']);
+  }
+  if (h.enchantedhearth) files.push(['sapphire','assets/sprites/icon_sapphire.webp']);
+  return files;
+}
+
+let previewArt;
+const previewJobs = new WeakMap();
+export async function estatePreview(canvas, s, afterId, focusId) {
+  if (!canvas || !previewArt) return;
+  const home = homeVisual(s, afterId), a = { ...previewArt };
+  previewJobs.set(canvas, home);
+  await Promise.all(estateAssets(home).map(async ([key, file]) => {
+    if (!a[key]) a[key] = await loadOptionalArt(file);
+  }));
+  if (previewJobs.get(canvas) !== home) return;
+  renderEstatePreview(canvas, a, s, home, focusId);
+}
 
 export function loadArt(trial7 = false) {
   const files = trial7 ? { ...art, ...springArt } : art;
@@ -311,7 +360,29 @@ export function paintVillageLife(c, a, s, t) {
   if (helped('scribe')) glow(c, 2103, 3864, 140 + Math.cos(t * 2) * 9, '#ffe08b8c');
 }
 
-function paintInterior(c, a) {
+function parquet(c, texture) {
+  // Match the projected edges where the original boards meet the skirting.
+  // Rasterise only when a finish changes; the regular draw is one blit.
+  const y = 4995, height = 308;
+  for (let dy = 0; dy < height; dy += 7) {
+    const width = Math.round(472 + dy / height * 75);
+    c.drawImage(texture, 0, dy / height * texture.height, texture.width, 7 / height * texture.height,
+      900 - width / 2, y + dy, width, 7);
+  }
+  c.save();
+  c.beginPath(); c.moveTo(664, y); c.lineTo(1136, y); c.lineTo(1174, y+height); c.lineTo(626, y+height);
+  c.closePath(); c.clip();
+  const shade = c.createRadialGradient(919, 5140, 40, 912, 5130, 290);
+  shade.addColorStop(0, '#53210f23'); shade.addColorStop(.63, '#44181358'); shade.addColorStop(1, '#1e0e10cb');
+  c.fillStyle = shade; c.fillRect(620, y, 560, height);
+  const shadow = c.createLinearGradient(0, y, 0, y + height);
+  shadow.addColorStop(0, '#261007a8'); shadow.addColorStop(.16, '#39170013');
+  shadow.addColorStop(.85, '#39170013'); shadow.addColorStop(1, '#1b080e68');
+  c.fillStyle = shadow; c.fillRect(620, y, 560, height);
+  c.restore();
+}
+
+function paintInterior(c, a, finish, pane) {
   // The actual north doorway is walkable. Lay a timber threshold between
   // the existing road and cutaway, with the sunlit window to the east.
   c.fillStyle = tile(c, a.floor, 216); c.fillRect(863, 4827, 74, 175);
@@ -319,10 +390,33 @@ function paintInterior(c, a) {
   shade.addColorStop(0, '#ffb06022'); shade.addColorStop(.55, '#130a0bb3'); shade.addColorStop(1, '#1c101147');
   c.fillStyle = shade; c.fillRect(863, 4827, 74, 175);
   sprite(c, a.interior, interior.x, interior.y, interior.w, interior.h, true, false);
+  if (finish) parquet(c, finish);
+  if (pane) {
+    // Both sides use the same arch. Set it in front of the old shutters
+    // but behind the shelf and accessories on the sill.
+    const gem = pane === a.gemwindow;
+    if (gem) c.drawImage(pane, 1019, 4851, 91, 118);
+    else {
+      c.save(); c.beginPath(); c.roundRect(1021, 4857, 86, 109, [44,44,4,4]); c.clip();
+      c.drawImage(pane, 90, 257, 107, 134, 1021, 4857, 86, 109); c.restore();
+    }
+    glow(c, 1066, 4920, 103, gem ? '#58bdffa9' : '#ffc05686');
+    c.save(); c.translate(1045, 4960); c.rotate(.54); c.scale(.33,1);
+    glow(c, 0, 87, 136, gem ? '#81ceff94' : '#ffeb9e80'); c.restore();
+  }
   sprite(c, a['bedroom-bed'], 730, 5232, 119, 144);
   sprite(c, a.shelf, 982, 4969, 75, 96);
   sprite(c, a.candle_group_01, 1112, 5010, 43, 61);
   glow(c, 1112, 4977, 99, '#ffc45f7d');
+}
+
+function roomPlate(a, finish, pane) {
+  const room = document.createElement('canvas');
+  room.width = interior.w; room.height = interior.h;
+  const rc = room.getContext('2d');
+  rc.translate(interior.w / 2 - interior.x, interior.h - interior.y);
+  paintInterior(rc, a, finish, pane);
+  return room;
 }
 
 export function paintBase(a) {
@@ -335,33 +429,50 @@ export function paintBase(a) {
   paintVillage(c, a);
   // Keep the entire indoor layer separate. Dissolving it must hide its floor
   // and side walls without clipping the path, the hero or the outside actors.
-  const room = document.createElement('canvas');
-  room.width = interior.w; room.height = interior.h;
-  const rc = room.getContext('2d');
-  rc.translate(interior.w / 2 - interior.x, interior.h - interior.y);
-  paintInterior(rc, a);
-  a.room = room;
+  a.room = roomPlate(a);
+  previewArt = a;
   return canvas;
+}
+
+const focusBoxes = {
+  floor: [620,4976,560], window: [931,4833,249], roof: [627,4831,548],
+  facade: [774,5014,422], showcase: [655,5050,273], hearth: [600,4807,342],
+  stocktable: [888,4879,197], workshop: [948,4915,221], alchemy: [948,4915,221],
+  capacity: [956,5009,242], land: [1576,4565,384], greenhouse: [1576,4565,384],
+};
+function renderEstatePreview(canvas, a, s, home, id) {
+  const c = canvas.getContext('2d');
+  c.save();
+  const [x,y,w] = focusBoxes[id] || focusBoxes.floor;
+  c.drawImage(a.meadow, 0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#18132670'; c.fillRect(0,0,canvas.width,canvas.height);
+  c.scale(canvas.width/w, canvas.width/w); c.translate(-x,-y);
+  if (id === 'greenhouse' || id === 'land') {
+    if (home.land) paintGreenhouse(c, a, greenhouseNode(s,home.greenhouse,home.gemglass), s);
+    else {
+      sprite(c, a.bush, 1705, 4728, 119, 88);
+      sprite(c, a.flora, 1811, 4755, 78, 70);
+    }
+  } else if (['roof','facade','showcase'].includes(id)) paintRoof(c, a, 1, home);
+  else {
+    paintHome(c, a, s, 0, 0, home);
+    const preview = { ...s, free: { ...s.free, upgrades: { ...s.free?.upgrades, hearth: home.hearth } } };
+    for (const p of entities(preview,false,null)) {
+      if (p.id === 'hearth' || p.id === 'cauldron') paintEntity(c, a, { ...p, enchanted: home.enchantedhearth, capacity: home.capacity }, preview, 0);
+    }
+  }
+  c.restore();
 }
 
 export function paintHome(c, a, state, time, roof, home) {
   if (roof >= 1) return;
   c.save();
   c.globalAlpha = 1 - roof;
-  c.drawImage(a.room, interior.x - interior.w / 2, interior.y - interior.h);
-  if (home?.floor) {
-    c.save(); c.globalAlpha *= .75;
-    c.fillStyle = '#ad7242b5';
-    c.beginPath(); c.roundRect(817, 5081, 200, 185, 7); c.fill();
-    c.clip();
-    for (let row = 0; row < 7; row++) {
-      const y = 5081 + row * 28;
-      c.fillStyle = row % 2 ? '#f8ae634c' : '#f1a4662e'; c.fillRect(817, y, 200, 26);
-      c.fillStyle = '#66372384'; c.fillRect(817, y + 26, 200, 2);
-      c.fillRect(842 + row % 3 * 43, y, 2, 26);
-    }
-    c.restore();
-  }
+  const finish = home?.floor && ((home.gemfloor && a.gemfloor) || a.parquet);
+  const pane = home?.window && ((home.gemwindow && a.gemwindow) || a['exp-house-2']);
+  if ((finish || pane) && (a.furnished?.finish !== finish || a.furnished?.pane !== pane))
+    a.furnished = { finish, pane, plate: roomPlate(a, finish, pane) };
+  c.drawImage((finish || pane) ? a.furnished.plate : a.room, interior.x - interior.w / 2, interior.y - interior.h);
   if (!state.cleaned?.includes('broom')) {
     const rnd = mulberry32(811);
     for (let i = 0; i < 43; i++) {
@@ -369,30 +480,75 @@ export function paintHome(c, a, state, time, roof, home) {
       sprite(c, a.life_leaf, x, y, d, d * .66, rnd() < .5, false);
     }
   }
-  if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
+  if (home?.stocktable && a.coven_table) sprite(c, a.coven_table, 983, 4977, 117, 76);
+  if (home?.workshop && a.society_workbench) {
+    sprite(c, a.society_workbench, 1064, 5024, 130, 91);
+    if (home.alchemy && a['flask-blue'] && a['flask-gold']) {
+      glow(c, 1072, 4969, 69, '#8451f891');
+      sprite(c, a['flask-blue'], 1081, 4984, 42, 42, false, false);
+      sprite(c, a['flask-gold'], 1105, 4985, 32, 32, false, false);
+    }
+  } else if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
   if (state.dryer) sprite(c, a.dryer, 1062, 4905, 121, 78, false, false);
-  if (home?.window) glow(c, 1100, 4984, 144, '#ffd779a7');
-  if (home?.workshop) sprite(c, a.mortar, 702, 5147, 86, 74);
   if (state.hearthLit) glow(c, 797, 5087, 211 + Math.cos(time * 4) * 10, '#ffae4c53');
   c.restore();
 }
 
+// All three paintings share the same 480 × 560 architectural anchors.
+// Cut along the eaves, door posts and sill, not a rectangular half-house.
+function cottagePlate(a, h) {
+  const original = a['exp-house-1'], repaired = a['exp-house-2'], shop = a['exp-house-3'];
+  const roof = h.roof && ((h.gemroof && a.gemroof) || repaired);
+  const pane = h.window && ((h.gemwindow && a.gemwindow) || repaired);
+  const door = h.facade && shop, display = h.showcase && shop;
+  const cache = a.exterior;
+  if (cache && cache.roof === roof && cache.pane === pane && cache.door === door && cache.display === display)
+    return cache.plate;
+  const plate = document.createElement('canvas');
+  plate.width = 480; plate.height = 560;
+  const c = plate.getContext('2d');
+  const layer = (image, shape, clear = false) => {
+    c.save(); c.clip(new Path2D(shape));
+    if (clear) c.clearRect(0,0,480,560);
+    c.drawImage(image, 0, 0); c.restore();
+  };
+  c.drawImage(original, 0, 0);
+  if (door) layer(door, 'M199 552 L197 440 L211 413 L213 253 Q304 174 415 235 L480 236 L480 560 L202 560 Z', true);
+  if (roof) {
+    layer(roof, 'M0 0 H480 V248 L419 247 Q320 180 215 259 L151 232 L63 257 L0 246 Z', true);
+    // Patching the shingles must not also glaze the dormer.
+    if (!pane) layer(original, 'M248 180 V130 C248 73 334 70 334 130 V180 Z');
+    const silver = roof === a.gemroof;
+    const drain = [shortPt(29,225),shortPt(23,247),shortPt(32,264),shortPt(32,421),shortPt(54,447)];
+    strokeSeries(c, drain, '#362119', 15);
+    strokeSeries(c, drain, silver ? '#8294ab' : '#aa6736', 11);
+    strokeSeries(c, drain, silver ? '#e5f4fb' : '#ffd396', 4);
+    for (const y of [273,398]) {
+      c.fillStyle = '#46281e'; c.fillRect(22,y,20,10);
+      c.fillStyle = silver ? '#c1e7fa' : '#f7be76'; c.fillRect(23,y+2,18,4);
+    }
+    sprite(c, a.city_barrel, 53, 508, 76, 80);
+  }
+  if (pane && repaired) {
+    layer(repaired, 'M72 391 L76 278 Q136 233 200 262 L211 286 L211 404 L176 411 L157 394 Z');
+    if (!roof) layer(repaired, 'M248 180 V130 C248 73 334 70 334 130 V180 Z');
+    if (pane === a.gemwindow) {
+      c.drawImage(pane, 88, 247, 111, 145);
+      c.drawImage(pane, 251, 83, 81, 96);
+    }
+  }
+  if (display) layer(display, 'M76 382 L100 378 L105 350 L119 347 L131 356 L154 347 L169 336 L181 345 L185 375 L207 380 L210 432 L85 445 Z');
+  a.exterior = { plate, roof, pane, door, display };
+  return plate;
+}
+
 export function paintRoof(c, a, amount, home) {
   c.save(); c.globalAlpha = amount;
-  const facade = a['exp-house-' + home?.step];
-  if (facade) {
+  if (home && a['exp-house-1']) {
     oval(c, 900, 5316, 242, 25, '#21170f76');
-    // Keep the walkable threshold and roof fade coordinates in place.
-    c.drawImage(facade, 643, 4881, 514, 455);
+    c.drawImage(cottagePlate(a, home), 643, 4881, 514, 455);
+    if (home.window) glow(c, 793, 5144, 74, home.gemwindow ? '#59c4ff67' : '#ffb65c73');
   } else sprite(c, a.cottage, 900, 5336, 613, 455);
-  if (home?.window) glow(c, 758, 5123, 92, '#ffb65c9f');
-  if (home?.roof) {
-    const gutter = [shortPt(1021, 5094), shortPt(1088, 5130), shortPt(1091, 5188), shortPt(1117, 5205)];
-    strokeSeries(c, gutter, '#513826', 9);
-    strokeSeries(c, gutter, '#d6a875', 5);
-    sprite(c, a.city_barrel, 1114, 5250, 62, 58, false);
-  }
-  glow(c, 809, 5164, 112, '#ffc45859');
   c.restore();
 }
 
@@ -572,8 +728,52 @@ function paintResident(c, a, p, t) {
   c.restore();
 }
 
+function paintGreenhouse(c, a, p, state) {
+  const { x, y, w, h, crop } = p;
+  const building = a[p.k] || a.greenhouse;
+  if (p.built && building) {
+    oval(c, x, y - 10, 116, 22, '#17142a5e');
+    sprite(c, building, x, y, w, h, false, false);
+    if (crop) {
+      const progress = timedObject(c, p, crop.plantedAt, crop.readyAt, state.now);
+      const item = crop.item === 'lunarflower' ? a['exp-moonflower-bloom'] || a.herb
+        : crop.item === 'forestroot' ? a.resin_log_01 : a.herb;
+      const size = 27 + 23 * progress;
+      glow(c, x, y - h - 10, 45, progress === 1 ? '#ffe485cc' : '#53d5bf84');
+      sprite(c, item, x, y - h + 8, size, size, false, false);
+    }
+    return;
+  }
+  c.save();
+  oval(c, x, y - 14, w * .46, 21, '#231d1478');
+  if (p.building && a.glassframe) {
+    sprite(c, a.glassframe, x, y, 240, 194);
+    timedObject(c, p, p.finish - 60000, p.finish, state.now);
+    c.restore(); return;
+  }
+  if (p.building || p.built) {
+    sprite(c, a.city_walk_fence_wood, x - 55, y - 10, 124, 81);
+    sprite(c, a.city_walk_fence_wood, x + 51, y - 10, 124, 81);
+    sprite(c, a.city_walk_woodpile, x - 64, y - 5, 95, 62);
+    sprite(c, a.city_walk_sacks, x + 58, y - 3, 81, 57);
+    if (p.building) timedObject(c, p, p.finish - 60000, p.finish, state.now);
+  } else {
+    sprite(c, a.city_walk_woodpile, x - 25, y - 4, 88, 59);
+    sprite(c, a.city_walk_porch_pots, x + 47, y - 9, 64, 51);
+  }
+  const y0 = y - (p.building ? 113 : 67);
+  c.fillStyle = '#553422'; c.fillRect(x-7, y0, 14, y - y0 - 6);
+  c.fillStyle = '#b78343'; c.fillRect(x-4, y0, 6, y - y0 - 8);
+  enamel(c, x, y0, p.building ? 190 : 153, '#edc179', '#305443');
+  c.fillStyle = '#fff0bd'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = 'bold 23px Philosopher, Georgia, serif';
+  c.fillText(p.building ? 'Строим теплицу' : 'Теплица', x, y0 + 1);
+  c.restore();
+}
+
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
+  if (id === 'greenhouse') return paintGreenhouse(c, a, p, state);
   if (p.source && p.readyAt > wallTime(state)) {
     // Retain a recognisable rock/stump. Herbs and fungi leave small shoots
     // rather than disappearing or looking like another harvest is ready.
@@ -683,6 +883,13 @@ export function paintEntity(c, a, p, state, t) {
   }
   const hop = id === 'bird' ? Math.sin(t * 4) * 2.5 : 0;
   if (alive) paintResident(c, a, p, t);
+  else if (p.capacity && id === 'cauldron') {
+    sprite(c, a['pot-upgrade'], x, y, w + 19, h + 8);
+    if (a['flask-blue'] && a['flask-gold']) {
+      sprite(c, a['flask-blue'], x + 40, y + 3, 37, 37);
+      sprite(c, a['flask-gold'], x - 46, y + 1, 34, 34);
+    }
+  }
   else sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
   if (id === 'hearth' && state.hearthLit) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
@@ -704,6 +911,13 @@ export function paintEntity(c, a, p, state, t) {
         oval(c, px, y - 40 - 111 * u, 2 * (1 - u), 4 * (1 - u), '#ffed81');
       }
     }
+  }
+  if (id === 'hearth' && p.enchanted && a.sapphire) {
+    c.save();
+    glow(c, x, y - 54, 91, '#698fffa2');
+    enamel(c, x, y - 108, 76, '#c6e7ff', '#2c4980');
+    sprite(c, a.sapphire, x, y - 86, 45, 45, false, false);
+    c.restore();
   }
   if (id === 'goran' && ['goran', 'first', 'heal'].includes(state.stage) && state.bird === 'injured') {
     glow(c, x + patient.x, y + patient.y - patient.h / 2, 52, '#fff0aaac');
@@ -1144,13 +1358,22 @@ export function paintRitual(c, a, ritual, t, hand, now, hint, hero) {
 }
 
 export function paintFox(c, a, p, t, stage, clue) {
+  // Keep the paws in phase with distance travelled rather than changing
+  // frame on a clock while waiting behind a wall. Both running poses share
+  // the same foot baseline; only the body rises, never its ground shadow.
   const running = p.moving && t;
-  const stride = t * 12;
+  const stride = (p.walked || 0) * tau / 104;
   const looking = !!clue;
-  const k = running ? (Math.sin(stride) > 0 ? 'fox-step' : 'fox-walk') : p.idle > 3 && !looking ? 'fox-sit' : 'fox';
-  const hop = running ? Math.abs(Math.sin(stride)) * 5 : 1 + Math.cos(t * 2.3);
+  const k = running ? (Math.sin(stride) > 0 ? 'fox-step' : 'fox-walk') : p.idle > 2.8 && !looking ? 'fox-sit' : 'fox';
+  const hop = running ? (1 - Math.cos(stride * 2)) * 1.7 * p.pace : 0;
+  const breath = !running && t ? Math.sin(t * 2.45) * .014 : 0;
   glow(c, p.x, p.y - 33, 75, '#63dcf366');
-  sprite(c, a['water-' + k], p.x, p.y - hop, p.w, p.h, p.left);
+  oval(c, p.x, p.y - 4, p.w * .33 - hop, 8, '#17251a72');
+  c.save();
+  c.translate(p.x, p.y - hop);
+  c.scale(p.left ? -1 : 1, 1 + breath);
+  sprite(c, a['water-' + k], 0, 0, p.w, p.h, false, false);
+  c.restore();
   if (stage === 'sense') glints(c, p, t, 52, 5);
   if (!looking) return;
   const dx = clue.x - p.x, dy = clue.y - p.y;
@@ -1187,19 +1410,51 @@ const petSizes = { veresk: [127, 125], owl: [91, 94], salamander: [106, 68], gri
 const petColors = { veresk: '#aaffa059', owl: '#acdbff77', salamander: '#ffac418a',
   griffin: '#ffe7b358', dragon: '#bf9df983' };
 
+// The four legs are separated below their knees in the approved 192px
+// fawn painting. Pivot those strips at their actual joints instead of
+// stretching the entire animal or decoding a new animation atlas.
+function hoof(c, img, x, end, knee, swing, lift) {
+  c.save(); c.translate(x, knee);
+  c.transform(1, 0, swing / (192 - knee), 1 - lift / (192 - knee), 0, 0);
+  c.drawImage(img, x, knee - 1, end - x, 193 - knee, 0, -1, end - x, 193 - knee);
+  c.restore();
+}
+
+function trot(c, img, size, phase, pace) {
+  const reach = 9 * Math.sin(phase) * pace, lift = 8 * Math.cos(phase) * pace;
+  const fore = Math.max(0, lift), back = Math.max(0, -lift);
+  c.scale(size / 192, size / 192);
+  c.translate(-96, -192);
+  c.drawImage(img, 0, 0, 192, 125, 0, 0, 192, 125);
+  c.drawImage(img, 94, 125, 98, 21, 94, 125, 98, 21);
+  hoof(c, img, 0, 61, 125, reach, fore);
+  hoof(c, img, 61, 94, 125, -reach, back);
+  hoof(c, img, 94, 113, 146, -reach, back);
+  hoof(c, img, 113, 192, 146, reach, fore);
+}
+
 export function paintSceneCompanion(c, a, p, id, t) {
   if (id === 'kapel') return paintFox(c, a, p, t, 'done', null);
   const img = a['familiar-' + id];
   if (!img || !petSizes[id]) return;
   const [w, h] = petSizes[id];
-  const stride = p.moving ? Math.abs(Math.sin(t * 11.6)) : 0;
-  const overhead = id === 'owl' ? 13 + Math.cos(t * 2.4) * 4 : stride * 5;
-  oval(c, p.x, p.y - 5, w * .27, 8, '#17251a72');
+  const pace = t ? p.pace || 0 : 0;
+  const phase = (p.walked || 0) * tau / (id === 'salamander' ? 76 : 124);
+  const step = Math.sin(phase), breath = t ? Math.sin(t * 2.35) * (1 - pace) : 0;
+  const winged = id === 'owl' || id === 'griffin' || id === 'dragon';
+  const overhead = id === 'owl' ? 13 + 9 * pace + Math.sin(t * 2.9) * 3
+    : winged ? pace * (13 + Math.sin(t * 4.5) * 2)
+    : (id === 'veresk' ? 2.3 : 1.2) * pace * step * step;
+  oval(c, p.x, p.y - 4, w * .28 - overhead * .13, 8, '#17251a72');
   glow(c, p.x, p.y - h * .38 - overhead, w * .58, petColors[id]);
   c.save();
   c.translate(p.x, p.y - overhead);
-  if (t) c.rotate(Math.sin(t * (p.moving ? 11.6 : 1.8)) * (p.moving ? .055 : .015));
-  sprite(c, img, 0, 0, w, h, p.left, false);
+  c.scale(p.left ? -1 : 1, 1 + breath * .012);
+  if (winged) c.rotate(.064 * pace + breath * .014);
+  else if (id === 'salamander') c.transform(1, 0, .066 * pace * step, 1, 0, 0);
+  if (id === 'veresk' && pace > .03 && img.width === 192 && img.height === 192)
+    trot(c, img, Math.min(w, h), phase, pace);
+  else sprite(c, img, 0, 0, w, h, false, false);
   c.restore();
 }
 
@@ -1622,8 +1877,12 @@ export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint,
 }
 
 // Timber fingerposts live on their paths. No screen-space travel buttons.
-function fingerpost(c,x,y,label,dir,locked,t) {
-  c.save(); c.translate(x,y);
+const signs = new Map();
+function signFace(label, dir, locked) {
+  const face = document.createElement('canvas');
+  face.width = 264; face.height = 100;
+  const c = face.getContext('2d');
+  c.translate(132, 50);
   c.font='bold 25px Philosopher, Georgia, serif';
   c.textAlign='center'; c.textBaseline='middle';
   const w=Math.min(106, Math.max(64,c.measureText(label).width*.5+19));
@@ -1646,6 +1905,18 @@ function fingerpost(c,x,y,label,dir,locked,t) {
   c.fill(); c.strokeStyle=locked?'#bc9d78':'#e5af62'; c.lineWidth=2; c.stroke();
   for (const i of [-1,1]) oval(c,i*(w-8),0,3.8,3.8,'#e6b964');
   c.fillStyle=locked?'#d7c6a9':'#fff2c4'; c.fillText(label,0,1,w*2-24);
+  return face;
+}
+function fingerpost(c,x,y,label,dir,locked,t) {
+  // Measuring and typesetting the same labels on every frame forced
+  // synchronous canvas and font work. Only the small chevron moves.
+  const key = label + ':' + dir + ':' + !!locked;
+  if (!signs.has(key)) {
+    if (!signs.size && document.fonts?.status === 'loading') document.fonts.ready.then(() => signs.clear());
+    signs.set(key, signFace(label, dir, locked));
+  }
+  c.save(); c.translate(x,y);
+  c.drawImage(signs.get(key), -132, -50, 264, 100);
   if (!locked) {
     const k=dir==='down'?1:-1;
     c.translate(0, k*(47 + Math.sin(t*2.7)*3)); c.scale(1,k);

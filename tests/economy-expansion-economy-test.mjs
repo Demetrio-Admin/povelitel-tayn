@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {initialState,loadState,saveState,reduce} from '../src/economy/state.js';
+import {initialState,loadState,saveState,reduce,brewStatus,growthStatus} from '../src/economy/state.js';
 import {freeBoard,freeRecipes,freeSource,freeGoal,freeUpgrades} from '../src/economy/freeEconomy.js';
 import {expansionStatus} from '../src/economy/expansionProgress.js';
 import {
   expandedGardenStatus, expansionBudget, expansionShop, hasExpansionUpgrade, expansionPetStatus, artifactStatus,
   expandedHeatWindow, expandedMovementBonus, lifeTrial, millStatus, expandedTradeBuy, expansionPremium,
+  houseStage, estateTrialGrant, greenhousePoint, estateGemOffers, hearthCharm,
 } from '../src/economy/expansionEconomy.js';
 import {storageStatus,homeInventory} from '../src/economy/expansionInventory.js';
 
@@ -108,7 +109,7 @@ function bog(s) {
     ...['reflect-leaf','reflect-eye','reflect-moon'].map(id=>puzzle('swamp',id,'inspect')),puzzle('swamp','owl','rescue'));
 }
 
-test('Nominal optional investment rows match 620/730/980; legacy spoon and dryer are not repurchased',()=>{
+test('Nominal optional investment rows match 620/730/1140 with the greenhouse; legacy spoon and dryer are not repurchased',()=>{
   let s=go(tutorial(),A('EXPANSION_START'));
   for (const day of [1,2,3]) {
     const budget=expansionBudget[day];
@@ -402,9 +403,9 @@ test('One dryer, real house preview stages, and no repeated lock or price on old
   let s=go(deep(early()),harvest('forest','forestroot'),toVillage);
   const old=state=>freeUpgrades(state).find(o=>o.id==='dryer');
   assert.equal(old(s).reason,repair(s,'dryer').reason);
-  assert.equal(repair(s,'floor').stageAfter,2);
+  assert.equal(repair(s,'floor').stageAfter,1);
   const withFloor=go(s,buy('floor'));
-  assert.equal(repair(withFloor,'window').stageAfter,2);
+  assert.equal(repair(withFloor,'window').stageAfter,1);
   assert.equal(repair(withFloor,'facade').stageAfter,3);
   s=go(s,buy('workshop'),A('ECON_PROCESS',{id:'rootpowder'}));
   assert.ok(old(s).available);
@@ -525,4 +526,179 @@ test('A complete optional 13-sale route earns the modeled 280 / 380 / 420 withou
   assert.equal(freeBoard(s).find(q=>q.kind==='M').pay,95);
   assert.equal(s.orders,13);
   check(3,bogOpening,150);
+});
+
+const gem=id=>A('ECON_PREMIUM',{id});
+const gift=A('ECON_TRIAL_GIFT',{id:'estate'});
+const at=now=>A('TICK',{now});
+const greenhouse=s=>expandedGardenStatus(s).plots.find(p=>p.id==='greenhouse');
+const collectHouse=A('ECON_HARVEST',{target:'greenhouse'});
+const sellPotions=(s,count)=>{
+  for(let i=0;i<count;i++){
+    const id='job-P-'+(s.free.turns.P||0);
+    s=turnIn(makeFor(gatherBase(s,'herb1','herb2','mushroom1','mushroom2'),id,'P'),id);
+  }
+  return s;
+};
+
+test('Each repair is independent; a display case alone never turns a shack into a shop',()=>{
+  const s=go(deep(early()),toVillage);
+  for(const id of ['floor','window','roof','showcase']){
+    const next=go(s,buy(id),at(s.now+30000));
+    assert.ok(hasExpansionUpgrade(next,id));
+    assert.equal(houseStage(next),1);
+    for (const other of ['floor','window','roof','facade'].filter(o=>o!==id))
+      assert.equal(hasExpansionUpgrade(next,other),false);
+  }
+  const basic=go(s,buy('window'),buy('floor'));
+  assert.equal(repair(basic,'roof').stageAfter,2);
+  const building=replay(go(basic,buy('roof'),at(s.now+29999)));
+  assert.equal(houseStage(building),1);
+  const done=go(building,at(s.now+30000));
+  assert.equal(houseStage(done),2);
+  const shop=go(sellPotions(done,3),buy('facade'));
+  assert.equal(houseStage(go(shop,at(shop.now+44999))),2);
+  assert.equal(houseStage(replay(go(shop,at(shop.now+45000)))),3);
+});
+
+test('A week of earned sapphires buys a fitting normally; trial credit requires the explicit trial7 boundary',()=>{
+  const tutorial7=tutorial();
+  for(const id of [undefined,'trial5','trial6','trial7']){
+    const data={...tutorial7,history:tutorial7.history.map(a=>a.type==='FREE_START'?{...a,id}:a)};
+    const prior=loadState({getItem:()=>JSON.stringify(data)},data.now);
+    assert.ok(prior.free);
+    assert.equal(estateTrialGrant(prior),null);
+    no(prior,gift,gem('gemfloor'));
+    if(id!=='trial7') no(prior,A('EXPANSION_START'));
+  }
+  const base=first(go(tutorial7,A('EXPANSION_START')));
+  no(base,A('ECON_TRIAL_GIFT',{id:'other'}),buy('gemfloor'),gem('floor'));
+  let s=go(base,buy('floor'));
+  no(s,gem('gemfloor'));
+  for(let i=0;i<7;i++) s=go(s,A('DAILY',{now:base.now+i*86400000}));
+  assert.equal(s.sapphires,55);
+  s=replay(go(s,gem('gemfloor')));
+  assert.equal(s.sapphires,5);
+  assert.equal(estateTrialGrant(s).claimed,false);
+  assert.equal(freeRecipes(s).find(r=>r.kind==='P').ms,54000);
+  no(s,gem('gemfloor'),A('FREE_PREMIUM',{id:'gemfloor'}));
+  const credited=replay(go(base,gift));
+  assert.deepEqual(wallet(credited),[base.coins,base.sapphires+550,base.xp,base.orders]);
+  assert.equal(estateTrialGrant(credited).available,false);
+  no(credited,gift,gem('gemfloor'),gem('gemwindow'),gem('gemroof'),gem('gemglass'),buy('greenhouse'));
+});
+
+test('A free path unlocks land and a fourth manual planting after 180 XP; seed, watering, timer and harvest persist',()=>{
+  const village=go(deep(early()),toVillage);
+  no(village,buy('land'),buy('bed2'),buy('greenhouse'),plant('greenhouse','herb'));
+  let s=go(sellPotions(village,1),place,buy('bed2'),buy('land'));
+  assert.match(repair(s,'greenhouse').reason,/180/);
+  no(s,buy('greenhouse'));
+  s=sellPotions(s,4);
+  no(s,A('ECON_BUY',{id:'greenhouse',target:'plot1'}));
+  const start=replay(go(s,buy('greenhouse')));
+  assert.equal(start.coins,s.coins-160);
+  const finish=repair(start,'greenhouse').finishAt;
+  assert.equal(finish,start.now+60000);
+  const underConstruction=go(start,at(finish-1));
+  assert.equal(greenhouse(underConstruction),undefined);
+  no(underConstruction,plant('greenhouse','herb'),buy('greenhouse'),collectHouse);
+  s=replay(go(underConstruction,at(finish)));
+  assert.equal(expandedGardenStatus(s).plots.length,4);
+  assert.equal(new Set(expandedGardenStatus(s).plots.map(p=>p.x)).size,4);
+  assert.deepEqual(store(s).economy.plots.greenhouse,{...greenhousePoint,crop:null});
+  assert.equal(s.sapphires,5);
+  assert.equal(greenhouse(s).plants.find(p=>p.id==='herb').ms,72000);
+  s=go(sellPotions(s,3),buy('irrigation'),shift('DEPOSIT','seedLunarflower'),
+    plant('bed','herb'),plant('bed2','herb'),plant('bed3','herb'),plant('greenhouse','lunarflower'));
+  no(s,collectHouse,plant('greenhouse','herb'),buy('greenhouse'));
+  assert.equal(homeInventory(s).seedLunarflower||0,0);
+  assert.equal(greenhouse(s).remainingMs,96000);
+  const step=String(s.now), water=A('ECON_WATER',{target:'greenhouse',step});
+  no(s,{...water,step:'0'});
+  const watered=replay(go(s,water));
+  assert.equal(greenhouse(watered).remainingMs,72000);
+  assert.equal(watered.crop.readyAt,s.now+90000);
+  no(watered,water);
+  const away=go(watered,toForest,at(s.now+72000));
+  no(away,collectHouse,plant('greenhouse','herb'));
+  const ripe=replay(go(away,toVillage));
+  assert.ok(greenhouse(ripe).ready);
+  assert.equal(ripe.inventory.lunarflower||0,0);
+  const done=replay(go(ripe,collectHouse));
+  assert.equal(done.inventory.lunarflower,2);
+  assert.equal(done.inventory.seedLunarflower,1);
+  assert.equal(greenhouse(done).crop,null);
+  assert.equal(done.harvests,ripe.harvests+1);
+  no(done,collectHouse);
+});
+
+test('All four sapphire fittings are permanent, priced once, require finished projects and leave running timers alone',()=>{
+  const afterForest=go(deep(early()),toVillage);
+  let s=sellPotions(afterForest,9);
+  const terms=estateGemOffers(s);
+  assert.deepEqual(terms.map(q=>[q.id,q.baseId,q.price]),[
+    ['gemfloor','floor',50],['gemwindow','window',100],['gemroof','roof',150],['gemglass','greenhouse',250],
+  ]);
+  const cash=s.sapphires;
+  s=go(s,gift,place,buy('bed2'),buy('land'),buy('greenhouse'),buy('roof'),A('PLANT'));
+  s=go(gatherBase(s,'herb3','herb4','mushroom3','mushroom4'),cook('P'));
+  const firstBrew=s.brewing,originalCrop=s.crop;
+  s=go(s,buy('floor'),buy('window'),gem('gemfloor'),gem('gemwindow'));
+  assert.deepEqual(s.brewing,firstBrew);
+  assert.equal(freeRecipes(s).find(r=>r.kind==='P').ms,54000);
+  assert.equal(freeRecipes(s).find(r=>r.kind==='R').ms,75000);
+  assert.equal(expandedHeatWindow(s),.07);
+  assert.ok(Math.abs(brewStatus(s).zoneStart-.28)<1e-8);
+  assert.ok(Math.abs(brewStatus(s).zoneEnd-.77)<1e-8);
+  no(s,gem('gemroof'),gem('gemglass'));
+  s=replay(go(s,at(s.now+30000),gem('gemroof')));
+  no(s,gem('gemglass'));
+  assert.deepEqual(s.crop,originalCrop);
+  assert.equal(growthStatus(s).growMs,72900);
+  s=go(s,collect(s),plant('greenhouse','herb'));
+  assert.equal(greenhouse(s).remainingMs,58320);
+  const before=greenhouse(s).crop;
+  s=replay(go(s,gem('gemglass')));
+  assert.equal(s.sapphires,cash);
+  assert.deepEqual(greenhouse(s).crop,before);
+  for(const q of terms) {
+    assert.ok(hasExpansionUpgrade(s,q.id));
+    no(s,gem(q.id),buy(q.id));
+  }
+  no(s,gift);
+  s=replay(go(s,at(before.readyAt),collectHouse,plant('greenhouse','herb'),plant('bed2','herb')));
+  assert.equal(greenhouse(s).remainingMs,49572);
+  assert.equal(expandedGardenStatus(s).plots.find(p=>p.id==='bed2').remainingMs,72900);
+});
+
+test('The legacy hearth charm is listed exactly once, with its old gate, cost and save key',()=>{
+  assert.equal(hearthCharm(tutorial()),null);
+  const start=go(early(),gift);
+  const charms=[...estateGemOffers(start),hearthCharm(start)];
+  assert.equal(charms.length,5);
+  assert.deepEqual(expansionPremium(start).filter(q=>q.baseId),charms);
+  no(start,gem('enchantedhearth'));
+  const ready=magic2(start);
+  assert.equal(hearthCharm(ready).price,250);
+  assert.equal(hearthCharm(ready).baseId,'hearth');
+  const end=replay(go(ready,gem('enchantedhearth')));
+  assert.equal(end.sapphires,ready.sapphires-250);
+  assert.ok(store(end).economy.enchantedhearth);
+  assert.equal(freeRecipes(end).find(r=>r.kind==='P').ms,51000);
+  no(end,gem('enchantedhearth'));
+});
+
+test('Buying the basic hearth mid-brew cannot retroactively apply new floors; historic hearth receipts still replay',()=>{
+  const raw=gatherBase(early(),'herb3','herb4','mushroom3','mushroom4');
+  const started=go(raw,cook('P'),buy('floor'));
+  const normal=replay(go(started,baseBuy('hearth')));
+  const gems=replay(go(started,gift,gem('gemfloor'),baseBuy('hearth')));
+  for(const s of [normal,gems]) assert.equal(s.brewing.readyAt-s.now,45000);
+  assert.equal(freeRecipes(gems).find(r=>r.kind==='P').ms,39000);
+  const old=JSON.parse(JSON.stringify(normal));
+  delete old.history.at(-1).step;
+  const restored=loadState({getItem:()=>JSON.stringify(old)},old.now);
+  assert.equal(restored.brewing.readyAt-old.now,42000);
+  replay(restored);
 });

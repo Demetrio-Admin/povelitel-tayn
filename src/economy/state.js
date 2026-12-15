@@ -707,6 +707,9 @@ export function reduce(s, action) {
   // reopened in a remote location and no walk has occurred yet. The two
   // pre-walk event names are retained solely for old ledger compatibility.
   if (s.free?.expansion && event.type!=='EXP_ENTER' && event.type!=='EXP_EXIT') event.rules='walk1';
+  // Old hearth receipts rescaled the active batch with every newer fitting
+  // included. Mark only new mid-brew purchases to preserve their old ledgers.
+  if (s.free?.expansion && s.brewing && event.type==='FREE_BUY' && event.id==='hearth') event.step='hearth-only';
   const result = applyLedger(current, event);
   if (!result.ok) return fail(result.message);
   result.state.history = [...s.history, event];

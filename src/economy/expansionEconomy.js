@@ -50,12 +50,12 @@ export function expansionDay(s) {
 export const expansionBudget = Object.freeze({
   1: { income:280, spending:620, existing:{ hearth:35,bed:40,growth:40,yield:85,fire:60,tk:60,'kapel-skills':150 } },
   2: { income:380, spending:730, existing:{ 'veresk-skills':150 } },
-  3: { income:420, spending:980, existing:{ 'owl-skills':150 } },
+  3: { income:420, spending:1140, existing:{ 'owl-skills':150 } },
 });
 const offers = [
   ['floor','Крепкий пол',1,30,'bundle','Новые обычные варки на 3 с короче до других ускорений.'],
   ['window','Тёплое окно',1,45,'ember','Зона точного жара шире на 4 п.п. с каждой стороны.'],
-  ['roof','Крыша с водостоком',1,75,'gather','Новые посадки на всех грядках растут на 10% быстрее.',{},30000],
+  ['roof','Крыша с водостоком',1,75,'gather','Время роста новых посадок на грядках и в теплице −10%.',{},30000],
   ['bed2','Вторая грядка',2,70,'moon_herb','Ещё одно независимое место для посадки.'],
   ['seeds','Лесная селекция',2,60,'moon_herb','Можно выращивать живой корень на любой грядке.',{ forestroot:1 }],
   ['workshop','Мастерская помола',2,90,'alchemy','Мели живые корни. Порошок заменяет один корень в бальзаме.'],
@@ -66,7 +66,8 @@ const offers = [
   ['facade','Фасад ведьминой лавки',3,150,'bundle','Региональные контракты приносят на 5 монет больше.',{},45000],
   ['capacity','Вместительный котёл',3,120,'alchemy','Открывает партию из шести настоев за 135 с до остальных ускорений.'],
   ['alchemy','Алхимический стол',3,130,'alchemy','Лесные и болотные составы варятся на 15% быстрее.'],
-  ['land','Освоить новый участок',3,100,'map','Откроется третья грядка. На ней можно сажать сразу.'],
+  ['land','Освоить новый участок',3,100,'map','Третья грядка и площадка для теплицы справа от огорода.'],
+  ['greenhouse','Теплица',3,160,'moon_herb','Ещё одно место для посадки. Под стеклом время роста −20%. Посадка и сбор вручную.',{},60000],
   ['irrigation','Ручной полив',3,120,'drop','Один полив сокращает оставшееся время роста на 25%.'],
   ['artifact','Усиление артефакта',3,120,'astral_lens','Надень линзу: +1 астральная пыль при первом сборе после усиления.',{ astraldust:2,pollen:1 },90000],
   ['showcase','Витрина лавки',3,90,'coin','Обычные сменяющиеся заказы: +4 монеты чистыми за выдачу.'],
@@ -74,6 +75,7 @@ const offers = [
 const earnedOfferState = (s,id) => {
   if (id==='dryer' && (s.dryer||s.free?.upgrades?.dryer)) return true;
   if (id==='life' && s.magic.life>=2) return true;
+  if (id==='enchantedhearth') return !!econ(s)?.enchantedhearth;
   return econ(s)?.upgrades?.[id] ?? false;
 };
 export function hasExpansionUpgrade(s,id) {
@@ -81,14 +83,16 @@ export function hasExpansionUpgrade(s,id) {
   return v===true || Number.isSafeInteger(v) && v>0&&v<=s.now;
 }
 const plots = [1050,1185,1320].map((x,i)=>({ id:'plot'+(i+1),x,y:4714 }));
+// Fixed footprint, separate from the player's choice of outdoor beds.
+export const greenhousePoint = Object.freeze({ x:1768, y:4772 });
 export const houseStages = [
   'Заброшенная хибара','Уютный дом','Ведьмина лавка','Магическая усадьба','Центр магического ремесла',
 ];
 export function houseStage(s,after) {
   if (!exp(s)) return 0;
   const built=id=>id===after || hasExpansionUpgrade(s,id);
-  if (built('facade')||built('showcase')) return 3;
-  return ['floor','window','roof'].some(built) ? 2 : 1;
+  if (built('facade')) return 3;
+  return ['floor','window','roof'].every(built) ? 2 : 1;
 }
 const candidatePlots = s => plots.filter(p=>![s.bed,...Object.values(econ(s)?.plots||{})].some(b=>b?.x===p.x));
 const missingNeeds = (inv,needs) => Object.entries(needs).find(([k,n])=>(inv[k]||0)<n);
@@ -130,6 +134,8 @@ function offerLock(s,id,day) {
   if (id==='bed2' && !s.bed) return 'Сначала разбей первую грядку.';
   if (id==='land' && !q.plots.bed2) return 'Сначала разбей вторую грядку.';
   if ((id==='bed2'||id==='land') && !candidatePlots(s).length) return 'Свободного участка нет.';
+  if (id==='greenhouse' && !hasExpansionUpgrade(s,'land')) return 'Сначала освой новый участок.';
+  if (id==='greenhouse' && s.xp<180) return 'Нужен 3-й уровень мага · '+s.xp+'/180 опыта.';
   if (id==='seeds' && !e.forest?.veresk) return 'Сначала помоги Вереску.';
   if (id==='workshop' && !e.mill?.done) return 'Оживи мельницу.';
   if (id==='dryer' && !s.free.sold?.S && !q.processed) return 'Сдай пропитку или измельчи первый корень.';
@@ -169,6 +175,8 @@ export function expansionShop(s) {
   const sold=s.free.sold;
   const projects=sold.M||sold.L ? ['facade','showcase','alchemy']
     : sold.R||sold.O ? ['workshop','seeds','bed2'] : s.orders ? ['floor','window','roof'] : [];
+  if (hasExpansionUpgrade(s,'land')) projects.unshift('greenhouse');
+  else if (day>=3) projects.push('bed2','land');
   const choices=projects.map(id=>rows.find(u=>u.id===id)).filter(u=>u&&!u.owned&&!u.building);
   const suggested=(choices.find(u=>u.available)||choices.find(u=>u.canPlan))?.id;
   return { day,coins:s.coins,stage,stageName:houseStages[stage-1],stageTitle:houseStages[stage-1],offers:rows,model:expansionBudget,suggested };
@@ -252,8 +260,21 @@ export function expandedTradeBuy(s,item,price) {
   return hasExpansionUpgrade(s,'stocktable') && ['herb','mushroom','resin'].includes(item)
     ? Math.max(1,Math.ceil(price*.8)) : price;
 }
-export function expandedGrowMs(s,ms) { return hasExpansionUpgrade(s,'roof')?Math.round(ms*.9):ms; }
-export function expandedHeatWindow(s) { return (hasExpansionUpgrade(s,'window')?.04:0)+petHeatWindow(s); }
+// Only the next sowing reads these factors. Never change a planted crop's
+// readyAt when a building finishes, a gem is spent, or the save is reopened.
+export function expandedGrowMs(s,ms,plot='bed') {
+  let time=ms;
+  if (hasExpansionUpgrade(s,'roof')) time*=.9;
+  if (hasExpansionUpgrade(s,'gemroof')) time*=.9;
+  if (plot==='greenhouse' && hasExpansionUpgrade(s,'greenhouse')) {
+    time*=.8;
+    if (hasExpansionUpgrade(s,'gemglass')) time*=.85;
+  }
+  return Math.round(time);
+}
+export function expandedHeatWindow(s) {
+  return (hasExpansionUpgrade(s,'window')?.04:0)+(hasExpansionUpgrade(s,'gemwindow')?.03:0)+petHeatWindow(s);
+}
 export const expandedMovementBonus = petWalkMultiplier;
 export function premBrewModifiers(s,kind,input,ms,legacy=false) {
   const needs={ ...input };
@@ -277,6 +298,7 @@ export function premBrewModifiers(s,kind,input,ms,legacy=false) {
     }
   }
   let duration=ms-(common&&hasExpansionUpgrade(s,'floor')?3000:0);
+  if (common&&hasExpansionUpgrade(s,'gemfloor')) duration-=3000;
   if (regional&&hasExpansionUpgrade(s,'alchemy')) duration*=.85;
   if (econ(s).enchantedhearth) duration*=.85;
   // Do not shrink already short legacy batches to meaningless tap spam.
@@ -294,10 +316,13 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
   const e=exp(s), q=econ(s);
   if (!q) return { plots:[],available:false };
   const current=Number.isSafeInteger(now)?Math.max(now,s.now):s.now;
+  if (current>s.now) s={ ...s,now:current };
   const inventory=homeInventory(s);
   const bed1=s.bed?{ ...s.bed,crop:s.crop }:null;
   const available=surface(s);
-  const p = [[ 'bed',bed1 ],...[ 'bed2','bed3' ].map(id=>[id,q.plots[id]])].filter(([,row])=>!!row)
+  const rows=[['bed',bed1],['bed2',q.plots.bed2],['bed3',q.plots.bed3]];
+  if (hasExpansionUpgrade(s,'greenhouse')) rows.push(['greenhouse',q.plots.greenhouse]);
+  const p = rows.filter(([,row])=>!!row)
     .map(([id,row])=>{
       const crop=row.crop??null;
       const item=crop?.item || (crop?'herb':null);
@@ -305,7 +330,7 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
       const yields=which=>plantDefs[which].amount+Number(!!s.free.upgrades?.yield)+Number(!!s.free.premium?.tray);
       const plants=Object.entries(plantDefs).map(([item,def])=>{
         const duration=item==='herb'&&s.gardenLevel>=1?(!legacy&&s.gardenLevel===2?40000:60000):def.ms;
-        const ms=expandedGrowMs(s,duration);
+        const ms=expandedGrowMs(s,duration,id);
         const reason=!available?'Вернись к усадьбе.':crop?'На этой грядке уже есть посадка.'
           :item==='lunarflower'&&!e.garden?.done?'Сначала помоги Веде.'
           :item==='forestroot'&&!hasExpansionUpgrade(s,'seeds')&&!e.pets?.entries?.veresk?.progress?.seeds
@@ -315,7 +340,7 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
       });
       const waterReason=!available?'Вернись к усадьбе.':!hasExpansionUpgrade(s,'irrigation')?'Нужен ручной полив.'
         :!left?'Сейчас полив не нужен.':crop.watered?'На этот росток уже подали воду.':'';
-      return { id,title:id==='bed'?'Первая грядка':id==='bed2'?'Вторая грядка':'Третья грядка',
+      return { id,title:id==='greenhouse'?'Теплица':id==='bed'?'Первая грядка':id==='bed2'?'Вторая грядка':'Третья грядка',
         x:row.x,y:row.y,crop,item,remainingMs:left,ready:!!crop&&!left,yield:item?yields(item):0,plants,
         water:{ available:!waterReason,reason:waterReason,savedMs:Math.floor(left*.25),step:String(crop?.plantedAt??0) } };
     });
@@ -340,15 +365,50 @@ export function artifactStatus(s) {
       'Видит скрытые следы и дополнительную пыльцу у дуба.':'Показывает невидимые следы в лесу.',
     finds:{ ...econ(s)?.lensFinds } };
 }
+// Gem fittings are permanent additions to completed coin projects, not a
+// second way to skip the story, building time or manual cultivation.
+const estateGems = [
+  ['gemfloor','floor','Лунный паркет',50,'bundle','Новые обычные варки ещё на 3 с короче до других ускорений.'],
+  ['gemwindow','window','Звёздный витраж',100,'ember','Зона точного жара шире ещё на 3 п.п. с каждой стороны.'],
+  ['gemroof','roof','Лунный водосток',150,'drop','Время роста новых посадок на грядках и в теплице ещё −10%.'],
+  ['gemglass','greenhouse','Сияющий купол',250,'moon_herb','Время роста новых посадок в теплице ещё −15%.'],
+];
+// A HUD badge or transaction must not construct the full catalogue of pet
+// abilities, materials and tiers just to check the four estate fittings.
+export function estateGemOffers(s) {
+  if (!econ(s)) return [];
+  return estateGems.map(([id,baseId,title,price,icon,effect])=>{
+    const [,baseTitle,day]=offers.find(([k])=>k===baseId);
+    const owned=hasExpansionUpgrade(s,id);
+    const reason=owned?'Уже приобретено.':!hasExpansionUpgrade(s,baseId)?
+      (earnedOfferState(s,baseId)?'Дождись завершения: ':'Сначала нужно улучшение: ')+'«'+baseTitle+'».'
+      :!surface(s)?'Вернись к усадьбе, чтобы начать улучшение.'
+      :s.sapphires<price?'Не хватает сапфиров: '+(price-s.sapphires)+'.':'';
+    return { id,baseId,title,price,icon,effect,text:effect,day,currency:'sapphire',available:!reason,reason,owned };
+  });
+}
+// Private trial7 only, never on load or in a real checkout. An explicit,
+// one-off test credit sufficient to compare each of the four finishes.
+export function estateTrialGrant(s) {
+  if (!econ(s) || !s.free.adventure) return null;
+  const claimed=!!econ(s).estateGift;
+  return { id:'estate',amount:550,claimed,available:!claimed };
+}
+// Legacy fitting: keep its chapter gate and receipt key. Unlike the new
+// finishes, the existing hearth charm never required a coin upgrade.
+export function hearthCharm(s) {
+  if (!econ(s)) return null;
+  const owned=!!econ(s).enchantedhearth, price=250;
+  const reason=owned?'Уже приобретено.':expansionDay(s)<2?'Откроется со второй главы.':s.sapphires<price?
+    'Не хватает сапфиров: '+(price-s.sapphires)+'.':'';
+  const effect='На 15% меньше времени на новые варки до общего предела ускорения.';
+  return { id:'enchantedhearth',baseId:'hearth',icon:'fire',title:'Зачарованный очаг',price,day:2,owned,currency:'sapphire',
+    effect,text:effect,available:!reason,reason };
+}
 export function expansionPremium(s) {
   if (!econ(s)) return [];
-  const day=expansionDay(s), bag=storageStatus(s).upgrades[0];
-  const owned=!!econ(s).enchantedhearth; const hotPrice=250;
-  const hotReason=owned?'Уже приобретено.':day<2?'Откроется со второй главы.':s.sapphires<hotPrice?
-    'Не хватает сапфиров: '+(hotPrice-s.sapphires)+'.':'';
-  const hot={ id:'enchantedhearth',title:'Зачарованный очаг',price:hotPrice,day:2,owned,currency:'sapphire',
-    text:'На 15% меньше времени на новые варки до общего предела ускорения.',available:!hotReason,reason:hotReason };
-  return [ { ...bag,day:1,text:'Ещё 10 предметов в сумке. Сейчас: '+bag.limit+'.' }, hot,
+  const bag=storageStatus(s).upgrades[0];
+  return [ { ...bag,day:1,text:'Ещё 10 предметов в сумке. Сейчас: '+bag.limit+'.' }, ...estateGemOffers(s),hearthCharm(s),
     ...petCollection(s).items.filter(p=>p.demo).map(p=>({ ...p,price:p.price,currency:'ruble',
       text:({salamander:'Жар сердца: −15% остатка варки вручную; растёт через связь.',
         griffin:'Дополнительный материал за каждый четвёртый подходящий редкий сбор.',
@@ -359,7 +419,7 @@ export function expansionPremium(s) {
 }
 
 const ECON = new Set([ 'ECON_BUY','ECON_LIFE_TRIAL','ECON_LIFE_RESTORE','ECON_PLANT','ECON_HARVEST',
-  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM' ]);
+  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT' ]);
 export function isExpansionEconomyAction(type) { return ECON.has(type)||type.startsWith('STORE_')||type.startsWith('PET_'); }
 export function applyExpansionEconomy(s,a,ok,fail) {
   const e=exp(s), q=econ(s);
@@ -370,7 +430,8 @@ export function applyExpansionEconomy(s,a,ok,fail) {
   const commit = (economy,message,patch={},back=s.free)=>
     ok('free',message,{ ...patch,free:{ ...back,expansion:{ ...back.expansion,economy } } });
   if (type==='ECON_BUY') {
-    const u=expansionShop(s).offers.find(u=>u.id===id);
+    const def=offers.find(([k])=>k===id);
+    const u=def && shopOffer(s,homeInventory(s),def);
     if (!u?.available) return fail(u?.reason||'Такого улучшения нет.');
     const spend=consumeHome(s,u.materials);
     if (!spend) return fail('Не хватает материалов.');
@@ -383,6 +444,10 @@ export function applyExpansionEconomy(s,a,ok,fail) {
       if (!point) return fail('Выбери свободный участок.');
       const key=id==='bed2'?'bed2':'bed3';
       next={ ...next,plots:{ ...next.plots,[key]:{ x:point.x,y:point.y,crop:null } } };
+    }
+    if (id==='greenhouse') {
+      if (a.target!==undefined && a.target!==id) return fail('Теплица стоит на отдельном участке.');
+      next.plots={ ...next.plots,greenhouse:{ ...greenhousePoint,crop:null } };
     }
     const back=id==='dryer'?{ ...spend.free,upgrades:{ ...spend.free.upgrades,dryer:true } }:spend.free;
     return commit(next,u.title+' · −'+u.price+' монет'+(u.buildMs?' · Готово через '+Math.ceil(u.buildMs/1000)+' с.':''),patch,back);
@@ -402,9 +467,23 @@ export function applyExpansionEconomy(s,a,ok,fail) {
     return commit({ ...q,lastRestore:s.now },'Жизнь II пробудила сок дуба.',{},
       { ...s.free,expansion:{ ...e,nodes:{ ...e.nodes, treesap:s.now } } });
   }
+  if (type==='ECON_TRIAL_GIFT') {
+    const grant=estateTrialGrant(s);
+    if (!grant || grant.id!==id) return fail('Такой награды нет.');
+    if (!grant.available) return fail('Тестовые сапфиры уже получены.');
+    return commit({ ...q,estateGift:true },'Для теста: +'+grant.amount+' сапфиров. Без оплаты.',
+      { sapphires:s.sapphires+grant.amount });
+  }
   if (type==='ECON_PREMIUM') {
-    const u=expansionPremium(s).find(x=>x.id===id);
-    if (id!=='enchantedhearth' || !u?.available) return fail(u?.reason||'Такого улучшения нет.');
+    if (id!=='enchantedhearth') {
+      const u=estateGemOffers(s).find(x=>x.id===id);
+      if (!u) return fail('Такого улучшения нет.');
+      if (!u.available) return fail(u.reason);
+      return commit({ ...q,upgrades:{ ...q.upgrades,[id]:true } },u.title+' · −'+u.price+' сапфиров.',
+        { sapphires:s.sapphires-u.price });
+    }
+    const u=hearthCharm(s);
+    if (!u?.available) return fail(u?.reason||'Такого улучшения нет.');
     return commit({ ...q,enchantedhearth:true },'Зачарованный очаг: −15% времени новых варок · −250 сапфиров.',
       { sapphires:s.sapphires-u.price });
   }

@@ -20,6 +20,7 @@ test('Every regional resource has a finite reachable approach in its unlocked sc
 import { EXPANSION_PORTALS, sceneWithinReach } from '../src/economy/expansionWorld.js';
 import { approach, navigation, start } from '../src/economy/worldData.js';
 import { walkPath, clearSegment, slideFeet } from '../src/economy/world.js';
+import { followFox, resetAlly } from '../src/economy/springWorld.js';
 
 const open = { forest: { restored: true }, swamp: { water: true, roots: true } };
 const feet = g => (x,y) => {
@@ -105,5 +106,56 @@ test('Joystick steps cannot tunnel across river banks or through the bedroom pil
     const end = slideFeet(origin,...delta,free);
     assert.ok(clearSegment(origin,end,free));
     assert.ok(sceneDistance(origin,end)<180);
+  }
+});
+
+test('A familiar spawns clear of the bed and rounds bends without clipping or teleporting', () => {
+  const village = navigation(null,{free:{adventure:{},expansion:{lens:{owned:true}}}});
+  const free = feet(village);
+  const pet = { x: 810, y: 5223 };
+  assert.ok(!free(pet.x,pet.y), 'old spawn is inside the bed mask');
+  followFox(pet,start,null,1/30,true,free);
+  assert.ok(clearSegment(start,pet,free) && sceneDistance(start,pet) >= 70);
+  assert.equal(pet.moving,false);
+  assert.equal(pet.pace,0);
+
+  for (const [name, { spawn, controls }] of Object.entries(SCENE_LAYOUT)) {
+    const nav = sceneNav(name,open), free = feet(nav);
+    const stops = [...Object.values(controls), ...(SCENE_RESOURCES[name] || [])].map(sceneApproach);
+    for (const rate of [30,60]) {
+      const dt = 1/rate, hero = { ...spawn }, ally = resetAlly({},hero,free), trail = [];
+      const tick = () => {
+        const prev = { x:ally.x, y:ally.y };
+        followFox(ally,hero,null,dt,false,free,null,trail);
+        assert.ok(clearSegment(prev,ally,free), name + ': clipped scenery');
+        assert.ok(sceneDistance(prev,ally) <= 352*dt + 1e-6, name + ': teleported');
+        assert.ok(sceneDistance(hero,ally) < 140, name + ': stuck behind obstacle');
+      };
+      for (const stop of [...stops,spawn]) {
+        const route = walkPath(nav,hero,stop);
+        assert.ok(route?.complete, name);
+        for (const dest of route.points) {
+          // Use the same short, newest-first foot trail as the live controls.
+          const steps = Math.ceil(sceneDistance(hero,dest)/(230*dt));
+          for (let i=0; i<steps; i++) {
+            if (!trail.length || sceneDistance(hero,trail[0]) > 5) {
+              trail.unshift({ x:hero.x, y:hero.y });
+              if (trail.length > 48) trail.pop();
+            }
+            const f = Math.min(1,230*dt/sceneDistance(hero,dest));
+            const dx = (dest.x-hero.x)*f, dy = (dest.y-hero.y)*f;
+            hero.moving = true;
+            hero.facing = Math.abs(dx)>Math.abs(dy) ? 'side' : dy>0 ? 'down' : 'up';
+            hero.flip = hero.facing === 'side' && dx < 0;
+            hero.x += dx; hero.y += dy;
+            tick();
+          }
+        }
+      }
+      assert.ok(ally.walked > 0);
+      hero.moving = false;
+      for (let i=0; i<rate; i++) tick();
+      assert.equal(ally.moving,false, name + ': stopped');
+    }
   }
 });

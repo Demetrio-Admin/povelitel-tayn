@@ -46,13 +46,14 @@ export const expGarden=(s,now)=>hasExpansion(s)?economy.expandedGardenStatus(s,n
 export const iconFile=id=>!id?'./assets/sprites/icon_bundle.webp':id.includes('/')?'./'+id.replace(/^\.\//,''):
   './assets/sprites/'+(id.startsWith('icon_')?'':'icon_')+id+(id.endsWith('.webp')?'':'.webp');
 export const expHouse=(s,now)=>hasExpansion(s)?economy.expansionShop(s,now):null;
+export const estateCharms=s=>hasExpansion(s)?[...economy.estateGemOffers(s),economy.hearthCharm(s)].filter(Boolean):[];
 export function expItem(id) {
   const x = economy.expansionItemDefinitions?.[id];
   return x ? (typeof x==='string'?{title:x}:x) : null;
 }
 
 function readChest(obj){return Object.entries(obj||{}).filter(([,n])=>Number(n)>0)}
-export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,saveSettings,workTasks,openBag,openKapel,openMainGarden,openRecipe}) {
+export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,workTasks,openBag,openKapel,openMainGarden,openRecipe,openProject}) {
   const a=()=>expView(read(),now());
   const sto=()=>expStorage(read())||emptySto;
   const shop=()=>expHouse(read(),now());
@@ -170,13 +171,17 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     return true;
   }
   function encounter(id){
-    if(!a())return false;
+    if(!hasExpansion(read()))return false;
     const scene=Object.entries(SCENES).find(([,v])=>v.entrance===id)?.[0];
     if(scene){enter(scene);return true;}
     if(id==='house-chest'){storage('chest',true);return true;}
     if(id==='familiar'){collection();return true;}
     if(id==='bog-herbalist'){herbalist();return true;}
-    if(id==='bed2'||id==='bed3'){garden(id);return true;}
+    if(id==='bed2'||id==='bed3'||id==='greenhouse'){
+      if(id==='greenhouse'&&!plot(id))openProject(id);
+      else garden(id);
+      return true;
+    }
     return false;
   }
   function capacityMarkup() {
@@ -233,34 +238,12 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         btn('Назад',atChest?'storage-tab-chest':'bag',secondary)),{data:{id,step:q.step,atChest}});
   }
 
-  function shopCurrency(o){return cash(o.price)+' монет';}
   function pinned() {
     const id=settings.expSaving;
-    return id?shop()?.offers?.find(u=>u.id===id&&!u.owned&&!u.building):null;
+    if(!id)return null;
+    const u=shop()?.offers.find(u=>u.id===id)||estateCharms(read()).find(u=>u.id===id);
+    return u&&!u.owned&&!u.building?u:null;
   }
-  function repair(id,notice='') {
-    const q=shop(),o=q?.offers?.find(x=>x.id===id);
-    if(!o)return;
-    const combined=inventory.homeInventory(read());
-    const cost=Object.entries(o.materials||{}).map(([k,n])=>`<span>${itemImg(k)} ${escape(name(k))} ${combined[k]||0}/${n}</span>`).join('');
-    const image=o.icon?iconFile(o.icon):null;
-    const built=o.owned||o.building;
-    const showHouse=o.stageAfter>q.stage;
-    const stage=Math.max(0,Math.min(2,(Number(q.stage)||0)-1));
-    const style=showHouse&&!built?`<div class="art-compare exp-house-compare"><div>${img(art('house-'+stage))}<strong>Сейчас</strong></div><b class="arrow">→</b>
-      <div>${img(art('house-'+Math.min(2,o.stageAfter-1)))}<strong>Следующая стадия</strong></div></div>`:image?`<div class="item-showcase">${img(image)}</div>`:'';
-    sheet('exp-repair',o.title,built?o.building?'Работа начата':'Уже освоено':'Улучшения · День '+o.day,
-      style+(notice?note(notice):'')+`<p>${escape(o.effect||o.text)}</p>
-      ${o.building?`<p data-exp-build-time="${o.finishAt}">Осталось ${clock(o.finishAt-now())}</p>`:''}
-      ${!built?`<p class="exp-cost">${shopCurrency(o)} · ${cash(read().coins)} в кошельке</p><div class="exp-materials">${cost}</div>
-        ${o.buildMs?`<small>Работа: ${clock(o.buildMs)}. Можно уйти и продолжить игру.</small>`:''}` : ''}`+
-      (!built&&!o.available?note(o.reason):'')+
-      actions(o.id==='life'&&!built&&economy.lifeTrial?.(read())?.available?btn('Испытание Жизни','exp-life-trial'):'',
-        !built?btn('Улучшить · '+shopCurrency(o),'exp-repair-buy',{disabled:!o.available}):'',
-        !built?btn(settings.expSaving===id?'Не отслеживать':'Копить на это','exp-repair-pin',secondary):'',
-        o.id==='workshop'&&o.owned?btn('Ручное измельчение','exp-process',secondary):'',btn('Все улучшения','homestead',secondary)),{data:{id}});
-  }
-
   function equipment() {
     const lens=economy.artifactStatus?.(read())||a()?.lens;if(!lens)return;
     const tuning=shop()?.offers.find(o=>o.building&&['lens','artifact'].includes(o.id));
@@ -351,7 +334,8 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   }
   function premiumMarkup() {
     if(!a())return '';
-    const offers=economy.expansionPremium?.(read(),now())||[];
+    // Estate charms have exactly one purchase control: in the catalogue.
+    const offers=economy.expansionPremium(read(),now()).filter(o=>!o.baseId);
     return heading('Дополнения для теста')+
       `<p class="small">Все покупки локальные. Настоящих платежей, списаний с карты и покупок за ₽ здесь нет.</p>`+
       section(offers.map(o=>line(o.title,o.text||o.effect,
@@ -359,7 +343,8 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         FAMILIARS[o.id]?petImage(o.id):null)));
   }
   function premiumOffer(id) {
-    const o=(economy.expansionPremium?.(read(),now())||[]).find(x=>x.id===id);if(!o)return;
+    const o=economy.expansionPremium(read(),now()).find(x=>x.id===id);if(!o)return;
+    if(o.baseId){openProject(id);return;}
     const isDemo=o.currency==='ruble';
     sheet('exp-offer',o.title,isDemo?cash(o.price)+' ₽ в проектном каталоге':'Цена: '+cash(o.price)+' сапф.',
       (FAMILIARS[id]?`<div class="item-showcase">${img(petImage(id))}</div>`:'')+`<p>${escape(o.text||o.effect)}</p>`+
@@ -402,11 +387,14 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const crop=p.crop, stage=crop||p;
     const controls=crop?[
       id!=='bed'||(p.item||crop.item)!=='herb'?btn('Собрать · '+growthName(p.item||crop.item),'exp-harvest-'+id,{disabled:!(p.ready??crop.readyAt<=now())}):'',
-      p.canWater||p.water?.available?btn('Полить вручную · −'+Math.ceil((p.water?.savedMs||0)/1000)+' с','exp-water-'+id,secondary):'',
-    ]:options.map(k=>btn(escape(k.title||growthName(k.item||k.id))+' · '+Math.ceil(k.ms/1000)+' с','exp-plant-'+id+'-'+(k.item||k.id),{secondary:true,disabled:k.available===false}));
+      p.canWater||p.water?.available?btn('Полить · −25% остатка','exp-water-'+id,secondary):'',
+    ]:options.map(k=>{
+      const seed=k.seed==='seedLunarflower'?' · −1 семя':k.seed==='forestroot'?' · −1 корень':'';
+      return btn(escape(k.title)+' × '+k.yield+' · '+Math.ceil(k.ms/1000)+' с'+seed,'exp-plant-'+id+'-'+k.id,{secondary:true,disabled:!k.available});
+    });
     const waiting=crop&&id!=='bed'&&stage.readyAt>now();
     if(!controls.some(Boolean)&&!waiting)return '';
-    return `<div class="exp-ritual-control"><strong>${id==='bed'?'Новые семена и уход':p.title}</strong>
+    return `<div class="exp-ritual-control"><strong>${id==='bed'?'Новые семена и уход':crop?growthName(p.item)+' × '+p.yield:'Что посадим?'}</strong>
       ${!crop?options.filter(k=>!k.available).map(k=>'<small>'+escape(k.reason)+'</small>').join(''):''}
       ${waiting?`<small data-exp-build-time="${stage.readyAt}">${clock(stage.readyAt-now())}</small>`:''}
       ${actions(...controls)}</div>`;
@@ -414,8 +402,10 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function garden(id) {
     if(id==='bed'){openMainGarden();return;}
     const p=plot(id);if(!p)return;
-    sheet('exp-bed',p.title,'Новые культуры',
-      gardenExtra(id)+actions(btn('К улучшениям','homestead',secondary),btn('Закрыть','close',secondary)),{data:{id}});
+    const glass=id==='greenhouse';
+    const subtitle=glass?economy.hasExpansionUpgrade(read(),'gemglass')?'Время роста −20% · купол ещё −15%':'Под стеклом · время роста −20%':'Новые культуры';
+    sheet('exp-bed',p.title,subtitle,
+      gardenExtra(id)+actions(btn('Улучшения сада','estate-garden',secondary),btn('Закрыть','close',secondary)),{data:{id}});
   }
   function herbalist() {
     sheet('exp-herbalist','Болотная травница','Болота шепчущих огней',
@@ -423,7 +413,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       actions(btn('К отражениям','close')));
   }
   function action(key,panel,data){
-    if(!a())return false;
+    if(!hasExpansion(read()))return false;
     if(handleSceneAction(key,panel,data))return true;
     if(key==='exp-storage'&&sto().chestReady){close();walk('house-chest');}
     else if(key==='exp-brew-heat'&&panel==='recipe'){
@@ -472,22 +462,9 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     else if(key.startsWith('exp-life-choice-')&&panel==='exp-life'){
       const response=economy.lifeTrial(read());
       transaction({type:'ECON_LIFE_TRIAL',choice:key.slice(16),step:String(response.step)},()=>{
-        if(economy.lifeTrial?.(read())?.passed)repair('life','Испытание пройдено.');else lifeTrial();
+        if(economy.lifeTrial?.(read())?.passed)openProject('life','Испытание пройдено.');else lifeTrial();
       });
-    } else if(key==='exp-repair-buy'&&panel==='exp-repair'){
-      const u=shop()?.offers.find(o=>o.id===data.id);
-      if(u?.plots?.length)sheet('exp-plot','Место для грядки','Выбери свободный участок',
-        actions(...u.plots.map(p=>btn(({plot1:'Слева от дома',plot2:'Перед домом',plot3:'Справа от дома'})[p.id]||'Участок '+p.id,'exp-plot-'+p.id)),
-          btn('Назад','exp-repair-'+data.id,secondary)),{data});
-      else transaction({type:'ECON_BUY',id:data.id},()=>repair(data.id,'Работа оплачена.'));
-    } else if(key.startsWith('exp-plot-')&&panel==='exp-plot'){
-      transaction({type:'ECON_BUY',id:data.id,target:key.slice(9)},()=>repair(data.id,'Новая грядка готова.'));
-    } else if(key==='exp-repair-pin'&&panel==='exp-repair'){
-      const id=data.id;
-      settings.expSaving=settings.expSaving===id?null:id;
-      if(settings.expSaving){settings.saving=null;settings.investmentVisible=true;}
-      saveSettings();repair(id);
-    } else if(key.startsWith('exp-repair-'))repair(key.slice(11));
+    } else if(key.startsWith('exp-repair-'))openProject(key.slice(11));
     else if(key==='exp-process')processSheet();
     else if(key==='exp-process-do'&&panel==='exp-process')transaction({type:'ECON_PROCESS',id:'rootpowder'},processSheet);
     else if(key.startsWith('exp-offer-')&&key!=='exp-offer-buy')premiumOffer(key.slice(10));
@@ -501,19 +478,21 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
           transaction(event,()=>premiumOffer(id));
         }
       }
-    } else if(key.startsWith('exp-plant-')&&(panel==='bed'||panel==='exp-bed')) {
-      const [,id,item]=key.match(/^exp-plant-(bed[23]?)-(.+)$/)||[];
-      if(id&&item)transaction({type:'ECON_PLANT',target:id,item},()=>garden(id));
-    } else if(key.startsWith('exp-harvest-')&&(panel==='bed'||panel==='exp-bed')){
-      const id=key.slice(12);transaction({type:'ECON_HARVEST',target:id},()=>garden(id));
-    } else if(key.startsWith('exp-water-')&&(panel==='bed'||panel==='exp-bed')){
-      const id=key.slice(10),p=plot(id);
-      if(p?.crop)transaction({type:'ECON_WATER',target:id,step:String(p.crop.plantedAt)},()=>garden(id));
+    } else if(/^exp-(plant|harvest|water)-/.test(key)){
+      // Only a sheet opened by arriving at this particular plot can tend it.
+      const [,operation,id,item]=key.split('-');
+      if(sceneNow()||id!==(panel==='bed'?'bed':panel==='exp-bed'?data?.id:null))return true;
+      const p=plot(id);
+      if(operation==='plant'&&p?.plants.some(k=>k.id===item&&k.available))
+        transaction({type:'ECON_PLANT',target:id,item},()=>garden(id));
+      if(operation==='harvest'&&p?.ready)transaction({type:'ECON_HARVEST',target:id},()=>garden(id));
+      if(operation==='water'&&p?.crop&&p.water?.available)
+        transaction({type:'ECON_WATER',target:id,step:String(p.crop.plantedAt)},()=>garden(id));
     } else return false;
     return true;
   }
   function tick(root) {
-    if(!a())return;
+    if(!hasExpansion(read()))return;
     for(const node of root.querySelectorAll('[data-exp-task-time]')){
       const label=taskLabel(Number(node.dataset.expTaskTime));
       if(node.textContent!==label)node.textContent=label;
@@ -522,7 +501,11 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       const left=Math.max(0,Number(node.dataset.expBuildTime)-now()), text=left?'Осталось '+clock(left):'Готово';
       if(node.textContent!==text)node.textContent=text;
       const button=node.parentElement.querySelector('[data-action^="exp-harvest-"]');
-      if(!left && button)button.disabled=false;
+      if(!left && button){
+        button.disabled=false;
+        const water=node.parentElement.querySelector('[data-action^="exp-water-"]');
+        if(water)water.hidden=true;
+      }
     }
   }
   return {displaySceneGoal,journalMarkup,guide,enter,leave,hint,puzzle,action,encounter,tick,lifeRestoreReady,

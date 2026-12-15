@@ -12,6 +12,7 @@ import { sealSpell } from './firstOrders.js';
 import { shrine, foxCache, foxCache2, waterPool } from './springWorld.js';
 import { EXPANSION_PORTALS } from './expansionWorld.js';
 import { expansionStatus } from './expansionProgress.js';
+import { greenhousePoint, hasExpansionUpgrade } from './expansionEconomy.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -173,6 +174,20 @@ export const plots = [1050, 1185, 1320].map((x, i) => ({ x, y: 4714, id: 'plot' 
     && distToRoad(terrain, p.x, p.y - 26) > 60 && distToWater(terrain, p.x, p.y - 26) > 60);
 export const validBed = p => plots.find(q => q.x === p?.x && q.y === p?.y);
 
+// A single, fixed site to the east of the three player-positioned beds.
+// The plot marker is a small sign; construction and the finished building
+// occupy exactly the same footprint and leave the lane and dust stone clear.
+export function greenhouseNode(s, built = hasExpansionUpgrade(s, 'greenhouse'), glass = hasExpansionUpgrade(s, 'gemglass')) {
+  const q = s.free?.expansion?.economy;
+  const finish = q?.upgrades?.greenhouse;
+  const building = !built && Number.isSafeInteger(finish) && finish > s.now;
+  return { ...greenhousePoint, id: 'greenhouse', approach: [0,76],
+    name: built ? 'Теплица' : building ? 'Строим теплицу' : 'Место для теплицы',
+    w: built || building ? 240 : 164, h: built ? 194 : building ? 166 : 103,
+    built, building, finish, k: glass ? 'gemglass' : 'greenhouse',
+    crop: built ? q?.plots?.greenhouse?.crop : null };
+}
+
 export function navigation(bed, { logMoved, trailOpen, free } = {}) {
   const log = logMoved ? blockers.log.to : blockers.log;
   const rock = trailOpen ? blockers.trail.to : blockers.trail;
@@ -190,6 +205,8 @@ export function navigation(bed, { logMoved, trailOpen, free } = {}) {
       solidAt(log.x, log.y, 108, 48), solidAt(rock.x, rock.y, 210, 105),
       ...(bed ? [bedRect(bed)] : []),
       ...Object.values(free?.expansion?.economy?.plots || {}).filter(validBed).map(bedRect),
+      ...(free?.expansion?.economy?.plots?.greenhouse
+        ? [solidAt(greenhousePoint.x, greenhousePoint.y, 210, 146)] : []),
     ],
   });
 }
@@ -221,9 +238,11 @@ export function entities(state, placing = false, expansion = state.free?.expansi
   const free = stage === 'free';
   const upgrades = state.free?.upgrades;
   const nodes = [
-    { ...hearth, id: 'hearth', name: 'Печка', k: state.hearthLit ? 'hearth-lit' : state.hearthRepaired ? 'hearth-repaired' : 'hearth-broken',
+    { ...hearth, id: 'hearth', name: 'Печка', enchanted: hasExpansionUpgrade(state,'enchantedhearth'),
+      k: state.hearthLit ? 'hearth-lit' : state.hearthRepaired ? 'hearth-repaired' : 'hearth-broken',
       w: 156, h: 172, spell: state.hearthRepaired && !state.hearthLit ? 'fire' : null },
-    { ...cauldron, id: 'cauldron', name: 'Котёл', k: state.potLevel > 1 || upgrades?.pot ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
+    { ...cauldron, id: 'cauldron', name: 'Котёл', capacity: hasExpansionUpgrade(state,'capacity'),
+      k: state.potLevel > 1 || upgrades?.pot ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
     { ...(state.potLevel ? catByPot : catByHearth), id: 'cat', name: state.cat?.talked ? 'Уголёк' : 'Кот', k: 'cat', w: 97, h: 78,
       chat: !state.cat?.talked || (state.hearthLit && !state.cat?.heat) },
     { ...cart, id: 'cart', name: 'Тележка', k: 'stall', w: 177, h: 166 },
@@ -239,7 +258,11 @@ export function entities(state, placing = false, expansion = state.free?.expansi
   if (free || stage === 'first' || stage === 'heal') {
     const sites = [...resources];
     if (free) {
-      sites.push(...clearings);
+      // When the eastern site fills, stand in front of its two neighbouring
+      // nodes rather than asking the pathfinder to enter the wall.
+      sites.push(...(state.free?.expansion?.economy?.plots?.greenhouse ? clearings.map(p =>
+        p.id === 'dust2' ? { ...p, approach: [69, 66] } :
+        p.id === 'resin2' ? { ...p, approach: [-55, 85] } : p) : clearings));
       if (state.trailOpen) sites.push(rare);
       if (state.springOpen) sites.push(frost);
       nodes.push(state.springOpen ? thawed : spring);
@@ -270,6 +293,7 @@ export function entities(state, placing = false, expansion = state.free?.expansi
           approach: [-60, 54], resident: true });
         if (expansion.lens.owned) nodes.push({ id: 'house-chest', name: 'Домашний сундук',
           k: 'cache-closed', x: 1113, y: 5226, w: 92, h: 82, approach: [-106, -22] });
+        if (hasExpansionUpgrade(state, 'land')) nodes.push(greenhouseNode(state));
         for (const [id, p] of Object.entries(state.free.expansion.economy?.plots || {})) {
           if (validBed(p)) nodes.push({ ...p, id, name: id === 'bed2' ? 'Грядка II' : 'Грядка III',
             approach: [0, 89], k: 'bed', w: 160, h: 110, extraBed: true });

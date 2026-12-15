@@ -98,3 +98,10 @@
 .exile .cut-top{flex:0 0 auto}.exile .cutscene-card{flex:0 0 auto;margin:0;min-height:116px;max-height:37%;padding:8px 12px}.exile .cutscene-card h2{font-size:clamp(20px,5.8cqw,26px)}.exile .cutscene-card blockquote{margin:5px 0 7px;background:transparent;padding:4px 8px;line-height:1.2}.exile .cutscene-card .primary{min-height:42px}
 @media(max-height:650px){.intro-screen.exile{gap:4px}.exile .cutscene-card{min-height:105px;max-height:39%;padding:7px 10px}.exile .cutscene-card h2{font-size:20px}.exile .cutscene-card blockquote{font-size:15px}.exile .cutscene-card .cut-scene-dots{margin:5px 0}}
 #eco-app:has(canvas[data-joystick="active"]) .toast{opacity:0}
+
+/* The vignette never moves. Composite it once above the map rather than
+   rasterising a full-screen Canvas2D gradient on every footstep. */
+#eco-app:not([data-scene]) #eco-world::after {
+  content: ''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle farthest-corner at center,transparent 28cqw,#150f1a61);
+}

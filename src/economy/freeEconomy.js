@@ -396,14 +396,22 @@ export function beginFree(s, request, completed, ok, fail, profile) {
     inventory: { tonic: 0, balm: 0, frost: 0, essence: 0, ...s.inventory } });
 }
 
-function speedPatch(s, patch) {
+function speedPatch(s, patch, hearthOnly) {
   const b = s.brewing;
   if (!b || b.readyAt <= s.now) return patch;
   const current = b.recipe;
   const next = freeRecipes({ ...s, ...patch }).find(r => r.kind === current.kind);
   if (!next || next.ms >= current.ms) return patch;
-  const readyAt = s.now + Math.ceil((b.readyAt - s.now) * next.ms / current.ms);
-  return { ...patch, brewing: { ...b, readyAt, recipe: { ...current, ms: next.ms, baseMs: next.baseMs } } };
+  let ms=next.ms;
+  if (hearthOnly) {
+    // The basic hearth can shorten a running brew. A floor installed after
+    // that brew began only affects future batches, even when bought first.
+    const before=freeRecipes(s).find(r=>r.kind===current.kind);
+    if (!before || next.ms>=before.ms) return patch;
+    ms=Math.max(ms,current.ms-(before.ms-next.ms));
+  }
+  const readyAt = s.now + Math.ceil((b.readyAt - s.now) * ms / current.ms);
+  return { ...patch, brewing: { ...b, readyAt, recipe: { ...current, ms, baseMs: next.baseMs } } };
 }
 
 function purchase(s, a, ok, fail) {
@@ -444,7 +452,8 @@ function purchase(s, a, ok, fail) {
     }
   }
   const msg = offer.title + ' · −' + offer.price + ' монет' + (offer.dust ? ' и 1 пыль' : '');
-  return ok('free', msg, ['dryer', 'hearth'].includes(id) ? speedPatch(s, patch) : patch);
+  const hearthOnly=expanded && id==='hearth' && a.step==='hearth-only';
+  return ok('free', msg, ['dryer', 'hearth'].includes(id) ? speedPatch(s, patch, hearthOnly) : patch);
 }
 function jobAction(s, a, ok, fail) {
   const job = freeBoard(s).find(q => q.id === a.orderId);

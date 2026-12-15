@@ -183,3 +183,60 @@
 #eco-app[data-journey="trial7"] .folio-row>img:is([src$="/ilaria.webp"],[src*="npc_"],[src*="npc-"],[src*="/resident_"],[src*="/iva_old"]){
   background:#88572733;border:1px solid #bda06a;border-radius:10px;object-fit:cover;object-position:center top;
 }
+/* One shared catalogue. Tap the description to compare the actual
+   change in place. The star never doubles as a buy or preview control. */
+.estate-heading,.estate-path,.estate-heading button,.estate-price{
+  display:flex;align-items:center;gap:5px;
+}
+.estate-heading{justify-content:space-between;margin:0 2px;color:#664527;font:700 clamp(15px,4.35cqw,20px)/1.1 var(--title)}
+.estate-heading button,.estate-path,.estate-item{
+  background:none;border:0;text-align:left;min-width:0;padding:0;
+}
+.estate-heading button{font:700 clamp(14px,4cqw,18px)/1.1 var(--title);color:#284b69;min-height:44px;white-space:nowrap;gap:2px}
+.estate-heading img,.estate-price img{width:20px;height:20px}
+.estate-path{width:100%;margin:3px 0;padding:5px 8px;gap:9px;color:#324d39;background:#ffedc476;border:1px solid #bc9c64;border-radius:10px}
+.estate-path img{width:54px;height:42px}
+.estate-path span{flex:1}
+.estate-path small,.estate-plots small{display:block;color:#624a2b;margin-top:1px;font:400 clamp(13px,3.8cqw,16px)/1.1 var(--body)}
+.estate-path i{font:26px/1 Georgia;color:#72552f}
+.estate-plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px;margin:3px 0}
+.estate-plots:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet[data-kind="exp-bed"] .exp-ritual-control .actions:has([data-action^="exp-plant-"]){grid-template-columns:1fr}
+.estate-plots .secondary{padding:3px;font-size:clamp(14px,4cqw,18px)}
+.estate-row{grid-template-columns:minmax(0,1fr) 44px;gap:5px;padding:8px;scroll-margin-top:54px}
+.estate-row.is-selected{border-color:#688561;box-shadow:inset 0 0 0 1px #85a072}
+.estate-row.is-sapphire{border-color:#8594a0;background:linear-gradient(115deg,#e1e9e9cf,#f6ebd9ce)}
+.estate-row.is-sapphire.is-selected{border-color:#446987;box-shadow:inset 0 0 0 1px #7f9db5}
+.estate-row.is-sapphire strong,.estate-row.is-sapphire .estate-price{color:#25486a}
+.estate-row>button.estate-item,.estate-row>div.estate-item{
+  grid-column:1;display:grid;grid-template-columns:clamp(36px,11cqw,55px) minmax(0,1fr);
+  gap:8px;padding:0;align-items:center;min-height:44px;overflow-wrap:anywhere;
+}
+.estate-row .estate-item:not(:has(+.home-pin)){grid-column:1/-1}
+.estate-item>img{width:100%;height:clamp(42px,12cqw,60px);filter:drop-shadow(0 2px 2px #4e322348)}
+.estate-item>img:is([src$="/gemfloor.webp"],[src$="/parquet.webp"]){object-fit:cover;border-radius:8px;border:1px solid #8b5a2a}
+.estate-item small.estate-link{color:#405e3f;font-weight:700}
+.is-sapphire .estate-item small.estate-link{color:#315477}
+.estate-row .estate-price{grid-column:1/-1;justify-self:end;font:700 clamp(14px,4cqw,18px)/1.12 var(--title);color:#5d411d}
+.estate-row .estate-check,.estate-compare,.estate-notice{grid-column:1/-1}
+.estate-check{display:grid;grid-template-columns:1fr 1.4fr;align-items:center;text-align:center;gap:5px}
+.estate-check b{grid-column:1/-1}
+.estate-check button{font-size:clamp(14px,4cqw,18px);padding:4px}
+.estate-check button[data-action^="exp-plot-"]{grid-column:1/-1}
+.estate-check:has([data-action^="exp-plot-"]) button:last-child{grid-column:1/-1}
+.estate-notice{font-weight:bold;text-align:center;color:#355637;text-wrap:balance}
+.estate-compare{display:flex;justify-content:center;gap:6px;margin:4px 0 2px}
+.estate-compare figure{margin:0;flex:1 1 0;min-width:0;text-align:center;max-width:230px}
+.estate-compare canvas{display:block;width:100%;height:auto;aspect-ratio:240/136;border-radius:7px;box-shadow:0 0 0 1px #71543796;background:#554a35}
+.estate-compare figcaption{font:700 clamp(13px,3.8cqw,17px)/1.1 var(--title);margin-top:5px;color:#51351d}
+.estate-compare figure+figure figcaption{color:#2c5834}
+#eco-app[data-journey="trial7"] .estate-row.is-sapphire .primary{
+  background:linear-gradient(#456d8c,#243f5c);border-color:#b0d1db;color:#fff4d8;
+}
+.estate-trial{margin:10px 0;padding:8px 10px;background:#fff2db69;border:1px dashed #956f46;border-radius:10px;color:#654229}
+.estate-trial .folio-heading{margin-top:0}
+.estate-trial small{display:block;line-height:1.2}
+.estate-trial button{margin-top:6px;font-size:clamp(14px,4cqw,18px)}
+.investment.is-sapphire .investment-funds span{color:#c4e7ff}
+.investment.is-sapphire .investment-funds progress::-webkit-progress-value{background:linear-gradient(#aeecff,#7495d3)}
+.investment.is-sapphire .investment-funds progress::-moz-progress-bar{background:#7495d3}

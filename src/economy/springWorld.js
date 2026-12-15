@@ -49,9 +49,33 @@ export function springGesture(hand, at, elapsed) {
     : { type: 'SPRING_HEAT', spell, id, choice: String(fireHeat(elapsed)) };
 }
 
-// Капель only guides when asked. Never auto-open the cache or commandeer
-// the player's path. Beyond this clearing she stays close and points back.
-export function followFox(fox, hero, cache, dt, noMotion, walkable, waypoint = cache) {
+// The hero and all companions use the same feet mask, even on a narrow
+// bridge. Checking a short segment costs much less than solving a new path.
+export function clearSegment(from, to, free) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
+  for (let i = 1; i <= n; i++) if (!free(from.x + dx*i/n, from.y + dy*i/n)) return false;
+  return true;
+}
+
+const shoulders = [[92, 18], [76, -34], [67, 45], [-82, -26], [-90, 20], [0, -89], [0, 94]];
+function shoulder(hero, side, free, from) {
+  for (const [dx, dy] of shoulders) {
+    const p = { x: hero.x + dx * side, y: hero.y + dy };
+    if (free(p.x, p.y) && clearSegment(hero, p, free) && (!from || clearSegment(from, p, free))) return p;
+  }
+}
+
+// Only place instantly on first appearance, a scene change or a new solid
+// under the pet's feet. The old spawn at x=810 landed inside the bed mask.
+export function resetAlly(ally, hero, free) {
+  const p = shoulder(hero, -1, free) || hero;
+  return Object.assign(ally, { x: p.x, y: p.y, side: p.x > hero.x ? 1 : -1,
+    left: p.x > hero.x, moving: false, idle: 0, walked: 0, pace: 0, turn: 0 });
+}
+
+// Капель only guides when asked. No cache or conversation opens on arrival.
+function cluePosition(hero, cache, waypoint) {
   let to;
   if (cache) {
     const dx = waypoint.x - hero.x, dy = waypoint.y - hero.y;
@@ -61,25 +85,64 @@ export function followFox(fox, hero, cache, dt, noMotion, walkable, waypoint = c
     if (final && radius < 173) {
       to = cache === foxCache ? { x: cache.x + 167, y: cache.y + 24 } : { x: cache.x - 39, y: cache.y + 38 };
     } else to = { x: hero.x + dx / radius * offset, y: hero.y + dy / radius * offset };
-  } else {
-    // When walking, trail behind rather than switching sides with every turn.
-    if (hero.moving && hero.facing === 'side') fox.side = hero.flip ? 1 : -1;
-    to = { x: hero.x + (fox.side || -1) * 90, y: hero.y + 23 };
   }
-  // Use the existing collision grid (constant time) rather than pathfinding
-  // for an escort every frame. Try the other shoulder before tucking in.
-  if (!walkable(to.x, to.y)) {
-    const opposite = hero.x - (to.x - hero.x);
-    if (!cache && walkable(opposite, to.y)) to.x = opposite;
-    else if (walkable(hero.x, hero.y + 49)) to = { x: hero.x, y: hero.y + 49 };
-    else to = { x: hero.x, y: hero.y - 36 };
+  return to;
+}
+
+// Follow the nearest safe bend in the actual travelled path. In particular,
+// don't jump to a previous footprint when a shoulder hits a wall. None of
+// this steers the hero, advances a quest or writes frames to the ledger.
+export function followFox(fox, hero, cache, dt, noMotion, free, waypoint = cache, trail = []) {
+  if (!free(fox.x, fox.y)) resetAlly(fox, hero, free);
+  const gap = d(fox, hero);
+  if (hero.moving && hero.facing === 'side' && Math.abs(fox.x - hero.x) < 44)
+    fox.side = hero.flip ? 1 : -1;
+  let to;
+  if (cache) {
+    const lead = cluePosition(hero, cache, waypoint || cache);
+    if (free(lead.x, lead.y) && clearSegment(fox, lead, free)) to = lead;
   }
-  const gap = d(to, fox);
-  const fraction = noMotion || gap > 420 ? 1 : Math.min(1, dt * 338 / Math.max(gap, 18));
-  fox.moving = gap > 6 && !noMotion;
-  const look = fox.moving ? to : waypoint || hero;
-  if (Math.abs(look.x - fox.x) > 3) fox.left = look.x < fox.x;
-  fox.x += (to.x - fox.x) * fraction;
-  fox.y += (to.y - fox.y) * fraction;
-  fox.idle = fox.moving ? 0 : fox.idle + dt;
+  // Keep the side on which the companion came to rest. Avoid running across
+  // the player when they just stop or adjust their facing at a corner.
+  if (!to && !hero.moving && gap >= 73 && gap <= 107 &&
+      (Math.abs(fox.x - hero.x) >= 61 || Math.abs(fox.y - hero.y) >= 85)) to = fox;
+  if (!to) to = shoulder(hero, fox.side || -1, free, fox);
+  if (!to) {
+    // At a bend only advance along a known safe line, never snap to a
+    // different bank. Newest samples come first.
+    for (const q of trail) {
+      if (d(hero, q) < 72 || !free(q.x, q.y)) continue;
+      if (clearSegment(fox, q, free)) { to = q; break; }
+    }
+    if (!to) to = gap > 94 && clearSegment(fox, hero, free) ? hero : fox;
+  }
+  const dx = to.x - fox.x, dy = to.y - fox.y, remaining = Math.hypot(dx, dy);
+  const step = Math.min(dt * 352, remaining < .25 ? remaining : remaining * (1 - Math.exp(-12 * dt)));
+  const f = remaining ? step / remaining : 0;
+  const next = { x: fox.x + dx * f, y: fox.y + dy * f };
+  // The shortened step can land on the rounded corner between two samples
+  // of the longer sightline. Slide on a safe axis instead of respawning.
+  if (step && !clearSegment(fox, next, free)) {
+    if (clearSegment(fox, { x: next.x, y: fox.y }, free)) next.y = fox.y;
+    else if (clearSegment(fox, { x: fox.x, y: next.y }, free)) next.x = fox.x;
+    else { next.x = fox.x; next.y = fox.y; }
+  }
+  const deltaX = next.x - fox.x, travelled = Math.hypot(deltaX, next.y - fox.y);
+  fox.x = next.x; fox.y = next.y;
+  fox.walked = (fox.walked || 0) + travelled;
+  const velocity = dt > 0 ? Math.min(1, travelled / dt / 200) : 0;
+  fox.pace = noMotion ? 0 : (fox.pace || 0) + (velocity - (fox.pace || 0)) * (1 - Math.exp(-15 * dt));
+  fox.moving = !noMotion && fox.pace > (fox.moving ? .13 : .26);
+  fox.idle = fox.moving ? 0 : (fox.idle || 0) + dt;
+
+  // A one-frame micro-correction must not mirror the whole sprite.
+  if (fox.moving) {
+    const opposite = fox.left ? deltaX > 0 : deltaX < 0;
+    fox.turn = opposite ? (fox.turn || 0) + Math.abs(deltaX) : 0;
+    if (fox.turn > 10) { fox.left = !fox.left; fox.turn = 0; }
+  } else if (fox.idle > .25 || noMotion) {
+    const look = waypoint || hero;
+    if (Math.abs(look.x - fox.x) > 14) fox.left = look.x < fox.x;
+    fox.turn = 0;
+  }
 }

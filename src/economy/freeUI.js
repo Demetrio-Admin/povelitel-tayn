@@ -7,8 +7,9 @@ import { springGuide } from './springUI.js';
 import { familiarStatus, WATER_ITEM } from './familiarProgress.js';
 import { gardenBlessing } from './familiarUI.js';
 import { homeInventory } from './expansionInventory.js';
-import { expItem, expView, expHouse, expGarden, iconFile } from './expansionUI.js';
-import { lifeTrial } from './expansionEconomy.js';
+import { expItem, expView, expHouse, expGarden, iconFile, estateCharms } from './expansionUI.js';
+import { lifeTrial, estateTrialGrant } from './expansionEconomy.js';
+import { estatePreview } from './worldArt.js';
 import { expansionSource } from './expansionProgress.js';
 import { EXTRA_ACTOR_ART } from './expansionWorld.js';
 import { firstOrders, storyGreeting, sealSpell, sealMemory, sealNote, storyId } from './firstOrders.js';
@@ -58,9 +59,9 @@ const stack = (...rows) => `<div class="folio-list">${rows.filter(Boolean).join(
 const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${status}</b></div>`;
 
 export function createFreeUI({
-  read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, startPlacement,
+  read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -134,33 +135,39 @@ export function createFreeUI({
   function drawInvestment(placing) {
     const s=read(), list=freeUpgrades(s);
     const dock=document.querySelector('.dock[data-action="homestead"]');
-    const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available);
+    const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available)||estateCharms(s).some(u=>u.available);
     dock.classList.toggle('has-upgrade',available);
-    dock.setAttribute('aria-label',available?'Улучшения · можно купить':'Улучшения');
+    const aria=available?'Улучшения · можно купить':'Улучшения';
+    if(dock.getAttribute('aria-label')!==aria)dock.setAttribute('aria-label',aria);
     const box=document.getElementById('eco-investment');
     const extra=expansion()?.shopPinned(), saved=savingGoal(list)||extra, u=extra||suggested(list);
     // In trial7 the player can compare an investment during a job or
     // brew. Older profiles retain their original unpinned behaviour.
     const busy=!!(s.brewing||s.free?.accepted.length);
-    box.hidden=!u||placing||(!!s.free?.expansion&&!saved&&!settings.showSuggestion)||!!s.free?.expansion?.scene||!settings.investmentVisible||(!s.free?.adventure&&!saved&&busy);
+    const hidden=!u||placing||(!!s.free?.expansion&&!saved&&!settings.showSuggestion)||!!s.free?.expansion?.scene||!settings.investmentVisible||(!s.free?.adventure&&!saved&&busy);
+    if(box.hidden!==hidden)box.hidden=hidden;
     box.classList.toggle('is-compact',!!s.free?.adventure&&busy);
     if(!u){delete box.dataset.id;return;}
     if(box.hidden)return;
     const main=box.querySelector('.investment-main');
     const set=(sel,text)=>{const el=main.querySelector(sel);if(el.textContent!==text)el.textContent=text;};
-    const src=upgradeIcon[u.id]||art('cottage'), image=main.querySelector('img');
+    const sapphire=u.currency==='sapphire', balance=sapphire?s.sapphires:s.coins;
+    const currency=main.querySelector('.investment-funds img'), file=sprite(sapphire?'sapphire':'coin');
+    if(currency.getAttribute('src')!==file){currency.src=file;currency.alt=sapphire?'Сапфиры':'Монеты';}
+    box.classList.toggle('is-sapphire',sapphire);
+    const src=projectIcon(u), image=main.querySelector('img');
     if(image.getAttribute('src')!==src)image.src=src;
     const bar=main.querySelector('progress');
     if(bar.max!==u.price)bar.max=u.price;
-    if(bar.value!==Math.min(s.coins,u.price))bar.value=Math.min(s.coins,u.price);
-    box.dataset.id=u.id;
+    if(bar.value!==Math.min(balance,u.price))bar.value=Math.min(balance,u.price);
+    if(box.dataset.id!==u.id)box.dataset.id=u.id;
     box.classList.toggle('is-ready',u.available);
     box.classList.toggle('is-pinned',!!saved);
-    const short=s.coins<u.price;
-    const hint=u.available?'':short?'Ещё '+(u.price-s.coins):extra?extra.reason:needs(u);
+    const short=balance<u.price;
+    const hint=u.available?'':short?'Ещё '+(u.price-balance)+(sapphire?' сапф.':''):extra?extra.reason:needs(u);
     set('strong',(u.available?'Доступно':saved?'Моя цель':short?'Копить':'Открыть')+' · '+u.title);
     set('small',(extra?extra.effect||extra.text||'Улучшение усадьбы':benefit(s,u.id))+(hint?' · '+hint:''));
-    set('b',s.coins+'/'+u.price);
+    set('b',balance+'/'+u.price);
   }
   function choice(id) {
     const u=known(id);
@@ -619,59 +626,138 @@ export function createFreeUI({
   // improvement has exactly one home. Details stay here, except intentional
   // interactions such as placement and spell lessons.
   const groups={
-    house:['Дом','hearth','floor','window','roof','stocktable','facade','showcase'],
+    house:['Дом','floor','window','roof','hearth','stocktable','facade','showcase','gemfloor','gemwindow','gemroof','enchantedhearth'],
     brew:['Варка','pot','mortar','workshop','dryer','capacity','alchemy'],
-    garden:['Сад','bed','sickle','growth','yield','bed2','seeds','land','irrigation'],
+    garden:['Сад','bed','bed2','land','greenhouse','growth','yield','sickle','seeds','irrigation','gemglass'],
     magic:['Магия','fire','tk','life','lens','artifact'],
   };
-  function catalogue(category='house',message='',resetScroll=false){
+  const views=new Set(['floor','window','roof','hearth','stocktable','facade','showcase','workshop','capacity','alchemy','land','greenhouse']);
+  const swatches={floor:'parquet',gemfloor:'gemfloor',gemwindow:'gemwindow',gemroof:'gemroof',greenhouse:'greenhouse',gemglass:'gemglass'};
+  const projectIcon=u=>swatches[u.id]?'./assets/economy/expansion/'+swatches[u.id]+'.webp':
+    upgradeIcon[u.id]||(u.icon?iconFile(u.icon):art('cottage'));
+  const projectPrice=u=>u.currency==='sapphire'?u.price+' сапфиров':money(u.price);
+  const categoryFor=id=>Object.keys(groups).find(k=>groups[k].slice(1).includes(id));
+  function openProject(id,message='') {
+    const category=categoryFor(id);
+    if(!read().free?.expansion||!category)return false;
+    catalogue(category,{selected:id,message,reveal:true});
+    return true;
+  }
+  // These are the map renderer's own layers, cropped to the same part of
+  // the estate. Only the expanded row needs canvases, never every item.
+  function compareMarkup(u,before){
+    const labels=u.owned?before?['Было','Стало']:['Сейчас']:['Сейчас',u.building?'Когда готово':'После'];
+    return `<div class="estate-compare" role="group" aria-label="${u.title}">${labels.map(title=>
+      `<figure><canvas width="240" height="136" aria-label="${u.title} · ${title}"></canvas><figcaption>${title}</figcaption></figure>`).join('')}</div>`;
+  }
+  async function showPreview(root,s,u,before) {
+    const canvases=root.querySelectorAll('.estate-compare canvas');
+    if(!canvases.length)return;
+    const focus=u.baseId||u.id;
+    await worldReady();
+    if(!canvases[0].isConnected)return;
+    await Promise.all([estatePreview(canvases[0],before||s,null,focus),
+      canvases[1]&&estatePreview(canvases[1],s,u.owned?null:u.id,focus)]);
+  }
+  function gardenWalks(s,away){
+    const plots=expGarden(s,now()).plots;
+    const glass=plots.find(p=>p.id==='greenhouse');
+    const names={bed:'Грядка I',bed2:'Грядка II',bed3:'Грядка III',greenhouse:'Теплица'};
+    const links=away?'':plots.map(p=>`<button type="button" class="secondary" data-action="walk-${p.id}">
+      ${names[p.id]}<small>${p.crop?timer(p.crop.readyAt,'Созрело'):'Пусто'}</small></button>`).join('');
+    return `<div class="estate-garden">${links?`<div class="estate-plots" aria-label="Подойти к посадкам">${links}</div>`:''}
+      ${glass?'':`<button class="estate-path" type="button" data-action="project-greenhouse">
+        ${img(projectIcon({id:'greenhouse'}))}<span><b>Расширение усадьбы</b><small>Три грядки → теплица</small></span><i aria-hidden="true">›</i></button>`}</div>`;
+  }
+  function catalogue(category='house',{selected,message,before,confirm=false,choosePlot=false,reveal=false,reset=false}={}){
     const s=read(), shop=expHouse(s);
     if(!shop||!Object.hasOwn(groups,category))return;
-    const base=freeUpgrades(s).filter(u=>u.id!=='dryer'), newer=shop.offers.filter(o=>o.owned||o.building||o.day<=shop.day);
-    const all=[...base,...newer], ids=groups[category].slice(1);
+    const base=freeUpgrades(s).filter(u=>u.id!=='dryer'), charms=estateCharms(s);
+    const all=[...base,...shop.offers,...charms], ids=groups[category].slice(1);
     const owned=homeInventory(s), away=!!s.free.expansion.scene;
     const goals=ids.map(id=>all.find(u=>u.id===id)).filter(Boolean);
     const pinned=settings.saving||settings.expSaving;
+    const active=goals.find(u=>u.id===selected)||(category==='house'&&!selected
+      ?goals.find(u=>views.has(u.id)&&!u.owned&&u.day<=shop.day)||goals.find(u=>u.id==='floor'):null);
     const tabs=`<nav class="exp-tabs home-tabs" aria-label="Группы улучшений">${Object.entries(groups).map(([k,[label,...list]])=>
       `<button class="secondary" type="button" aria-pressed="${category===k}" data-action="home-${k}">${label}${all.some(o=>o.available&&list.includes(o.id))?'<i aria-label="Можно улучшить"></i>':''}</button>`).join('')}</nav>`;
-    const current=category==='house'?`<div class="home-preview">${img('./assets/economy/expansion/house-'+Math.max(0,Math.min(2,shop.stage-1))+'.webp')}<span>${shop.stageName}<small>Внешний вид меняется после ремонта.</small></span></div>`:'';
+    const here=goals.filter(u=>u.baseId);
+    const firstCharm=here.find(u=>!u.owned&&u.available)||here.find(u=>!u.owned);
+    const repairs=goals.filter(u=>['floor','window','roof'].includes(u.id)&&u.owned).length;
+    const location=category==='house'?shop.stage===1&&repairs?'Ремонт · '+repairs+'/3':shop.stageName:'Расширение сада';
+    const intro=here.length?`<div class="estate-heading"><span>${location}</span>
+      ${firstCharm?`<button type="button" data-action="project-${firstCharm.id}">${img(sprite('sapphire'))}За сапфиры ›</button>`:''}</div>`:'';
     const render=u=>{
-      const id=u.id,extra=newer.includes(u),pinnedHere=id===pinned;
-      const picture=extra&&u.stageAfter>shop.stage?'./assets/economy/expansion/house-'+(u.stageAfter-1)+'.webp':extra?iconFile(u.icon):upgradeIcon[id];
-      const effect=extra?u.effect:benefit(s,id)||u.text;
+      const id=u.id,extra=!base.includes(u),gem=!!u.baseId,pinnedHere=id===pinned;
+      const chosen=u===active, viewing=views.has(u.baseId||id), ready=u.owned||u.building;
+      const effect=extra?u.effect||u.text:benefit(s,id)||u.text;
       const costs=Object.entries(u.materials||{}).map(([k,n])=>name(k)+' '+(owned[k]||0)+'/'+n);
       if(u.dust)costs.push('Пыль '+(owned.dust||0)+'/'+u.dust);
       if(u.buildMs)costs.push('Время '+clock(u.buildMs));
       const school=paths[id]?freeTrial(s,id):id==='life'?lifeTrial(s):null;
-      const trial=school?.available&&!away;
-      const price=money(u.price);
-      const buy=paths[id]?'grow-'+id:trial?'exp-life-trial':(extra?'renovate-':'install-')+id;
-      const label=trial?'Испытание':school?'Изучить':(id==='bed'||u.plots?.length?'Место':'Купить');
+      const trial=school?.available&&!away&&!(u.day>shop.day);
+      const price=projectPrice(u);
+      const buy=paths[id]?'grow-'+id:trial?'exp-life-trial':(gem?'gild-':extra?'renovate-':'install-')+id;
+      const label=trial?'Испытание':school?'Изучить':id==='bed'||u.plots?.length?'Место':u.buildMs?'Начать':gem?'Зачаровать':'Купить';
       if(trial)costs.push('После испытания: '+price);
-      const available=u.available||trial;
-      const reason=u.available||away?'':extra?u.reason:needs(u);
+      const available=!away&&(u.available||trial);
+      const reason=u.available||away||trial?'':extra?u.reason:needs(u);
       const pin=`<button type="button" data-action="pin-${id}" class="home-pin" aria-label="${pinnedHere?'Убрать цель':'Копить на '+u.title}" aria-pressed="${pinnedHere}">${pinnedHere?'★':'☆'}</button>`;
-      return `<article class="home-row${pinnedHere?' is-pinned':''}${u.owned?' is-owned':''}">
-        ${img(picture)}
-        <div><strong>${u.title}</strong><small>${effect}</small>
-          ${!u.owned&&!u.building&&costs.length?`<small>${costs.join(' · ')}</small>`:''}
-          ${!u.owned&&!u.building&&reason?`<small class="home-reason">${reason}</small>`:''}
-          ${u.building?`<b data-exp-build-time="${u.finishAt}">Осталось ${clock(u.finishAt-now())}</b>`:''}
-        </div>
-        ${u.owned||u.building?'':pin}
-        ${u.owned||u.building?'':btn(trial?label:label+' · '+price,buy,{secondary:!available,disabled:!available})}
+      const summary=`${img(projectIcon(u))}<span><strong>${u.title}</strong>
+        <small>${effect}</small>${!ready&&costs.length?`<small>${costs.join(' · ')}</small>`:''}
+        ${!ready&&reason?`<small class="home-reason">${reason}</small>`:''}
+        ${u.building?`<b data-exp-build-time="${u.finishAt}">Осталось ${clock(u.finishAt-now())}</b>`:''}
+        ${viewing?`<small class="estate-link">${chosen?'Свернуть ▴':u.owned?'Посмотреть ▾':'Сравнить ▾'}</small>`:''}</span>`;
+      let control='';
+      if(chosen&&confirm&&gem&&available)control=`<div class="estate-check"><b>Сапфиры: ${s.sapphires} → ${s.sapphires-u.price}</b>
+        ${btn('Отмена','cancel-project',secondary)}${btn('Потратить '+u.price,'confirm-'+id)}</div>`;
+      else if(chosen&&choosePlot&&u.plots?.length&&available)control=`<div class="estate-check"><b>Место для грядки · ${price}</b>${u.plots.map(p=>
+        btn(({plot1:'Слева от дома',plot2:'Перед домом',plot3:'Справа от дома'})[p.id],'exp-plot-'+p.id)).join('')}${btn('Отмена','cancel-project',secondary)}</div>`;
+      else if(!ready)control=available?btn(trial?label:label+' · '+price,buy):`<span class="estate-price">${img(sprite(gem?'sapphire':'coin'))}${price}</span>`;
+      const focus=u.baseId||id;
+      const destination=focus==='greenhouse'?'Подойти к теплице':focus==='land'?'К третьей грядке':
+        ['roof','facade','showcase'].includes(focus)?null:'Зайти в дом';
+      return `<article class="home-row estate-row${pinnedHere?' is-pinned':''}${u.owned?' is-owned':''}${chosen?' is-selected':''}${gem?' is-sapphire':''}" data-project="${id}">
+        ${viewing?`<button type="button" class="estate-item" data-action="preview-${id}" aria-expanded="${chosen}" aria-label="${u.title} · сравнить">${summary}</button>`:`<div class="estate-item">${summary}</div>`}
+        ${ready?'':pin}
+        ${chosen&&viewing?compareMarkup(u,before):''}
+        ${chosen&&message?`<span class="estate-notice" role="status">${message}</span>`:''}
+        ${control}
         ${u.owned&&id==='workshop'&&(!away||s.free.expansion.scene==='mill')?btn('Ручной помол','exp-process',secondary):''}
+        ${chosen&&u.owned&&!away&&viewing&&destination?btn(destination,'estate-return',secondary):''}
       </article>`;
     };
-    const pending=goals.filter(u=>!u.owned), complete=goals.filter(u=>u.owned);
-    const link=category==='brew'?pathButton('cauldron','К котлу',secondary)
-      :category==='garden'&&s.bed?pathButton('bed','К грядке',secondary):'';
-    const shown=(message?note(message):current)+(link&&!away?actions(link):'');
-    sheet('homestead','Улучшения',account()+' · '+(owned.dust||0)+' пыли',
-      tabs+shown+(away?note('Цены можно посмотреть здесь. Для покупки вернись в деревню.'):'')+
-      pending.map(render).join('')+(complete.length?sub('Уже есть')+complete.map(render).join(''):''),
-      {data:{category}});
-    if(resetScroll)document.querySelector('#eco-modal .sheet-body').scrollTop=0;
+    // Keep a just-paid project in place until the player moves on. Moving it
+    // straight to the bottom would scroll the comparison out of sight.
+    const moved=u=>u.owned&&!(u===active&&before);
+    const pending=goals.filter(u=>!moved(u)), complete=goals.filter(moved);
+    const ordinary=pending.filter(u=>!u.baseId&&!(u.day>shop.day));
+    const future=pending.filter(u=>!u.baseId&&u.day>shop.day);
+    const gems=pending.filter(u=>u.baseId);
+    const link=category==='brew'&&!away?actions(pathButton('cauldron','К котлу',secondary)):
+      category==='garden'?gardenWalks(s,away):'';
+    const wallet=account()+' · '+s.sapphires+' сапф.'+(category==='magic'?' · '+(owned.dust||0)+' пыли':'');
+    sheet('homestead','Улучшения',wallet,
+      tabs+intro+link+(away?note('Цены можно посмотреть здесь. Для покупки вернись в деревню.'):'')+
+      ordinary.map(render).join('')+
+      (gems.length?sub('Чары за сапфиры')+gems.map(render).join('')+side('Лавка сапфиров','premium'):'')+
+      (future.length?sub('Дальше по сюжету')+future.map(render).join(''):'')+
+      (complete.length?sub('Уже есть')+complete.map(render).join(''):''),
+      {data:{category,selected:active?.id||selected,confirm,choosePlot}});
+    const root=document.querySelector('#eco-modal .sheet-body');
+    if(reset)root.scrollTop=0;
+    if(active) {
+      showPreview(root,s,active,before).catch(()=>{
+        const preview=root.querySelector('.estate-compare');
+        if(preview)preview.textContent='Предпросмотр недоступен.';
+      });
+      const row=root.querySelector('.estate-row.is-selected');
+      if(reveal&&row) {
+        const top=root.querySelector('.home-tabs').getBoundingClientRect().bottom+4;
+        const rect=row.getBoundingClientRect();
+        if(rect.top<top||rect.bottom>root.getBoundingClientRect().bottom)root.scrollTop+=rect.top-top;
+      }
+    }
   }
   function home(){
     if(read().free.expansion){catalogue();return;}
@@ -734,6 +820,7 @@ export function createFreeUI({
   }
   function upgrade(id,before=null) {
     if(paths[id]){school(id,before);return;}
+    if(!before&&openProject(id))return;
     const s=read(), u=known(id);
     if(!u)return;
     const dest=['bed','growth','yield'].includes(id)?'bed':id==='sickle'?null:'cauldron';
@@ -798,10 +885,19 @@ export function createFreeUI({
       {data:{id}});
   }
   function premium() {
-    const s = read();
+    const s = read(),grant=estateTrialGrant(s);
+    const charms=estateCharms(s);
+    const estate=charms.length?sub('Чары для усадьбы')+stack(...charms.map(u=>
+      scrollRow('project-'+u.id,projectIcon(u),u.title,u.effect||u.text,u.owned?'Уже есть':projectPrice(u),u.owned?'is-owned':''))):'';
+    const trial=grant?`<section class="estate-trial">${sub('Для тестирования')}
+      ${grant.claimed?'<small>Получено '+grant.amount+' сапфиров. В кошельке: '+s.sapphires+'.</small>':
+        `<small>Один раз, без оплаты. Сапфиры: ${s.sapphires} → ${s.sapphires+grant.amount}. Главы и стройки не пропускаются.</small>
+          ${btn('Получить '+grant.amount+' тестовых сапфиров','estate-gift',secondary)}`}
+      </section>`:'';
     sheet('premium','Лавка сапфиров',s.sapphires+' сапф. · постоянные улучшения',
+      estate+trial+(estate?sub('Для работы'):'')+
       stack(...freePremium(s).map(u=>scrollRow('offer-'+u.id,upgradeIcon[u.id],u.title,u.text,u.owned?'Уже есть':u.price+' сапф.',u.owned?'is-owned':'')))+
-      note('Здесь принимают только игровые сапфиры из наград. Покупок за реальные деньги нет.')+
+      note('Здесь принимают только игровые сапфиры. Покупок за реальные деньги нет.')+
       (expansion()?.premiumMarkup()||'')+actions(btn('Лунный календарь','daily',secondary)));
   }
   function offer(id) {
@@ -871,32 +967,56 @@ export function createFreeUI({
       if(dispatch(event,{keep:true,silent:true})) done();
     };
     if(key==='book') journal();
+    else if(s.free.expansion&&key==='estate-garden')catalogue('garden',{reset:true});
+    else if(s.free.expansion&&key==='estate-gift'&&panel==='premium'){
+      const grant=estateTrialGrant(s);
+      if(grant?.available)transact({type:'ECON_TRIAL_GIFT',id:grant.id},premium);
+    }
+    else if(s.free.expansion&&key.startsWith('project-'))openProject(key.slice(8));
+    else if(panel==='homestead'&&s.free.expansion&&key==='estate-return'){
+      const id=estateCharms(s).find(u=>u.id===data.selected)?.baseId||data.selected;
+      if(id==='greenhouse'||id==='land')path(id==='land'?'bed3':id);
+      else {closeSheet();focus('hearth');}
+    }
     else if(panel==='homestead'&&s.free.expansion&&key.startsWith('home-')){
-      catalogue(key.slice(5),'',true);
-    }else if(panel==='homestead'&&s.free.expansion&&/^(install|renovate|pin)-/.test(key)){
-      const [method,id]=key.split('-');
-      if(!groups[data?.category]?.includes(id))return true;
-      const extra=expHouse(s).offers.find(o=>o.id===id),u=extra||known(id);
-      if(!u||u.owned||u.building)return true;
+      catalogue(key.slice(5),{reset:true});
+    }else if(panel==='homestead'&&s.free.expansion&&key==='cancel-project'){
+      catalogue(data.category,{selected:data.selected,reveal:true});
+    }else if(panel==='homestead'&&s.free.expansion&&/^(install|renovate|pin|preview|gild|confirm|exp-plot)-/.test(key)){
+      const {category,selected}=data;
+      const placing=key.startsWith('exp-plot-');
+      const [method,id]=placing?['place',selected]:key.split('-');
+      if(!groups[category]?.includes(id))return true;
+      const extra=expHouse(s).offers.find(o=>o.id===id);
+      const gem=estateCharms(s).find(o=>o.id===id),u=extra||gem||known(id);
+      if(!u)return true;
+      if(method==='preview'){
+        catalogue(category,{selected:selected===id?'none':id,reveal:true});
+        return true;
+      }
+      if(u.owned||u.building)return true;
       if(method==='pin'){
-        const name=extra?'expSaving':'saving',other=extra?'saving':'expSaving';
+        const name=extra||gem?'expSaving':'saving',other=extra||gem?'saving':'expSaving';
         settings[name]=settings[name]===id?null:id;
         settings[other]=null;
         settings.investmentVisible=!!settings[name];
-        saveSettings();catalogue(data.category,settings[name]?'Цель: '+u.title+' · '+money(u.price):'Цель снята.');
-      }else if(u.available){
+        const message=settings[name]?'Цель: '+u.title+' · '+projectPrice(u):'Цель снята.';
+        saveSettings();catalogue(category,{selected:id,message,reveal:true});
+      }else if(u.available&&!s.free.expansion.scene){
+        const target=placing?key.slice(9):null;
+        if(method==='gild'&&gem){catalogue(category,{selected:id,confirm:true,reveal:true});return true;}
+        if(gem&&(method!=='confirm'||!data.confirm||id!==selected))return true;
+        if(placing&&(!data.choosePlot||!u.plots?.some(p=>p.id===target)))return true;
         if(id==='bed'){startPlacement();return true;}
-        if(u.plots?.length){
-          sheet('exp-plot','Место для грядки','У дома · '+money(u.price),
-            actions(...u.plots.map(p=>btn(({plot1:'Слева от дома',plot2:'Перед домом',plot3:'Справа от дома'})[p.id]||'Участок '+p.id,'exp-plot-'+p.id))),{data:{id}});
-          return true;
-        }
-        transact({type:extra?'ECON_BUY':'FREE_BUY',id},()=>{
+        if(u.plots?.length&&!placing){catalogue(category,{selected:id,choosePlot:true,reveal:true});return true;}
+        const type=gem?'ECON_PREMIUM':extra?'ECON_BUY':'FREE_BUY';
+        transact({type,id,...(placing?{target}:{})},()=>{
           finishGoal(id);
           if(settings.expSaving===id){settings.expSaving=null;saveSettings();}
           const secondsSaved=['brewing','crop'].reduce((t,k)=>t+Math.max(0,(s[k]?.readyAt||0)-(read()[k]?.readyAt||0)),0);
           const effect=secondsSaved?' · −'+seconds(secondsSaved):'';
-          catalogue(data.category,(u.buildMs?'В работе: ':'Готово: ')+u.title+effect+' · −'+money(u.price),true);
+          const message=(u.buildMs?'В работе: ':'Готово: ')+u.title+effect+' · −'+projectPrice(u);
+          catalogue(category,{selected:id,message,before:u.buildMs?null:s,reveal:true});
         });
       }
     }
@@ -905,7 +1025,7 @@ export function createFreeUI({
     else if(key==='seal-memory'&&s.free.chapter?.rune===2) sealEntry();
     else if(key==='inspect-goal'){
       const exp=expansion()?.shopPinned(),u=suggested(freeUpgrades(s));
-      if(exp)expansion().action('exp-repair-'+exp.id,panel,data);
+      if(exp)openProject(exp.id);
       else if(u)upgrade(u.id);
     }
     else if(key==='bag') bag();
@@ -977,5 +1097,5 @@ export function createFreeUI({
       update(node,points.filter(id=>freeSource(s,id,now()).ready).length+' из '+points.length);
     }
   }
-  return {bag,welcome,action,encounter,tick,recipes,garden,active,board,home,grimoire,screenGoal,drawInvestment,builtBed,potLinks,lessonPreview,sourceData};
+  return {bag,welcome,openProject,catalogue,action,encounter,tick,recipes,garden,active,board,home,grimoire,screenGoal,drawInvestment,builtBed,potLinks,lessonPreview,sourceData};
 }

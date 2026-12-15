@@ -9,11 +9,13 @@ import {springGuide} from './springUI.js';
 import {CACHE2_TARGET,WATER_TARGET,WATER_ITEM,familiarStatus} from './familiarProgress.js';
 import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
-import {createExpansionUI,expItem,expGarden,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
+import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
 
 const $=id=>document.getElementById(id);
+function setLabel(node,text){if(node.textContent!==text)node.textContent=text;}
+function setAttr(node,key,value){if(node.getAttribute(key)!==String(value))node.setAttribute(key,value);}
 const SPRITE='./assets/sprites/', ART='./assets/economy/world/', HERO='./assets/heroes/lunar-v1/';
 const ITEM={
   wood:['Дрова','herb_bundle_01.webp'],stone:['Камни','rock_small_01.webp'],
@@ -165,8 +167,8 @@ function requiredSpell(id){
 // A nearby ritual attunes the hand temporarily. Walking away restores
 // the spell the player was using elsewhere; ordinary magic stays manual.
 const ritualSpell=()=>position?.atShrine && !placing && springGuide(state)?.spell;
-function drawSpells(){
-  const target=getGoal(state).target,needed=requiredSpell(target);
+function drawSpells(goal=getGoal(state)){
+  const needed=requiredSpell(goal.target);
   const selected=ritualSpell()||spell;
   const el=$('eco-spells');
   const html=Object.entries(SPELL).filter(([id])=>state.magic[id]>0||id==='fire'||id==='telekinesis').map(([id,[label,file]])=>`<button class="medal spell-button${selected===id?' selected':''}${needed===id&&!selected?' suggested':''}" type="button" data-action="spell-${id}" aria-label="${label} ${roman(state.magic[id])}" aria-pressed="${selected===id}" >${img(file)}<span>${label} ${roman(state.magic[id])}</span></button>`).join('');
@@ -176,13 +178,13 @@ function drawSpells(){
   }
   el.hidden=!palette;
   const toggle=document.querySelector('[data-action="palette"]');
-  toggle.setAttribute('aria-expanded',String(palette));
+  setAttr(toggle,'aria-expanded',String(palette));
   toggle.classList.toggle('selected',!!selected);
   const icon=selected?SPELL[selected][1]:'./assets/v2/ui/ui_tab_hero.webp';
   if($('eco-spell-icon').getAttribute('src')!==icon)$('eco-spell-icon').src=icon;
-  $('eco-spell-label').textContent=selected?SPELL[selected][0]:'Магия';
+  setLabel($('eco-spell-label'),selected?SPELL[selected][0]:'Магия');
 }
-function drawContext(){
+function drawContext(goal){
   const local=state.free?.expansion?.scene;
   if(local){
     const target=position?.scene===local&&!position.sceneLoading&&position.sceneTarget;
@@ -190,23 +192,24 @@ function drawContext(){
       target==='passage-chamber'?'В комнату':target==='passage-swamp'?'На болота':
       target==='herbalist'?'Травница':target==='treesap'&&expansion.lifeRestoreReady()?'Жизнь II':'';
     $('eco-context').hidden=!label||!!panel||palette||!playing();
-    $('eco-interact-label').textContent=label;
-    $('eco-guide').setAttribute('aria-label','Подсказка Уголька');
+    setLabel($('eco-interact-label'),label);
+    setAttr($('eco-guide'),'aria-label','Подсказка Уголька');
     return;
   }
-  const goal=getGoal(state),id=near;
+  goal??=getGoal(state);
+  const id=near;
   const contextual=$('eco-context');contextual.hidden=palette||(id==='shrine' && position?.atShrine && state.free?.adventure?.started)||!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
-    $('eco-interact-label').textContent=label;
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
+    setLabel($('eco-interact-label'),label);
   }
-  $('eco-guide').setAttribute('aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
+  setAttr($('eco-guide'),'aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
 }
 const tutorial=()=>!state.free&&['cleanup','repair','goran','first','heal'].includes(state.stage);
 // Keep the ledger's destination, and use the same instruction in the
 // journal and on the map. A save resumes at exactly the pending step.
-function screenGoal(view=expView(state,validNow())){
-  const g=getGoal(state),id=g.target;
+function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
+  const id=g.target;
   if(state.free)return expansion.displaySceneGoal(view)||free.screenGoal(g,view);
   if(!tutorial())return g;
   const say=(title,detail)=>({...g,title,detail});
@@ -233,11 +236,12 @@ function screenGoal(view=expView(state,validNow())){
   return g;
 }
 function drawHUD(){
-  const view=expView(state,validNow()),g=screenGoal(view);
+  const goal=getGoal(state),view=expView(state,validNow()),g=screenGoal(view,goal);
   if(trial7){
-    $('eco-phase').textContent=world?.getPhase?.()||'';
+    setLabel($('eco-phase'),world?.getPhase?.()||'');
     const app=$('eco-app'), available=!!state.free, prelude=!available&&!state.hearthRepaired;
-    if(view?.scene)app.dataset.scene=view.scene;else delete app.dataset.scene;
+    if(view?.scene){if(app.dataset.scene!==view.scene)app.dataset.scene=view.scene;}
+    else if(app.dataset.scene)delete app.dataset.scene;
     const mark=$('eco-guide').querySelector('.quest-flourish');
     if(mark.textContent!==(view?.scene?'?':'✦'))mark.textContent=view?.scene?'?':'✦';
     app.classList.toggle('is-prelude',prelude);
@@ -257,14 +261,14 @@ function drawHUD(){
   }
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
-  $('eco-coins').textContent=String(state.coins);$('eco-sapphires').textContent=String(state.sapphires);
+  setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
-  $('eco-level').textContent='Ур. '+level;$('eco-xp').textContent=state.xp+'/'+nextXP;
+  setLabel($('eco-level'),'Ур. '+level);setLabel($('eco-xp'),state.xp+'/'+nextXP);
   $('eco-gems').disabled=!state.free;
-  $('eco-gems').setAttribute('aria-label',(state.free?'Лавка · ':'')+state.sapphires+' сапф.');
-  $('eco-xp-bar').parentElement.setAttribute('aria-valuemax',String(nextXP));
-  const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';$('eco-xp-bar').parentElement.setAttribute('aria-valuenow',String(prog));
-  $('eco-goal-title').textContent=g.title;$('eco-goal-detail').textContent=g.detail;
+  setAttr($('eco-gems'),'aria-label',(state.free?'Лавка · ':'')+state.sapphires+' сапф.');
+  setAttr($('eco-xp-bar').parentElement,'aria-valuemax',String(nextXP));
+  const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';setAttr($('eco-xp-bar').parentElement,'aria-valuenow',String(prog));
+  setLabel($('eco-goal-title'),g.title);setLabel($('eco-goal-detail'),g.detail);
   $('eco-quest-banner').hidden=!settings.questVisible;
   $('eco-quest-banner').classList.toggle('tutorial',tutorial());
   free.drawInvestment(placing);
@@ -273,7 +277,7 @@ function drawHUD(){
     if(detail&&detail.textContent!==g.detail)detail.textContent=g.detail;
   }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&(!trial7||!!state.free)&&dailyStatus(state,validNow()).claimable);
-  drawWork();drawSpells();drawContext();
+  drawWork();drawSpells(goal);drawContext(goal);
 
 }
 function springControl(){
@@ -292,8 +296,12 @@ function springControl(){
 }
 function workTasks(){
   if(!state.free)return [];
-  const newPlots=(expGarden(state,validNow())?.plots||[]).filter(p=>p.id!=='bed').map(p=>[p.id,p.id==='bed2'?'Грядка II':'Грядка III',p.crop]);
-  return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],...newPlots].filter(([, ,t])=>t?.readyAt!=null);
+  // The HUD only needs the latest timers, not every candidate planting
+  // option, resource check and growth forecast at each plot.
+  const plots=state.free.expansion?.economy?.plots;
+  return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
+    ['bed2','Грядка II',plots?.bed2?.crop],['bed3','Грядка III',plots?.bed3?.crop],
+    ['greenhouse','Теплица',plots?.greenhouse?.crop]].filter(([, ,t])=>t?.readyAt!=null);
 }
 function drawWork(){
   const el=$('eco-work');
@@ -370,6 +378,10 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
     if(toPress)modal.querySelector('[data-action="'+toPress+'"]')?.classList.add('tutorial-action');
   }
   world?.setPaused(true);world?.setPlacement(false);drawContext();
+  if(kind==='recipe'||kind==='brew-rush'){
+    if(heatFrame)cancelAnimationFrame(heatFrame);
+    animateHeat();
+  }
 }
 function showSelection(){
   cutscene?.cancel();cutscene=null;cutsceneReplay=false;
@@ -784,7 +796,7 @@ function walkBase(id,focus=false){
 }
 function focusBase(id){return walkBase(id,true);}
 const free=createFreeUI({read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
-  walk:walkBase,expansion:()=>expansion,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
+  walk:walkBase,focus:focusBase,expansion:()=>expansion,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:itemIcon,
   clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(ritualSpell()||id);drawSpells();drawContext();},
@@ -793,7 +805,7 @@ const familiar=createFamiliarUI({read:()=>state,now:validNow,clock,sheet,btn,act
   walk:walkBase,focus:focusBase,toast,itemImg,showGarden:bedSheet,findRare:foxFindRare,
   collection:()=>expansion.collection(), getActive:()=>expansion.active()});
 const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions,img,note,sheet,close:closeSheet,dispatch,
-  walk:walkBase,world:()=>world,toast,itemImg,name,settings,saveSettings,workTasks,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
+  walk:walkBase,world:()=>world,toast,itemImg,name,settings,workTasks,openProject:free.openProject,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
 function springHint(highlight=true){
   const a=springGuide(state);
   if(!a || panel || !position?.atShrine)return;
@@ -1037,10 +1049,19 @@ function tick(){
   if(!playing())return;
   const old=state,newer=reduce(state,{type:'TICK',now});
   if(newer.ok)state=newer.state;
+  // Timed upgrades need to affect the map immediately, even when the
+  // player hasn't interacted since ordering the work. Refresh only once.
+  const finished=Object.entries(state.free?.expansion?.economy?.upgrades||{})
+    .filter(([,at])=>Number.isSafeInteger(at)&&at>old.now&&at<=state.now).map(([id])=>id);
+  if(finished.length&&panel==='homestead'){
+    const {category,selected}=panelData;
+    free.catalogue(category,{...panelData,...(finished.includes(selected)?{before:old,message:'Готово!'}:{})});
+  }
   // No timer grants a reward. Collection/sale still require explicit actions.
-  if(JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
+  if(finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
   if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);}
+  if(panel==='brew-rush'||(panel==='recipe'&&!heatFrame))refreshBrewUI();
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
     const left=Math.max(0,t.readyAt-now),duration=t.readyAt-(t.startedAt??t.plantedAt);
@@ -1064,13 +1085,20 @@ world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>spr
   onSceneLink:scene=>!panel&&!cutsceneReplay&&expansion.enter(scene),
   onPosition:update=>{
     const crossed=trial7 && (!!position?.atShrine!==!!update.atShrine || position?.scene!==update.scene);
+    const changed=near!==update.near||position?.sceneTarget!==update.sceneTarget||position?.sceneLoading!==update.sceneLoading;
     near=update.near;position=update;
     if(crossed){drawHUD();world?.setSpell(ritualSpell()||spell);}
-    else drawContext();
+    else if(changed)drawContext();
   },onPlaceBed:placeSheet});
 world.setGuideVisible(settings.guideVisible);
 world.loaded.then(()=>render());
 render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
 setInterval(tick,350);
-function animateHeat(){refreshBrewUI();requestAnimationFrame(animateHeat)}
-requestAnimationFrame(animateHeat);
+// Don't run a permanent second animation loop on the world map.
+let heatFrame;
+function animateHeat(){
+  heatFrame=null;
+  if(!state.brewing||!(panel==='recipe'||panel==='brew-rush'))return;
+  refreshBrewUI();
+  if(state.brewing.readyAt>validNow()&&modal.querySelector('[data-heat-meter]'))heatFrame=requestAnimationFrame(animateHeat);
+}

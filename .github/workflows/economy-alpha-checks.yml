@@ -8,14 +8,17 @@ on:
       - 'src/economy/**'
       - 'public/assets/economy/**'
       - 'vite.economy.config.js'
+      - 'tools/economy/prepare-preview.mjs'
       - 'tests/economy-alpha-state-test.mjs'
       - 'tests/economy-village-test.mjs'
       - 'tests/economy-free-state-test.mjs'
       - 'tests/economy-story-state-test.mjs'
       - 'tests/economy-spring-state-test.mjs'
+      - 'tests/economy-familiar-state-test.mjs'
       - 'tests/e2e/economy-alpha.mjs'
       - 'tests/e2e/economy-story.mjs'
       - 'tests/e2e/economy-spring.mjs'
+      - 'tests/e2e/economy-familiar.mjs'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
 permissions:
@@ -36,6 +39,7 @@ jobs:
       - run: node tests/economy-free-state-test.mjs
       - run: node tests/economy-story-state-test.mjs
       - run: node tests/economy-spring-state-test.mjs
+      - run: node tests/economy-familiar-state-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -47,6 +51,10 @@ jobs:
       - run: node tests/e2e/economy-spring.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/spring
+      - run: node tools/economy/prepare-preview.mjs
+      - run: node tests/e2e/economy-familiar.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/familiar
       - if: always()
         uses: actions/upload-artifact@v4
         with:

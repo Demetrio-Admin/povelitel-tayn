@@ -1,10 +1,10 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox } from './worldArt.js';
+import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
-import { shrine, springArt, springSpell, springHit, springGesture, followFox } from './springWorld.js';
+import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox } from './springWorld.js';
 
 export const WORLD_ASSETS = [...new Set(Object.values({ ...art, ...springArt }))];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -97,10 +97,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
   let ritual, fox, hintUntil = 0, idleSince = 0, hintedStage = null, awakenedAt = null;
+  let foxTrail = null;
   let paused = false, placement = false, ready = false, frame;
   let lastTime = 0, lastGuideTime = 0;
 
-  const node = id => id === 'kapel' ? fox : nodes.find(p => p.id === (aliases[id] || id));
+  const node = id => id === 'kapel' ? fox : nodes.find(p => !p.passive && p.id === (aliases[id] || id));
   // Closed resources direct a requested walk to the obstacle, never through it.
   // Once open, the landmark and its harvest have separate hit areas.
   function destination(id) {
@@ -165,7 +166,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     // The broom is beside the spawn. Avoid a conflicting action hint
     // before the player has learnt to approach the highlighted cobweb.
     if (state?.stage === 'cleanup' && !state.cleaned?.length) return nearby(node('cat')) ? 'cat' : null;
-    const p = nodes.filter(nearby).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
+    const p = nodes.filter(p => !p.passive && nearby(p)).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
     return p?.plot ? 'place' : p?.id || null;
   }
   function report() { onPosition?.({ x: hero.x, y: hero.y, near: closest(), atShrine: atShrine() }); }
@@ -273,6 +274,20 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const i = Math.round((x - nav.x) / nav.cell), j = Math.round((y - nav.y) / nav.cell);
     return i >= 0 && j >= 0 && i < nav.cols && j < nav.rows && !nav.blocked[j * nav.cols + i];
   }
+  const guidedCache = () => ritual?.stage === 'cache' ? foxCache : node(foxCache2.id) ? foxCache2 : null;
+  function foxWaypoint(cache, now) {
+    if (cache !== foxCache2 || nearby(cache)) return cache;
+    if ((pending === cache.id || pin === cache.id) && route.length) return route[0];
+    // The clue points round the basin's wall, not through it. Re-plan only
+    // when the hero has moved appreciably; a guided walk shares its route.
+    if (!foxTrail || now - foxTrail.at > 950 && distance(hero, foxTrail.from) > 160) {
+      foxTrail = { at: now, from: { x: hero.x, y: hero.y },
+        points: findPath(nav, hero, approach(cache))?.points ?? [] };
+    }
+    const path = foxTrail.points;
+    while (path.length > 1 && distance(hero, path[0]) < 51) path.shift();
+    return path[0] || cache;
+  }
   function advance(dt, now) {
     if (catRun && (catRun.phase += dt / 1.15) >= 1) catRun = null;
     if (catReaction) catReaction = Math.max(0, catReaction - dt / 1.6);
@@ -307,7 +322,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       report();
       if (!hero.moving || now - lastGuideTime > 200) { updateGuide(); lastGuideTime = now; }
     }
-    if (fox) followFox(fox, hero, ritual.stage === 'cache', dt, noMotion, walkable);
+    if (fox) {
+      const cache = guidedCache();
+      if (!cache) foxTrail = null;
+      fox.waypoint = foxWaypoint(cache, now);
+      followFox(fox, hero, cache, dt, noMotion, walkable, fox.waypoint);
+    }
     if (practicing() && !hero.moving && !pointer) {
       if (!idleSince) idleSince = now;
       if (hintedStage !== ritual.stage && now - idleSince >= 10000) {
@@ -356,6 +376,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         const amount = item && next.inventory[item] - state.inventory[item];
         const bonus = amount > 1 ? amount : 0;
         effect = { object: node(changed), clean: Boolean(cleaned), bonus, start: performance.now(), duration: bonus ? 1000 : 630 };
+      }
+      if (trial7) {
+        const old = state.free?.adventure?.familiar, familiar = next.free?.adventure?.familiar;
+        const sparkle = next.crop?.blessed && !state.crop?.blessed ? 'bed'
+          : (familiar?.waterStep || 0) > (old?.waterStep || 0) ||
+            (next.nodes?.[waterPool.id]?.readyAt || 0) > (state.nodes?.[waterPool.id]?.readyAt || 0) ? waterPool.id
+          : familiar?.cache2Claimed && !old?.cache2Claimed ? foxCache2.id : null;
+        const p = sparkle && node(sparkle);
+        if (nearby(p)) effect = { object: p, kind: 'water', start: performance.now(), duration: 850 };
       }
     }
     const bed = next.bed && (validBed(next.bed) || plots[1]);
@@ -422,6 +451,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       p.y - p.h - 130 <= origin.y + height / zoom);
     const layers = [...visible, hero];
     if (fox) layers.push(fox);
+    const clue = fox && guidedCache();
     for (const id of ['log', 'trail']) {
       if (cast?.id === id || !(id === 'log' ? state.logMoved : state.trailOpen)) continue;
       layers.push({ ...blockers[id], ...blockers[id].to, moved: true });
@@ -435,9 +465,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         && hero.y <= p.y && Math.abs(hero.x - p.x) < p.w * .49 && p.y - hero.y < p.h - 40;
       if (cover) { c.save(); c.globalAlpha *= .61; }
       if (p === hero) paintHero(c, images, hero, state.hero, t);
-      else if (p === fox) paintFox(c, images, fox, t, ritual.stage);
+      else if (p === fox) paintFox(c, images, fox, t, ritual.stage, clue && (fox.waypoint || clue));
       else if (p.id === 'shrine') paintShrine(c, images, ritual, t, awakenedAt === null ? 1 : clamp((now - awakenedAt) / 1050, 0, 1));
       else if (p.id === 'fox-cache') continue; // Already painted with the spring.
+      else if (p.id === foxCache2.id) paintFoxCache(c, images, p, t, p.passive);
+      else if (p.id === waterPool.id) paintWaterPool(c, images, p, t, Math.max(state.now, Date.now()));
       else if (p.id === cast?.id && progress < .25) paintEntity(c, images, cast.object, state, t);
       else paintEntity(c, images, p, state, t);
       if (spell && p.spell === spell && !(p.readyAt > Math.max(state.now, Date.now()))) paintAttunement(c, images, p, t);
@@ -477,7 +509,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     // Doors lead to their own resident. The lamp, its keeper and his daughter
     // are three distinct targets: no actor changes identity with the quest.
     for (const p of nodes) {
-      if (placement && !p.plot) continue;
+      if (p.passive || placement && !p.plot) continue;
       const pos = target(p.id);
       if (!pos.visible && !p.home && p.id !== 'ferryman') continue;
       function test(dx, dy, w, h, min = 23) {

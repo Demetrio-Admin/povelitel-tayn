@@ -2,6 +2,8 @@
 // Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
 import { firstOrders, sealSpell, storyId } from './firstOrders.js';
 import { applySpring, newAdventure, springStatus } from './springAdventure.js';
+import { applyFamiliar, isFamiliarAction, recordFamiliarLesson, waterStatus,
+  WATER_ITEM, WATER_TARGET, WATER_REFRESH_MS, WATER_SELL, WATER_BUY } from './familiarProgress.js';
 
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
@@ -15,6 +17,8 @@ export const freeItems = {
   dust: raw('Руническая пыль', 13, 50, 'Рунные камни · Телекинез I', ids('dust', 2), 180, 'telekinesis'),
   rare: raw('Светящийся гриб', 16, 56, 'Тропа за валуном · Телекинез II', ['rare'], 480),
   frost: raw('Морозник', 18, 74, 'Ледяной источник · Огонь II', ['frost'], 480),
+  [WATER_ITEM]: raw('Кувшинка', WATER_SELL, WATER_BUY, 'Заводь · Водная магия Капеля II', [WATER_TARGET],
+    WATER_REFRESH_MS / 1000),
   potion: { title: 'Целебный настой' }, tonic: { title: 'Хвойный тоник' },
   balm: { title: 'Заживляющая мазь' }, coating: { title: 'Смоляная пропитка' },
   lantern: { title: 'Светящийся состав' }, essence: { title: 'Согревающая эссенция' },
@@ -29,10 +33,11 @@ const inventory = (s, delta) => {
   return inv;
 };
 const supplyLock = (s, item) => item === 'rare' && !s.trailOpen ? 'Подними валун Телекинезом II.'
-  : item === 'frost' && !s.springOpen ? 'Отогрей источник Огнём II.' : '';
+  : item === 'frost' && !s.springOpen ? 'Отогрей источник Огнём II.'
+  : item === WATER_ITEM ? waterStatus(s).lock : '';
 export function freeSource(s, id, now = s.now) {
   const item = sourceMap.get(id);
-  if (!item) return null;
+  if (!item || (item === WATER_ITEM && !s.free?.adventure)) return null;
   const { spell, delay } = freeItems[item];
   const readyAt = s.nodes[id]?.readyAt ?? 0;
   const remainingMs = Math.max(0, readyAt - Math.max(now, s.now));
@@ -394,6 +399,7 @@ function jobAction(s, a, ok, fail) {
 export function applyFree(s, a, ok, fail) {
   const f = s.free;
   const { type, spell, now } = a;
+  if (isFamiliarAction(type)) return f.adventure ? applyFamiliar(s, a, ok, fail) : fail('Действие недоступно.');
   if (f.adventure && (type.startsWith('SPRING_') || type.startsWith('FOX_'))) return applySpring(s, a, ok, fail);
   if (['FREE_ACCEPT', 'FREE_SKIP', 'FREE_SELL', 'FREE_TRACK'].includes(type)) return jobAction(s, a, ok, fail);
   if (type === 'FREE_BUY' || type === 'PLACE' || type === 'GARDEN_UPGRADE') return purchase(s, a, ok, fail);
@@ -439,6 +445,7 @@ export function applyFree(s, a, ok, fail) {
   }
   if (type === 'GATHER' || type === 'CAST') {
     const id = type === 'CAST' ? a.target : a.id;
+    if (id === WATER_TARGET && f.adventure) return fail('Собери кувшинку вместе с Капелем.');
     const node = freeSource(s, id);
     if (!node?.ready) return fail(node?.reason || 'Здесь нечего собирать.');
     if (node.spell ? type !== 'CAST' || node.spell !== magic(canonical(spell)) : type !== 'GATHER')
@@ -448,12 +455,15 @@ export function applyFree(s, a, ok, fail) {
     const nodes = { ...s.nodes, [id]: { uses, day: day(now), readyAt: now + node.delay } };
     const free = { ...f, picked: f.picked + 1, cut: f.cut || node.item === 'herb',
       knifeUses: f.knifeUses + Number(node.item === 'mushroom' && !!f.premium.knife) };
-    return ok('free', freeItems[node.item].title + ' +' + node.amount + ' · снова через ' + node.delay / 1000 + ' с',
+    const lesson = type === 'CAST' ? recordFamiliarLesson(s, id) : null;
+    if (lesson) free.adventure = lesson;
+    const bond = lesson ? ' · связь с Капелем +5 опыта' : '';
+    return ok('free', freeItems[node.item].title + ' +' + node.amount + ' · снова через ' + node.delay / 1000 + ' с' + bond,
       { free, nodes, gathered: depleted({ nodes }, now), inventory: inventory(s, { [node.item]: node.amount }) });
   }
   if (type === 'FREE_RAW' || type === 'FREE_RESTOCK') {
     const item = Object.hasOwn(freeItems, a.item) && freeItems[a.item];
-    if (!item?.sell) return fail('Можно обменять только сырьё.');
+    if (!item?.sell || (a.item === WATER_ITEM && !f.adventure)) return fail('Можно обменять только сырьё.');
     if (f.lastTrade?.now === now && f.lastTrade.item === a.item && f.lastTrade.type === type)
       return fail('Этот обмен уже учтён.');
     const buy = type === 'FREE_RESTOCK';

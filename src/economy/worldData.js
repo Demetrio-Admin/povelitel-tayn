@@ -9,7 +9,7 @@ import { buildTerrain, distToRoad, distToWater } from '../world/terrain.js';
 import { buildNav } from '../world/nav.js';
 import { neighbours } from './village.js';
 import { sealSpell } from './firstOrders.js';
-import { shrine, foxCache } from './springWorld.js';
+import { shrine, foxCache, foxCache2, waterPool } from './springWorld.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -220,8 +220,17 @@ export function entities(state, placing = false) {
       if (state.springOpen) sites.push(frost);
       nodes.push(state.springOpen ? thawed : spring);
       if (state.free?.adventure) {
-        nodes.push(state.free.adventure.fox ? { ...shrine, name: 'Живой родник' } : shrine);
-        if (state.free.adventure.sensed && !state.free.adventure.claimed) nodes.push(foxCache);
+        const { fox, sensed, claimed, familiar } = state.free.adventure;
+        nodes.push(fox ? { ...shrine, name: 'Живой родник' } : shrine);
+        if (sensed && !claimed) nodes.push(foxCache);
+        if (fox && familiar?.cache2Sensed) {
+          nodes.push(familiar.cache2Claimed ? { ...foxCache2, passive: true } : foxCache2);
+        }
+        if (fox && familiar?.levels?.water >= 2) {
+          const step = familiar.waterStep || 0;
+          nodes.push({ ...waterPool, step, name: step === 2 ? 'Кувшинка' : waterPool.name,
+            readyAt: state.nodes?.[waterPool.id]?.readyAt ?? 0 });
+        }
       }
       if (state.free?.chapter) {
         const { rune } = state.free.chapter;

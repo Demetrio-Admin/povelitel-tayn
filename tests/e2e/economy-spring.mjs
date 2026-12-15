@@ -211,12 +211,13 @@ async function play(browser, origin, width, height, hero) {
       const suffix = slot ? '.' + slot : '';
       const location = new URL(url);
       if (slot) location.searchParams.set('journey', slot);
+      else if (entry === 'index.html') location.searchParams.set('journey', 'legacy');
       else location.searchParams.delete('journey');
       await page.goto(location.href);
       if (!slot) {
         const entryPoint = control('trial7-profile');
         await entryPoint.waitFor();
-        assert.match(await entryPoint.innerText(), /альфа\s*7/i);
+        assert.match(await entryPoint.innerText(), /тестовая игра/i);
         await shot('00-regular-entry');
         sentinels[rootKey] = await page.evaluate(k => localStorage.getItem(k), rootKey);
         await press(entryPoint);
@@ -233,7 +234,7 @@ async function play(browser, origin, width, height, hero) {
         await page.keyboard.press('Escape');
         await world.waitFor();
         await action('menu');
-        assert.match(await control('trial7-profile').innerText(), /альфа\s*7/i);
+        assert.match(await control('trial7-profile').innerText(), /тестовая игра/i);
         await shot('00-older-menu');
       }
       const name = rootKey + suffix;
@@ -589,6 +590,8 @@ async function play(browser, origin, width, height, hero) {
     await page.waitForFunction(() => Object.keys(window.storyProbe.springArt).some(k => k.startsWith('fox')));
     assert.ok((await read()).free.adventure.claimed, 'Reload reopened the cache');
     await shot('21-with-fox');
+    await action('familiar');
+    await el('#eco-modal .sheet[data-kind="familiar"]').waitFor();
     await action('fox-sense');
     assert.match(await el('#eco-toast').innerText(), /пыль/);
     await noCharge(done);

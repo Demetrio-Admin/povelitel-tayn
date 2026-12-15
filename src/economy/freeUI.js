@@ -4,6 +4,8 @@ import { neighbours } from './village.js';
 import { money } from './villageUI.js';
 import { getGoal, growthStatus, TERMS } from './state.js';
 import { springGuide } from './springUI.js';
+import { familiarStatus, WATER_ITEM } from './familiarProgress.js';
+import { gardenBlessing } from './familiarUI.js';
 import { firstOrders, sealSpell, sealMemory, sealNote, storyId } from './firstOrders.js';
 import {
   freeBoard, freeRecipes, freeUpgrades, freePremium, freeSource, freeTrial, freeLevel, freeItems,
@@ -170,9 +172,10 @@ export function createFreeUI({
     const title=sub('Спящий родник');
     if(a.stage==='locked')return title+note('За мельницей скулит зверёк. Выполни один заказ с доски, чтобы отправиться на поиски.');
     const picture='./assets/economy/world/spring/'+(a.fox?'fox':'sleep')+'.webp';
-    const detail=a.claimed?'В тайнике под гербом Гильдии лежал светящийся гриб. Теперь Капель может отыскать руническую пыль.':'Уголёк: «'+a.hint+'»';
+    const detail=a.claimed?'В тайнике под гербом Гильдии лежал светящийся гриб. Теперь Капель может искать следы и развивать умения.':'Уголёк: «'+a.hint+'»';
     const progress=a.claimed?'Родник пробуждён':a.spell?a.title:'';
-    return title+stack(scrollRow(a.action,picture,a.stage==='available'?'Пойти за мельницу':a.link,
+    const label=a.claimed?'Капель · способности':a.stage==='available'?'Пойти за мельницу':a.link;
+    return title+stack(scrollRow(a.claimed?'familiar':a.action,picture,label,
       detail,progress,a.claimed?'is-ready':'is-active'));
   }
   function welcome() {
@@ -262,12 +265,15 @@ export function createFreeUI({
       `<button type="button" class="ingredient ingredient-button ${s.inventory[id]>=n?'ready':'missing'}" data-action="item-${id}">
         ${itemImg(id)}<span>${product(id)}</span><b>${amount(id,n)}</b>${s.inventory[id]>=n?'':'<small>Где взять?</small>'}</button>`).join('')}</div>`;
   }
+  const showWaterLily=s=>s.free?.adventure?.claimed &&
+    (familiarStatus(s,now()).branches.water.level>=2 || !!s.inventory[WATER_ITEM]);
   function bag() {
     const s = read();
     const grid = ids => `<div class="bag-grid">${ids.map(item =>
       `<button type="button" class="bag-item" data-action="item-${item}">
         ${itemImg(item)}<span>${product(item)}</span><b>${s.inventory[item] || 0}</b></button>`).join('')}</div>`;
     const supplies = ['herb','mushroom','resin','dust','rare','frost'];
+    if(showWaterLily(s))supplies.push(WATER_ITEM);
     const recipes = [...new Set(freeRecipes(s).map(o=>o.product))];
     sheet('bag','Сумка','Нажми на предмет, чтобы узнать, где его найти',
       `${sub('Ингредиенты')}${grid(supplies)}${sub('Готовые составы')}${grid(recipes)}
@@ -275,6 +281,7 @@ export function createFreeUI({
   }
 
   function itemSheet(item) {
+    if(item===WATER_ITEM&&!showWaterLily(read()))return;
     const s = read(), spec = freeItems[item], stock = s.inventory[item] || 0;
     if (!spec?.ids?.length) {
       const r = freeRecipes(s).find(r=>r.product===item);
@@ -303,6 +310,7 @@ export function createFreeUI({
   }
 
   function trade(item, buy) {
+    if(item===WATER_ITEM&&!showWaterLily(read()))return;
     const spec = freeItems[item], price = buy ? spec.buy : spec.sell;
     sheet('trade',buy?'Купить ингредиент?':'Продать ингредиент?',product(item)+' × 1',
       stats(row('В сумке',String(read().inventory[item]||0)),row('Монеты',`${read().coins} → ${read().coins+(buy?-price:price)}`))
@@ -499,6 +507,7 @@ export function createFreeUI({
       else if (current?.story==='veda') task = s.bed ? side('Пока варится: к грядке','walk-bed') : side('Пока варится: совет Веды','seed-lesson');
       const a=springGuide(s);
       if(a?.link && !a.claimed) task = side('Пока варится: '+a.link,a.action)+task;
+      else if(a?.claimed) task = side('Пока варится: способности Капеля','familiar')+task;
       else if (!task && (!s.orders || current?.story)) task = side('Пока варится: сравнить улучшения','homestead');
     }
     if(!next.length)return task;
@@ -535,6 +544,7 @@ export function createFreeUI({
     sheet('homestead','Улучшения',account()+' · '+(s.inventory.dust||0)+' пыли · '+s.sapphires+' сапф.',
       `<div class="folio-actions">${side(s.brewing?'Котёл · '+timer(s.brewing.readyAt):'К котлу','walk-cauldron')}
        ${s.bed?side(s.crop?'Грядка · '+timer(s.crop.readyAt):'К грядке','walk-bed'):side('К заказам','village')}</div>
+       ${s.free.adventure?.claimed?side('Капель · умения','familiar'):''}
        ${saved?sub('Моя цель')+upgradeRow(saved):''}
        ${first?group('С чего начать',['hearth','bed']):''}
        ${group('Магия · новые места',['fire','tk'])}
@@ -669,12 +679,12 @@ export function createFreeUI({
     const task = s.crop ? timerMarkup(s.crop,'bed') + actions(btn('Собрать урожай','harvest',{disabled:g.remainingMs>0}))
       : actions(btn('Посадить лунную траву','plant'));
     sheet('bed','Грядка','Лунная трава · '+ count+' шт. за '+seconds(g.growMs),
-      task+sub('Улучшения')+stack(...['growth','yield'].map(id=>upgradeRow(known(id))))+
-      actions(btn('Выйти в сад','close',secondary)),{portrait:art('bed')});
+      task+gardenBlessing(s,now(),clock,btn)+sub('Улучшения')+stack(...['growth','yield'].map(id=>upgradeRow(known(id))))+
+      actions(btn('Выйти в сад','close',secondary)),{portrait:art('bed'),data:{plantedAt:s.crop?.plantedAt??null}});
   }
 
   function encounter(id) {
-    if (!active()) return false;
+    if (!active() || freeSource(read(),id)?.item===WATER_ITEM) return false;
     if (id==='board') board();
     else if (id==='seal'&&read().free.chapter) {
       const need=sealSpell(read());

@@ -715,6 +715,13 @@ export function paintEntity(c, a, p, state, t) {
       const dx = (i - (count - 1) / 2) * Math.min(44, 104 / (count - 1));
       sprite(c, a.herb, x + dx, y - 26 - (i % 2) * 6, size, size, i % 2, false);
     }
+    if (state.crop.blessed) {
+      for (let i = 0; i < 4; i++) {
+        const px = x - 47 + i * 31, py = y - 37 - size * .29 + (i % 2) * 13;
+        oval(c, px, py, 4.8, 7.4, '#47b5c8');
+        oval(c, px - 1, py - 2, 2.4, 3.8, '#d7fff0');
+      }
+    }
     if (age >= 1) glints(c, p, t, 64, 6);
   }
   if (id === 'cauldron' && p.k === 'pot-upgrade' && !state.brewing) {
@@ -773,6 +780,19 @@ export function paintEffect(c, a, effect, u) {
   const { x, y, h, w, k } = effect.object;
   const rise = Math.sin(Math.PI * u);
   c.save(); c.globalAlpha = 1 - u;
+  if (effect.kind === 'water') {
+    const cy = y - h * .31;
+    c.beginPath(); c.ellipse(x, cy, 15 + w * .62 * u, 5 + h * .3 * u, 0, 0, tau);
+    c.strokeStyle = '#b6fff1'; c.lineWidth = 3; c.stroke();
+    for (let i = 0; i < 8; i++) {
+      const theta = i * 2.4;
+      const px = x + Math.cos(theta) * (12 + w * .47 * u);
+      const py = cy + Math.sin(theta) * (9 + h * .24 * u) - rise * 36;
+      oval(c, px, py, 4, 6, '#63e3e1');
+      oval(c, px - 1, py - 2, 2, 3, '#eafff5');
+    }
+    c.restore(); return;
+  }
   if (effect.clean) {
     sprite(c, a[k], x + u * 34, y - rise * 33, w * (1 - u), h * (1 - u), false, false);
   }
@@ -953,11 +973,73 @@ export function paintShrine(c, a, ritual, t, wake) {
     if (placed) glow(c, p.x, p.y - 10, 51, warm ? '#ffd65e8c' : '#82ffcf8a');
     else carve(c, p);
   }
-  if (sensed) {
-    const { x, y, w, h } = foxCache;
-    if (!claimed) glow(c, x, y - 39, 104 + Math.cos(t * 3) * 7, '#63eaffcf');
-    sprite(c, a[claimed ? 'cache-open' : 'cache-closed'], x, y, w, h);
-    if (!claimed) glints(c, foxCache, t, 59, 5);
+  if (sensed) paintFoxCache(c, a, foxCache, t, claimed);
+}
+
+export function paintFoxCache(c, a, p, t, claimed) {
+  const { x, y, w, h } = p;
+  if (!claimed) glow(c, x, y - 39, 104 + Math.cos(t * 3) * 7, '#63eaffcf');
+  sprite(c, a[claimed ? 'cache-open' : 'cache-closed'], x, y, w, h);
+  if (!claimed) glints(c, p, t, 59, 5);
+}
+
+// A shallow eddy in the existing mill stream, rather than a second stone
+// basin. Cache the small bank and water texture on the first visible frame.
+function poolBank(a) {
+  const layer = document.createElement('canvas');
+  layer.width = 288; layer.height = 193;
+  const c = layer.getContext('2d');
+  c.translate(layer.width / 2, layer.height);
+  oval(c, 9, -68, 113, 56, '#19382fd3');
+  c.save(); c.beginPath(); c.ellipse(10, -70, 107, 51, 0, 0, tau); c.clip();
+  c.fillStyle = tile(c, a.water, 292);
+  c.fillRect(-102, -124, 224, 110);
+  glow(c, 5, -77, 109, '#4bd8ca7c');
+  c.restore();
+  for (const [k, x, y, w, h] of [
+    ['rock_medium_01', -63, -108, 61, 43], ['rock_medium_01', -90, -74, 57, 37],
+    ['reeds_01', -97, -79, 56, 83], ['reeds_01', 76, -115, 64, 69],
+    ['rock_medium_01', 103, -90, 43, 35], ['rock_medium_01', -72, -21, 64, 41],
+    ['flora', -102, -28, 63, 39], ['reeds_01', 99, -32, 63, 85],
+  ]) sprite(c, a[k], x, y, w, h, x > 0, false);
+  return layer;
+}
+
+function lilyPad(c, x, y, w, h) {
+  c.save(); c.translate(x, y); c.scale(w, h);
+  c.beginPath(); c.arc(0, 0, 1, .52, tau - .27); c.lineTo(.1, -.02); c.closePath();
+  c.fillStyle = '#3e7755'; c.fill();
+  // Fine veins rather than a bright outline at mobile scale.
+  c.lineWidth = .07; c.strokeStyle = '#b3c781'; c.stroke();
+  c.beginPath(); c.moveTo(-.87, -.08); c.lineTo(0, 0); c.lineTo(.29, -.79); c.stroke();
+  c.restore();
+}
+
+export function paintWaterPool(c, a, p, t, now) {
+  const { x, y, step, readyAt } = p;
+  const bank = a.poolBank ||= poolBank(a);
+  c.drawImage(bank, x - bank.width / 2, y - bank.height, bank.width, bank.height);
+  const moving = step > 0;
+  if (!moving) sprite(c, a.resin_log_01, x - 62, y - 100, 103, 53, true);
+  c.save();
+  for (let i = 0; i < (moving ? 2 : 1); i++) {
+    const u = (t * .52 + .16 + i * .5) % 1;
+    const rx = 24 + 46 * u;
+    c.globalAlpha = (.72 - u * .59) * (moving ? 1 : .52);
+    c.strokeStyle = '#c9ffee'; c.lineWidth = 2.5;
+    c.beginPath(); c.ellipse(x + 16, y - 74, rx, rx * .4, 0, .32, 5.57); c.stroke();
+  }
+  c.restore();
+  lilyPad(c, x - 33, y - 57, 24, 10);
+  lilyPad(c, x + 47, y - 91, 23, 9);
+  lilyPad(c, x + 32, y - 64, 34, 13);
+  if (step < 2) {
+    const d = moving ? 8 : 4;
+    oval(c, x + 37, y - 69, d * .51, d, moving ? '#eec0e5' : '#3a6055');
+  } else if (readyAt <= now) {
+    glow(c, x + 31, y - 84, 55 + Math.cos(t * 2) * 5, '#ab7bffb5');
+    sprite(c, a.waterlily, x + 31, y - 59, 77, 75, false, false);
+    glints(c, { x: x + 30, y: y - 74, h: 40 }, t, 36, 4);
   }
 }
 
@@ -1026,17 +1108,17 @@ export function paintRitual(c, a, ritual, t, hand, now, hint, hero) {
   }
 }
 
-export function paintFox(c, a, p, t, stage) {
+export function paintFox(c, a, p, t, stage, clue) {
   const running = p.moving && t;
   const stride = t * 12;
-  const looking = stage === 'cache';
+  const looking = !!clue;
   const k = running ? (Math.sin(stride) > 0 ? 'fox-step' : 'fox-walk') : p.idle > 3 && !looking ? 'fox-sit' : 'fox';
   const hop = running ? Math.abs(Math.sin(stride)) * 5 : 1 + Math.cos(t * 2.3);
   glow(c, p.x, p.y - 33, 75, '#63dcf366');
   sprite(c, a['water-' + k], p.x, p.y - hop, p.w, p.h, p.left);
   if (stage === 'sense') glints(c, p, t, 52, 5);
   if (!looking) return;
-  const dx = foxCache.x - p.x, dy = foxCache.y - p.y;
+  const dx = clue.x - p.x, dy = clue.y - p.y;
   const span = Math.min(1, 150 / Math.max(1, Math.hypot(dx, dy)));
   for (let i = 0; i < 5; i++) {
     const u = (t * .65 + i / 5) % 1;

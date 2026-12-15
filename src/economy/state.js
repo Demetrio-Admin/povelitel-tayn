@@ -276,7 +276,7 @@ function apply(s, a) {
   const ok = (stage, message = '', patch = {}) => ({ ok: true, state: { ...s, ...patch, stage }, message });
   const fail = message => ({ ok: false, state: s, message });
   const type = a.type;
-  if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail);
+  if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail, a.id);
   if (type === 'VILLAGE') return applyVillage(s, a, ok, fail, s.free ? null : getOrder(s), dailyStatus(s).resetAt);
   // Не пускаем старые однократные сюжетные награды и покупки в свободную
   // сессию. Общие действия по-прежнему проверяются одним обработчиком.

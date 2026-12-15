@@ -6,6 +6,7 @@ import {createWorld} from './world.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
+import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
 
 const $=id=>document.getElementById(id);
@@ -20,12 +21,14 @@ const ITEM={
   lantern:['Светящийся состав','icon_potion_mana.webp'],
 };
 const SPELL={fire:['Огонь','icon_fire.webp'],telekinesis:['Телекинез','icon_telekinesis.webp']};
-const NAMES={cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб',spring:'Замёрзший родник',dust1:'Рунный камень',dust2:'Рунный камень',resin1:'Янтарная смола',resin2:'Янтарная смола'};
+const NAMES={seal:'Камень под золой',cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб',spring:'Замёрзший родник',dust1:'Рунный камень',dust2:'Рунный камень',resin1:'Янтарная смола',resin2:'Янтарная смола'};
 const modal=$('eco-modal'),intro=$('eco-intro');
 const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
 // A replay has its own ledger, controls and URL. Switching slots never resets either game.
 const journey=new URL(location.href).searchParams.get('journey');
-const trialProfile=journey==='trial'||journey==='trial5';
+const trial6=journey==='trial6';
+if(trial6)modal.dataset.journey='trial6';
+const trialProfile=journey==='trial'||journey==='trial5'||trial6;
 const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
 const storage={getItem:k=>localStorage.getItem(k+slot),setItem:(k,v)=>localStorage.setItem(k+slot,v),removeItem:k=>localStorage.removeItem(k+slot)};
 const persist=()=>saveState(state,storage);
@@ -49,7 +52,7 @@ function enterFree(){
         if(original)storage.setItem(backup,original);
       }
     }catch{ /* restricted local storage: runtime state still works */ }
-    const migrated=reduce(state,{type:'FREE_START',now:Math.max(state.now,Date.now())});
+    const migrated=reduce(state,{type:'FREE_START',id:trial6?'trial6':undefined,now:Math.max(state.now,Date.now())});
     if(migrated.ok)state=migrated.state;
   }
 }
@@ -92,6 +95,7 @@ function toast(message,warn=false){
 }
 function requiredSpell(id){
   if(state.free){
+    if(id==='seal')return sealSpell(state);
     if(id==='spring'&&!state.springOpen)return 'fire';
     if(id==='trail'&&!state.trailOpen)return 'telekinesis';
     const node=freeSource(state,id);
@@ -255,7 +259,7 @@ function showExile(replay=false){
   cutscene?.cancel();
   cutsceneReplay=replay;
   intro.hidden=false;intro.className='intro-screen eco-cinematic';world?.setPaused(true);drawHUD();
-  cutscene=playExpulsion(intro,state.hero,replay,endIntro);
+  cutscene=playExpulsion(intro,state.hero,replay,endIntro,trial6);
 }
 function endIntro(){
   cutscene?.cancel();cutscene=null;
@@ -286,7 +290,9 @@ function repairSheet(id){
 }
 function goranSheet(){
   if(state.stage==='goran'){
-    sheet('goran','Горан','Охотник',`<p>«Вот ты где. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“»</p>
+    const line=trial6?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
+      'Вот ты где. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“';
+    sheet('goran','Горан','Охотник',`<p>«${line}»</p>
       <div class="hero-art">${img(art('robin-hurt'))}<span>Горан бережно поднимает с травы дрожащую малиновку.</span></div>
       <p>«Сумеешь помочь? У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я попробую помочь','goran'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='heal'){
@@ -317,6 +323,25 @@ function recipeIngredients(o){
   return `<div class="ingredients">${Object.entries(o.needs).map(([id,n])=>`<div class="ingredient ${owned(id,n)>=n?'ready':'missing'}">${itemImg(id)}<span>${name(id)}</span><b>${state.inventory[id]||0} / ${n}</b></div>`).join('')}</div>`;
 }
 function catDialogue(){
+  if(trial6){
+    const boy=state.hero==='warlock';
+    const chapter=state.free?.chapter;
+    const line=!state.hearthLit
+      ? [`А ты и правда ${boy?'отдал':'отдала'} мальчишке последний флакон? Я бы тоже отдал. Только никому не говори.`,
+        'Мою подстилку не выбрасывай, пожалуйста. Да, это вот эта куча тряпок.',
+        'Слышишь? Тихо. Давно тут никто не ходил, кроме меня.']
+      : !chapter
+        ? ['У тебя руки дрожат. Согрей их у печки. Я пока посторожу огонь.',
+          'Я могу научить тебя держать ровный жар. Прямо как у меня под боком.',
+          state.bird==='injured'&&state.stage!=='repair'?'Птицу не трону. Даю слово.':'Котёл-то медный! Старый, а ещё нас с тобой переживёт.']
+        : chapter.rune===2
+          ? [sealMemory,'Кажется, там кто-то пел. Или это ветер? Дай мне минутку.',
+            'Вот на нашей вывеске будет малиновка. Гильдии оставим их луну.']
+          : [`Ты ${boy?'пришёл':'пришла'} сюда с пустыми руками. А теперь к нам уже за помощью идут.`,
+            chapter.rune?'Лучше не трогай эту плиту руками. Ты же умеешь двигать вещи на расстоянии.':'Месяц на пере. Будто кто-то крошечную печать поставил.',
+            state.brewing?'Я присмотрю за котлом. А ты прогуляйся, пока он булькает.':'Знаешь, чего не хватает этому дому? Второго завтрака.'];
+    return '«'+line[catLine%line.length]+'»';
+  }
   if(state.free&&state.cat.talked&&state.orders===0&&catLine===0)return '«У гильдии на вывеске золотой грифон. А у нас будет малиновка. Под её крылом найдётся место для каждого».';
   if(!state.cat.talked)return '«Ну наконец-то! Печать отняли, а руки-то у тебя остались. И магия. Мне кажется, у нас ещё всё получится».';
   if(!state.hearthLit)return ['«Камни держат тепло, дрова дают огонь. А когда печь оживёт, покажу тебе маленький ведьминский секрет».','«Я нашёл здесь неплохой дом. Правда, пока паукам он нравится больше, чем мне».','«Гильдия? Ух, лучше не произноси это слово. Давай устроимся по-своему».'][catLine%3];
@@ -584,7 +609,9 @@ function confirmReset(){
 function magicHint(id,need){
   if(state.free){
     const target=freeSource(state,id);
-    const line=target?'Собрать: '+name(target.item)+' × '+target.amount+'. Снова появится через '+clock(target.delay)+'.'
+    const line=id==='seal'?(need==='fire'?'Под золой мокрый мох. Высуши его слабым пламенем, чтобы увидеть край плиты.':
+      'Мох осыпался. Подхвати плиту Телекинезом и переверни. Не касайся её руками.')
+      : target?'Собрать: '+name(target.item)+' × '+target.amount+'. Снова появится через '+clock(target.delay)+'.'
       : id==='spring'?'Растопи лёд, чтобы здесь вырос морозник.':id==='trail'?'Сдвинь валун и открой Грибную тропу.':'Подними бревно, чтобы открыть грибницу.';
     const rank=roman(state.magic[need]);
     sheet('magic-hint',NAMES[id]||'Магия','Действие · '+SPELL[need][0]+' '+rank,
@@ -699,7 +726,12 @@ function action(actionName){
   }
   if(actionName.startsWith('hint-')){closeSheet();const id=actionName.slice(5);spell=null;chooseSpell(id);return;}
   if(actionName==='open-cat'){catSheet();return;}
-  if(actionName==='cat-talk'){if(!state.cat.talked)dispatch({type:'CAT_TALK'},{keep:true});else catLine++;world?.reactCat?.();catSheet();return;}
+  if(actionName==='cat-talk'){
+    const first=!state.cat.talked;
+    if(first)dispatch({type:'CAT_TALK'},{keep:true});
+    if(trial6||!first)catLine++;
+    world?.reactCat?.();catSheet();return;
+  }
   if(actionName==='cat-pet'){if(!state.cat.petted)dispatch({type:'CAT_PET'},{keep:true});else toast('Уголёк довольно мурлычет.');world?.reactCat?.();catSheet();return;}
   if(actionName==='cat-teach'){heatLesson();return;}
   if(actionName==='teach-confirm'){if(dispatch({type:'CAT_TEACH'},{keep:true})){world?.reactCat?.();catSheet();}return;}

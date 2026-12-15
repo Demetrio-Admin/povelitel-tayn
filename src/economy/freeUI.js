@@ -3,6 +3,7 @@ import { art as images, entities } from './worldData.js';
 import { neighbours } from './village.js';
 import { money } from './villageUI.js';
 import { getGoal, growthStatus, TERMS } from './state.js';
+import { firstOrders, sealSpell, sealMemory, sealNote, storyId } from './firstOrders.js';
 import {
   freeBoard, freeRecipes, freeUpgrades, freePremium, freeSource, freeTrial, freeLevel, freeItems,
 } from './freeEconomy.js';
@@ -141,18 +142,35 @@ export function createFreeUI({
       ${img(upgradeIcon[id])}<span><b>${u.title}</b><small>${benefit(read(),id)}</small></span>
       <strong>${read().coins}/${u.price}${img(sprite('coin'))}</strong></button>`;
   }
+  function magicChoice(){
+    return `<button type="button" class="first-choice" data-action="grimoire">
+          ${img(sprite('fire'))}<span><b>Магия II</b><small>Редкие заказы · +${recipe('T').pay} монет</small></span>
+          <strong>${known('fire').price}${img(sprite('coin'))} + 1${itemImg('dust')}</strong>
+        </button>`;
+  }
+  function storyAside(text){
+    return `<div class="item-summary chapter-aside">${img(art('cat'),'Уголёк')}<p>«${text}»</p></div>`;
+  }
   function welcome() {
     const o=freeBoard(read()).find(q=>q.kind==='P'&&!q.daily);
+    if (o.story) {
+      sheet('handoff','Малиновка взлетела!','Глава I · Из пепла',
+        `<div class="folio-bird">${img(art('robin'))}<p>Малиновка вспорхнула на крышу. На ладони Горана осталось перо с крошечной золотой луной.</p></div>
+        ${reward(coin(TERMS.help),gems(5),'+'+TERMS.milestoneXP+' опыта')}
+        <p>Уголёк: «На доске появилась просьба Агафьи. По-моему, у нас первый покупатель!»</p>
+        ${actions(btn('Просьба Агафьи · +'+money(o.pay),o.id),btn('Посмотреть заказы','village',secondary))}
+        ${sub('На что копить?')}
+        <div class="folio-list first-choices">${choice('hearth')}${choice('bed')}${magicChoice()}</div>
+        ${actions(btn('На поляну','close',secondary))}`,{portrait:art('cat')});
+      return;
+    }
     sheet('handoff','Малиновка взлетела!','Первый заработок',
       `<div class="folio-bird">${img(art('robin'))}<p>Уголёк замурлыкал: «Гляди, уже на крыше! Вот тут и откроем свою лавку. А птицу на вывеске нарисуем».</p></div>
       ${reward(coin(TERMS.help),gems(5))}
       ${sub('На что копить?')}
       <div class="folio-list first-choices">
         ${choice('hearth')}${choice('bed')}
-        <button type="button" class="first-choice" data-action="grimoire">
-          ${img(sprite('fire'))}<span><b>Магия II</b><small>Редкие заказы · +${recipe('T').pay} монет</small></span>
-          <strong>${known('fire').price}${img(sprite('coin'))} + 1${itemImg('dust')}</strong>
-        </button>
+        ${magicChoice()}
       </div>
       <p class="small">Горан заплатит ещё ${money(o.pay)} за два настоя. Или просто оглядись, теперь решать тебе.</p>
       ${actions(btn('Посмотреть заказы','village'),btn('На поляну','close',secondary))}`,{portrait:art('cat')});
@@ -168,6 +186,22 @@ export function createFreeUI({
     return pending.length ? sub('Личные поручения')+stack(...pending.map(v=>
       scrollRow('walk-'+v.id,personPic(v.id),v.title,v.name,'Встретиться'))) : '';
   }
+  function chapterJournal(s) {
+    const chapter = s.free.chapter;
+    if (!chapter) return '';
+    const done = chapter.done.map(key => firstOrders.find(q => q.key === key));
+    const trace = chapter.rune === 2 ? sealNote : chapter.rune === 1
+      ? 'Под мхом край каменной плиты. Какая руна скрыта на обороте?'
+      : 'На пере спасённой малиновки месяц со звездой. Горан видел такой знак у тропы.';
+    const caseFile = card(storyId('goran'));
+    return sub('Тайна Великой Печати') +
+      `<div class="item-summary chapter-aside">${img(art(chapter.rune===2?'rune_sigil_01':'robin'))}<p>${trace}</p></div>` +
+      (chapter.rune===2 ? side('Вспомнить находку','seal-memory') :
+        caseFile?.accepted ? side('К камню у тропы','walk-seal') : side('Камень под золой · просьба Горана',storyId('goran'))) +
+      (done.length ? sub('Истории жителей · '+done.length+' из '+firstOrders.length)+
+        stack(...done.map(q => `<div class="item-summary chapter-aside">${img(personPic(q.target))}<p><b>${q.title}</b><br>${q.memory}</p></div>`)) : '') +
+      (chapter.done.includes('veda') ? side('Совет Веды · посадка','seed-lesson') : '');
+  }
   function journal() {
     const s = read(), goal = screenGoal(getGoal(s)), accepted = freeBoard(s).filter(o => o.accepted);
     const saved = settings.saving && known(settings.saving);
@@ -179,6 +213,7 @@ export function createFreeUI({
       ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
       ${saved && !saved.owned ? sub('На что коплю')+upgradeRow(saved) : ''}
       ${accepted.length ? sub('Мои заказы')+stack(...accepted.map(orderRow)) : ''}${pendingErrands(s)}
+      ${chapterJournal(s)}
       ${actions(btn('Доска объявлений','village',secondary),btn('Гримуар · развитие сил','grimoire',secondary),btn('Улучшения','homestead',secondary))}`);
   }
 
@@ -251,6 +286,7 @@ export function createFreeUI({
 
   function orderStatus(o) {
     const s = read();
+    if (o.runePending) return o.accepted ? (s.free.chapter.rune ? 'Переверни камень' : 'Исследуй камень') : 'Тайна Печати';
     if (o.ready) return o.accepted ? 'Можно отдать' : 'Уже в сумке';
     if (!o.unlocked) return o.reason;
     if (s.brewing?.product === o.product) return 'Котёл · '+timer(s.brewing.readyAt,'забери готовое');
@@ -270,7 +306,8 @@ export function createFreeUI({
       return rows.length ? sub(title)+stack(...rows.map(orderRow)) : '';
     };
     sheet('village','Доска объявлений','Чистая награда после расходов на тару',
-      section('В работе',o=>o.accepted)+section('Новые заказы',o=>!o.accepted&&!o.daily)
+      section('В работе',o=>o.accepted)+section('Истории жителей',o=>!o.accepted&&o.story)
+      +section('Новые заказы',o=>!o.accepted&&!o.daily&&!o.story)
       +section('Особое дело дня',o=>!o.accepted&&o.daily)+pendingErrands(read())
       +actions(pathButton('cauldron','К котлу · сварить впрок'),btn('Журнал','book',secondary)));
   }
@@ -289,9 +326,37 @@ export function createFreeUI({
     const pending=read().village?.[id]?.accepted;
     const first = jobs.find(o=>o.ready&&o.accepted)||jobs.find(o=>o.accepted)||jobs[0];
     if (jobs.length===1&&!pending) { job(first.id,id); return; }
+    const greeting = jobs.some(o=>o.story) ? jobs.find(o=>o.story).text : line;
     sheet('client',title,role,
-      `<p>«${line}»</p>${stack(...jobs.map(orderRow))}${actions(story(id),btn('До встречи','close',secondary))}`,
+      `<p>«${greeting}»</p>${stack(...jobs.map(orderRow))}${actions(story(id),btn('До встречи','close',secondary))}`,
       {portrait:personPic(id),data:{target:id}});
+  }
+
+  function seedLesson(sprouted=false) {
+    const s = read(), growth = growthStatus(s);
+    sheet('seed-lesson','В огороде Веды','Лунная трава',
+      `<div class="item-summary">${img(art(sprouted?'herb':'bed'))}
+      <p>${sprouted?'«Уже тянется к свету. У тебя дома тоже взойдёт. А для моих саженцев годится и лесная трава».':
+        'Веда проводит пальцем бороздку. «Семена оставь у самой поверхности. Им нужен лунный свет. Вот, попробуй на моей грядке». '}</p></div>
+      ${sprouted?note('На твоей грядке: '+growth.yield+' травы за '+seconds(growth.growMs)+'. Семена входят в цену грядки. Ждать урожая для варки не нужно.') : ''}
+      ${actions(!sprouted ? btn('Попробовать посеять','seed-preview') :
+        s.bed ? pathButton('bed','К своей грядке') : btn('Посмотреть грядку · '+money(known('bed').price),'grow-bed'),
+        card(storyId('veda'))?btn('К заказу Веды',storyId('veda'),secondary):'',btn('Вернуться на поляну','close',secondary))}`,
+      {portrait:personPic('veda')});
+  }
+  function sealEntry() {
+    const chapter = read().free.chapter;
+    if (chapter.rune !== 2) {
+      sheet('seal','Камень под золой','У тропы',
+        `<div class="item-summary">${img(art(chapter.rune?'rock_medium_01':'moss-rock'))}
+        <p>Из-под серой золы выступает край плиты. Неподалёку лежит маленькое рыжее перо.</p></div>`+
+        actions(btn('Что знает Горан?',storyId('goran')),btn('Оставить на потом','close',secondary)));
+      return;
+    }
+    sheet('seal-memory','Старая Печать','Запись в журнале',
+      `<div class="item-summary">${img(art('rune_sigil_01'))}<p>${sealNote}</p></div>`+
+      storyAside(sealMemory)+actions(card(storyId('goran'))?btn('К просьбе Горана',storyId('goran')):'',
+        btn('Вернуться на поляну','close',secondary)));
   }
 
   function job(id,target=null) {
@@ -306,28 +371,52 @@ export function createFreeUI({
     const source = o.unlocked && !o.ready && !read().brewing
       ? Object.keys(o.needs).find(k=>read().inventory[k]<o.needs[k]) : null;
     const first = !accepted ? btn('Взять заказ','accept',{disabled:!o.unlocked})
+      : o.runePending ? pathButton('seal',read().free.chapter.rune ? 'К камню · Телекинез I' : 'К камню · Огонь I')
       : handoff && at ? btn('Передать · +'+money(o.proceeds??o.pay),'hand-in')
       : handoff ? btn('Отнести заказ лично','visit-'+o.target)
       : source ? btn('Где взять: '+product(source),'item-'+source)
       : pathButton('cauldron',read().brewing ? 'К котлу' : 'К котлу · '+product(o.product));
     const s = read();
     sheet((at?'client-job-':'job-')+id,o.client,o.title,
-      `<p>«${o.text}»</p>${pair(label(o),amount(o.product,o.count))}
+      `${o.story&&accepted ? storyAside(o.story==='goran'&&!o.runePending?sealMemory:o.cat) : '<p>«'+o.text+'»</p>'}
+      ${pair(label(o),amount(o.product,o.count))}
       ${reward(coin(o.pay),'+'+o.xp+' опыта')}
       <p class="small">Заказ: ${money(o.gross)}. За тару ${o.proceeds>o.pay?'уже заплатили':'вычтем'} ${o.fee}.</p>
-      ${o.ready ? '' : s.brewing?.product===o.product ? '<p class="small">Ингредиенты уже в котле.</p>' : supplies(o.needs)}
+      ${o.ready || o.stocked ? '' : s.brewing?.product===o.product ? '<p class="small">Ингредиенты уже в котле.</p>' : supplies(o.needs)}
+      ${o.story==='veda'&&!o.ready ? '<p class="small">Подойдёт трава из леса или с грядки. Ждать урожая не нужно.</p>' : ''}
       ${note(orderStatus(o))}
       ${actions(first,
+        accepted&&o.runePending&&!o.stocked ? pathButton('cauldron','К котлу',secondary) : '',
+        o.story==='veda'&&accepted ? btn('Веда показывает посадку','seed-lesson',secondary) : '',
+        o.story==='goran'&&!o.runePending ? btn('Запись о Печати','seal-memory',secondary) : '',
         !o.unlocked&&r ? btn('Как открыть рецепт','formula-'+o.kind,secondary) : '',
         !at&&!handoff ? btn('Встретиться с заказчиком','visit-'+o.target,secondary) : '',
         !at&&accepted&&s.free.tracked!==id ? btn('Сделать главной целью','track',secondary) : '',
         at ? story(target) : '',
         !at ? btn('К объявлениям','village',secondary) : btn('До встречи','close',secondary),
-        !at&&(!o.daily||accepted) ? side(accepted?'Отказаться от заказа':'Сменить объявление','skip-order') : '')}`,
+        !at&&(accepted||(!o.daily&&!o.story)) ? side(accepted?(o.story?'Отложить просьбу':'Отказаться от заказа'):'Сменить объявление','skip-order') : '')}`,
       {data:{id,target},portrait:personPic(o.target)});
   }
 
+  function storyReceipt(o,before) {
+    const s = read(), chapter = s.free.chapter;
+    const first = before.orders === 0;
+    const topics = first ? ['bed','hearth'] : o.story === 'veda' ?
+      (s.bed?['growth','yield']:['bed']) : ['sickle','pot'];
+    const choices = topics.filter(id=>!known(id).owned).map(choice);
+    if ((first || o.story !== 'veda') && (!known('fire').owned || !known('tk').owned)) choices.push(magicChoice());
+    sheet('receipt',o.client,'Заказ выполнен · '+o.title,
+      `<p>«${o.thanks}»</p>
+      ${reward(coin(s.coins-before.coins),'+'+(s.xp-before.xp)+' опыта')}
+      ${freeLevel(s).level>freeLevel(before).level ? note('Уровень '+freeLevel(s).level+'! В гримуаре открылись испытания для усиления магии.') : ''}
+      ${o.story==='goran' ? side('Тайна Печати · запись в журнале','seal-memory') : ''}
+      ${o.story==='veda' ? side('Как посадить лунную траву','seed-lesson') : ''}
+      ${choices.length ? sub('На что потратить · '+account())+stack(...choices) : ''}
+      ${chapter.done.length===firstOrders.length ? note('Четыре истории завершены. На доске остаются обычные заказы и особое дело дня.') : ''}
+      ${actions(btn('К объявлениям','village'),btn('До встречи','close',secondary))}`, {portrait:personPic(o.target)});
+  }
   function receipt(o,before) {
+    if (o.story) return storyReceipt(o,before);
     const s = read();
     const text = {
       P:'«Смотри, как светится на солнце. Вот теперь можно в дорогу!»',
@@ -375,8 +464,15 @@ export function createFreeUI({
   }
   function potLinks(){
     const s=read(), next=['hearth','pot'].map(known).filter(u=>!u.owned);
-    if(!next.length)return '';
-    return `<div class="pot-links">${next.map(u=>`<button type="button" data-action="grow-${u.id}">
+    let task = '';
+    if (s.free.chapter && s.brewing && s.brewing.readyAt > now()) {
+      const current = card(s.free.tracked);
+      if (current?.runePending) task = side('Пока варится: осмотреть камень','walk-seal');
+      else if (current?.story==='veda') task = s.bed ? side('Пока варится: к грядке','walk-bed') : side('Пока варится: совет Веды','seed-lesson');
+      else if (!s.orders || current?.story) task = side('Пока варится: сравнить улучшения','homestead');
+    }
+    if(!next.length)return task;
+    return task+`<div class="pot-links">${next.map(u=>`<button type="button" data-action="grow-${u.id}">
       ${img(upgradeIcon[u.id])}<span>${u.id==='hearth'?'Улучшить очаг':'Широкий котёл'}
       <small>${benefit(s,u.id).replace('Обычная варка: ','')}</small></span></button>`).join('')}</div>`;
   }
@@ -550,6 +646,11 @@ export function createFreeUI({
   function encounter(id) {
     if (!active()) return false;
     if (id==='board') board();
+    else if (id==='seal'&&read().free.chapter) {
+      const need=sealSpell(read());
+      if (need) cast(id,need);
+      else sealEntry();
+    }
     else if (Object.hasOwn(people,id)) encounterClient(id);
     else if (id==='bed') garden();
     else if (id==='bed-site') upgrade('bed');
@@ -587,6 +688,9 @@ export function createFreeUI({
       if(dispatch(event,{keep:true,silent:true})) done();
     };
     if(key==='book') journal();
+    else if(key==='seed-lesson'&&s.free.chapter) seedLesson();
+    else if(key==='seed-preview'&&panel==='seed-lesson') seedLesson(true);
+    else if(key==='seal-memory'&&s.free.chapter?.rune===2) sealEntry();
     else if(key==='inspect-goal'){
       const u=suggested(freeUpgrades(s));
       if(u)upgrade(u.id);
@@ -610,8 +714,8 @@ export function createFreeUI({
       if (order) transact({type:'FREE_SELL',orderId:data.id,target:data.target},()=>receipt(order,s));
     } else if(key==='skip-order' && data?.id && !data.target) {
       const o=card(data.id);
-      if (o) sheet('skip-order',o.accepted?'Отказаться от заказа?':'Сменить объявление?',o.title,
-        note(o.daily?'Просьба останется на доске до смены дня. Запасы не пострадают.':'Появится другая просьба. Всё собранное и готовые составы останутся у тебя.')
+      if (o) sheet('skip-order',o.story?'Отложить просьбу?':o.accepted?'Отказаться от заказа?':'Сменить объявление?',o.title,
+        note(o.story?'Можно вернуться к этой истории с доски. Находки и всё, что в сумке, останутся у тебя.':o.daily?'Просьба останется на доске до смены дня. Запасы не пострадают.':'Появится другая просьба. Всё собранное и готовые составы останутся у тебя.')
         +actions(btn('Подтвердить','skip-confirm'),btn('Назад',o.id,secondary)),{data});
     } else if(key==='skip-confirm'&&panel==='skip-order') transact({type:'FREE_SKIP',orderId:data.id},board);
     else if(key.startsWith('formula-')) formula(key.slice(8),panel==='formulas');

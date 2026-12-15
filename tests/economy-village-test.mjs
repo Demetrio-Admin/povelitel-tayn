@@ -115,3 +115,17 @@ test('mill repair protects the complaint, repeatable work has day and receipt li
   assert.equal(s.village.baker.count, 2);
   assert.equal(s.stage, 'done');
 });
+
+test('trial6 stone and first customers are reachable through all rune phases, with or without a plot', () => {
+  const names = ['seal', 'goran', 'gardener', 'daughter', 'veda', 'board', 'cauldron'];
+  for (const rune of [0, 1, 2]) for (const bed of [null, ...plots]) for (const trailOpen of [false, true]) {
+    const s = { ...initialState(now), stage: 'free', bird: 'away', trailOpen, logMoved: true,
+      potLevel: 1, hearthLit: true, bed, free: { chapter: { done: [], rune }, accepted: ['job-story-goran'], upgrades: {} },
+      cleaned: ['broom', 'rubbish', 'cobweb'] };
+    const grid = navigation(bed, s);
+    const points = entities(s).filter(p => names.includes(p.id));
+    assert.deepEqual(points.map(p => p.id).sort(), [...names].sort());
+    for (const p of points) assert.ok(findPath(grid, start, approach(p))?.complete, p.id + ' / rune ' + rune);
+    assert.ok(!entities({ ...s, free: { ...s.free, chapter: undefined } }).some(p => p.id === 'seal'), 'legacy map contains trial6 stone');
+  }
+});

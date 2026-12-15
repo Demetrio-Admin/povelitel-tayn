@@ -8,6 +8,7 @@ import { resolveMap, applyPos } from '../world/mapData.js';
 import { buildTerrain, distToRoad, distToWater } from '../world/terrain.js';
 import { buildNav } from '../world/nav.js';
 import { neighbours } from './village.js';
+import { sealSpell } from './firstOrders.js';
 
 const map = resolveMap();
 const house = ZONES.find(z => z.id === 'A');
@@ -208,6 +209,12 @@ export function entities(state, placing = false) {
       if (state.trailOpen) sites.push(rare);
       if (state.springOpen) sites.push(frost);
       nodes.push(state.springOpen ? thawed : spring);
+      if (state.free?.chapter) {
+        const { rune } = state.free.chapter;
+        nodes.push({ id: 'seal', x: 748, y: 4539, approach: [94, 19], w: 126, h: 89,
+          name: rune === 2 ? 'Старая Печать' : 'Камень под золой',
+          k: ['moss-rock', 'rock_medium_01', 'rune_sigil_01'][rune], spell: sealSpell(state) });
+      }
     }
     for (const p of sites) {
       if (p.id === 'mushroom1' && !state.logMoved) continue;
@@ -255,7 +262,7 @@ const originalKeys = [
   'candle_group_01', 'city_walk_cart',
   'mushroom_red_01', 'mushroom_blue_01', 'city_walk_woodpile', 'life_leaf',
   'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin', 'icon_coin',
-  'rock_medium_01', 'reeds_01',
+  'rock_medium_01', 'rune_sigil_01', 'reeds_01',
   'npc_ilaria', 'npc_rowena', 'signpost_01', 'city_final_cellar_exterior', 'city_final_lab_exterior', 'iva_hut',
   'city_walk_lamp', 'city_walk_pumpkins', 'city_walk_porch_pots', 'city_walk_sacks',
   'city_walk_flowerbed', 'city_walk_fence_wood', 'city_walk_herbbed', 'city_walk_tree_plum', 'city_barrel',

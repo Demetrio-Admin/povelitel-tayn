@@ -6,27 +6,36 @@
  */
 import './expulsion.css';
 
-function story(hero) {
+function story(hero, trial6) {
   const boy = hero === 'warlock';
   return [
     {
       picture:'guild-exile', alt:'Мастер держит печать перед всей гильдией.',
-      voice:'Мастер гильдии', line:`«Это правда, что за зелье ты не ${boy ? 'взял' : 'взяла'} ни монеты?»`,
-      focus:'55% 27%', light:[71,25], tint:'#ffc575', duration:5200,
+      voice:'Мастер гильдии', line:trial6
+        ? `«Встань, пусть все тебя видят. Ты ${boy?'нарушил':'нарушила'} запрет Гильдии. Кому достался последний флакон?»`
+        : `«Это правда, что за зелье ты не ${boy ? 'взял' : 'взяла'} ни монеты?»`,
+      focus:'55% 27%', light:[71,25], tint:'#ffc575', duration:trial6 ? 6800 : 5200,
     },
     {
       picture:boy ? 'mercy-warlock' : 'mercy-witch', alt:'В ту ночь у постели больного мальчика засиял флакон с настоем.',
-      voice:boy ? 'Колдун' : 'Ведьма', line:`«У мальчика был жар. Я не ${boy ? 'мог' : 'могла'} ждать, пока его мать соберёт деньги».`,
+      voice:boy ? 'Колдун' : 'Ведьма', line:trial6
+        ? '«Мальчику у ворот. Он бы до утра не дожил. Его мать всю ночь стучала. Вы ведь тоже слышали».'
+        : `«У мальчика был жар. Я не ${boy ? 'мог' : 'могла'} ждать, пока его мать соберёт деньги».`,
       focus:'64% 42%', light:[57,45], tint:'#ff985f', duration:6200,
     },
     {
       picture:'guild-entry', alt:'Створки гильдии захлопнулись.',
-      voice:'Мастер гильдии', line:'«Печать останется здесь. Тебе в гильдии больше нет места».',
-      focus:'50% 30%', tint:'#a2beff', duration:5300,
+      voice:'Мастер гильдии', line:trial6
+        ? `«Кто за ${boy?'него':'неё'} поручится? Никто? Тогда сдай печать. Ты больше не маг Гильдии».`
+        : '«Печать останется здесь. Тебе в гильдии больше нет места».',
+      after:trial6 ? 'Даже друзья отвели глаза.' : '',
+      focus:'50% 30%', tint:'#a2beff', duration:trial6 ? 7300 : 5300,
     },
     {
       picture:'moonlit-porch', alt:'Уголёк ждёт на крыльце старой хибары.',
-      voice:'Уголёк', line:'«Печать они забрали, а магия при тебе. Заходи! Я тут… немножко намусорил».',
+      voice:'Уголёк', line:trial6
+        ? '«Эй, у порога! Тут сухо. А если зажжёшь печку, будет ещё и тепло. Я Уголёк. Заходи, я подвинусь».'
+        : '«Печать они забрали, а магия при тебе. Заходи! Я тут… немножко намусорил».',
       focus:'59% 46%', light:[76,38], tint:'#bacdff', duration:8800,
     },
   ];
@@ -44,8 +53,8 @@ function effects({light, tint}) {
   return `<div aria-hidden="true" class="eco-mist" style="--tint:${tint}">${particles.join('')}</div>`;
 }
 
-export function playExpulsion(host, hero, replay, finish) {
-  const pages = story(hero);
+export function playExpulsion(host, hero, replay, finish, trial6 = false) {
+  const pages = story(hero, trial6);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const last = pages.length - 1;
   host.innerHTML = `
@@ -90,8 +99,9 @@ export function playExpulsion(host, hero, replay, finish) {
       frame.setAttribute('aria-hidden',String(i!==index));
     });
     caption.dataset.step = String(index);
-    caption.innerHTML = `<div class="eco-voice"><p>${page.line}</p><span>${page.voice}</span></div>
-      ${end ? '<div class="eco-chapter"><strong>Колдовство</strong><span>Глава I · Своя печать</span></div>' : ''}`;
+    caption.innerHTML = `<div class="eco-voice"><p>${page.line}</p><span>${page.voice}</span>
+      ${page.after ? '<span class="eco-after">'+page.after+'</span>' : ''}</div>
+      ${end ? '<div class="eco-chapter"><strong>Колдовство</strong><span>Глава I · '+(trial6?'Из пепла':'Своя печать')+'</span></div>' : ''}`;
     advance.querySelector('span').textContent = end ? (replay ? 'Вернуться в игру' : 'Войти в хибару') : 'Коснись, чтобы продолжить';
     advance.classList.toggle('is-last',end);
     skip.hidden = end;

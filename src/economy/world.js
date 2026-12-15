@@ -303,13 +303,16 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed } = 
       const collected = resumed ? source?.id : next.gathered?.find(id => !state.gathered?.includes(id));
       const id = (!state.hearthLit && next.hearthLit) || gained('hearth') ? 'hearth'
         : (next.gardenLevel > state.gardenLevel || gained('growth') || gained('yield')) ? 'bed'
+        : next.free?.chapter?.rune > state.free?.chapter?.rune ? 'seal'
         : !state.logMoved && next.logMoved ? 'log'
         : !state.trailOpen && next.trailOpen ? 'trail'
         : !state.springOpen && next.springOpen ? 'spring'
         : !state.lanternLit && next.lanternLit ? 'lantern'
         : source?.spell || collected?.startsWith('resin') ? collected : null;
       if (id && node(id)) {
-        const object = id === 'bed' || id === 'hearth' ? { ...node(id), spell: 'fire' } : node(id);
+        const old = node(id);
+        const object = id === 'bed' || id === 'hearth' ? { ...old, spell: 'fire' }
+          : id === 'seal' && next.free.chapter.rune === 2 ? { ...old, to: { x: old.x, y: old.y } } : old;
         const from = { x: hero.x + Math.sign(object.x - hero.x) * 23, y: hero.y - 69 };
         // A purchase from the village must not draw a spell across the map.
         if (nearby(object)) cast = { id, object, from, start: performance.now(), duration: object.to || id === 'spring' ? 1260 : 875 };

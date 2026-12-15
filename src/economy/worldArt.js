@@ -243,6 +243,9 @@ function paintVillage(c, a) {
 export function paintVillageLife(c, a, s, t) {
   if (s.stage !== 'free') sprite(c, a.ice, spring.x, spring.y, spring.w, spring.h);
   const helped = id => s.village?.[id]?.count > 0;
+  if (s.free?.chapter && !s.free.chapter.done.includes('agafya')) {
+    for (const x of [1668, 1844]) glow(c, x, 4132, 55 + Math.cos(t * 3) * 3, '#ffb248b5');
+  }
   const running = helped('miller');
   c.save();
   c.translate(2801, 3599);
@@ -405,7 +408,7 @@ export function paintWorldMarks(c, a, nodes, state, t, hero, guide) {
       const top = y - 16;
       enamel(c, x, top, 81, '#caad75', '#51301fea');
       c.fillStyle = '#fff0bd'; c.fillText(label, x, top + 1);
-    } else if (p.tier === 2 || (p.source && p.spell)) {
+    } else if (p.tier === 2 || ((p.source || p.id === 'seal') && p.spell)) {
       const fire = p.spell === 'fire', tier = p.tier || 1;
       const frame = fire ? '#ffd389' : '#9fe5da';
       const top = y - 22;
@@ -554,6 +557,10 @@ export function paintEntity(c, a, p, state, t) {
     glints(c, p, t, w * .48, 9);
   }
   if (id.startsWith('stone') || id.startsWith('wood')) glow(c, x, y - 34, 55, '#ffdf775f');
+  if (id === 'seal' && p.k === 'rune_sigil_01') {
+    glow(c, x, y - 36, 114 + Math.cos(t * 3) * 6, '#d488ffc9');
+    glints(c, p, t, w * .44, 8);
+  }
   if (id === 'rare') {
     glow(c, x, y - 72, 139 + 12 * Math.cos(t * 3), '#fbe26ba0');
     glints(c, p, t, 65, 10);
@@ -757,7 +764,11 @@ export function paintCast(c, art, cast, progress) {
     const arc = lift * (id === 'trail' ? 100 : 63);
     oval(c, px, py - 4, w * (.4 - lift * .14), 13, '#110c0a55');
     c.save();
-    c.translate(px, py - arc - h / 2); c.rotate(lift * .26);
+    c.translate(px, py - arc - h / 2);
+    if (id === 'seal') {
+      c.scale(1, Math.cos(easing * Math.PI));
+      c.globalAlpha *= 1 - easing;
+    } else c.rotate(lift * .26);
     glow(c, 0, 0, w * .85, '#5cfdefad');
     sprite(c, art[k], 0, h / 2, w, h, false, false);
     c.restore();

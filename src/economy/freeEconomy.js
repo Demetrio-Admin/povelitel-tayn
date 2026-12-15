@@ -1,5 +1,7 @@
 // Первая свободная сессия. Только локальные сделки и явные действия игрока.
 // Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
+import { firstOrders, sealSpell, storyId } from './firstOrders.js';
+
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
 const raw = (title, sell, buy, source, ids, delay, spell = null) =>
@@ -158,12 +160,30 @@ export function freeBoard(s) {
   const f = s.free;
   if (!f) return [];
   const jobs = [];
+  if (f.chapter) {
+    const batch = recipe(s, batches.find(b => b[0] === 'P'));
+    const stocked = s.inventory[batch.product] >= batch.count;
+    for (const story of firstOrders) {
+      // The robin is the trigger for the mystery. Any first sale introduces
+      // the other neighbours, even if the player picked an ordinary job.
+      const key = story.key;
+      if (f.chapter.done.includes(key) || (!s.orders && (key === 'veda' || key === 'lada'))) continue;
+      const id = storyId(key), runePending = key === 'goran' && f.chapter.rune < 2;
+      jobs.push({ ...batch, ...story, id, story: key, slot: 'story', text: story.text(s.hero),
+        daily: false, accepted: f.accepted.includes(id), tracked: id === f.tracked,
+        stocked, runePending, ready: stocked && !runePending, proceeds: batch.pay, prepaid: 0,
+        available: true, reason: '' });
+    }
+  }
   for (const slot of Object.keys(commissions)) {
     const daily = slot === 'daily';
     if (daily && f.dailySold === day(s.now)) continue;
     const n = daily ? f.dailyHeld ?? day(s.now) : f.turns[slot] || 0;
     const pool = commissions[slot];
-    const [target, client, title, text, dailyKind] = pool[n % pool.length];
+    // Let Tikhon open the P rotation in the new chapter: otherwise Goran
+    // would be offering two different pairs of potions on the first board.
+    const offset = f.chapter && slot === 'P' ? 2 : 0;
+    const [target, client, title, text, dailyKind] = pool[(n + offset) % pool.length];
     const kind = dailyKind || slot;
     const batch = recipe(s, batches.find(b => b[0] === kind));
     if (!batch.unlocked) continue;
@@ -236,6 +256,8 @@ export function freeGoal(s) {
   if (b && b.readyAt <= s.now) return { title: freeItems[b.product].title, detail: 'Забери из котла', target: 'cauldron' };
   const jobs = freeBoard(s);
   const job = jobs.find(q => q.tracked) || jobs.find(q => q.accepted);
+  if (job?.runePending) return { title: job.title, detail: s.free.chapter.rune === 0
+    ? 'Высуши мох · Огонь I' : 'Переверни камень · Телекинез I', target: 'seal' };
   if (job?.ready) return { title: job.title, detail: 'Передай заказ · ' + job.client, target: job.target };
   if (b && (!job || job.product === b.product)) return { title: freeItems[b.product].title,
     detail: 'Варится · ' + Math.ceil((b.readyAt - s.now) / 1000) + ' с', target: 'cauldron' };
@@ -253,7 +275,7 @@ export function freeGoal(s) {
 
 // Рубеж новой версии — отдельная запись в журнале. Старые операции, включая
 // списание тары для фонаря, сначала воспроизводятся по прежним правилам.
-export function beginFree(s, request, completed, ok, fail) {
+export function beginFree(s, request, completed, ok, fail, profile) {
   if (s.free || !['away', 'returned'].includes(s.bird)) return fail('Сначала спаси малиновку.');
   const pending = ['order', 'sell', 'deliver'].includes(s.stage) ? request : null;
   const accepted = pending ? [slotId(pending.kind, 0)] : [];
@@ -276,6 +298,9 @@ export function beginFree(s, request, completed, ok, fail) {
     oldPot: s.potLevel >= 2, prepaid: pending?.fee && (s.brewing || s.stage === 'deliver') ? pending.kind : null,
     brewSeq: 0, knifeUses: 0, spoonUses: 0, picked: 0, cut: false,
     pathReward: s.trailOpen, deliveryReward: s.lanternLit };
+  // Keep the legacy shape and replay rules when the original event has no
+  // profile. A URL alone must never change the contents of an older save.
+  if (profile === 'trial6') free.chapter = { done: [], rune: 0 };
   const nodes = s.nodes.rare ? { ...s.nodes, rare: { ...s.nodes.rare, readyAt: s.nodes.rare.readyAt + freeItems.rare.delay } } : s.nodes;
   return ok('free', '', { free, brewing, nodes, extra: null, springOpen: false, gathered: depleted({ nodes }, s.now),
     inventory: { tonic: 0, balm: 0, frost: 0, essence: 0, ...s.inventory } });
@@ -333,20 +358,24 @@ function jobAction(s, a, ok, fail) {
     return ok('free', 'Цель: ' + job.title, { free: { ...f, tracked: job.id } });
   }
   const accepted = f.accepted.filter(id => id !== job.id);
-  const turns = job.daily ? f.turns : { ...f.turns, [job.slot]: (f.turns[job.slot] || 0) + 1 };
+  const turns = job.daily || job.story ? f.turns : { ...f.turns, [job.slot]: (f.turns[job.slot] || 0) + 1 };
   const free = { ...f, turns, accepted, tracked: job.tracked ? accepted[0] || null : f.tracked,
     dailyHeld: job.daily ? null : f.dailyHeld };
   if (f.legacy?.id === job.id) free.legacy = null;
   if (a.type === 'FREE_SKIP') {
+    if (job.story) return job.accepted ? ok('free', 'Просьба осталась на доске.', { free })
+      : fail('Историю жителя можно оставить на потом.');
     if (job.daily && !job.accepted) return fail('Новая особая просьба появится завтра.');
     return ok('free', job.daily ? 'Просьба осталась на доске.' : 'На доске новая просьба.', { free });
   }
   if (!job.accepted) return fail('Сначала прими заказ.');
   if (job.target !== a.target) return fail('Передай товар лично: ' + job.client + '.');
+  if (job.runePending) return fail('Сначала осмотри камень у тропы.');
   if (!job.ready) return fail('Ещё нужно приготовить: ' + freeItems[job.product].title + ' × ' + job.count + '.');
   const group = job.common ? 'P' : job.kind;
   free.sold = { ...f.sold, [group]: f.sold[group] + 1 };
   if (job.common && job.kind !== 'P') free.sold[job.kind]++;
+  if (job.story) free.chapter = { ...f.chapter, done: [...f.chapter.done, job.story] };
   if (job.daily) free.dailySold = day(s.now);
   if (job.prepaid) free.prepaid = null;
   const reward = ['F', 'T'].includes(job.kind) && !f.deliveryReward ? 5 : 0;
@@ -376,6 +405,17 @@ export function applyFree(s, a, ok, fail) {
     const next = trial.step + 1;
     return ok('free', next === trial.total ? 'Испытание пройдено!' : '', {
       free: { ...f, trials: { ...f.trials, [id]: next } },
+    });
+  }
+  if (type === 'CAST' && a.target === 'seal' && f.chapter) {
+    const need = sealSpell(s);
+    if (!need) return fail(f.chapter.rune === 2 ? 'Печать уже найдена.' : 'Сначала расспроси Горана о камне.');
+    if (spell !== need || s.magic[need] < 1)
+      return fail(need === 'fire' ? 'Сперва высуши мох Огнём I.' : 'Переверни плиту Телекинезом I.');
+    const rune = f.chapter.rune + 1;
+    return ok('free', rune === 1 ? 'Мох осыпался. Коснись камня ещё раз, чтобы перевернуть его.'
+      : 'Уголёк: «Я уже видел эту Печать…» В журнале новая запись.', {
+      free: { ...f, chapter: { ...f.chapter, rune } },
     });
   }
   if (type === 'CAST' && ['spring', 'trail'].includes(a.target)) {

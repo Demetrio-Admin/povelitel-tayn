@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {initialState,loadState,saveState,reduce} from '../src/economy/state.js';
-import {freeBoard,freeRecipes,freeSource} from '../src/economy/freeEconomy.js';
+import {freeBoard,freeRecipes,freeSource,freeGoal,freeUpgrades} from '../src/economy/freeEconomy.js';
 import {expansionStatus} from '../src/economy/expansionProgress.js';
 import {
   expandedGardenStatus, expansionBudget, expansionShop, hasExpansionUpgrade, expansionPetStatus, artifactStatus,
@@ -335,4 +335,194 @@ test('First sapphire bag upgrade and bond boost use earned local wallet and pres
   s=gather(s,'dust1');
   assert.equal(expansionPetStatus(s,'kapel').boost.charges,4);
   assert.equal(expandedTradeBuy(s,'herb',18),18);
+});
+
+const walk=(id,target,choice)=>A('EXP_WALK',{id,target,choice});
+const toForest=walk('village','forest'), toVillage=walk('forest','village');
+const toSwamp=walk('forest','swamp'), fromSwamp=walk('swamp','forest');
+const readyPick=(s,id)=>go(s,A('EXP_GATHER',{
+  id,target:store(s).scene,now:Math.max(s.now,store(s).nodes[id]||0),
+}));
+const gatherBase=(s,...ids)=>ids.reduce(gather,s);
+const makeFor=(s,orderId,kind)=>pa(go(s,accept(orderId)),kind);
+const turnIn=(s,id,choice)=>go(s,sell(s,id,choice));
+const repair=(s,id)=>expansionShop(s).offers.find(o=>o.id===id);
+const plant=(target,item)=>A('ECON_PLANT',{target,item});
+const place=A('PLACE',{position:{x:1050,y:4714},valid:true});
+
+test('Old remote v0.6 receipts replay intact; new actions respect location even before first walk',()=>{
+  const start=deep(early());
+  // An old EXP_ENTER left the player inside the forest, with a successful
+  // remote pickup in its journal. The new build preserves that receipt.
+  const previous={...start,history:[...start.history.map(({rules,...a})=>a),A('GATHER',{id:'herb4',now:start.now})]};
+  const loaded=loadState({getItem:()=>JSON.stringify(previous)},start.now);
+  assert.equal(loaded.inventory.herb,1);
+  assert.deepEqual(loaded.history,previous.history);
+  no(loaded,g('herb3'),cast('resin1','fire'),baseBuy('hearth'),A('FREE_RESTOCK',{item:'mushroom'}),
+    A('FREE_RAW',{item:'herb'}),place);
+  const home=go(loaded,toVillage);
+  const ready=gatherBase(home,'herb3','mushroom3','mushroom4');
+  const cooking=go(ready,demo('salamander'),pet('salamander'),cook('P'),toForest);
+  const orderId=cooking.brewing.orderId;
+  assert.ok(!expansionPetStatus(cooking,'salamander').branches.heat.ability.available);
+  no(cooking,A('PET_ABILITY',{target:'salamander',id:'heat',orderId}),collect(cooking));
+  const after=go(cooking,A('TICK',{now:cooking.brewing.readyAt}),toVillage,collect(cooking));
+  assert.equal(after.inventory.potion,2);
+  assert.equal(after.history.at(-1).rules,'walk1');
+  replay(after);
+});
+
+test('Compost accelerates growing herbs on each plot, never a flower; goals respect crop identity and storage',()=>{
+  let s=go(deep(early()),toVillage,place,buy('bed2'),A('PLANT'));
+  s=go(s,A('HARVEST',{now:s.crop.readyAt}),plant('bed','lunarflower'),plant('bed2','herb'));
+  const initial=s;
+  s=go(s,baseBuy('growth'));
+  assert.equal(s.crop.readyAt,initial.crop.readyAt);
+  assert.equal(expandedGardenStatus(s).plots[1].remainingMs,60000);
+  // Keep the flower ripe, but only the second plot can satisfy this order.
+  s=go(s,A('FREE_RAW',{item:'herb'}),A('FREE_RAW',{item:'herb',now:s.now+1}),
+    accept('job-P-0'),A('TICK',{now:s.crop.readyAt}));
+  assert.equal(freeGoal(s).target,'bed2');
+  s=go(s,A('ECON_HARVEST',{target:'bed2'}),shift('DEPOSIT','herb'));
+  s=gatherBase(s,'mushroom3','mushroom4');
+  assert.equal(freeGoal(s).target,'cauldron');
+  s=go(pa(s),shift('DEPOSIT','potion'));
+  assert.equal(freeGoal(s).target,'house-chest');
+  no(s,sell(s,'job-P-0'));
+  s=go(s,shift('WITHDRAW','potion'));
+  assert.equal(freeGoal(s).target,'baker');
+  s=go(s,toForest);
+  no(s,sell(s,'job-P-0'),A('HARVEST'),A('ECON_HARVEST',{target:'bed'}));
+  s=turnIn(go(s,toVillage),'job-P-0');
+  assert.equal(s.inventory.potion,0);
+  replay(s);
+});
+
+test('One dryer, real house preview stages, and no repeated lock or price on old bookmarks',()=>{
+  let s=go(deep(early()),harvest('forest','forestroot'),toVillage);
+  const old=state=>freeUpgrades(state).find(o=>o.id==='dryer');
+  assert.equal(old(s).reason,repair(s,'dryer').reason);
+  assert.equal(repair(s,'floor').stageAfter,2);
+  const withFloor=go(s,buy('floor'));
+  assert.equal(repair(withFloor,'window').stageAfter,2);
+  assert.equal(repair(withFloor,'facade').stageAfter,3);
+  s=go(s,buy('workshop'),A('ECON_PROCESS',{id:'rootpowder'}));
+  assert.ok(old(s).available);
+  const a=go(s,baseBuy('dryer')),b=go(s,buy('dryer'));
+  assert.equal(a.coins,s.coins-100);
+  assert.deepEqual(a.free,b.free);
+  assert.equal(millStatus(a).amount,2);
+  no(a,baseBuy('dryer'),buy('dryer'));
+  replay(a);
+});
+
+test('Salamander counts common batches, not coatings, and does not stack a saving on the spoon',()=>{
+  let s=go(deep(early()),toVillage,demo('salamander'),pet('salamander'),baseBuy('mortar'));
+  for(const [kind,ids] of [['A',['herb1','herb2','resin1']],['S',['resin2','dust1']],['B',['mushroom1','mushroom2']]])
+    s=pa(gatherBase(s,...ids),kind);
+  s=go(gatherBase(s,'herb1','herb2'),A('PET_UPGRADE',{target:'salamander',id:'clean',step:'2'}));
+  const p=state=>freeRecipes(state).find(x=>x.kind==='P');
+  // Three ordinary batches including Agafya, plus one different recipe.
+  assert.equal(s.free.brewSeq,4);
+  assert.equal(s.free.commonBrews,3);
+  assert.deepEqual(p(s).needs,{herb:1,mushroom:2});
+  const spoon={...s,free:{...s.free,premium:{spoon:true},spoonUses:2}};
+  assert.deepEqual(p(spoon).needs,{herb:1,mushroom:2});
+  s=pa(gatherBase(s,'herb3','mushroom1','mushroom2'));
+  assert.deepEqual(p(s).needs,{herb:2,mushroom:2});
+  replay(s);
+});
+
+test('A complete optional 13-sale route earns the modeled 280 / 380 / 420 without a paid boost or calendar gate',()=>{
+  // Timers are advanced to actual readiness, never an estimate of human playtime.
+  let s=go(tutorial(),A('EXPANSION_START'));
+  const deliver=(id,kind,choice)=>{ s=turnIn(makeFor(s,id,kind),id,choice); };
+  const pick=(...items)=>{for(const id of items) s=readyPick(s,id);};
+  const solve=(area,steps)=>{for(const [id,choice] of steps) s=go(s,puzzle(area,id,choice));};
+  const check=(chapter,opening,spent)=>{
+    assert.equal(s.coins-opening+spent,expansionBudget[chapter].income);
+    assert.equal(s.sapphires,5);
+    assert.ok(s.now-NOW<86400000);
+    assert.ok(!s.history.some(a=>a.type==='EXP_ENTER'||a.type==='EXP_EXIT'||a.type==='PET_DEMO'));
+    replay(s);
+  };
+  // Village: pay for one real repair and a working garden, not a cutscene.
+  s=gatherBase(s,'herb2','herb3','mushroom2','mushroom3');
+  deliver('job-story-agafya','P');
+  assert.equal(expansionShop(s).suggested,'floor');
+  s=go(fox(s),place,A('PLANT'),walk('village','garden'));
+  solve('garden',[['mirror-west','1'],['mirror-east','3']]);
+  s=go(s,walk('garden','village'),walk('village','mill'));
+  solve('mill',[['stone-west','bank'],['stone-east','bank'],['gate-west','open'],['gate-center','closed'],['gate-east','open']]);
+  s=go(s,walk('mill','chamber'));
+  solve('chamber',[['mural','inspect'],['record','inspect'],['ember-roots','fire'],['ember-moon','fire'],['ember-tide','fire']]);
+  s=go(s,walk('chamber','mill'),walk('mill','village'),buy('floor'),baseBuy('hearth'));
+  s=gatherBase(s,'herb4','herb5','mushroom4','mushroom5');
+  deliver('job-story-veda','P');
+  s=go(s,accept('job-story-goran'),cast('seal','fire'),cast('seal','telekinesis'),
+    A('HARVEST',{now:Math.max(s.now,s.crop.readyAt)}));
+  s=turnIn(pa(gatherBase(s,'mushroom1','mushroom6')),'job-story-goran');
+  s=gatherBase(s,'herb1','herb2','mushroom2','mushroom3');
+  deliver('job-story-lada','P');
+  s=magic2(go(s,shift('DEPOSIT','dust')));
+  assert.equal(homeInventory(s).dust||0,0);
+  check(1,0,40+30+35+60);
+
+  const forestOpening=s.coins;
+  s=go(s,walk('village','forest','fire'));
+  solve('forest',[['root-trace','inspect'],['fawn','life']]);
+  s=go(s,pet('veresk'));
+  solve('forest',[['tree-stones','telekinesis'],['tree-bramble','fire'],['tree-roots','veresk'],['tree-heart','life']]);
+  pick('forestroot','pollen','treesap');
+  assert.deepEqual(freeBoard(s).filter(q=>q.recommended).map(q=>q.kind),['R']);
+  s=go(s,toVillage,shift('DEPOSIT','pollen'));
+  s=gatherBase(s,'herb3');
+  deliver('job-R-0','R');
+  assert.equal(expansionShop(s).suggested,'workshop');
+  s=go(s,buy('workshop'),toForest);
+  pick('forestroot');
+  s=go(s,toVillage,A('ECON_PROCESS',{id:'rootpowder'}),accept('job-O-0'));
+  assert.equal(freeGoal(s).target,'forestroot');
+  assert.equal(freeGoal(s).scene,'forest');
+  s=go(s,toForest);
+  pick('forestroot','pollen');
+  s=go(s,toVillage);
+  s=turnIn(pa(gatherBase(s,'resin1'),'O'),'job-O-0');
+  s=gatherBase(s,'herb4','herb5');
+  deliver('job-A-0','A');
+  s=gatherBase(s,'resin2','mushroom4','mushroom5');
+  deliver('job-B-0','B');
+  s=gatherBase(s,'herb1','herb2','mushroom1','mushroom2');
+  deliver('job-P-0','P');
+  s=go(s,buy('bed2'),buy('dryer'),toForest,puzzle('forest','swamp-trace','inspect'));
+  check(2,forestOpening,90+70+100);
+
+  const bogOpening=s.coins;
+  s=go(s,toSwamp,puzzle('swamp','herbalist','talk'),pet('kapel'),
+    puzzle('swamp','swamp-water','kapel'),pet('veresk'),puzzle('swamp','swamp-roots','veresk'));
+  solve('swamp',[['reflect-leaf','inspect'],['reflect-eye','inspect'],['reflect-moon','inspect'],
+    ['owl','rescue'],['astral-echo','astral']]);
+  pick('marshreed','mistflower','astraldust');
+  assert.deepEqual(freeBoard(s).filter(q=>q.recommended).map(q=>q.kind),['M']);
+  s=go(s,fromSwamp,toVillage);
+  s=makeFor(gatherBase(s,'herb3'),'job-M-0','M');
+  assert.equal(freeGoal(s).scene,'swamp');
+  no(s,sell(s,'job-M-0'));
+  s=turnIn(go(s,toForest,toSwamp),'job-M-0');
+  assert.equal(expansionShop(s).suggested,'facade');
+  pick('marshreed','mistflower');
+  s=go(s,fromSwamp,toVillage);
+  deliver('job-L-0','L');
+  s=go(s,toForest,toSwamp);
+  pick('mistflower');
+  s=go(s,fromSwamp,toVillage);
+  s=gatherBase(s,'herb4');
+  deliver('job-M-1','M');
+  s=gatherBase(s,'herb1','herb2','mushroom1','mushroom2');
+  deliver('job-marfa','P','discount');
+  s=go(s,buy('facade'),A('TICK',{now:s.now+45000}));
+  assert.equal(expansionShop(s).stage,3);
+  assert.equal(freeBoard(s).find(q=>q.kind==='M').pay,95);
+  assert.equal(s.orders,13);
+  check(3,bogOpening,150);
 });

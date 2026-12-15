@@ -82,7 +82,8 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
   }
 
   function ability(s,f,id) {
-    if (!active())return btn('Позвать Капеля','exp-familiar-kapel',secondary);
+    if (!active())return '';
+    if (s.free?.expansion?.scene)return '';
     if (id==='sense') {
       const q = f.cache2;
       if (q.claimed) return `<p class="familiar-ability-note">Тайник у старой ели открыт. Капель теперь может найти готовые к сбору редкости.</p>`+btn('Искать магические следы','fox-rare');
@@ -120,7 +121,8 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
       `<section class="familiar-tip">${f.xp<least.xp
         ? `<p><b>Первое усиление близко.</b> Примени Телекинез к новому рунному камню вместе с Капелем: +5 опыта связи.</p>`
         : '<p>Опыт связи не тратится. Ветки можно освоить все, решай, какую усилить первой.</p>'}
-        ${actions(btn(f.xp<least.xp?'Найти рунный камень · +5 связи':'Найти руническую пыль','fox-sense',{secondary:true,disabled:!active()}),
+        ${s.free?.expansion?.scene?'<p>Чутьё, роса и омут доступны на поляне.</p>':''}
+        ${actions(s.free?.expansion?.scene?'':btn(f.xp<least.xp?'Найти рунный камень · +5 связи':'Найти руническую пыль','fox-sense',{secondary:true,disabled:!active()}),
           btn('Все 5 ступеней','fox-tiers',secondary))}</section>`+
       heading('Три направления')+
       Object.values(f.branches).map(b=>branch(s,f,b)).join('')+
@@ -197,7 +199,7 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
     } else if (key==='fox-water' && panel==='familiar' && view().branches.water.level>=2) {
       const target = view().water.target;
       close();
-      if (!walk(target)) toast('Пройди к Тихому омуту за мельницей.');
+      if (!walk(target)) toast('Пройди к Тихому омуту у родника.');
     } else if (key.startsWith('fox-water-choice-') && panel==='familiar-water') {
       const {water:q} = view(), choice=key.slice('fox-water-choice-'.length);
       if (q.trial?.choices.some(ch=>ch.id===choice) &&

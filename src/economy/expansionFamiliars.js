@@ -7,7 +7,8 @@ export const PET_RANKS = Object.freeze([0,15,75,250,700]);
 export const PET_PRICES = Object.freeze([0,50,250,850,2500]);
 const ROMAN = ['','I','II','III','IV','V'];
 export const petDemoPrices = Object.freeze({ salamander:500, griffin:1500, dragon:3000 });
-const items = { forestroot:'живой корень', pollen:'серебряная пыльца', treesap:'сок древнего дерева',
+const items = { rare:'светящийся гриб', frost:'морозник', waterlily:'кувшинка',
+  forestroot:'живой корень', pollen:'серебряная пыльца', treesap:'сок древнего дерева',
   lunarflower:'лунный цветок', mistflower:'туманный цветок', astraldust:'астральная пыль',
   herb:'лунная трава', resin:'смола', mushroom:'лесной гриб', dust:'руническая пыль' };
 const branch = (id,title,materials,first,second,action=false) => ({ id,title,materials,first,second,action });
@@ -15,11 +16,11 @@ const branches = {
   kapel: [],
   veresk: [
     branch('roots','Чутьё корней',{ forestroot:1 },'Находит живые корни и поднимает корневую переправу.',
-      'Находит скрытый запас: до 2 живых корней у дуба.',true),
+      'Один раз находит тайник с двумя живыми корнями у древнего дуба.',true),
     branch('cover','Лесной покров',{ pollen:1 },'Замечает ослабленные деревья.',
       'Ускоряет восстановление сока древнего дуба на 50% остатка, один раз за сбор.',true),
     branch('seeds','Семена леса',{ lunarflower:1 },'Узнаёт семена лесных растений.',
-      'Показывает, как вырастить живой корень у дома. Даёт один корень для посадки.',true),
+      'У ожившего дуба научит растить корень дома без покупки селекции и даст один корень.',true),
   ],
   owl: [
     branch('gaze','Лунный взор',{ mistflower:1 },'Сова видит, где отражение не совпадает с настоящим знаком.',
@@ -42,8 +43,8 @@ const branches = {
       'Показывает, какие из открытых редких источников уже восстановились.'),
     branch('favor','Благосклонность ветра',{ treesap:1 },'Дополнительный материал на каждом четвёртом подходящем редком сборе.',
       'Дополнительный материал на каждом третьем подходящем редком сборе.'),
-    branch('wind','Попутный ветер',{ mistflower:1 },'На открытой карте путь короче по времени: скорость +8%.',
-      'На открытой карте скорость +16%.'),
+    branch('wind','Попутный ветер',{ mistflower:1 },'Под открытым небом скорость +8%.',
+      'Под открытым небом скорость +16%.'),
   ],
   dragon: [
     branch('resonance','Резонанс',{ astraldust:1 },'Время зачарования линзы и артефакта на 20% меньше.',
@@ -74,7 +75,7 @@ const patchEntry = (s,id,next) => {
   return { ...s.free, expansion:{ ...e, pets:{ ...pets, entries:{ ...pets.entries, [id]:next } } } };
 };
 
-function abilityStatus(s,id,key,level) {
+function abilityStatus(s,id,key,level,legacy) {
   const e=eOf(s), p=entryOf(s,id).progress;
   let reason = !isActive(s,id) ? 'Сначала позови этого фамильяра.' : '';
   let step = null;
@@ -84,7 +85,8 @@ function abilityStatus(s,id,key,level) {
     orderId = b?.orderId || null;
     const remaining = Math.max(0,(b?.readyAt ?? s.now)-s.now);
     const savedMs = Math.floor(remaining*(level===2?.25:.15));
-    reason ||= !b ? 'Сначала начни варку.' : b.salamander ? 'Саламандра уже помогла с этой партией.'
+    reason ||= !legacy && e?.scene ? 'Вернись к котлу в усадьбе.'
+      : !b ? 'Сначала начни варку.' : b.salamander ? 'Саламандра уже помогла с этой партией.'
       : !savedMs ? 'Варка уже закончилась.' : '';
     return { available:!reason,reason,step,orderId,savedMs };
   }
@@ -129,11 +131,11 @@ function bondStatus(s,id,owned,legacy) {
       return { level:step,rankLabel:ROMAN[step],price,xp:threshold,materials,owned:have,future,reason,
         available:!reason,effect:step===1 ? b.first : step===2 ? b.second : 'Будущая ступень; пока без игрового эффекта.' };
     });
-    const extra = b.action ? abilityStatus(s,id,b.id,level) : null;
+    const extra = b.action ? abilityStatus(s,id,b.id,level,legacy) : null;
     return { id:b.id,title:b.title,level,next:tiers[level]??null,tiers,ability:extra,
       effect:level>=2?b.second:b.first };
   });
-  return { xp,rank,rankLabel:ROMAN[rank],nextXP,charges:p.charges, branches:legacy || Object.fromEntries(status.map(b=>[b.id,b])),
+  return { xp,rank,rankLabel:ROMAN[rank],nextXP,charges:p.charges, branches:Object.fromEntries(status.map(b=>[b.id,b])),
     boost:{ price:20, charges:p.charges, available:owned&&isActive(s,id)&&!p.charges&&s.sapphires>=20,
       reason: !owned ? 'Сначала познакомься.' : !isActive(s,id) ? 'Сначала позови фамильяра.' :
         p.charges ? 'Действует ещё на '+p.charges+' новых действий.' :
@@ -141,7 +143,8 @@ function bondStatus(s,id,owned,legacy) {
     memories:{ ...p.progress } };
 }
 
-export function expansionPetStatus(s,id) {
+export function expansionPetStatus(s,id,now=s.now,legacy=false) {
+  if (Number.isSafeInteger(now) && now>s.now) s={...s,now};
   const sel=expansionFamiliars(s);
   if (!Object.hasOwn(sel.owned,id)) return null;
   const present=sel.owned[id];
@@ -149,7 +152,7 @@ export function expansionPetStatus(s,id) {
     active:sel.active===id,demo:Object.hasOwn(petDemoPrices,id),currency:Object.hasOwn(petDemoPrices,id)?'ruble':null,
     price:petDemoPrices[id]??0,day:Object.hasOwn(petDemoPrices,id)?unlockDay(id):id==='owl'?3:id==='veresk'?2:1 };
   return { ...row, canTest: !!petsOf(s)&&row.demo&&!present&&currentDay(s)>=row.day,
-    ...bondStatus(s,id,present),
+    ...bondStatus(s,id,present,legacy),
     sightings:id==='griffin'&&row.active?griffinSightings(s):[] };
 }
 
@@ -186,7 +189,7 @@ function award(p,mark,base,boostOnly=false) {
 export function applyExpansionPet(s,a,ok,fail) {
   const e=eOf(s);
   const id = a.type==='PET_DEMO' ? a.id : a.target;
-  const q = petsOf(s) && expansionPetStatus(s,id);
+  const q = petsOf(s) && expansionPetStatus(s,id,s.now,a.rules!=='walk1');
   if (!q) return fail('Выбери фамильяра.');
   const p = entryOf(s,id);
   const commit = (next, message, patch = {}) => ok('free',message,{ free:patchEntry(s,id,next), ...patch });
@@ -248,7 +251,8 @@ export function petHeatWindow(s) {
   return isActive(s,'salamander') ? familiarSkill(s,'salamander','temper')>=2?.05:.02 : 0;
 }
 export function petWalkMultiplier(s) {
-  return isActive(s,'griffin') && !eOf(s)?.scene ? (familiarSkill(s,'griffin','wind')===2?1.16:1.08) : 1;
+  const e=eOf(s), outside=!e?.scene || e.walked && e.scene!=='chamber';
+  return isActive(s,'griffin') && outside ? (familiarSkill(s,'griffin','wind')===2?1.16:1.08) : 1;
 }
 export function petEnchantMs(s,ms) {
   return isActive(s,'dragon') ? Math.round(ms*(familiarSkill(s,'dragon','resonance')===2?.7:.8)):ms;

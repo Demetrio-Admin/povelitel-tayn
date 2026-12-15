@@ -283,9 +283,16 @@ async function play(browser, origin, width, height, hero) {
     assert.equal((await read()).hero, hero);
     assert.equal(await el('#eco-investment:visible').count(), 0);
     await shot('03-hut');
-    for (const id of ['cobweb', 'rubbish', 'broom']) assert.ok((await goal('CLEAN', 'clean')).cleaned.includes(id));
+    const toast=await el('#eco-toast:visible').first().boundingBox({timeout:2000});
+    assert.ok(toast.height<height*.22,'Cat speech blocks the house');
+    for (const id of ['bag','palette','village','homestead']) assert.equal(await control(id).count(),0,'Too early: '+id);
+    for (const id of ['cobweb', 'rubbish', 'broom']) {
+      assert.ok((await goal('CLEAN')).cleaned.includes(id));
+      assert.equal(await control('clean').count(),0,'Unnecessary second confirmation for '+id);
+    }
     for (const id of ['wood1', 'stone1', 'stone2']) assert.ok((await goal('GATHER')).gathered.includes(id));
     assert.ok((await goal('REPAIR', 'repair')).hearthRepaired);
+    for (const id of ['bag','palette']) assert.ok(await control(id).isVisible(),'Missing after repair: '+id);
     assert.ok((await goal('CAST', 'hint-fire')).hearthLit);
     await page.waitForTimeout(850);
     assert.ok((await goal('GATHER')).gathered.includes('wood2'));
@@ -356,12 +363,21 @@ async function play(browser, origin, width, height, hero) {
     const s = await transaction('accept', 'FREE_ACCEPT');
     assert.ok(s.free.accepted.includes(card(who)));
     await close();
+    if (who === 'agafya') {
+      // The HUD is quiet until the player picks a savings target.
+      assert.ok(await el('#eco-investment').isHidden());
+      await action('homestead');
+      await action('pin-hearth');
+      await close();
+      assert.deepEqual((await read()).history,s.history,'Pinning bought an upgrade');
+    }
     await investment('08-accepted-' + who);
     if (who === 'agafya') {
       await action('hide-investment');
       assert.ok(await el('#eco-investment').isHidden());
       await action('book');
       assert.equal(await modal.locator('[data-action="spring-go"]').count(), 0, 'Early access');
+      await press(modal.locator('summary').filter({hasText:'Подсказки на карте'}));
       await action('toggle-investment');
       await close();
       assert.ok(await el('#eco-investment').isVisible());
@@ -387,6 +403,8 @@ async function play(browser, origin, width, height, hero) {
       const next = nodes.sort((a, b) => (s.nodes[a]?.readyAt ?? 0) - (s.nodes[b]?.readyAt ?? 0))[0];
       if (s.nodes[next]) await until(s.nodes[next].readyAt);
       await action('bag');
+      if (!await control('item-' + item).isVisible())
+        await press(modal.locator('summary').filter({hasText:'Где найти'}));
       await action('item-' + item);
       const after = await transaction('walk-' + next, 'GATHER');
       assert.ok(after.inventory[item] > s.inventory[item]);
@@ -395,7 +413,10 @@ async function play(browser, origin, width, height, hero) {
     }
   }
   async function go(dest) {
-    if (!await control('walk-' + dest).isVisible()) await action('homestead');
+    if (!await control('walk-' + dest).isVisible()) {
+      await action('homestead');
+      await action('home-brew');
+    }
     await action('walk-' + dest);
   }
   async function prepare(who) {
@@ -591,7 +612,8 @@ async function play(browser, origin, width, height, hero) {
     await page.waitForFunction(() => Object.keys(window.storyProbe.springArt).some(k => k.startsWith('fox')));
     assert.ok((await read()).free.adventure.claimed, 'Reload reopened the cache');
     await shot('21-with-fox');
-    await action('familiar');
+    await action('exp-familiars');
+    await action('exp-pet-kapel');
     await el('#eco-modal .sheet[data-kind="familiar"]').waitFor();
     await action('fox-sense');
     assert.match(await el('#eco-toast').innerText(), /пыль/);
@@ -630,7 +652,8 @@ async function play(browser, origin, width, height, hero) {
       assert.deepEqual((await read()).history, s.history, 'Direct link erased progress');
     }
     await action('book');
-    assert.match(await modal.innerText(), /Капель|Капел[ьяию]/);
+    assert.match(await control('exp-familiars').getAttribute('aria-label'), /Капель/);
+    assert.match(await modal.innerText(), /Сад Веды/);
     await shot('22-journal');
     await close();
     await isolated();

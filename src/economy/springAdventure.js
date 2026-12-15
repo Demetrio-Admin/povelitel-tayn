@@ -25,8 +25,8 @@ function springStage(s, a) {
 const details = {
   off: '', locked: 'Выполни первый заказ', available: 'Осмотри Спящий родник',
   stones: 'Положи камни на парные знаки', heat: 'Зажги жаровни Огнём I',
-  awaken: 'Пробуди родник', sense: 'Попроси Капель найти тайник',
-  cache: 'Загляни в тайник у родника', done: 'Родник ожил. Капель с тобой.',
+  awaken: 'Пробуди родник', sense: 'Попроси Капеля найти тайник',
+  cache: 'Загляни в тайник у родника', done: 'Родник ожил. Капель свободен.',
 };
 
 export function springStatus(s) {
@@ -76,7 +76,7 @@ export function applySpring(s, action, ok, fail) {
   // Родник просыпается и Капель приходит в одном событии. Нельзя
   // получить второго лисёнка при перезагрузке или повторном касании.
   if (type === 'SPRING_AWAKEN' && stage === 'awaken')
-    return advance({ fox: true }, 'Родник ожил! С тобой теперь водяной лисёнок Капель.');
+    return advance({ fox: true }, 'Родник ожил! Капель свободен. Его чутьё укажет на тайник.');
   if (type === 'FOX_SENSE' && stage === 'sense')
     return advance({ sensed: true }, 'Капель ведёт к тайнику. Посмотри, куда падают капли!');
   if (type === 'FOX_CACHE' && stage === 'cache')

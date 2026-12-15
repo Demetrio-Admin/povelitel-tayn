@@ -1,3 +1,5 @@
+import { storyGreeting } from './firstOrders.js';
+
 // Neighbours' errands are optional and have their own receipts. They do not
 // occupy the pot, replace the active recipe or unlock story milestones.
 export const neighbours = [
@@ -30,8 +32,18 @@ export const neighbours = [
 const freePay = { gardener: 7, baker: 15, scribe: 17, miller: 24 };
 
 export function villageStatus(s, id, order, resetAt) {
-  const job = neighbours.find(p => p.id === id);
-  if (!job) return null;
+  const person = neighbours.find(p => p.id === id);
+  if (!person) return null;
+  // Sealing a leaking grain bin is not the sluice puzzle. Old players who
+  // repaired the woodwork still keep that favour and its original payment.
+  const job = !s.free?.expansion ? person : {
+    ...person, greeting: storyGreeting(s, id) || person.greeting,
+    ...(id === 'miller' ? {
+      title: 'Сухое зерно',
+      ask: 'В ларе для зерна разошёлся шов. Смолу вода смывает. Достанешь смолу и щепоть рунической пыли? Заделаю шов до дождя.',
+      thanks: 'Ни капли не просочилось! За зерно теперь можно не бояться.',
+    } : {}),
+  };
   const receipt = s.village?.[id];
   const count = receipt?.count || 0;
   const accepted = Boolean(receipt?.accepted);

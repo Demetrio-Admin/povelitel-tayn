@@ -1,22 +1,29 @@
 import './expansionUI.css';
-import { expansionStatus } from './expansionProgress.js';
+import { expansionStatus, walkReason } from './expansionProgress.js';
 import * as economy from './expansionEconomy.js';
 import * as inventory from './expansionInventory.js';
 import * as pets from './expansionFamiliars.js';
 
+// The journal describes geography, never a list of teleport destinations.
+// All links point at the first *physical* landmark on the way.
 export const SCENES = Object.freeze({
-  garden: { day:1, title:'Зачарованный сад Веды', entrance:'veda-garden', place:'Сад Веды', detail:'Поверни лунные зеркала к увядшему цветку.',
-    clue:'Телекинезом поверни зеркала. Смотри, куда падает луч: оба должны освещать цветок.' },
-  mill: { day:1, title:'Затихшая мельница', entrance:'mill', place:'Мельница Гордея', detail:'Направь воду к колесу.',
-    clue:'Подвинь валуны к берегам и меняй заслонки. Проследи, из какого русла вода уходит мимо колеса.' },
-  chamber: { day:1, title:'Тайная комната мельника', entrance:'chamber', place:'Тайная комната', detail:'Осмотри фреску и старую запись.',
-    clue:'С рисунка на стене и из записи можно узнать порядок. Затем зажги Огнём отмеченные жаровни.' },
-  forest: { day:2, title:'Лес, который забыл весну', entrance:'forest-gate', place:'Лесная тропа', detail:'Исследуй корни и найди Вереска.',
-    clue:'Лунная линза различает скрытые следы. Расчистить переплетённые корни поможет Огонь, Телекинез и живой свет.' },
-  swamp: { day:3, title:'Болота шепчущих огней', entrance:'swamp-gate', place:'Болотная тропа', detail:'Открой проходы и сравни отражения.',
-    clue:'Капель помогает у воды, Вереск у корней. У стел смотри на отражения на воде, а не только на камни.' },
+  garden: { title:'Зачарованный сад Веды', entrance:'veda-garden', place:'Сад Веды', way:'На запад от доски объявлений' },
+  mill: { title:'Мельница Гордея', entrance:'mill', place:'Мельница', way:'На северо-восток от доски объявлений' },
+  chamber: { title:'Тайная комната мельника', parent:'mill', entrance:'passage-chamber', place:'Тайная комната', way:'Дверь слева от колеса' },
+  forest: { title:'Лес, который забыл весну', entrance:'forest-gate', place:'Лес', way:'Тропа на север от доски объявлений' },
+  swamp: { title:'Болота шепчущих огней', parent:'forest', entrance:'passage-swamp', place:'Болота', way:'Через лес, под аркой у дуба' },
 });
-const DAY=['','Жизнь без печати','Лес, который забыл весну','Болота шепчущих огней'];
+const village = { place:'Деревня' };
+const placeName = id=>SCENES[id]?.place||village.place;
+export function waypoint(current,target) {
+  const dest=SCENES[target];
+  if(current===target)return null;
+  if((dest?.parent||null)===(current||null)&&dest)return {id:dest.entrance,place:dest.place};
+  if(current)return {id:'scene-exit',place:placeName(SCENES[current]?.parent)};
+  if(!dest)return null;
+  const first=SCENES[dest.parent]||dest;
+  return {id:first.entrance,place:first.place};
+}
 export const FAMILIARS=Object.freeze({
   kapel: { title:'Капель', role:'Водяной лисёнок', art:'./assets/economy/world/spring/fox-sit.webp', unlock:'Пробуди Спящий родник.', ability:'Чутьё, водные проходы и садовая роса.' },
   veresk: { title:'Вереск', role:'Лесной оленёнок', unlock:'Освободи Вереска в лесу.', ability:'Корневые тропы и восстановление леса.' },
@@ -45,19 +52,10 @@ export function expItem(id) {
 }
 
 function readChest(obj){return Object.entries(obj||{}).filter(([,n])=>Number(n)>0)}
-export function compactFamiliar(s,now) {
-  const a=expView(s,now), id=a?.familiar?.active;
-  if (!id || id==='kapel' || !FAMILIARS[id]) return '';
-  const p=FAMILIARS[id];
-  return `<button class="spring-control familiar-chip" data-action="exp-familiars" type="button" aria-label="${p.title} · Фамильяры">
-    <img alt="" src="${petImage(id)}"><span><strong>${p.title}</strong><small>Сменить спутника</small></span></button>`;
-}
-
-export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,saveSettings,workTasks,openKapel,openMainGarden,openRecipe}) {
+export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,saveSettings,workTasks,openBag,openKapel,openMainGarden,openRecipe}) {
   const a=()=>expView(read(),now());
   const sto=()=>expStorage(read())||emptySto;
   const shop=()=>expHouse(read(),now());
-  const hero=()=>read().hero==='warlock'?'Колдун':'Ведьма';
   const heading=t=>`<h3 class="folio-heading">${t}</h3>`;
   const line=(t,small,status,key,pic,disabled=false)=>
     `<button type="button" class="folio-row exp-choice${disabled?' is-locked':''}" data-action="${key}" ${disabled?'disabled':''}>
@@ -69,193 +67,106 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   const canAct=(scene)=>sceneNow()===scene && !!status(scene)?.available && world()?.getScene?.()===scene;
   const transaction=(event,again)=>{if(dispatch(event,{keep:true,silent:true}))again?.();};
   const petSettings=(id)=>pets.expansionPetStatus?.(read(),id,now());
-  let hintScene, hintCount=0;
+  let hintStep, hintCount=0;
   const taskLabel=(deadline,t=now())=>deadline>t?clock(deadline-t):'Готово';
-  function workCue() {
-    const tasks=workTasks(), t=now();
-    const ready=tasks.filter(([, ,entry])=>entry.readyAt<=t);
-    if(ready.length>1)return 'Готово: '+ready.length;
-    if(ready.length)return ready[0][0]==='cauldron'?'Котёл готов':'Урожай готов';
-    const next=tasks.reduce((best,row)=>!best||row[2].readyAt<best[2].readyAt?row:best,null);
-    return next?(next[0]==='cauldron'?'Варка · ':'Грядка · ')+taskLabel(next[2].readyAt,t):'';
-  }
-  function workMarkup() {
-    const tasks=workTasks();
-    return !tasks.length?'':heading('В усадьбе')+'<div class="exp-work-list">'+tasks.map(([id,title,entry])=>
-      `<button type="button" class="secondary" data-action="walk-${id}"><span>${title}</span> <b data-exp-task-time="${entry.readyAt}">${taskLabel(entry.readyAt)}</b></button>`).join('')+
-      '</div><p class="small">Производство идёт и здесь. По нажатию ты вернёшься к выбранному месту, а ход испытания сохранится.</p>';
+  function workMarkup(goal) {
+    const tasks=workTasks().filter(([id])=>sceneNow()||goal?.target!==id);
+    if(!tasks.length)return '';
+    return heading('В работе')+'<div class="exp-work-list">'+tasks.map(([id,title,entry])=>
+      `<button type="button" class="secondary" data-action="walk-${id}"><span>${title}</span> <b data-exp-task-time="${entry.readyAt}">${taskLabel(entry.readyAt)}</b></button>`).join('')+'</div>';
   }
 
-  function displaySceneGoal() {
-    const id=sceneNow();
-    if(!id || !SCENES[id])return null;
-    const d=SCENES[id], q=status(id), e=read().free.expansion;
-    let detail=q?.done?'Испытание пройдено. Можно продолжить исследование.':q?.objective||d.detail;
-    if(id==='chamber'&&!e.chamber.done){
-      detail=e.chamber.mural&&e.chamber.record?'Зажги жаровни по записи мельника.':'Найди фреску и запись мельника.';
-    }
-    if(id==='forest'&&!e.forest.done){
-      const f=e.forest;
-      detail=!f.trace?e.lens.equipped?'Найди след Лунной линзой.':'Надень Лунную линзу в артефактах.'
-        : !f.veresk?'Освободи Вереска: проведи свет по живым корням.'
-        : !f.stones||!f.bramble?'Очисти корни Огнём и Телекинезом.'
-        : !f.roots?'Позови Вереска к корневой сети.'
-        : !f.restored?'Направь Жизнь в сердце дуба.':'Рассмотри болотный след у озеленевших корней.';
-    }
-    if(id==='swamp'){
-      const f=e.swamp;
-      detail=!f.water?'Позови Капеля, чтобы пройти через воду.'
-        : !f.roots?'Позови Вереска, чтобы вырастить переправу.'
-        : !f.reflected?'Сравни три знака с отражениями.'
-        : !f.owl?'Освободи лунную сову.'
-        : !f.echo?'Примени Астрал I к эху у руин.':detail;
-    }
-    return {title:d.title,detail,target:id};
+  function displaySceneGoal(view=a()) {
+    const id=view?.scene, q=view?.scenes?.[id];
+    if(!q||!SCENES[id])return null;
+    return {title:SCENES[id].title,detail:q.detail||q.objective||q.intro,target:q.focus};
   }
-  function drawHUD(panel,placing,palette,atShrine) {
-    const root=document.getElementById('eco-expansion');
-    if(!root)return;
-    const data=a(), id=data?.scene, activeScene=!!id;
-    const app=document.getElementById('eco-app');
-    if(id)app.dataset.scene=id;else delete app.dataset.scene;
-    root.hidden=!data||!!panel||placing||(!activeScene&&(palette||atShrine));
-    root.classList.toggle('in-scene',activeScene);
-    const next=Object.entries(data?.scenes||{}).find(([,e])=>e.available&&!e.done);
-    const shortcut=activeScene?`<button type="button" data-action="exp-hint" aria-label="Подсказка Уголька в этой локации">Намёк</button>
-      <button type="button" data-action="exp-controls"><span class="exp-controls-title">Действия</span><small class="exp-work-cue" hidden></small></button>
-      ${['forest','swamp'].includes(id)?'<button type="button" data-action="exp-familiars">Спутники</button>':''}
-      <button type="button" data-action="exp-exit" aria-label="Вернуться в деревню">В деревню</button>`:
-      `<button type="button" data-action="exp-travel">${next?'Приключения':'Карта приключений'} <span aria-hidden="true">›</span></button>`;
-    if(root.dataset.markup!==shortcut){root.dataset.markup=shortcut;root.innerHTML=shortcut;}
-    if(activeScene&&!root.hidden){
-      const cue=root.querySelector('.exp-work-cue'), line=workCue();
-      if(cue.textContent!==line)cue.textContent=line;
-      cue.hidden=!line;
-    }
-  }
-  function upcoming() {
+  function journalMarkup(goal){
     const data=a();if(!data)return '';
-    const next=Object.entries(data.scenes).find(([,q])=>q.available&&!q.done);
-    if(!next)return line('Первые три дня','История и открытые локации','Журнал','exp-travel',art('forest'));
-    const [id,q]=next,d=SCENES[id];
-    return line(d.title,q.objective||d.detail,'День '+d.day,'exp-go-'+id,art(id));
+    const id=data.scene, current=data.scenes[id], next=data.lead;
+    const parts=[];
+    if(id) {
+      const via=SCENES[id].parent;
+      parts.push(line('К выходу',via?'Обратный путь через '+(via==='mill'?'мельницу':'лес'):'Тропа в деревню',
+        'Подойти к выходу','trail-village',iconFile('map')));
+    }
+    for(const [key,d] of Object.entries(SCENES)){
+      const q=data.scenes[key];
+      if(key===id||(!q.available&&!q.done&&next?.id!==key))continue;
+      const path=waypoint(id,key);
+      const enabled=q.available&&!!path;
+      const progress=!enabled?q.reason:q.done?'Знакомое место':next?.id===key&&!id&&goal?.id!==key?next.detail:q.detail||q.objective;
+      const direction=(id||d.parent)&&enabled?'Сначала: '+path.place:d.way;
+      parts.push(line(d.place,progress,direction,'trail-'+key,art(key),!enabled));
+    }
+    const notes=(data.memories||[]).map(n=>note(escape(n.text))).join('');
+    return (current?.intro?`<p class="small">${escape(current.intro)}</p>`:'')+
+      (data.lens?.owned?line('Лунная линза',data.lens.equipped?'Надета':'В сумке','Снаряжение','exp-gear',iconFile('astral_lens')):'')+
+      (parts.length?heading('Тропы')+section(parts):'')+
+      workMarkup(goal)+(notes?`<details class="journal-fold"><summary>Улики · ${data.memories.length}</summary>${notes}</details>`:'');
   }
-  function journalMarkup() {
-    if(!a())return '';
-    return heading('Тайна Великой Печати')+section([upcoming()])+actions(
-      btn('Путь по трём дням','exp-travel',secondary),
-      a()?.lens?.owned?btn('Лунная линза','exp-gear',secondary):'');
-  }
-  function travel() {
-    const data=a();if(!data)return;
-    const body=[1,2,3].map(day=>
-      heading('День '+day+' · '+DAY[day])+section(Object.entries(SCENES).filter(([,d])=>d.day===day)
-        .map(([id,d])=>{
-          const q=data.scenes[id], current=data.scene===id;
-          const detail=q?.done?'Можно вернуться к находкам и источникам.':q?.objective||q?.intro||d.detail;
-          return line(d.title,detail,current?'Ты здесь':q?.done?'Пройдено':q?.available?'Открыто':q?.reason||'Ещё закрыто','exp-go-'+id,art(id),!q?.available);
-        }))).join('');
-    sheet('exp-travel','Приключения',data.complete?'Первые три дня пройдены':'Глава I · Тайна Великой Печати',
-      `<p class="small">Дни означают главы истории. Ждать смены настоящих суток не нужно. Котёл и грядки работают, пока тебя нет.</p>${body}
-      ${note(data.complete?'Найдена улика Гильдии. След ведёт дальше, к новой территории. Продолжение появится позже.':'Выбери открытое место. Заказы, которые уже взяты, останутся в журнале.')}
-      ${actions(data.lens?.owned?btn('Артефакты','exp-gear',secondary):'',
-        data.lens?.owned&&!data.scenes.forest.available?btn('Изучить Огонь II','grow-fire',secondary):'',
-        data.lens?.owned&&!data.scenes.forest.available?btn('Изучить Телекинез II','grow-tk',secondary):'',
-        cluesReady()?btn('Записи и улики','exp-clues',secondary):'',btn('К журналу','book',secondary))}`);
-  }
-  function enter(scene,chosenRoute) {
-    const q=status(scene);
-    if(!q?.available){toast(q?.reason||'Место ещё закрыто.');return false;}
-    if(sceneNow()===scene){close();return true;}
-    const paths=(q.routes||[]).filter(r=>r.available);
-    let route=chosenRoute;
-    if(scene==='forest'&&!q.route) {
-      if(!route && paths.length>1){
-        sheet('exp-forest-route','Лесная тропа','Два прохода',
-          note('Лунная линза подсказала тропу. Достаточно расчистить один проход.')+
+
+  // Only world proximity callbacks invoke this function. Requests from the
+  // HUD, the journal and timers use guide() and cannot dispatch EXP_WALK.
+  function enter(target,choice) {
+    const s=read(), from=s.free?.expansion?.scene||'village';
+    if(!s.free?.expansion || from===target)return false;
+    const reason=walkReason(s,target,choice);
+    if(reason){toast(reason,true);return false;}
+    if(target==='forest'&&!s.free.expansion.forest.route){
+      const paths=(status('forest')?.routes||[]).filter(r=>r.available);
+      if(!choice&&paths.length>1){
+        sheet('exp-forest-route','Лесная тропа','У входа в лес',
+          note('На тропе завал. Чем расчистим дорогу?')+
           actions(...paths.map(p=>btn(escape(p.label||p.title),'exp-forest-route-'+p.id)),btn('Отойти','close',secondary)));
         return true;
       }
-      route=route||paths[0]?.id;
+      choice=choice||paths[0]?.id;
     }
-    close();
-    const ok=dispatch({type:'EXP_ENTER',target:scene,...(route?{choice:route}:{})},{silent:true});
-    if(ok){
-      toast(SCENES[scene].detail);
-    }
-    return ok;
+    return dispatch({type:'EXP_WALK',id:from,target,...(choice?{choice}:{})},{silent:true});
   }
   function leave() {
-    if(!sceneNow())return true;
-    close();
-    const ok=dispatch({type:'EXP_EXIT'},{silent:true});
-    if(ok)toast('Снова в деревне. Находки и шаги испытания сохранены.');
-    return ok;
+    const here=sceneNow();
+    return !!here&&enter(SCENES[here]?.parent||'village');
   }
-  function go(scene){
-    const q=status(scene);
-    if(!q?.available)return;
-    if(sceneNow()===scene){close();return;}
+  function guide(target){
+    const from=sceneNow(), path=waypoint(from,target);
     close();
-    if(sceneNow()&&!leave())return;
-    if(!walk(SCENES[scene].entrance))toast('Путь к '+SCENES[scene].place.toLowerCase()+' пока не найден.');
+    if(!path){if(from)hint();return false;}
+    if(!world()?.focus(path.id)){
+      toast('Сейчас сюда не пройти. '+(status(target)?.reason||'Проверь тропу.'),true);return false;
+    }
+    toast(path.place+': подойди и коснись прохода.');
+    return true;
   }
   function hint(){
-    const scene=sceneNow();
-    if(!scene)return;
-    if(hintScene!==scene){hintScene=scene;hintCount=0;}
-    const current=status(scene);
-    hintCount++;
-    world()?.hintScene?.();
-    toast(hintCount>1 ? SCENES[scene].clue : current?.hint || current?.objective || SCENES[scene].detail);
+    const scene=sceneNow(),q=status(scene);
+    if(!scene||!q)return;
+    const key=[scene,q.focus,q.detail].join('/');
+    if(hintStep!==key){hintStep=key;hintCount=0;}
+    world()?.hintScene?.(q.focus);
+    toast((++hintCount>1&&q.clue)||q.hint||q.detail||q.objective);
   }
   function puzzle(event) {
-    if(!event || !['EXP_PUZZLE','EXP_GATHER'].includes(event.type) || !canAct(event.target))return false;
-    const ok=dispatch(event);
-    if(ok && event.target==='swamp' && event.id==='herbalist')herbalist();
+    if(event?.type==='ECON_LIFE_RESTORE'&&event.target==='treesap'&&canAct('forest')){
+      if(lifeRestoreReady())return dispatch(event);
+      toast('Сок ещё не восстановился. Жизнь II помогает раз в пять минут.');
+      return false;
+    }
+    if(!event||!['EXP_PUZZLE','EXP_GATHER'].includes(event.type)||!canAct(event.target))return false;
+    const firstTalk=event.target==='swamp'&&event.id==='herbalist';
+    const ok=dispatch(event,{silent:firstTalk});
+    if(ok&&firstTalk)herbalist();
     return ok;
   }
-  const actionId=(c,k)=>'exp-act-'+c.id+'-'+k.id;
-  function sceneControls() {
-    const scene=sceneNow(),q=status(scene);
-    if(!scene || !q)return;
-    const controls=q.controls||[],resources=q.resources||[];
-    const parts=controls.map(c=>{
-      const choices=c.choices||[];
-      return `<div class="exp-ritual-control"><strong>${escape(c.label||c.title||c.id)}</strong>
-        <small>${escape(c.available?(c.status||c.valueLabel||(c.solved?'Сделано':'')):c.reason||'Сделано')}</small>
-        ${actions(...choices.map(k=>btn(escape(k.title||k.label||k.id),actionId(c,k),{secondary:true,disabled:!c.available||k.available===false})))}</div>`;
-    });
-    const pickups=resources.map(r=>line(r.title||name(r.item),r.ready?'Можно собрать':r.remainingMs?'Снова через '+clock(r.remainingMs):r.reason||'Закрыто',
-      r.ready?'Собрать вручную':'', 'exp-gather-'+r.id,null,!r.ready));
-    sheet('exp-controls',SCENES[scene].place,hero()+' · Действия на месте',
-      `${workMarkup()}<p class="small">Можно взаимодействовать на самой карте или воспользоваться этими кнопками. Ошибочная попытка не отнимает ресурсы.</p>
-       ${parts.join('')}${pickups.length?heading('Находки')+section(pickups):''}
-       ${actions(scene==='mill'&&q.done?btn('Ручной помол','exp-process',secondary):'',
-        scene==='forest'&&lifeRestoreReady()?btn('Жизнь II · пробудить сок','exp-life-restore',secondary):'',btn('Фамильяры','exp-familiars',secondary),a()?.lens?.owned?btn('Лунная линза','exp-gear',secondary):'',
-        cluesReady()?btn('Записи и улики','exp-clues',secondary):'',btn('Вернуться в локацию','close',secondary))}`,{data:{scene}});
-  }
-  function handleSceneAction(key,panel,data){
-    if(key==='exp-travel')travel();
-    else if(key.startsWith('exp-go-') && Object.hasOwn(SCENES,key.slice(7)))go(key.slice(7));
-    else if(key==='exp-exit')leave();
-    else if(key==='exp-clues')clues();
+  function handleSceneAction(key,panel){
+    if(key.startsWith('trail-')&&(key==='trail-village'||Object.hasOwn(SCENES,key.slice(6))))guide(key.slice(6));
     else if(key.startsWith('exp-forest-route-')&&panel==='exp-forest-route'){
       const route=key.slice(17);
       if(status('forest')?.routes?.some(r=>r.id===route&&r.available))enter('forest',route);
-    } else if(key.startsWith('exp-hint-source-')&&sceneNow()){
+    }else if(key.startsWith('exp-hint-source-')&&sceneNow()){
       close();world()?.hintScene?.(key.slice(16));
-    } else if(key==='exp-hint'){close();hint();}
-    else if(key==='exp-controls')sceneControls();
-    else if(key.startsWith('exp-act-') && panel==='exp-controls' && canAct(data?.scene)){
-      for(const c of status(data.scene).controls||[]){
-        const choice=(c.choices||[]).find(k=>key===actionId(c,k));
-        if(choice && c.available){if(dispatch({type:'EXP_PUZZLE',target:data.scene,id:c.id,choice:String(choice.id)},{keep:true}))sceneControls();break;}
-      }
-    } else if(key.startsWith('exp-gather-') && panel==='exp-controls' && canAct(data?.scene)){
-      const r=status(data.scene).resources?.find(q=>q.id===key.slice(11));
-      if(r?.ready && dispatch({type:'EXP_GATHER',target:data.scene,id:r.id},{keep:true}))sceneControls();
-    } else return false;
+    }else return false;
     return true;
   }
   function encounter(id){
@@ -270,14 +181,16 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   }
   function capacityMarkup() {
     if(!a())return '';
-    const q=sto(), count=q.bagUsed / q.bagLimit;
+    const q=sto(), count=q.bagUsed / q.bagLimit,bag=q.upgrades?.find(u=>u.id==='bag');
     return `<div class="exp-capacity${count>=1?' is-full':''}">
         <strong>Сумка · ${q.bagUsed}/${q.bagLimit}</strong>
         <progress value="${Math.min(q.bagUsed,q.bagLimit)}" max="${q.bagLimit}" aria-label="Занято в сумке"></progress>
         <small>${q.overBy?'Старые вещи в безопасности. Освободи '+q.overBy+' ед. для нового сбора.':
           q.bagFree===0?'Сумка полна. Освободи место перед сбором.':'Свободно: '+q.bagFree+' ед.'}</small>
-      </div>${actions(btn(q.chestReady?'К сундуку · '+q.chestUsed+'/'+q.chestLimit:'Сумка и хранилище','exp-storage',secondary),
-        q.overflowUsed?btn('Вещи на хранении · '+q.overflowUsed,'exp-overflow'):'')}`;
+      </div><div class="bag-tools">
+        ${bag&&!bag.final?btn('+10 · '+bag.price+' сапф.','store-expand-bag',secondary):''}
+        ${q.chestReady?btn('К сундуку · '+q.chestUsed+'/'+q.chestLimit,'exp-storage',secondary):'<small>Сундук откроется с Лунной линзой.</small>'}
+      </div>${q.overflowUsed?btn('Вещи на хранении · '+q.overflowUsed,'exp-overflow'):''}`;
   }
   function storage(tab='chest',atChest=false) {
     if(!a())return;
@@ -289,33 +202,22 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const space=mode==='deposit'?q.chestLimit-q.chestUsed:q.bagFree;
     const canUse=tab==='overflow'||(q.available&&atChest);
     const listed=canUse?readChest(stores[tab]).map(([id,n])=>
-      `<button class="folio-row" type="button" data-action="store-${mode}-${id}" ${space?'':'disabled'}>
-        ${itemImg(id)}<span><strong>${escape(name(id))}</strong><small>${rules[tab]}</small></span><i>${n} ед.</i></button>`):[];
-    const nav=`<nav class="exp-tabs" aria-label="Разделы хранилища">
+      `<div class="storage-row">${itemImg(id)}<span><strong>${escape(name(id))}</strong> × ${n}<small>${rules[tab]}</small></span>
+        ${btn('1','store-'+mode+'-'+id,{secondary:true,disabled:!space})}
+        ${btn(space<n&&space>0?String(space):'Все','bulk-'+mode+'-'+id,{secondary:true,disabled:!space||n<2})}</div>`):[];
+    const nav=!atChest?'':`<nav class="exp-tabs" aria-label="Разделы хранилища">
       ${['bag','chest','overflow'].map(key=>`<button type="button" class="secondary" data-action="storage-tab-${key}" aria-pressed="${tab===key}">${{bag:'Сумка',chest:'Сундук',overflow:'Ожидают'}[key]}</button>`).join('')}</nav>`;
     const detail=tab==='overflow'?'Здесь ждут награды и готовые изделия, которым не хватило места. Ничего не пропадает.'
       : q.chestReady ? 'Варка у дома учитывает сумку и сундук. На вылазке и для сдачи заказа нужны вещи в сумке.'
       : 'Сундук откроется после находки Лунной линзы, перед дорогой в лес.';
-    const bag=q.upgrades?.find(u=>u.id==='bag'),chest=q.upgrades?.find(u=>u.id==='chest');
+    const chest=q.upgrades?.find(u=>u.id==='chest');
     sheet('exp-storage',title,`Сумка ${q.bagUsed}/${q.bagLimit} · Сундук ${q.chestUsed}/${q.chestLimit}`,
       nav+`<p>${detail}</p>`+
       (listed.length?section(listed):canUse?note('В этом разделе пока пусто.'):
         q.chestReady?actions(btn('Подойти к сундуку','exp-chest-walk')):'')+
       (canUse&&full&&mode!=='deposit'?note('В сумке нет свободных мест. Часть вещей можно оставить дома.'): '')+
-      actions(bag&&!bag.final?btn('Сумка +10 · '+bag.price+' сапф.','store-expand-bag',secondary):'',
-        chest&&!chest.final?btn('Сундук +25 · достижение','store-expand-chest',secondary):'',btn('К сумке','bag',secondary)),{data:{tab,atChest}});
-  }
-  function transfer(mode,id,atChest) {
-    const q=sto(), from=mode==='deposit'?read().inventory:mode==='claim'?q.overflow:q.chest;
-    const have=from?.[id]||0, available=mode==='deposit'?q.chestLimit-q.chestUsed:q.bagFree;
-    if(!have || mode!=='claim' && (!q.available || !atChest))return;
-    const title=mode==='deposit'?'Оставить в сундуке':'Забрать в сумку';
-    const max=Math.min(have,available);
-    const tab=mode==='deposit'?'bag':mode==='claim'?'overflow':'chest';
-    sheet('exp-transfer',title,name(id),
-      `<div class="item-summary">${itemImg(id)}<p>В наличии: ${have} ед.<br>Свободно в ${mode==='deposit'?'сундуке':'сумке'}: ${available} ед.</p></div>`+
-      actions(btn('1 ед.','store-one',{disabled:!max}),btn('Всё, что поместится · '+max+' ед.','store-all',{disabled:!max}),
-        btn('Назад','storage-tab-'+tab,secondary)),{data:{mode,id,tab,atChest}});
+      actions(atChest&&chest&&!chest.final?btn('Сундук +25 · достижение','store-expand-chest',secondary):'',
+        !atChest?btn('В сумку','bag',secondary):''),{data:{tab,atChest}});
   }
   function expandStorage(id,atChest) {
     const q=sto().upgrades?.find(u=>u.id===id);
@@ -328,24 +230,13 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       (!can?note(q.reason||'Сначала подойди к сундуку.'): '')+
       actions(btn(id==='bag'?'Расширить · '+currency:'Получить расширение','store-expand-confirm',{disabled:!can}),
         !atChest&&id==='chest'&&sto().chestReady?btn('К сундуку','exp-chest-walk',secondary):'',
-        btn('Назад','storage-tab-chest',secondary)),{data:{id,step:q.step,atChest}});
+        btn('Назад',atChest?'storage-tab-chest':'bag',secondary)),{data:{id,step:q.step,atChest}});
   }
 
   function shopCurrency(o){return cash(o.price)+' монет';}
   function pinned() {
     const id=settings.expSaving;
     return id?shop()?.offers?.find(u=>u.id===id&&!u.owned&&!u.building):null;
-  }
-  function repairList() {
-    const q=shop();if(!q)return '';
-    const all=q.offers||[];
-    const visible=all.filter(o=>o.building || o.day<=(q.day||1));
-    const selected=pinned();
-    const heroArt=q.stage!==undefined?img(art('house-'+Math.max(0,Math.min(2,(Number(q.stage)||0)-1)))):'';
-    const badge=o=>o.owned?'Готово':o.building?'Строится':o.available?'Можно улучшить':o.reason;
-    const rows=visible.length?section(visible.map(o=>line(o.title,o.effect||o.text||'Изменение усадьбы',o.owned?'Готово':shopCurrency(o)+' · '+badge(o),'exp-repair-'+o.id,null))):'';
-    return heading('Облик и развитие усадьбы')+`<div class="exp-preview">${heroArt}<p><b>${escape(q.stageName||'Усадьба')}</b><br>Выбери, что даст больше пользы сейчас: ремонт, удобство производства или развитие магии.</p></div>`+
-      (selected?note('Цель накопления: '+selected.title+' · '+shopCurrency(selected)):'')+rows;
   }
   function repair(id,notice='') {
     const q=shop(),o=q?.offers?.find(x=>x.id===id);
@@ -354,10 +245,10 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const cost=Object.entries(o.materials||{}).map(([k,n])=>`<span>${itemImg(k)} ${escape(name(k))} ${combined[k]||0}/${n}</span>`).join('');
     const image=o.icon?iconFile(o.icon):null;
     const built=o.owned||o.building;
-    const showHouse=['floor','window','roof','facade'].includes(id);
+    const showHouse=o.stageAfter>q.stage;
     const stage=Math.max(0,Math.min(2,(Number(q.stage)||0)-1));
-    const style=showHouse?`<div class="art-compare exp-house-compare"><div>${img(art('house-'+stage))}<strong>Сейчас</strong></div><b class="arrow">→</b>
-      <div>${img(art('house-'+Math.min(2,stage+1)))}<strong>Следующая стадия</strong></div></div>`:image?`<div class="item-showcase">${img(image)}</div>`:'';
+    const style=showHouse&&!built?`<div class="art-compare exp-house-compare"><div>${img(art('house-'+stage))}<strong>Сейчас</strong></div><b class="arrow">→</b>
+      <div>${img(art('house-'+Math.min(2,o.stageAfter-1)))}<strong>Следующая стадия</strong></div></div>`:image?`<div class="item-showcase">${img(image)}</div>`:'';
     sheet('exp-repair',o.title,built?o.building?'Работа начата':'Уже освоено':'Улучшения · День '+o.day,
       style+(notice?note(notice):'')+`<p>${escape(o.effect||o.text)}</p>
       ${o.building?`<p data-exp-build-time="${o.finishAt}">Осталось ${clock(o.finishAt-now())}</p>`:''}
@@ -378,7 +269,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         <div><h3>Лунная линза ${roman(lens.tier)}</h3><p>${escape(lens.effect||'Показывает следы, скрытые магией.')} Её нельзя продать или потерять.</p></div></div>`+
       note(lens.owned?(lens.equipped?'Линза в активном слоте.':'Линза в коллекции. Перед поиском следов надень её.'):'Найди линзу за дверью в тайной комнате мельника.')+
       (tuning?`<p><b>${escape(tuning.title)}</b> · <span data-exp-build-time="${tuning.finishAt}">${clock(tuning.finishAt-now())}</span></p>`:'')+
-      actions(lens.owned?btn(lens.equipped?'Убрать из слота':'Надеть линзу','exp-equip'):'',lens.owned?btn('Улучшения линзы',lens.tier>=2?'exp-repair-artifact':'exp-repair-lens',secondary):'',btn('К приключениям','exp-travel',secondary)));
+      actions(lens.owned?btn(lens.equipped?'Убрать из слота':'Надеть линзу','exp-equip'):'',lens.owned?btn('Улучшения линзы',lens.tier>=2?'exp-repair-artifact':'exp-repair-lens',secondary):'',btn('В гримуар','grimoire',secondary)));
   }
   function collection() {
     const f=a()?.familiar;if(!f)return;
@@ -398,7 +289,14 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   }
   function petCard(id,notice='') {
     const f=a()?.familiar,t=FAMILIARS[id];if(!t||!f?.owned?.[id])return;
-    if(id==='kapel'){openKapel();return;}
+    if(id==='kapel'){
+      if(!read().free.adventure.claimed){
+        close();
+        if(sceneNow())guide('village');else toast('Сначала загляни в тайник Капеля. Нажми «Чутьё» на поляне.');
+        return;
+      }
+      openKapel();return;
+    }
     const v=petSettings(id)||{}, selected=f.active===id;
     const branches=Array.isArray(v.branches)?v.branches:Object.values(v.branches||{});
     const rows=branches.map(b=>{
@@ -438,7 +336,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const aRows=Object.values(a().scenes).flatMap(q=>(q.resources||[]).filter(r=>!r.locked).map(r=>[q.id,r]));
     const lines=aRows.map(([area,r])=>line(r.title,SCENES[area].place,v.branches.vision.level>=2?
       r.ready?'Можно собрать':'Снова через '+clock(r.remainingMs):'Источник открыт',
-      area===sceneNow()?'exp-hint-source-'+r.id:'exp-go-'+area));
+      area===sceneNow()?'exp-hint-source-'+r.id:'trail-'+area));
     sheet('exp-griffin','Острый взор','Только уже открытые источники',
       (lines.length?section(lines):note('Грифон пока не видит открытых редких источников в расширении.'))+
       actions(btn('Назад к грифону','exp-pet-griffin',secondary)));
@@ -467,7 +365,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       (FAMILIARS[id]?`<div class="item-showcase">${img(petImage(id))}</div>`:'')+`<p>${escape(o.text||o.effect)}</p>`+
       note(isDemo?'Это пробный доступ на этом устройстве. Платёж не создаётся и денег не спишут.':'Используются только заработанные в тесте сапфиры.')+
       (!o.available&&!o.owned?note(o.reason):'')+
-      actions(o.owned?btn('Смотреть фамильяров','exp-familiars',secondary):btn(isDemo?'Попробовать · 0 ₽':'Получить · '+cash(o.price)+' сапф.','exp-offer-buy',{disabled:!o.available}),
+      actions(o.owned?(FAMILIARS[id]?btn('Смотреть фамильяров','exp-familiars',secondary):''):btn(isDemo?'Попробовать · 0 ₽':'Получить · '+cash(o.price)+' сапф.','exp-offer-buy',{disabled:!o.available}),
         btn('К витрине','premium',secondary)),{data:{id}});
   }
   function petActions(id,v,selected){
@@ -506,7 +404,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       id!=='bed'||(p.item||crop.item)!=='herb'?btn('Собрать · '+growthName(p.item||crop.item),'exp-harvest-'+id,{disabled:!(p.ready??crop.readyAt<=now())}):'',
       p.canWater||p.water?.available?btn('Полить вручную · −'+Math.ceil((p.water?.savedMs||0)/1000)+' с','exp-water-'+id,secondary):'',
     ]:options.map(k=>btn(escape(k.title||growthName(k.item||k.id))+' · '+Math.ceil(k.ms/1000)+' с','exp-plant-'+id+'-'+(k.item||k.id),{secondary:true,disabled:k.available===false}));
-    const waiting=crop&&(id!=='bed'||p.item!=='herb')&&stage.readyAt>now();
+    const waiting=crop&&id!=='bed'&&stage.readyAt>now();
     if(!controls.some(Boolean)&&!waiting)return '';
     return `<div class="exp-ritual-control"><strong>${id==='bed'?'Новые семена и уход':p.title}</strong>
       ${!crop?options.filter(k=>!k.available).map(k=>'<small>'+escape(k.reason)+'</small>').join(''):''}
@@ -519,28 +417,15 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     sheet('exp-bed',p.title,'Новые культуры',
       gardenExtra(id)+actions(btn('К улучшениям','homestead',secondary),btn('Закрыть','close',secondary)),{data:{id}});
   }
-  const cluesReady=()=>!!a()?.memories?.length;
-  function clues(){
-    const notes=a()?.memories||[];
-    sheet('exp-clues','Записи и улики','Тайна Великой Печати',notes.map(n=>note(escape(n.text))).join('')+
-      actions(btn(sceneNow()?'Вернуться к действиям':'К карте',sceneNow()?'exp-controls':'exp-travel',secondary)));
-  }
   function herbalist() {
     sheet('exp-herbalist','Болотная травница','Болота шепчущих огней',
-      `<p>«Огни повторяют только часть правды. Настоящие знаки видны в воде. Посмотри, что стоит на земле, кто глядит в сумерках и что светит над ними».</p>`+
-      actions(btn('К отражениям','close'),btn('Рецепты','walk-cauldron',secondary)));
+      `<p>${escape(a()?.memories?.find(n=>n.id==='herbalist')?.text||status('swamp')?.hint||'Ищи отражения в воде.')}</p>`+
+      actions(btn('К отражениям','close')));
   }
-  function accessStorage() {
-    const q=sto();
-    storage(q.chestReady?'chest':'overflow',false);
-  }
-
   function action(key,panel,data){
     if(!a())return false;
     if(handleSceneAction(key,panel,data))return true;
-    if(key==='exp-storage')accessStorage();
-    else if(key==='exp-life-restore'&&panel==='exp-controls'&&lifeRestoreReady())
-      transaction({type:'ECON_LIFE_RESTORE',target:'treesap'},sceneControls);
+    if(key==='exp-storage'&&sto().chestReady){close();walk('house-chest');}
     else if(key==='exp-brew-heat'&&panel==='recipe'){
       const ability=petSettings('salamander')?.branches?.heat?.ability;
       if(ability?.available)transaction({type:'PET_ABILITY',target:'salamander',id:'heat',orderId:ability.orderId},openRecipe);
@@ -548,16 +433,16 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     else if(key==='exp-overflow')storage('overflow',false);
     else if(key==='exp-chest-walk'&&sto().chestReady){close();if(!walk('house-chest'))toast('Сундук стоит в доме. Подойди ближе.');}
     else if(key.startsWith('storage-tab-')&&['bag','chest','overflow'].includes(key.slice(12)))storage(key.slice(12),data?.atChest);
-    else if(/^store-(deposit|withdraw|claim)-/.test(key)&&panel==='exp-storage'){
-      const [,mode,id]=key.match(/^store-(deposit|withdraw|claim)-(.+)$/);
-      transfer(mode,id,data.atChest);
-    } else if((key==='store-all'||key==='store-one')&&panel==='exp-transfer'){
-      const mode={deposit:'STORE_DEPOSIT',withdraw:'STORE_WITHDRAW',claim:'STORE_CLAIM'}[data.mode];
-      if(mode)transaction({type:mode,item:data.id,choice:key.slice(6)},()=>storage(data.tab,data.atChest));
+    else if(/^(store|bulk)-(deposit|withdraw|claim)-/.test(key)&&panel==='exp-storage'){
+      const [,quantity,mode,id]=key.match(/^(store|bulk)-(deposit|withdraw|claim)-(.+)$/);
+      const type={deposit:'STORE_DEPOSIT',withdraw:'STORE_WITHDRAW',claim:'STORE_CLAIM'}[mode];
+      if(type&&(mode==='claim'||data.atChest)){
+        transaction({type,item:id,choice:quantity==='bulk'?'all':'one'},()=>storage(data.tab,data.atChest));
+      }
     } else if(/^store-expand-(bag|chest)$/.test(key)){
       expandStorage(key.slice(13),data?.atChest);
     } else if(key==='store-expand-confirm'&&panel==='exp-storage-upgrade'){
-      transaction({type:'STORE_EXPAND',id:data.id,step:String(data.step)},()=>storage(data.id==='bag'?'bag':'chest',data.atChest));
+      transaction({type:'STORE_EXPAND',id:data.id,step:String(data.step)},()=>data.atChest?storage('chest',true):openBag());
     } else if(key==='exp-gear')equipment();
     else if(key==='exp-equip'&&panel==='exp-gear'){
       transaction({type:'EXP_EQUIP',id:'lunar-lens',choice:a().lens.equipped?'remove':'equip'},equipment);
@@ -597,9 +482,6 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       else transaction({type:'ECON_BUY',id:data.id},()=>repair(data.id,'Работа оплачена.'));
     } else if(key.startsWith('exp-plot-')&&panel==='exp-plot'){
       transaction({type:'ECON_BUY',id:data.id,target:key.slice(9)},()=>repair(data.id,'Новая грядка готова.'));
-    } else if(key==='exp-renovate'){
-      sheet('exp-renovate','Обновить усадьбу','Ремонт, удобство и новые возможности',
-        repairList()+actions(btn('Все улучшения','homestead',secondary)));
     } else if(key==='exp-repair-pin'&&panel==='exp-repair'){
       const id=data.id;
       settings.expSaving=settings.expSaving===id?null:id;
@@ -643,6 +525,6 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       if(!left && button)button.disabled=false;
     }
   }
-  return {drawHUD,displaySceneGoal,journalMarkup,travel,enter,leave,hint,puzzle,action,encounter,tick,
-    capacityMarkup,repairList,shopPinned:pinned,active,collection,equipment,premiumMarkup,gardenExtra,garden,herbalist,brewHelper};
+  return {displaySceneGoal,journalMarkup,guide,enter,leave,hint,puzzle,action,encounter,tick,lifeRestoreReady,
+    capacityMarkup,shopPinned:pinned,active,collection,equipment,premiumMarkup,gardenExtra,garden,herbalist,brewHelper};
 }

@@ -14,7 +14,7 @@ const inSurface = e => !e?.scene; // Scene = null on the main homestead/village 
 const chestMilestones = [
   ['Лунная линза', (s,e) => chestUnlocked(e)],
   ['Восстановлен древний дуб', (s,e) => !!e?.forest?.restored],
-  ['Найдена улика в затопленных руинах', (s,e) => !!e?.swamp?.done],
+  ['Лунная сова на свободе', (s,e) => !!e?.swamp?.done],
 ];
 
 export function storageStatus(s) {
@@ -112,7 +112,7 @@ export function applyExpansionStorage(s,a,ok,fail) {
   // Retain zero values in the bag for older systems that use numeric keys.
   if (!from[item] && from !== bag) delete from[item];
   const message = (deposit?'В сундук':'В сумку') + ': ' + n + ' ед.' +
-    (n < have && choice==='all'?' Остальное осталось на месте.':'');
+    (n < have && choice==='all'?' Осталось: '+(have-n)+' ед.':'');
   return advance({ ...st, chest, overflow }, message, { inventory: bag });
 }
 

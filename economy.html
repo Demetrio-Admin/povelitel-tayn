@@ -13,11 +13,12 @@
   <div id="eco-hud" hidden>
     <header class="topbar">
       <button id="eco-profile" class="portrait-button" type="button" data-action="grimoire" aria-label="Герой и гримуар"><img id="eco-avatar" alt="" src="./assets/heroes/lunar-v1/hero_down.webp"><span id="eco-alpha" aria-label="Тестовая игра" hidden>Тест</span></button>
-      <div class="progress-hud"><strong id="eco-level">Ур. 1</strong><div class="xp-track" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><i id="eco-xp-bar"></i></div><small><span id="eco-xp">0</span> опыта</small></div>
+      <div class="progress-hud"><div class="level-line"><strong id="eco-level">Ур. 1</strong><small id="eco-phase"></small></div><div class="xp-track" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><i id="eco-xp-bar"></i></div><small><span id="eco-xp">0</span> опыта</small></div>
       <div class="currency" aria-label="Кошелёк">
         <span class="currency-item"><img src="./assets/sprites/icon_coin.webp" alt="Монеты"><b id="eco-coins">0</b></span>
         <button id="eco-gems" class="currency-item" type="button" data-action="premium" aria-label="Сапфиры и лавка"><img src="./assets/sprites/icon_sapphire.webp" alt=""><b id="eco-sapphires">0</b></button>
       </div>
+      <button class="medal hud-button" id="eco-companion" type="button" data-action="exp-familiars" aria-label="Фамильяры" hidden><img alt=""><span></span></button>
       <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img src="./assets/v2/ui/ui_icon_grimoire.webp" alt=""><span>Журнал</span></button>
     </header>
     <section class="quest" aria-label="Задание и улучшение">
@@ -38,7 +39,6 @@
         <button type="button" class="quest-hide" data-action="hide-investment" aria-label="Скрыть улучшение с экрана">×</button>
       </div>
     </section>
-    <nav id="eco-expansion" aria-label="Приключения и действия" hidden></nav>
     <div id="eco-context" hidden><button id="eco-interact" class="medal context-button" type="button" data-action="interact" aria-label="Взаимодействовать"><img src="./assets/sprites/icon_hand.webp" alt=""><span id="eco-interact-label">Действовать</span></button></div>
     <div id="eco-work" hidden aria-label="В работе"></div>
     <div id="eco-spells" class="spell-controls" hidden aria-label="Выбор дара"></div>

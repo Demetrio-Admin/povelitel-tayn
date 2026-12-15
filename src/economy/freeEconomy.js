@@ -6,7 +6,7 @@ import { applyFamiliar, isFamiliarAction, recordFamiliarLesson, waterStatus,
   WATER_ITEM, WATER_TARGET, WATER_REFRESH_MS, WATER_SELL, WATER_BUY } from './familiarProgress.js';
 import * as EE from './expansionEconomy.js';
 import { homeInventory, consumeHome } from './expansionInventory.js';
-import { expansionStatus } from './expansionProgress.js';
+import { expansionStatus, expansionSource } from './expansionProgress.js';
 
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
@@ -104,7 +104,7 @@ const batches = [
   ['T', 'essence', 1, { frost: 1, herb: 1, mushroom: 1 }, 90, 100, 10, 20],
   ['PP', 'potion', 4, { herb: 4, mushroom: 4 }, 100, 88, 8, 20],
 ];
-function recipe(s, [kind, product, count, input, seconds, gross, fee, xp]) {
+function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legacy=false) {
   let needs = { ...input };
   const common = ['P', 'A', 'B', 'PP', 'PPP'].includes(kind);
   const saving = s.free.premium.spoon && common && s.free.spoonUses % 3 === 2;
@@ -115,7 +115,7 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp]) {
   const baseMs = seconds * 1000;
   let ms = Math.round(baseMs * (100 - (s.cat.heat ? 15 : 0) - (s.bellows ? 15 : 0)) / 100);
   if (s.free.expansion && EE.premBrewModifiers) {
-    const modified = EE.premBrewModifiers(s, kind, needs, ms);
+    const modified = EE.premBrewModifiers(s, kind, needs, ms, legacy);
     if (modified) { if (Number.isFinite(modified.ms)) ms = Math.max(1000, Math.round(modified.ms)); if (modified.needs) needs = { ...modified.needs }; }
   }
   for (const k of Object.keys(needs)) if (needs[k]===0) delete needs[k];
@@ -124,16 +124,17 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp]) {
     : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : s.free.expansion ? (EE.expandedRecipeLock?.(s, kind) || '') : '';
   const stock = s.free.expansion ? homeInventory(s) : s.inventory;
   const missing = Object.keys(needs).filter(k => (stock[k] ?? 0) < needs[k]);
-  const reason = lock || (s.brewing ? 'Котёл занят.' : missing.length ?
+  const reason = lock || (!legacy && s.free.expansion?.scene ? 'Вернись к котлу в усадьбе.'
+    : s.brewing ? 'Котёл занят.' : missing.length ?
     'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (stock[k] ?? 0))).join(', ') : '');
   const title = kind === 'PPP' ? 'Три партии настоев' : kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
   return { kind, title, product, count, needs, ms, baseMs, gross, fee, pay: gross - fee, xp, common,
     saving, reason, available: !reason, unlocked: !lock, lock, missing, steps: [] };
 }
-export function freeRecipes(s) {
+export function freeRecipes(s,legacy=false) {
   if (!s.free) return [];
   const extra = s.free.expansion ? EE.expandedRecipes(s) : [];
-  return [...batches, ...extra].filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b));
+  return [...batches, ...extra].filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b, legacy));
 }
 
 // У каждой карточки своя очередь. При продаже или отказе меняется только её
@@ -152,7 +153,7 @@ const commissions = {
   B: [
     ['ferryman', 'Савва', 'Руки в мозолях', 'Вёсла новые, а ладони старые. Сделаешь мазь?'],
     ['gardener', 'Агафья', 'Колючая изгородь', 'Этот шиповник щиплется не хуже гуся. Найдётся мазь для рук?'],
-    ['miller', 'Гордей', 'Мука и занозы', 'Чинил крыло мельницы. Теперь пальцы щиплет от муки. Нужна мазь.'],
+    ['miller', 'Гордей', 'Мука и занозы', 'Чинил лопасть колеса. Теперь пальцы щиплет от муки. Нужна мазь.'],
   ],
   S: [
     ['miller', 'Гордей', 'Дождь на мельнице', 'По стыкам течёт вода. Спасти зерно может только смоляная пропитка.'],
@@ -219,10 +220,24 @@ export function freeBoard(s) {
     const all = [...batches, ...EE.expandedRecipes(s)];
     jobs.push(...EE.expandedJobs(s, kind => { const b=all.find(q=>q[0]===kind); return b ? recipe(s,b) : null; }));
   }
-  if (f.expansion && EE.expandedPayoutBonus) return jobs.map(job => {
-    const bonus = Math.max(0, Math.floor(EE.expandedPayoutBonus(s, job) || 0));
-    return bonus ? { ...job, gross:job.gross+bonus, pay:job.pay+bonus, proceeds:job.proceeds+bonus, expansionBonus:bonus } : job;
-  });
+  if (f.expansion) {
+    const {storage,forest,swamp}=f.expansion;
+    // Let the player try a local supply chain without forcing another
+    // order, purchase or real-world day before exploring the next path.
+    const first = swamp.roots && (!f.sold.M && !f.sold.L)
+      ? (swamp.herbalist ? 'M' : swamp.done ? 'L' : null)
+      : forest.restored && !f.sold.R && !f.sold.O ? 'R' : null;
+    return jobs.map(job => {
+      const bonus = Math.max(0, Math.floor(EE.expandedPayoutBonus(s, job) || 0));
+      const paid = bonus ? { ...job, gross:job.gross+bonus, pay:job.pay+bonus, proceeds:job.proceeds+bonus, expansionBonus:bonus } : job;
+      const short = job.count-(s.inventory[job.product]||0);
+      const chest = storage?.chest?.[job.product]||0, reserve = storage?.overflow?.[job.product]||0;
+      const stored = short>0 && chest>=short;
+      const reserved = !stored && short>0 && chest+reserve>=short;
+      return { ...paid, stored, reserved, recommended:!!first && job.kind===first,
+        scene:job.target==='bog-herbalist'?'swamp':null };
+    });
+  }
   return jobs;
 }
 export function freeOrder(s) {
@@ -249,21 +264,30 @@ const premium = [
   ['spoon', 'Мерная ложка', 50, 'Каждая третья обычная варка экономит траву или гриб.'],
   ['tray', 'Лоток для рассады', 100, 'После каждого сбора с грядки получаешь ещё одну траву.'],
 ];
-export function freeUpgrades(s) {
+export function freeUpgrades(s,legacy=false) {
   if (!s.free) return [];
+  const expanded=!legacy && s.free.expansion;
   return offers.map(([id, title, price, text]) => {
     const owned = has(s, id);
     const spell = ['tk', 'fire'].includes(id);
     const trial = spell && freeTrial(s, id);
+    if (expanded && id==='dryer') {
+      // One purchase, same price and prerequisites from both the old
+      // bookmarks and the new homestead screen.
+      const u=EE.expansionDryer(s);
+      return { ...u, dust:0, requiredXP:0 };
+    }
     const lock = owned ? 'Уже приобретено.'
+      : expanded?.scene ? 'Вернись в деревню.'
       : id === 'mortar' && !s.free.sold.P ? 'Сдай один обычный заказ.'
       : id === 'pot' && s.free.sold.P < 2 ? 'Сдай два обычных заказа.'
       : id === 'growth' && s.harvests < 1 ? 'Собери первый урожай.'
       : id === 'yield' && s.harvests < 3 ? 'Собери три урожая.'
       : id === 'dryer' && !s.free.sold.S ? 'Сдай первую пропитку.'
       : spell && !trial.passed ? trial.reason || 'Пройди испытание в гримуаре.'
-      : spell && !s.inventory.dust ? 'Нужна руническая пыль · 1.' : '';
+      : spell && !(expanded ? homeInventory(s).dust : s.inventory.dust) ? 'Нужна руническая пыль · 1.' : '';
     const reason = lock || (s.coins < price ? 'Не хватает монет: ' + (price - s.coins) + '.' : '');
+    if (expanded && id==='yield') text='Урожай каждой культуры на всех грядках увеличится на 1.';
     return { id, title, price, text, owned, available: !reason, reason, dust: +spell, requiredXP: spell ? 40 : 0 };
   });
 }
@@ -281,28 +305,54 @@ export function freePremium(s) {
     const later = s.free.expansion && id==='tray' && expansionStatus(s).day < 2;
     const reason = owned ? 'Уже приобретено.' : later ? 'Откроется после первого дня.' : id === 'tray' && !s.bed ? 'Сначала поставь грядку.'
       : s.sapphires < price ? 'Не хватает сапфиров: ' + (price - s.sapphires) + '.' : '';
+    if (s.free.expansion && id==='tray') text='На каждой грядке +1 к урожаю любой культуры.';
     return { id, title, price, text, owned, available: !reason, reason };
   });
 }
 
 export function freeGoal(s) {
   const b = s.brewing;
-  if (b && b.readyAt <= s.now) return { title: freeItems[b.product].title, detail: 'Забери из котла', target: 'cauldron' };
   const jobs = freeBoard(s);
   const job = jobs.find(q => q.tracked) || jobs.find(q => q.accepted);
+  const e=s.free.expansion;
+  // Don't send a player home for an unrelated ready brew while the current
+  // delivery, and the customer, are already standing on the same map.
+  if (b && b.readyAt <= s.now && !(e && job?.ready && job.scene===e.scene))
+    return { title: freeItems[b.product].title, detail: 'Забери из котла', target: 'cauldron' };
   if (!job && s.free.adventure?.started && !s.free.adventure.claimed) {
     const { title, detail, target } = springStatus(s);
     return { title, detail, target };
   }
   if (job?.runePending) return { title: job.title, detail: s.free.chapter.rune === 0
     ? 'Высуши мох · Огонь I' : 'Переверни камень · Телекинез I', target: 'seal' };
-  if (job?.ready) return { title: job.title, detail: 'Передай заказ · ' + job.client, target: job.target };
+  if (job?.ready) return { title: job.title, detail: 'Передай заказ · ' + job.client, target: job.target,
+    ...(job.scene ? {scene:job.scene} : {}) };
+  if (job?.stored || job?.reserved) return { title:job.title,
+    detail:(job.stored?'Забери из сундука: ':'Забери с хранения: ')+freeItems[job.product].title,
+    target:job.stored || e.lens.owned ? 'house-chest' : 'board' };
   if (b && (!job || job.product === b.product)) return { title: freeItems[b.product].title,
     detail: 'Варится · ' + Math.ceil((b.readyAt - s.now) / 1000) + ' с', target: 'cauldron' };
   if (!job) return { title: 'Своё дело', detail: 'Выбери заказ на доске', target: 'board' };
   const item = job.missing[0];
   if (!item) return { title: job.title, detail: 'Свари: ' + freeItems[job.product].title, target: 'cauldron' };
-  if (item === 'herb' && s.crop && s.crop.readyAt <= s.now) return { title: job.title, detail: 'Собери урожай', target: 'bed' };
+  if (e) {
+    const plots=EE.expandedGardenStatus(s).plots;
+    const ripe=plots.find(p=>p.item===item && p.ready);
+    if (ripe) return { title:job.title, detail:'Собери урожай: '+freeItems[item].title, target:ripe.id };
+    const source=expansionSource(s,item);
+    if (source) {
+      const need=job.needs[item];
+      const have=homeInventory(s)[item]||0;
+      const crop=plots.find(p=>p.item===item && p.remainingMs<source.remainingMs);
+      if (crop) return {title:job.title,detail:source.title+' · урожай через '+Math.ceil(crop.remainingMs/1000)+' с',target:crop.id};
+      const detail=source.title+' · '+have+'/'+need;
+      return { title:job.title,detail:source.locked?source.reason:source.remainingMs?
+        detail+' · '+Math.ceil(source.remainingMs/1000)+' с':detail,
+        target:source.locked?EE.expandedSourceTarget(item):item,scene:source.scene };
+    }
+  } else if (item === 'herb' && s.crop && s.crop.readyAt <= s.now) {
+    return { title: job.title, detail: 'Собери урожай', target: 'bed' };
+  }
   const node = (freeItems[item].ids || []).map(id => freeSource(s, id)).filter(n => n && !n.locked)
     .sort((a, b) => a.remainingMs - b.remainingMs)[0];
   const stock = s.free.expansion ? homeInventory(s) : s.inventory;
@@ -359,11 +409,18 @@ function speedPatch(s, patch) {
 function purchase(s, a, ok, fail) {
   const f = s.free;
   const id = a.type === 'PLACE' ? 'bed' : a.type === 'GARDEN_UPGRADE' ? 'growth' : a.id;
-  const offer = freeUpgrades(s).find(q => q.id === id);
+  const expanded=a.rules==='walk1' && f.expansion;
+  if (expanded && id==='dryer') return EE.applyExpansionEconomy(s,{...a,type:'ECON_BUY'},ok,fail);
+  const offer = freeUpgrades(s,!expanded).find(q => q.id === id);
   if (!offer?.available) return fail(offer?.reason || 'Такого улучшения нет.');
   const patch = { coins: s.coins - offer.price, free: { ...f, upgrades: { ...f.upgrades, [id]: true } } };
   if (offer.dust) {
-    patch.inventory = inventory(s, { dust: -1 });
+    if (expanded) {
+      const stock=consumeHome(s,{dust:1});
+      if (!stock) return fail('Нужна руническая пыль · 1.');
+      patch.inventory=stock.inventory;
+      patch.free={ ...stock.free, upgrades:patch.free.upgrades };
+    } else patch.inventory = inventory(s, { dust: -1 });
     patch.magic = { ...s.magic, [magic(id)]: 2 };
   }
   if (id === 'bed') {
@@ -377,9 +434,14 @@ function purchase(s, a, ok, fail) {
   if (id === 'growth') {
     if (a.type === 'GARDEN_UPGRADE' && a.step !== '1') return fail('Проверь уровень грядки.');
     patch.gardenLevel = 1;
-    if (s.crop && s.crop.readyAt > s.now) patch.crop = {
-      ...s.crop, readyAt: s.now + Math.ceil((s.crop.readyAt - s.now) * 2 / 3),
-    };
+    const compost = crop => crop && crop.readyAt>s.now && (!expanded || !crop.item || crop.item==='herb')
+      ? { ...crop, readyAt:s.now+Math.ceil((crop.readyAt-s.now)*2/3) } : crop;
+    patch.crop=compost(s.crop);
+    if (expanded) {
+      const q=expanded.economy;
+      const plots=Object.fromEntries(Object.entries(q.plots).map(([id,p])=>[id,{...p,crop:compost(p.crop)}]));
+      patch.free.expansion={ ...expanded,economy:{...q,plots} };
+    }
   }
   const msg = offer.title + ' · −' + offer.price + ' монет' + (offer.dust ? ' и 1 пыль' : '');
   return ok('free', msg, ['dryer', 'hearth'].includes(id) ? speedPatch(s, patch) : patch);
@@ -388,6 +450,7 @@ function jobAction(s, a, ok, fail) {
   const job = freeBoard(s).find(q => q.id === a.orderId);
   if (!job || (a.target !== undefined && job.target !== a.target)) return fail('Этой просьбы уже нет.');
   const f = s.free;
+  const expanded=a.rules==='walk1' && f.expansion;
   if (a.type === 'FREE_ACCEPT') {
     if (job.accepted) return fail('Заказ уже принят.');
     return ok('free', 'Заказ принят: ' + job.title, { free: { ...f, accepted: [...f.accepted, job.id],
@@ -403,15 +466,19 @@ function jobAction(s, a, ok, fail) {
     dailyHeld: job.daily ? null : f.dailyHeld };
   if (f.legacy?.id === job.id) free.legacy = null;
   if (a.type === 'FREE_SKIP') {
-    if (job.story) return job.accepted ? ok('free', 'Просьба осталась на доске.', { free })
+    if (job.story || expanded && job.expandedStory) return job.accepted ? ok('free', 'Просьба осталась на доске.', { free })
       : fail('Историю жителя можно оставить на потом.');
     if (job.daily && !job.accepted) return fail('Новая особая просьба появится завтра.');
     return ok('free', job.daily ? 'Просьба осталась на доске.' : 'На доске новая просьба.', { free });
   }
   if (!job.accepted) return fail('Сначала прими заказ.');
+  if (expanded && job.scene!==expanded.scene)
+    return fail(job.scene==='swamp'?'Передай заказ травнице на болотах.':'Заказчик ждёт в деревне.');
   if (job.target !== a.target) return fail('Передай товар лично: ' + job.client + '.');
   if (job.runePending) return fail('Сначала осмотри камень у тропы.');
-  if (!job.ready) return fail('Ещё нужно приготовить: ' + freeItems[job.product].title + ' × ' + job.count + '.');
+  if (!job.ready) return fail(job.stored?'Забери готовый заказ из сундука.':
+    job.reserved?'Сначала забери готовый заказ с хранения.':
+    'Ещё нужно приготовить: ' + freeItems[job.product].title + ' × ' + job.count + '.');
   // Marfa's demand is an explicit choice, never a hidden loss or forced discount.
   const haggle = !!job.haggle;
   if (haggle && !['insist','discount','decline'].includes(a.choice)) return fail('Выбери: настоять на цене, уступить или оставить товар себе.');
@@ -519,16 +586,17 @@ export function applyFree(s, a, ok, fail) {
   }
   if (type === 'FREE_BREW') {
     if (f.expansion?.scene) return fail('Чтобы варить, вернись к котлу в усадьбе.');
-    const r = freeRecipes(s).find(row => row.kind === a.kind);
+    const r = freeRecipes(s,a.rules!=='walk1').find(row => row.kind === a.kind);
     if (!r?.available) return fail(r?.reason || 'Рецепт недоступен.');
     const cost = Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [k, -n]));
     const sourced = f.expansion ? consumeHome(s, r.needs) : { inventory: inventory(s, cost), free: f };
     if (!sourced) return fail('Не хватает ингредиентов в сумке и сундуке.');
     const brewSeq = f.brewSeq + 1;
+    const counters=a.rules==='walk1' && f.expansion ? {commonBrews:(f.commonBrews??f.brewSeq)+Number(r.common)} : {};
     // Тара предоставляется заказчиком. Её стоимость удерживается из
     // выручки только в момент передачи, в том числе при нулевом балансе.
     return ok('free', 'Варка началась. Тару оплатит заказчик из выручки.', {
-      inventory: sourced.inventory, brew: [], free: { ...sourced.free, cut: false, brewSeq,
+      inventory: sourced.inventory, brew: [], free: { ...sourced.free, cut: false, brewSeq,...counters,
         spoonUses: f.spoonUses + Number(r.common && !!f.premium.spoon) },
       brewing: { recipe: r, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
     });

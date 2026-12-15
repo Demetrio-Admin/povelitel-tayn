@@ -39,6 +39,9 @@ export const terrain = buildTerrain({
     lane('mill-race', 73, [[2730, 4450], [2911, 4384], [2872, 4146], [2779, 3997], [2690, 3782], [2630, 3668]]),
     lane('scribe', 56, [[2232, 4104], [2110, 4055], [2070, 3912]]),
     lane('bakery', 58, [[2690, 4472], [2722, 4375], [2729, 4320]]),
+    lane('veda-path', 84, [[501, 4565], [379, 4553], [264, 4543], [145, 4538]]),
+    lane('forest-path', 78, [[1295, 4221], [1470, 4168], [1491, 4072], [1496, 3988], [1496, 3864]]),
+    lane('mill-steps', 76, [[2542, 3804], [2616, 3785], [2612, 3673]]),
   ],
   WATERS: [
     // A single outline avoids a second shoreline under the boat.
@@ -57,7 +60,7 @@ const cauldron = coords(at('house_cauldron'));
 // The cat gets a clear place of his own. Once the clutter has been removed
 // and the pot repaired he takes the warmer spot beside it. No collision box.
 const catByHearth = { x: 833, y: 5094 };
-const catByPot = { x: 1055, y: 5249, left: true };
+const catByPot = { x: 1014, y: 5249, left: true };
 export const bubble = { x: 37, y: -34, w: 47, h: 33 };
 const bellows = { x: 729, y: 5045, w: 95, h: 75, id: 'bellows', name: 'Мехи', k: 'bellows' };
 const cart = { x: 1130, y: 4478 };
@@ -128,6 +131,10 @@ const cove = [
   { ...south, w: 280 }, { ...south, x: 2780, w: 405 },
   { ...south, x: 2075, w: 705, y: 5294, h: 46 },
   solidAt(shrine.x, shrine.y + 71, 508, 371),
+  // Trunks framing the cove. Keep the two paths on the west bank open.
+  solidAt(2004, 4910, 132, 228), solidAt(2880, 5010, 126, 337),
+  solidAt(2315, 4730, 103, 133), solidAt(2498, 4683, 83, 87),
+  solidAt(2632, 4737, 126, 126), solidAt(2770, 4732, 91, 114),
 ];
 const obstacles = [
   { x: 0, y: 3310, w: 3150, h: 181 },
@@ -148,6 +155,14 @@ const obstacles = [
   solidAt(spring.x, spring.y - 17, 214, 141),
   solidAt(hearth.x, hearth.y, 111, 58), solidAt(cauldron.x, cauldron.y, 78, 42),
   solidAt(cart.x, cart.y, 151, 68), solidAt(goran.x, goran.y, 40, 35),
+  // Full footprint of the painted bed including its pillow, the bookcase,
+  // and the back of the cauldron. A 74px threshold remains at x=900.
+  solidAt(730, 5229, 117, 131), solidAt(987, 4970, 80, 72),
+  solidAt(1075, 5132, 98, 79), solidAt(810, 4856, 37, 46),
+  solidAt(1616, 4314, 202, 44), solidAt(1942, 4235, 129, 58),
+  solidAt(1633, 4260, 101, 59), solidAt(1984, 3946, 101, 50),
+  solidAt(2810, 4330, 90, 59), solidAt(2498, 3682, 84, 66), solidAt(2716, 3673, 58, 68),
+  ...[[1506,4604],[1981,4342],[2132,4499],[2420,4125],[2313,3881],[2582,4515]].map(([x,y])=>solidAt(x,y,28,44)),
   solidAt(veda.x, veda.y, 38, 35), solidAt(lantern.x, lantern.y, 26, 22),
 ];
 const grid = { x: glade.x, y: 3340, width: bounds.w, height: floor.y + floor.h - 3340 };
@@ -166,6 +181,12 @@ export function navigation(bed, { logMoved, trailOpen, free } = {}) {
     solids: [
       ...original, ...(free?.adventure ? [...obstacles.filter(p => p !== south), ...cove] : obstacles),
       ...terrain.waterRects,
+      ...(free ? [
+        solidAt(748, 4539, 87, 67), solidAt(242, 4412, 69, 84), solidAt(1566, 4746, 71, 88),
+        solidAt(238, 4738, 84, 81), solidAt(1956, 4712, 89, 84),
+      ] : []),
+      ...(free?.expansion ? [solidAt(1507,4322,43,43)] : []),
+      ...(free?.expansion?.lens?.owned ? [solidAt(1113,5226,81,61)] : []),
       solidAt(log.x, log.y, 108, 48), solidAt(rock.x, rock.y, 210, 105),
       ...(bed ? [bedRect(bed)] : []),
       ...Object.values(free?.expansion?.economy?.plots || {}).filter(validBed).map(bedRect),
@@ -179,7 +200,7 @@ export function approach(p) {
   const offsets = {
     hearth: [99, 44], cauldron: [-99, 28], cat: p.left ? [-90, 0] : [91, 39], bellows: [107, 10],
     goran: [-88, 10], cart: [111, 49],
-    veda: [86, 35], bird: [78, 16], herb2: [-76, 36], mushroom1: [-83, 27],
+    veda: [66, 47], bird: [78, 16], herb2: [-76, 36], mushroom1: [-83, 27],
     // A step inside the trail mouth keeps the ordinary mushrooms by the
     // landing out of hand reach as the passage opens to the luminous one.
     mushroom4: [-80, 27], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [73, 47] : [-87, -4],
@@ -189,7 +210,7 @@ export function approach(p) {
     dust2: [80, 36], rare: [104, 51], bed: [0, 92], 'bed-site': [0, 92], spring: [-54, 89], frost: [7, 100],
     gardener: [-91, 48], baker: [85, 32], scribe: [90, 38], miller: [87, 30],
     daughter: [88, 42], ferryman: [92, 40], board: [80, 67], well: [-98, 36],
-    herb4: [-87, 47], herb5: [88, 28], mushroom6: [-84, 25],
+    herb4: [-87, 47], herb5: [88, 28], mushroom6: [-97, 23],
   };
   const [dx, dy] = p.plot ? [0, 100] : p.approach || offsets[p.id] || [80, 27];
   return { x: p.x + dx, y: p.y + dy };
@@ -243,12 +264,12 @@ export function entities(state, placing = false, expansion = state.free?.expansi
       }
       if (expansion?.enabled) {
         for (const [id, p] of Object.entries(EXPANSION_PORTALS)) {
-          if (expansion.scenes[id]?.available) nodes.push({ ...p, kind: id });
+          nodes.push({ ...p, kind: id, locked: !expansion.scenes[id]?.available });
         }
         nodes.push({ id: 'marfa', name: 'Марфа', k: 'npc-marfa', x: 1507, y: 4322, w: 97, h: 137,
           approach: [-60, 54], resident: true });
         if (expansion.lens.owned) nodes.push({ id: 'house-chest', name: 'Домашний сундук',
-          k: 'cache-closed', x: 1166, y: 5200, w: 105, h: 88, approach: [-91, -6] });
+          k: 'cache-closed', x: 1113, y: 5226, w: 92, h: 82, approach: [-106, -22] });
         for (const [id, p] of Object.entries(state.free.expansion.economy?.plots || {})) {
           if (validBed(p)) nodes.push({ ...p, id, name: id === 'bed2' ? 'Грядка II' : 'Грядка III',
             approach: [0, 89], k: 'bed', w: 160, h: 110, extraBed: true });

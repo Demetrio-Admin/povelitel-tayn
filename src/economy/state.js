@@ -125,8 +125,9 @@ export function growthStatus(s, now = s.now) {
     const offer = freeUpgrades(s).find(q => q.id === 'growth');
     const remainingMs = s.crop ? Math.max(0, s.crop.readyAt - (validTime(now) ? Math.max(now, s.now) : s.now)) : 0;
     const nextMs = level ? growMs : s.free.expansion ? expandedGrowMs(s,60000) : 60000;
+    const herb = !s.crop?.item || s.crop.item==='herb';
     return { level, growMs, nextLevel: level ? null : 1, nextMs, requiredXP: 0, price: offer.price,
-      available: offer.available, reason: offer.reason, remainingMs, nextRemainingMs: Math.ceil(remainingMs * nextMs / growMs),
+      available: offer.available, reason: offer.reason, remainingMs, nextRemainingMs: herb ? Math.ceil(remainingMs * nextMs / growMs) : remainingMs,
       yield: TERMS.harvest + Number(!!s.free.upgrades.yield) + Number(!!s.free.premium.tray) };
   }
   const next = TERMS.garden[level];
@@ -282,6 +283,17 @@ function apply(s, a) {
   const ok = (stage, message = '', patch = {}) => ({ ok: true, state: { ...s, ...patch, stage }, message });
   const fail = message => ({ ok: false, state: s, message });
   const type = a.type;
+  // The original three-chapter build also allowed village interactions
+  // behind its modal map. Keep those *receipts*, not that remote control.
+  const scene = a.rules === 'walk1' && s.free?.expansion?.scene;
+  if (scene) {
+    if (['GATHER','CAST','VILLAGE','PLANT','HARVEST','PLACE','GARDEN_UPGRADE',
+      'FREE_BUY','FREE_RAW','FREE_RESTOCK','CAT_TEACH','CAT_TALK','CAT_PET'].includes(type)
+      || type.startsWith('SPRING_') || (type.startsWith('FOX_') && type!=='FOX_UPGRADE'))
+      return fail('Вернись в деревню к месту действия.');
+    if (['FREE_BREW','COLLECT','BREW_TEND','BREW_ACCELERATE'].includes(type))
+      return fail('Котёл дома. Вернись к нему, варка продолжится и без тебя.');
+  }
   if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail, a.id);
   // A new explicit ledger boundary preserves the exact replay of all actions
   // in earlier trial7 saves. The regular, trial5 and trial6 profiles cannot
@@ -650,6 +662,7 @@ const fields = ['id', 'target', 'item', 'hero', 'spell', 'orderId', 'choice', 'k
 function eventFor(action, now) {
   if (!action || typeof action.type !== 'string' || action.type === 'TICK') return null;
   const event = { type: action.type, now };
+  if (action.rules === 'walk1') event.rules = 'walk1';
   for (const k of fields) {
     if (action[k] === undefined) continue;
     if (typeof action[k] !== 'string' || action[k].length > 32) return null;
@@ -690,6 +703,10 @@ export function reduce(s, action) {
     : { ok: true, state: current, message: '' };
   const event = eventFor(action, now);
   if (!event) return fail('Действие недоступно.');
+  // Keep the rules on each new transaction, even if an old save was
+  // reopened in a remote location and no walk has occurred yet. The two
+  // pre-walk event names are retained solely for old ledger compatibility.
+  if (s.free?.expansion && event.type!=='EXP_ENTER' && event.type!=='EXP_EXIT') event.rules='walk1';
   const result = applyLedger(current, event);
   if (!result.ok) return fail(result.message);
   result.state.history = [...s.history, event];

@@ -7,7 +7,7 @@ import { mulberry32 } from '../world/geometry.js';
 import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
-import { SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS } from './expansionWorld.js';
+import { SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
 
 export function loadArt(trial7 = false) {
   const files = trial7 ? { ...art, ...springArt } : art;
@@ -210,7 +210,11 @@ function forest(c, a) {
     if (a['water-sleep'] && p.x > 1930 && p.x < 2920 && p.y > 4710 && p.y < 5520) continue;
     // Thin the stand on the eastern bank, leaving existing trees and flowers
     // everywhere else at their original seeded positions.
-    if (p.y > 3840 && p.y < 4130 && p.x > 1130 && p.x < 1540 && p.h > 85) continue;
+    if (p.y > 3840 && p.y < 4130 && p.x > 1130 && p.x < 1620 && p.h > 85) continue;
+    if (p.h > 86 && p.y >= 3540 && p.y <= 4882 && distToRoad(terrain, p.x, p.y) < 70) continue;
+    // Keep procedural canopies outside the walkable southern edge. Their
+    // trunks are always behind the map boundary, not on collectable plots.
+    if (p.h > 105 && p.x > 115 && p.x < 1910 && p.y > 4840 && p.y-p.h < 4770) continue;
     if (p.y > 4090 && (p.k === 'bush' || p.k === 'flora' || p.k.startsWith('flower')) &&
       distToRoad(terrain, p.x, p.y - p.h * .33) < 14) continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
@@ -290,7 +294,7 @@ export function paintVillageLife(c, a, s, t) {
   if (s.free?.chapter && !s.free.chapter.done.includes('agafya')) {
     for (const x of [1668, 1844]) glow(c, x, 4132, 55 + Math.cos(t * 3) * 3, '#ffb248b5');
   }
-  const running = helped('miller') || s.free?.expansion?.mill.done;
+  const running = s.free?.expansion ? s.free.expansion.mill.done : helped('miller');
   c.save();
   c.translate(2801, 3599);
   if (running) c.rotate(t * .69);
@@ -1241,7 +1245,7 @@ function magicGlyph(c, type, x, y, r, color) {
 const shortPt = (x, y) => ({ x, y });
 const GARDEN_LAMP = shortPt(98, 124);
 const GARDEN_BED = shortPt(433, 356);
-const edgeDirection = [[188,-107], [146,143], [-176,97], [-144,-131]];
+const edgeDirection = [[152,92], [146,143], [-131,74], [-53,-179]];
 
 function beam(c, from, to, ink = '#c9ffe3') {
   c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y);
@@ -1273,7 +1277,11 @@ function drawGarden(c, a, q, cfg, t) {
   if (q.done) glow(c, GARDEN_BED.x, GARDEN_BED.y - 19, 69 + Math.cos(t * 2) * 6, '#d0fff2b0');
   beam(c, GARDEN_LAMP, west);
   if (wLive) beam(c, west, east);
-  else beam(c, west, shortPt(west.x + edgeDirection[w][0], west.y + edgeDirection[w][1]), '#acdce9b8');
+  else {
+    const end = w===0 ? shortPt(213,245) : shortPt(west.x + edgeDirection[w][0], west.y + edgeDirection[w][1]);
+    beam(c, west, end, '#acdce9b8');
+    glow(c,end.x,end.y,23,'#ddfffab8');
+  }
   if (wLive) {
     if (eLive) beam(c, east, GARDEN_BED, '#ffefc8');
     else beam(c, east, shortPt(east.x + edgeDirection[e][0], east.y + edgeDirection[e][1]), '#acdce9b8');
@@ -1286,7 +1294,7 @@ const millStreams = [
   [[331,474],[429,447],[429,515],[437,555],[459,592],[457,628],[472,666],[392,682],[375,645],[359,609],[342,582],[319,544],[321,507]],
   [[239,449],[288,446],[298,463],[284,503],[285,545],[304,580],[329,622],[349,660],[348,692],[320,736],
     [313,788],[328,832],[293,816],[271,785],[269,733],[287,682],[287,654],[261,616],[219,586],[184,560],[163,526],[172,502],[204,475]],
-  [[378,715],[471,708],[460,756],[438,793],[437,840],[449,885],[482,916],[437,901],[393,884],[361,861],
+  [[392,682],[472,666],[475,705],[460,756],[438,793],[437,840],[449,885],[482,916],[437,901],[393,884],[361,861],
     [345,828],[346,784],[356,747]],
 ];
 const millCurrents = [
@@ -1317,16 +1325,6 @@ function paintMillWater(c, a, banks, flow, t) {
   c.restore();
 }
 
-function waterRibbon(c, pts, t, width) {
-  strokeSeries(c, pts, '#133b42d9', width + 10);
-  strokeSeries(c, pts, '#397e7dce', width);
-  strokeSeries(c, pts, '#91e0c58c', width * .24);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const from = pts[i], to = pts[i + 1], u = (t * .52 + i * .38) % 1;
-    oval(c, mix(from.x, to.x, u), mix(from.y, to.y, u), 10, 2.3, '#def7d1bb');
-  }
-}
-
 function paintLever(c, a, p, open) {
   const { x, y } = p;
   const im = a[open ? 'exp-sluice-open' : 'exp-sluice-closed'];
@@ -1346,7 +1344,7 @@ function drawMill(c, a, mill, cfg, t, hand) {
   for (let i = 0; i < 3; i++) {
     const gate = gateNames[i];
     const stone = gate === 'center' || mill.stones[gate] === 'bank';
-    if (mill.gates[gate] === 'open' && stone) paintMillWater(c, a, millStreams[i], millCurrents[i], t + i * .47);
+    if (mill.gates[gate] === 'open' && stone && (i !== 2 || (mill.gates.west === 'open' && mill.stones.west === 'bank'))) paintMillWater(c, a, millStreams[i], millCurrents[i], t + i * .47);
   }
   const moving = mill.done;
   c.save();
@@ -1404,7 +1402,7 @@ function drawForest(c, a, e, cfg, t, hand) {
       smallRing(c, k.x, k.y, 13 + 2 * Math.sin(t * 2.6 + i), 8, q.trace ? '#c1f7cda2' : '#c0f6b8');
       if (q.restored) oval(c, k.x + Math.cos(t + i) * 12, k.y - 19, 2.5, 3.5, '#f5ffd4');
     }
-    strokeSeries(c, [branch[2], shortPt(463, 506), shortPt(508, 518), shortPt(522, 479)], '#847561a6', 4.2);
+    strokeSeries(c, [branch[4], shortPt(463, 506), shortPt(508, 518), shortPt(522, 479)], '#847561a6', 4.2);
   }
   const stone = cfg['tree-stones'], thorn = cfg['tree-bramble'], fawn = cfg.fawn;
   if (hand?.control.id !== stone.id) {
@@ -1421,7 +1419,16 @@ function drawForest(c, a, e, cfg, t, hand) {
     glow(c, fawn.x, fawn.y + 20, 72, '#c7ff9f91');
     smallRing(c, fawn.x, fawn.y + 36, 44, 18, '#b8eca187');
   }
-  if (q.roots) glow(c, 344, 435, q.restored ? 126 : 83, '#9cff8f91');
+  if (q.veresk && !q.restored) {
+    const node=cfg[q.roots?'tree-heart':'tree-roots'];
+    glow(c,node.x,node.y,59+5*Math.sin(t*3),'#9cff8f91');
+    magicGlyph(c,q.roots?'leaf':'roots',node.x,node.y,18,'#d7ffb2');
+  }
+  if (q.restored && !q.done) {
+    const trace = cfg['swamp-trace'];
+    glow(c,trace.x,trace.y,68,'#b8e3ffb2');
+    magicGlyph(c,'moon',trace.x,trace.y,23,'#e3f7ff');
+  }
   if (q.restored) {
     for (const [x, y, h] of [[292, 470, 65], [445, 533, 54], [359, 667, 39], [234, 734, 72]]) {
       sprite(c, a.flora, x, y, h * 1.5, h, x > 300, false);
@@ -1431,32 +1438,101 @@ function drawForest(c, a, e, cfg, t, hand) {
 }
 
 const swampReflectionPairs = [['leaf', 'moon', 277, 401], ['eye', 'leaf', 395, 365], ['moon', 'eye', 516, 414]];
-const swampBank = [
-  shortPt(245, 861), shortPt(288, 839), shortPt(337, 839), shortPt(381, 860), shortPt(446, 870)
-];
+// Use the source plate's actual bark, moss and reflections. Two tiny cached
+// layers share the lifetime of the scene; no per-frame clipping/readback.
+const crossings = new WeakMap();
+function swampCrossings(a, plate) {
+  if (crossings.has(plate)) return crossings.get(plate);
+  function patch(w,h,x,y) {
+    const canvas = document.createElement('canvas');
+    canvas.width=w; canvas.height=h;
+    const c=canvas.getContext('2d'); c.translate(-x,-y);
+    return { c, draw: ctx => ctx.drawImage(canvas,x,y) };
+  }
+  const ford = patch(335,135,25,785), roots = patch(400,165,185,470);
+  const c = roots.c;
+  // Cut out one of the willow's real winding branches. When enchanted it
+  // sends out overlapping rootlets to support the walker over the span.
+  const path = ROOT_BRIDGE.map(([x,y])=>shortPt(x,y));
+  c.save();
+  c.lineCap='round'; c.lineJoin='round';
+  strokeSeries(c,path.slice(1,6).map(({x,y})=>shortPt(x,y+19)),'#2027156c',52);
+  // A shaded trunk is visible in the small gaps between upper rootlets.
+  c.save();
+  c.translate(394,583); c.rotate(-.05);
+  c.drawImage(a.resin_log_01,-103,-52,207,107);
+  c.restore();
+  for (const [dx,dy] of [[-9,38],[10,26],[-14,13],[2,1]]) {
+    c.save(); c.translate(dx,dy);
+    c.beginPath(); c.moveTo(277,598);
+    c.bezierCurveTo(320,578,346,538,396,555);
+    c.bezierCurveTo(435,547,450,553,492,535);
+    c.lineTo(486,551);
+    c.bezierCurveTo(456,567,437,581,404,570);
+    c.bezierCurveTo(355,575,348,598,284,602);
+    c.closePath(); c.clip();
+    c.drawImage(plate,265,530,250,81,265,530,250,81);
+    c.restore();
+  }
+  for(const [x,y] of [[284,618],[319,630],[405,563],[466,594],[498,581]])
+    sprite(c, a.flora, x, y, 52, 33, x%2===0, false);
+  c.restore();
 
-function drawSwamp(c, a, q, cfg, t) {
+  const f=ford.c;
+  f.save();
+  // Flood the low crossing from reed bed to reed bed; feather the water
+  // into the existing marsh rather than painting a band across the screen.
+  f.beginPath(); f.moveTo(42,814);
+  f.bezierCurveTo(92,807,137,827,168,813);
+  f.bezierCurveTo(224,804,236,837,308,826);
+  f.lineTo(345,912);
+  f.bezierCurveTo(247,866,249,887,200,865);
+  f.bezierCurveTo(169,856,101,893,42,869);
+  f.closePath(); f.clip();
+  f.drawImage(plate,401,619,281,99,36,804,324,113);
+  f.globalCompositeOperation='destination-in';
+  const fade=f.createLinearGradient(51,0,320,0);
+  fade.addColorStop(0,'transparent'); fade.addColorStop(.26,'#000d');
+  fade.addColorStop(.52,'#000e'); fade.addColorStop(1,'transparent');
+  f.fillStyle=fade; f.fillRect(25,785,335,135);
+  f.restore();
+  for (const [x,y,w] of [[104,830,45],[150,820,30],[230,830,32],[116,883,38],[221,886,56],[246,884,32]]) {
+    f.drawImage(a['moss-rock'],x-w/2,y-w*.5,w,w*.5);
+  }
+  sprite(f,a.reeds_01,80,867,69,69,false,false);
+  sprite(f,a.reeds_01,273,875,39,48,true,false);
+  const result={ ford:ford.draw, roots:roots.draw };
+  crossings.set(plate,result);
+  return result;
+}
+
+function drawSwamp(c, a, q, cfg, t, plate) {
+  const crossings = swampCrossings(a,plate);
+  crossings.ford(c);
   if (!q.water) {
-    waterRibbon(c, swampBank, t, 29);
-    smallRing(c, cfg['swamp-water'].x, cfg['swamp-water'].y, 51, 24, '#95e3e1b5');
+    const p=cfg['swamp-water'];
+    glow(c,p.x,p.y,51,'#8dcffa70');
+    smallRing(c,p.x,p.y,44 + Math.sin(t*2.7)*6,16,'#c1f3ebcd',2);
   } else {
-    for (let i = 0; i < 4; i++) {
-      const x = 299 + i * 32, y = 846 + (i % 2) * 12;
-      sprite(c, a.rock_medium_01, x, y, 55, 37, i % 2);
+    for(let i=FORD.length-1;i>=0;i--) {
+      const [x,y]=FORD[i], w=i%2 ? 72 : 80;
+      c.save(); c.translate(x,y);
+      oval(c,0,0,w*.42,9,'#12251482');
+      if(i%2) c.scale(-1,1);
+      c.drawImage(a['moss-rock'],-w/2,-27,w,37);
+      c.restore();
     }
   }
-  if (q.roots) {
+  if (q.roots) crossings.roots(c);
+  else if (q.water) {
     const p = cfg['swamp-roots'];
-    strokeSeries(c, [shortPt(p.x - 58, p.y + 43), shortPt(p.x - 8, p.y + 17), shortPt(p.x + 14, p.y - 19), shortPt(p.x + 69, p.y - 53)],
-      '#b2ec90b6', 7);
-    glow(c, p.x, p.y - 4, 90, '#7ce8a779');
-  } else {
-    glow(c, 402, 595, 70, '#3955509b');
-    smallRing(c, cfg['swamp-roots'].x, cfg['swamp-roots'].y, 53, 24, '#c1ed9680');
+    glow(c,p.x,p.y,66,'#7adf7c88');
+    smallRing(c,p.x,p.y,48,20,'#c1ed9680');
+    magicGlyph(c,'roots',p.x,p.y,18,'#effebd');
   }
   const herb = cfg.herbalist;
   sprite(c, a['npc-herbalist'] || a['npc-veda'], herb.x, herb.y + 52 + Math.sin(t * 2.4) * 2, 91, 136);
-  if (q.water && q.roots) for (const [real, falseMark, x, y] of swampReflectionPairs) {
+  if (q.water && q.roots && !q.reflected) for (const [real, falseMark, x, y] of swampReflectionPairs) {
     const p = cfg['reflect-' + real], lit = q.reflections.includes(p.id);
     // Faint symbols on stone are deliberately not the ones reflected.
     magicGlyph(c, falseMark, x, y + 2, 17, '#e8a96ea6');
@@ -1526,46 +1602,67 @@ function drawSceneHand(c, a, hand, now) {
   }
 }
 
-export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint) {
+export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint, plate) {
   const e = state.free.expansion, config = SCENE_LAYOUT[id];
   if (id === 'garden') drawGarden(c, a, e.garden, config.controls, t);
   else if (id === 'mill') drawMill(c, a, e.mill, config.controls, t, hand);
   else if (id === 'chamber') drawChamber(c, a, e.chamber, config.controls, t);
   else if (id === 'forest') drawForest(c, a, e, config.controls, t, hand);
-  else drawSwamp(c, a, e.swamp, config.controls, t);
+  else drawSwamp(c, a, e.swamp, config.controls, t, plate);
   drawSceneSources(c, a, points, state, t);
   if (hint?.p) {
     const { x, y, w } = hint.p;
     smallRing(c, x, y, w * .55 + Math.sin(t * 3) * 3, w * .38, '#fff0aaca', 3.6);
   }
   drawSceneHand(c, a, hand, now);
-  const p = config.exit;
-  c.save(); enamel(c, p.x, p.y, 173, '#bf9d65', '#4b3b24ef');
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = '#ffedc5'; c.font = 'bold 26px Philosopher, Georgia, serif';
-  c.fillText('К выходу', p.x, p.y + 1); c.restore();
+  for (const p of points) {
+    if (p.kind === 'exit' || p.kind === 'passage')
+      fingerpost(c,p.x,p.y,p.label,p.kind === 'exit'?'down':'up',false,t);
+  }
+}
+
+// Timber fingerposts live on their paths. No screen-space travel buttons.
+function fingerpost(c,x,y,label,dir,locked,t) {
+  c.save(); c.translate(x,y);
+  c.font='bold 25px Philosopher, Georgia, serif';
+  c.textAlign='center'; c.textBaseline='middle';
+  const w=Math.min(106, Math.max(64,c.measureText(label).width*.5+19));
+  const stake=dir==='left' ? w-19 : -w+15;
+  oval(c,stake,42,18,6,'#30190680');
+  c.fillStyle='#45281b'; c.fillRect(stake-7,-32,14,75);
+  c.fillStyle='#936037'; c.fillRect(stake-5,-30,6,69);
+  const frame=c.createLinearGradient(0,-22,0,22);
+  frame.addColorStop(0,locked?'#75604c':'#925738');
+  frame.addColorStop(.4,locked?'#4c4039':'#52281e'); frame.addColorStop(1,'#36221b');
+  c.fillStyle=frame; c.lineJoin='round';
+  c.beginPath(); c.moveTo(-w,-20); c.lineTo(-16,-20);
+  if(dir==='up') c.lineTo(0,-34);
+  c.lineTo(16,-20); c.lineTo(w,-20); c.lineTo(w,20); c.lineTo(16,20);
+  if(dir==='down') c.lineTo(0,34);
+  c.lineTo(-16,20); c.lineTo(-w,20);
+  if(dir==='left') c.lineTo(-w-18,0);
+  c.closePath();
+  c.strokeStyle='#361a10'; c.lineWidth=7; c.stroke();
+  c.fill(); c.strokeStyle=locked?'#bc9d78':'#e5af62'; c.lineWidth=2; c.stroke();
+  for (const i of [-1,1]) oval(c,i*(w-8),0,3.8,3.8,'#e6b964');
+  c.fillStyle=locked?'#d7c6a9':'#fff2c4'; c.fillText(label,0,1,w*2-24);
+  if (!locked) {
+    const k=dir==='down'?1:-1;
+    c.translate(0, k*(47 + Math.sin(t*2.7)*3)); c.scale(1,k);
+    if (dir!=='left') strokeSeries(c,[shortPt(-10,-5),shortPt(0,3),shortPt(10,-5)],'#ffe1a0',4);
+  }
+  c.restore();
 }
 
 export function paintExpansionPortal(c, a, p, t) {
   const { x, y, kind } = p;
-  if (kind === 'chamber') {
-    c.save(); c.translate(x, y - 10); c.scale(1, .52);
-    oval(c, 0, 0, 63, 53, '#493321');
-    oval(c, 0, 0, 57, 48, '#986841');
-    for (let i = -2; i <= 2; i++) {
-      c.beginPath(); c.moveTo(i * 19, -36); c.lineTo(i * 21 - 5, 38);
-      c.strokeStyle = '#553828'; c.lineWidth = 3.4; c.stroke();
-    }
-    smallRing(c, 4, 8, 10, 12, '#f2d69b', 4);
-    c.restore();
-  } else if (kind === 'forest') {
-    sprite(c, a['moss-rock'], x - 49, y, 101, 100);
-    sprite(c, a['moss-rock'], x + 47, y + 7, 96, 91, true);
-    sprite(c, a.signpost_01, x + 64, y - 18, 61, 110);
-  } else {
-    sprite(c, a.signpost_01, x, y, 85, 117);
-    if (kind === 'garden') sprite(c, a.flora, x + 36, y + 12, 81, 68);
-    if (kind === 'swamp') sprite(c, a.reeds_01, x - 49, y + 6, 79, 106);
+  if (kind === 'forest') {
+    sprite(c, a['moss-rock'], x + 93, y-11, 99, 84);
+    sprite(c, a['forest-pine'], x + 153, y+38, 207, 240);
+  } else if (kind === 'garden') {
+    sprite(c, a.flora, x - 65, y+35, 101, 69);
+    sprite(c, a.flora, x - 46, y-22, 75, 73, true);
   }
-  smallRing(c, x, y + 8, 45 + Math.sin(t * 2.3) * 3, 13, '#fdde9dbf');
+  fingerpost(c,x+p.signOffset[0],y+p.signOffset[1],p.sign,kind==='garden'?'left':'up',p.locked,t);
+  if(!p.locked) smallRing(c,x,y+2,38+Math.sin(t*2.3)*3,10,'#fdde9dbc');
 }

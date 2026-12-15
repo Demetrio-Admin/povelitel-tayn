@@ -460,7 +460,8 @@ async function play(browser, origin, width, height, hero) {
     assert.match(await page.title(), /Колдовство.*Тестовая игра/);
     await world.waitFor();
     assert.match(await el('#eco-alpha').innerText(), /Тест/);
-    await control('familiar').waitFor();
+    await control('exp-familiars').waitFor();
+    assert.match(await control('exp-familiars').getAttribute('aria-label'), /Капель/);
     assert.equal(await control('start-story').count(), 0, 'Save fell back to new game');
     assert.equal(await el('#eco-coins').innerText(), String((await read()).coins));
     assert.deepEqual(errors, []);
@@ -541,8 +542,9 @@ async function play(browser, origin, width, height, hero) {
   }
   async function openFamiliar() {
     if (!await card.isVisible()) {
-      if (!await control('familiar').isVisible()) await close();
-      await action('familiar');
+      await close();
+      await action('exp-familiars');
+      await action('exp-pet-kapel');
       await card.waitFor();
     }
     assert.match(await card.innerText(), /Капель/);
@@ -573,6 +575,8 @@ async function play(browser, origin, width, height, hero) {
   }
   async function source(item, id, type, spell) {
     await action('bag');
+    if (!await control('item-' + item).isVisible())
+      await press(modal.locator('summary').filter({ hasText:'Где найти' }));
     await action('item-' + item);
     const before = await read();
     if (before.nodes[id]?.readyAt) await until(before.nodes[id].readyAt);
@@ -596,7 +600,10 @@ async function play(browser, origin, width, height, hero) {
     }
   }
   async function go(dest) {
-    await action('homestead');
+    if (!await control('walk-' + dest).isVisible()) {
+      await action('homestead');
+      await action(dest === 'bed' ? 'home-garden' : 'home-brew');
+    }
     await action('walk-' + dest);
   }
   async function buy(branch, item, amount) {

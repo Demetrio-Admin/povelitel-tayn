@@ -1,5 +1,5 @@
 /**
- * All three v0.6 days through visible controls, and migration from the actual
+ * All three days through visible controls, and migration from the actual
  * 49f7b19 preview. Run the same trimmed entry as the published test site:
  *
  *   npx vite build --config vite.economy.config.js
@@ -17,7 +17,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { SCENE_LAYOUT, SCENE_RESOURCES, HOLD_MS, sceneRange } from '../../src/economy/expansionWorld.js';
+import { EXPANSION_PORTALS, SCENE_LAYOUT, SCENE_RESOURCES, HOLD_MS, sceneWithinReach } from '../../src/economy/expansionWorld.js';
 import { expansionStatus } from '../../src/economy/expansionProgress.js';
 import { storageStatus } from '../../src/economy/expansionInventory.js';
 
@@ -51,7 +51,7 @@ const server = createServer(async (req,res) => {
 // Observe drawing only. Use the actual canvas transformation, including
 // backing-store DPR and the interaction-space scaling of each location.
 function watchWorld() {
-  const view = window.daysProbe = { frame:0, paints:{}, pointers:{}, hero:null };
+  const view = window.daysProbe = { frame:0, paints:{}, pointers:{}, hero:null, steps:[] };
   const ctx = CanvasRenderingContext2D.prototype, draw = ctx.drawImage;
   ctx.drawImage = function (image, ...args) {
     draw.call(this,image,...args);
@@ -59,7 +59,11 @@ function watchWorld() {
     if (image instanceof HTMLCanvasElement && args.length === 2) {
       const t = this.getTransform();
       const active=document.querySelector('#eco-app').dataset.scene;
-      const scene=image.width===720&&image.height===1280&&args[0]===0&&args[1]===0 ? active : null;
+      const plate=image.width===720&&image.height===1280&&args[0]===0&&args[1]===0;
+      // The swamp paints two small cached layers on top of the plate.
+      // They are not new frames and must not overwrite its transform.
+      if (active && !plate) return;
+      const scene=plate ? active : null;
       Object.assign(view,{ frame:view.frame+1, scene, matrix:[t.a,t.b,t.c,t.d,t.e,t.f] });
     }
     const src = image.src;
@@ -70,6 +74,9 @@ function watchWorld() {
       // when the facing mirror sign or frame artwork changes.
       const m = this.getTransform(), [a,, ,d,e,f] = view.matrix;
       view.hero = { x:(m.e-e)/a, y:(m.f-f)/d, moving:src.includes('_walk_'), frame:view.frame };
+      const {x,y}=view.hero, last=view.steps.at(-1);
+      if (!last || last.scene!==view.scene || Math.hypot(last.x-x,last.y-y)>1)
+        view.steps.push({scene:view.scene,x,y});
     }
   };
   for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) document.addEventListener(type,e=>{
@@ -157,7 +164,25 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const {now,gathered,...rest} = s;
     return rest;
   };
+  // These are pixels in the PAINTINGS, intentionally not derived from the nav
+  // mask. A path going straight through water then stopping on the bank must
+  // fail even if the final position and the quest ledger look correct.
+  async function checkFootprints() {
+    const steps=await page.evaluate(()=>window.daysProbe.steps.splice(0));
+    for (const {scene:id,x,y} of steps) {
+      const wrong={
+        garden:x>330 && x<528 && y>325 && y<446, // raised stone flowerbed
+        mill:(x>410 && y<1020) || (x>286 && y<805) || y<375, // river, sluices, wooden wall
+        chamber:y<469 || (x>316 && x<405 && y>753 && y<812), // back wall, middle brazier
+        forest:x>253 && x<442 && y<425, // trunk of the old oak
+        swamp:(x>326 && y>657 && y<940) || (x>243 && x<505 && y>340 && y<450), // lake, not root bridge
+      };
+      assert.ok(!wrong[id],at+' crossed painted scenery: '+[id,x,y].join(' '));
+    }
+    return steps;
+  }
   async function recordPhysical() {
+    await checkFootprints();
     const observed=await page.evaluate(()=>{
       const result=window.daysProbe.pointers;
       window.daysProbe.pointers={};
@@ -230,38 +255,69 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     assert.ok(old.free.accepted.length,'Bad fixture: needs a live order');
     await screenshot('00-migrated');
   }
-  async function travelMenu() {
-    if (!await control('exp-travel').isVisible()) await action('book');
-    await action('exp-travel');
-    await el('#eco-modal .sheet[data-kind="exp-travel"]').waitFor();
+  const heroPosition=()=>page.evaluate(()=>window.daysProbe.hero);
+  const parentOf={ chamber:'mill', swamp:'forest' };
+  async function journal() {
+    await action('book');
+    await el('#eco-modal .sheet[data-kind="book"]').waitFor();
+    assert.equal(await el('[data-action="exp-travel"],[data-action^="exp-go-"],[data-action="exp-controls"],[data-action="exp-exit"]').count(),0,
+      'Old adventure or remote travel control is still present');
+  }
+  async function guideOnly(id,door) {
+    const before=await read(), start=await heroPosition();
+    await journal();
+    await action('trail-'+id);
+    await idleSheet();
+    // The journal only walks us to the threshold. It must not enter for us.
+    await page.waitForFunction(p=>{
+      const h=window.daysProbe.hero;
+      return h && !h.moving && Math.hypot(h.x-p.x,h.y-p.y)<125;
+    },door);
+    assert.deepEqual((await read()).history,before.history,'Journal crossed the threshold');
+    const trace=await checkFootprints();
+    if(Math.hypot(start.x-door.x,start.y-door.y)>400)
+      assert.ok(trace.filter(p=>p.scene===scene).length>5,'Jumped instead of walking');
   }
   async function travel(id) {
-    if (!await el('#eco-modal .sheet[data-kind="exp-travel"]').isVisible()) await travelMenu();
-    const before=await read(), frame=await page.evaluate(()=>window.daysProbe.frame);
-    await action('exp-go-'+id);
-    const s=await pending(before,'EXP_ENTER',id);
-    if (id==='forest') {
-      const selected=school==='tk'?'telekinesis':school;
-      assert.equal(adventure(s).forest.route,selected);
+    const from=scene||'village', before=await read();
+    const returning=id===(parentOf[scene]||'village');
+    const door=scene ? worldPoint(returning?'scene-exit':'passage-'+id) : EXPANSION_PORTALS[id];
+    at=from+' → '+id; trace('walk');
+    if(!scene) {
+      await guideOnly(id,door);
+      await screenshot('approach-'+id);
+      // Tap the visible painted sign, not the invisible point at our feet.
+      await pointTap({x:door.x+door.signOffset[0],y:door.y+door.signOffset[1]});
+    } else {
+      // The passages and exits are objects on the map. No modal, no
+      // journal and no synthetic click are needed for this part of the trip.
+      await pointTap(door);
     }
-    assert.equal(adventure(s).scene,id);
-    scene=id;
-    await el('#eco-app[data-scene="'+id+'"]').waitFor();
+    const s=await pending(before,'EXP_WALK',id,from);
+    if(id==='forest') assert.equal(adventure(s).forest.route,school==='tk'?'telekinesis':school);
+    scene=id==='village'?null:id;
+    assert.equal(adventure(s).scene,scene);
     await idleSheet();
-    await page.waitForFunction(([old,id])=>window.daysProbe.scene===id&&window.daysProbe.frame>old&&
-      window.daysProbe.hero?.frame===window.daysProbe.frame,[frame,id]);
-    assert.ok(assets.has('/assets/economy/expansion/'+id+'.webp'),'No scenery loaded: '+id);
+    if(scene) {
+      await el('#eco-app[data-scene="'+id+'"]').waitFor();
+      await drawn();
+      assert.ok(assets.has('/assets/economy/expansion/'+id+'.webp'),'No scenery loaded: '+id);
+    } else {
+      await el('#eco-app[data-scene]').waitFor({state:'detached'});
+      await drawn();
+    }
+    const landing=scene ? SCENE_LAYOUT[scene].controls['passage-'+from]?.landing||SCENE_LAYOUT[scene].spawn
+      : EXPANSION_PORTALS[from].landing;
+    const actual=await heroPosition();
+    assert.ok(Math.hypot(actual.x-landing.x,actual.y-landing.y)<25,
+      'Wrong side of the door after '+from+' → '+id+': '+JSON.stringify(actual));
+    await checkFootprints();
+    await screenshot('walk-'+from+'-'+id);
     return s;
   }
-  async function leave(physical=false) {
-    const previous=scene, before=await read();
-    if(physical) await sceneTap('scene-exit');
-    else await action('exp-exit');
-    const s=await pending(before,'EXP_EXIT');
-    assert.equal(adventure(s).scene,null);
-    scene=null;
-    await el('#eco-app[data-scene="'+previous+'"]').waitFor({state:'detached'});
-    await idleSheet();
+  async function leave() {
+    if(parentOf[scene]) await travel(parentOf[scene]);
+    await travel('village');
   }
   function worldPoint(id) {
     const c=SCENE_LAYOUT[scene]?.controls[id] ?? SCENE_RESOURCES[scene]?.find(r=>r.id===id);
@@ -285,21 +341,73 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const [p]=await coords([point]);
     if(mobile) await page.touchscreen.tap(p.x,p.y); else await page.mouse.click(p.x,p.y);
   }
+  async function stopWalking() {
+    await page.waitForTimeout(170);
+    await page.waitForFunction(()=>window.daysProbe.hero?.moving===false);
+  }
+  async function testLock() {
+    // Act like a curious player: leave home and follow the eastern lane
+    // north before the garden, the mill and the lens have been completed.
+    const before=await read();
+    at='locked-forest'; trace('walking off quest');
+    for (const [x,y] of [[900,4820],[1095,4567],[1370,4605],[1570,4300]]) {
+      await pointTap({x,y}); await stopWalking();
+    }
+    const {x,y,h}=EXPANSION_PORTALS.forest;
+    await pointTap({x,y:y-h/2});
+    await el('#eco-toast:visible').filter({hasText:/линз|мельниц|лесн/i}).waitFor();
+    await screenshot('lock-forest');
+    assert.equal(adventure(await read()).scene,null);
+    assert.ok(Math.hypot((await heroPosition()).x-x,(await heroPosition()).y-y)<125);
+    await unchangedEconomy(before,{sameHistory:true});
+  }
+  async function checkBarriers() {
+    if(overflow)return;
+    const before=await read();
+    const points={garden:[415,401],mill:[560,900],chamber:[360,350],forest:[357,312],swamp:[500,750]};
+    const [x,y]=points[scene];
+    at=scene+'/off-path'; trace('tap obstacle');
+    await pointTap({x,y}); await stopWalking();
+    const h=await heroPosition();
+    assert.ok(Math.hypot(h.x-x,h.y-y)>45,'Walked into '+scene+' scenery');
+    await checkFootprints();
+    if(scene==='mill'||scene==='swamp') {
+      // This bank was passable from the joystick as well as by an
+      // ordinary tap. Press and hold towards the river, not a sluice.
+      const bank=scene==='mill'?{x:264,y:1000}:{x:240,y:680};
+      await pointTap(bank); await stopWalking();
+      const start=await heroPosition();
+      assert.ok(Math.hypot(start.x-bank.x,start.y-bank.y)<17,'Failed to walk on the dry bank in '+scene);
+      const [a,b]=await coords([{x:117,y:594},{x:280,y:594}]);
+      if(mobile) {
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id:1}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id:1}]});
+      } else {
+        await page.mouse.move(a.x,a.y); await page.mouse.down(); await page.mouse.move(b.x,b.y,{steps:4});
+      }
+      await el('#eco-world canvas[data-joystick]').waitFor();
+      await page.waitForTimeout(1050);
+      const end=await heroPosition();
+      assert.ok(end.x>start.x+14 && end.x<(scene==='mill'?395:315),'Joystick did not stop at the river: '+start.x+' → '+end.x);
+      if(mobile) await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      else await page.mouse.up();
+      await stopWalking();
+      await checkFootprints();
+    }
+    await screenshot('barrier-'+scene);
+    await unchangedEconomy(before,{sameHistory:true});
+  }
   async function approachPoint(point) {
     await drawn();
-    const there=p=>page.evaluate(p=>{
-      const h=window.daysProbe.hero;
-      return Math.hypot(p.x-h.x,p.y-h.y);
-    },p);
     // Taking the first hop to a distant prop is a real tap on that prop.
     // It only walks. A second, nearby gesture is the actual interaction.
-    if(await there(point)>=sceneRange+2) {
+    if(!sceneWithinReach(await heroPosition(),point)) {
       await pointTap(point);
-      await page.waitForFunction(([p,r])=>{
+      await page.waitForFunction(p=>{
         const h=window.daysProbe.hero;
-        return h && Math.hypot(p.x-h.x,p.y-h.y)<r;
-      },[point,sceneRange-7]);
-      await page.waitForTimeout(100);
+        return h && !h.moving && Math.hypot(p.x+p.approach[0]-h.x,p.y+p.approach[1]-h.y)<108;
+      },point);
+      assert.ok(sceneWithinReach(await heroPosition(),point),'Could not reach '+point.id);
     }
   }
   async function sceneTap(id) {
@@ -349,6 +457,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   }
   async function garden() {
     const before=await travel('garden');
+    await checkBarriers();
     assert.equal(expansionStatus(before).day,1);
     const east=worldPoint('mirror-east'), west=worldPoint('mirror-west');
     // Moving the wrong mirror to its original direction is harmless.
@@ -372,6 +481,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   }
   async function mill() {
     await travel('mill');
+    await checkBarriers();
     const before=await read(), rock=worldPoint('stone-west');
     await gesture('stone-west',{move:[{x:rock.x-23,y:rock.y+103}]});
     await unchangedEconomy(before,{sameHistory:true});
@@ -387,11 +497,11 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     reward(opened.before,opened.result,45,15);
     await reload();
     await screenshot('02-mill');
-    await leave();
   }
   const hold = HOLD_MS+140;
   async function chamber() {
     await travel('chamber');
+    await checkBarriers();
     await puzzle('mural');
     await puzzle('record');
     let before=await read();
@@ -412,9 +522,18 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     reward(found.before,found.result,30,20);
     assert.equal(expansionStatus(found.result).day,1,'Day 2 should require a magic-II entrance');
     await screenshot('03-chamber');
+    // A home shortcut used to teleport directly out of the underground
+    // room. It can only lead to the stairs now; leaving takes TWO doors.
+    await journal();
+    await action('walk-cauldron');
+    await idleSheet();
+    await stopWalking();
+    assert.ok(sceneWithinReach(await heroPosition(),worldPoint('scene-exit')),'Remote shortcut missed the exit');
+    await unchangedEconomy(found.result,{sameHistory:true});
     await leave();
-    await travelMenu();
-    assert.ok(await control('exp-go-forest').isDisabled());
+    await journal();
+    assert.ok(await control('trail-forest').isDisabled());
+    assert.match(await control('trail-forest').innerText(),/Огонь II|Телекинез II/i);
     await close();
   }
   async function skill() {
@@ -422,7 +541,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const before=await read();
     assert.equal(before.magic[id],1);
     assert.ok(before.inventory.dust>=1);
-    await action('palette'); await action('grimoire'); await action('grow-'+school);
+    await action('grimoire'); await action('grow-'+school);
     await action('trial-'+school);
     for(const choice of school==='tk'?['grip','lift','left']:['ring','dim','stop']) {
       await transaction('choice-'+choice,'FREE_TRIAL');
@@ -437,11 +556,6 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   async function familiar(id) {
     const state=await read();
     if (adventure(state).active===id) return;
-    if(!await control('exp-familiars').isVisible()) {
-      if(scene) await action('exp-controls');
-      else if(await control('familiar').isVisible()) await action('familiar');
-      else await action('book');
-    }
     await action('exp-familiars');
     const activated=await transaction('exp-familiar-'+id,'EXP_FAMILIAR',undefined,id);
     assert.equal(adventure(activated).active,id);
@@ -459,6 +573,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   }
   async function forest() {
     await travel('forest');
+    await checkBarriers();
     const before=await read(), root=worldPoint('root-trace');
     assert.equal(before.magic.life||0,0);
     await gesture('root-trace',{move:[{x:root.x+13,y:root.y+87}]});
@@ -490,13 +605,12 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await until(adventure(unlocked.result).nodes.forestroot);
     await getResource('forestroot');
     await screenshot('04-forest');
-    await leave();
   }
   async function swamp() {
     await travel('swamp');
     await puzzle('herbalist');
     await el('#eco-modal .sheet[data-kind="exp-herbalist"]').waitFor();
-    assert.match(await modal.innerText(),/настоящие знаки|сумерках/i);
+    assert.match(await modal.innerText(),/лист.*глаз.*лун|сумерках/is);
     await close();
     let before=await read();
     assert.equal(before.magic.astral||0,0);
@@ -512,7 +626,11 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const roots=await puzzle('swamp-roots');
     reward(roots.before,roots.result,25,15);
     assert.ok(adventure(roots.result).swamp.roots);
+    await checkBarriers();
     for (const id of ['marshreed','mistflower']) await getResource(id);
+    const crossing=await checkFootprints();
+    assert.ok(crossing.some(h=>h.scene==='swamp'&&h.x>334&&h.x<430&&h.y>542&&h.y<640),'Did not use the restored roots to cross');
+    await screenshot('bridge-swamp');
     await puzzle('reflect-leaf');
     before=await read();
     await sceneTap('reflect-moon');
@@ -538,9 +656,10 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const done=await read();
     assert.equal(done.history.filter(a=>a.type==='EXP_PUZZLE'&&a.id==='owl').length,1);
     await leave();
-    await travelMenu();
-    await action('exp-clues');
-    assert.match(await modal.innerText(),/Гильди|Печат/);
+    await journal();
+    const clues=modal.locator('details').filter({hasText:'Улики'});
+    await clues.locator('summary').click();
+    assert.match(await clues.innerText(),/Гильди|Печат/);
     await close();
   }
   async function stores(tab) {
@@ -560,9 +679,9 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
       if(await el('#eco-modal .sheet[data-kind="exp-storage"]').isVisible()) await action('storage-tab-'+tab);
       else await stores(tab);
     }
-    await action('store-'+operation+'-'+item);
+    const command=(qty==='one'?'store-':'bulk-')+operation+'-'+item;
     const before=await read();
-    const s=await transaction('store-'+qty,'STORE_'+operation.toUpperCase());
+    const s=await transaction(command,'STORE_'+operation.toUpperCase());
     assert.equal(amount(s,item),amount(before,item),'Transfer lost '+item);
     return s;
   }
@@ -571,7 +690,9 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const before=await read();
     const src='herb1', atTime=before.nodes[src]?.readyAt;
     if(atTime) await until(atTime);
-    await action('bag'); await action('item-herb'); await action('walk-'+src);
+    await action('bag');
+    if(!await control('item-herb').isVisible()) await modal.locator('summary').filter({hasText:'Где найти'}).click();
+    await action('item-herb'); await action('walk-'+src);
     await page.waitForFunction(()=>{
       const notice=document.querySelector('#eco-toast');
       return notice&&!notice.hidden&&/не хватит места|сумка полна/i.test(notice.textContent);
@@ -596,7 +717,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     const withdrawn=await transfer('withdraw','resin','one');
     assert.equal(withdrawn.inventory.resin,1);
     assert.equal(withdrawn.free.expansion.storage.chest.resin,start-1);
-    const picked=await transfer('claim','seedLunarflower','all');
+    const picked=await transfer('claim','seedLunarflower','one');
     assert.equal(picked.inventory.seedLunarflower,1);
     assert.equal(storageStatus(picked).overflowUsed,0);
     assert.equal(storageStatus(picked).chestLimit,100);
@@ -605,7 +726,10 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await reload();
   }
   async function go(to) {
-    if(!await control('walk-'+to).isVisible()) await action('homestead');
+    if(!await control('walk-'+to).isVisible()) {
+      await action('homestead');
+      await action(to==='bed'?'home-garden':'home-brew');
+    }
     await action('walk-'+to);
   }
   async function finishBrew() {
@@ -620,13 +744,13 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   }
   async function buyUpgrade(id,cost) {
     await action('homestead');
-    await action('exp-repair-'+id);
-    const button=control('exp-repair-buy');
+    if(id==='workshop') await action('home-brew');
+    const button=control('renovate-'+id);
     assert.match(await button.innerText(),new RegExp(cost+'\\s+монет'));
-    const before=await read(), s=await transaction('exp-repair-buy','ECON_BUY',undefined,id);
+    const before=await read(), s=await transaction('renovate-'+id,'ECON_BUY',undefined,id);
     reward(before,s,-cost,0);
     assert.ok(adventure(s).economy.upgrades[id]);
-    assert.equal(await button.count(),0,'Purchased upgrade still asks for money');
+    assert.ok(!await button.count()||await button.isDisabled(),'Purchased upgrade still asks for money');
     return s;
   }
   async function prepEconomy() {
@@ -695,6 +819,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await preserveOld();
     if(overflow) await overflowRoute();
     else {
+      if(width===390) await testLock();
       await garden(); await mill(); await chamber();
       await skill(); await forest(); await swamp();
       const completedFree = await read();

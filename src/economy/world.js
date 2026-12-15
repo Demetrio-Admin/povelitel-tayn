@@ -8,7 +8,7 @@ import { springStatus } from './springAdventure.js';
 import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox } from './springWorld.js';
 import { expansionStatus } from './expansionProgress.js';
 import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, HOME_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
-  sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneRange, sceneHit, gestureKind,
+  sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus, houseStage, hasExpansionUpgrade } from './expansionEconomy.js';
 
@@ -83,8 +83,35 @@ function drawStick(c, pointer, zoom) {
   c.restore();
 }
 
+// The solver tests grid centres. Keep the two end cells on the path too:
+// joining fractional endpoints directly can otherwise shave a solid corner.
+export function walkPath(g, from, to) {
+  const centre = pt => ({ x: g.x + Math.round((pt.x-g.x)/g.cell)*g.cell,
+    y: g.y + Math.round((pt.y-g.y)/g.cell)*g.cell });
+  const a = centre(from), b = centre(to), path = findPath(g, a, b);
+  if (!path) return null;
+  if (distance(a, from) > .01) path.points.unshift(a);
+  if (path.complete && distance(b, to) > .01) path.points.push(to);
+  return path;
+}
+export function clearSegment(from, to, free) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))/2));
+  for (let i=1; i<=n; i++) if (!free(from.x + dx*i/n, from.y + dy*i/n)) return false;
+  return true;
+}
+export function slideFeet(from, dx, dy, free) {
+  let { x, y } = from;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))/2));
+  for (let i = 0; i < n; i++) {
+    if (free(x + dx/n, y)) x += dx/n;
+    if (free(x, y + dy/n)) y += dy/n;
+  }
+  return {x,y};
+}
+
 export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure, onAdventureHint,
-  onExpansion, onExitExpansion, onExpansionHint } = {}) {
+  onExpansion, onSceneLink, onExitExpansion, onExpansionHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
   canvas.tabIndex = 0;
@@ -107,7 +134,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let foxTrail = null;
   let expansion = null, activeScene = null, scenePlate = null, sceneLoading = false, sceneSerial = 0;
   let scenePoints = [], localNav = null, navStamp = '', overworldHero = null, localHint = null, localHintUntil = 0;
-  let pet = null, petId = null;
+  let pet = null, petId = null, lastGate = null;
+  const footprints = [];
   let home = null, movement = PLAYER.speed, plotsStamp = '', worldEpoch = null;
   const optionalArt = new Map(), requestedArt = new Set();
   const loadOptional = (key, file) => {
@@ -151,7 +179,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       const g = tutorialNode;
       tutorialNode = { ...g, x: g.x + patient.x, y: g.y + patient.y, w: patient.w, h: patient.h };
     }
-    if (pending && !node(pending)) pending = null;
+    if (!activeScene && pending && !node(pending)) pending = null;
   }
   const pose = p => {
     if (p?.id !== 'cat') return p;
@@ -196,12 +224,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const p = nodes.filter(p => !p.passive && nearby(p)).sort((a, b) => distance(a, hero) - distance(b, hero))[0];
     return p?.plot ? 'place' : p?.id || null;
   }
-  const sceneNear = p => p && distance(hero, p) <= sceneRange;
+  const sceneNear = p => sceneWithinReach(hero, p);
   const sceneTarget = id => scenePoints.find(p => p.id === id);
   function localClosest() {
-    let winner, shortest = sceneRange;
+    let winner, shortest = Infinity;
     for (const p of scenePoints) {
-      const d = distance(p, hero);
+      if (!sceneNear(p)) continue;
+      const d = distance(sceneApproach(p), hero);
       if (d < shortest) { winner = p; shortest = d; }
     }
     return winner;
@@ -276,25 +305,33 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!activeScene) { scenePoints = []; localNav = null; navStamp = ''; return; }
     const e = state?.free?.expansion;
     if (!e) return;
-    const signature = activeScene + '/' + Number(e.swamp.water) + Number(e.swamp.roots) + Number(e.forest.restored);
-    if (signature !== navStamp) { localNav = sceneNav(activeScene, e); navStamp = signature; }
+    const signature = [activeScene, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
+      e.forest.trace, e.forest.veresk, e.forest.restored].join('/');
+    if (signature !== navStamp) {
+      localNav = sceneNav(activeScene, e); navStamp = signature;
+      recoverFooting(localNav);
+    }
     scenePoints = sceneTargets(activeScene, state, expansion);
   }
-  function setScene(id, resume = false) {
+  function setScene(id) {
     id ||= null;
     if (id === activeScene) return true;
     if (id && (!SCENE_LAYOUT[id] || !expansion?.scenes[id]?.available)) return false;
     cancel();
     pin = badge = localHint = null; localHintUntil = 0;
     if (id && !activeScene) {
-      overworldHero = resume ? { ...hero, ...approach(EXPANSION_PORTALS[id]) } : { ...hero };
+      // A save from inside a nested area also returns via its parent trail.
+      const gate = EXPANSION_PORTALS[id] || EXPANSION_PORTALS[SCENE_LAYOUT[id].exit.destination];
+      overworldHero = { ...hero, ...gate.landing, facing: gate.id === 'veda-garden' ? 'side' : 'down', flip: false };
     }
+    const back = id && SCENE_LAYOUT[id].controls['passage-' + activeScene]?.landing;
     activeScene = id;
+    lastGate = null; footprints.length = 0;
     scenePlate = null;
     sceneLoading = !!id;
     const serial = ++sceneSerial;
     if (id) {
-      Object.assign(hero, SCENE_LAYOUT[id].spawn, { facing: 'up', flip: false, moving: false, walked: 0 });
+      Object.assign(hero, back || SCENE_LAYOUT[id].spawn, { facing: back ? 'down' : 'up', flip: false, moving: false, walked: 0 });
       canvas.setAttribute('aria-label', sceneTitle(id) + '. Коснись площадки, чтобы подойти, затем взаимодействуй с предметом.');
       if (id === 'garden' || id === 'mill') for (const [k, file] of Object.entries(EXPANSION_PROPS)) {
         if (id === 'garden' ? !k.startsWith('sluice') : k.startsWith('sluice')) loadOptional('exp-' + k, file);
@@ -302,11 +339,18 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       loadScenePlate(id).then(plate => {
         if (signal.aborted || serial !== sceneSerial) return;
         scenePlate = plate; sceneLoading = false; stickDirty = true;
+        if (!plate) {
+          // A failed texture mustn't open an invisible, unplayable room.
+          if (onExitExpansion) onExitExpansion(id);
+          else setScene(null);
+          onExpansionHint?.('Тропа скрылась в тумане. Проверь соединение и зайди ещё раз.');
+          return;
+        }
         report();
       });
     } else {
       Object.assign(hero, overworldHero || start, { moving: false });
-      overworldHero = null;
+      overworldHero = null; recoverFooting(nav);
       canvas.setAttribute('aria-label', 'Усадьба и поляна. Коснись предмета или места. Для джойстика потяни в любую сторону. Стрелки или WASD — идти, E — действие.');
     }
     pet = null;
@@ -324,10 +368,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function sceneAction(p, choice = p.choice) {
     if (!activeScene || paused || sceneLoading || !sceneNear(p)) return false;
-    if (p.kind === 'exit') {
-      if (onExitExpansion) onExitExpansion(activeScene);
-      else setScene(null);
-      return true;
+    if (isThreshold(p)) {
+      lastGate = p.id;
+      if (p.destination !== 'village') return onSceneLink ? onSceneLink(p.destination) : setScene(p.destination);
+      return onExitExpansion ? onExitExpansion(activeScene) : setScene(null);
     }
     if (p.id === 'herbalist' && state.free.expansion.swamp.herbalist) {
       onInteract?.('bog-herbalist'); return true;
@@ -335,6 +379,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const spec = sceneControl(p);
     if (spec && !spec.available) { markScene(p, spec.reason); return false; }
     if (p.kind === 'resource' && p.source.readyAt > Math.max(state.now, Date.now())) {
+      if (p.id === 'treesap' && state.magic?.life >= 2)
+        return onExpansion?.({ type: 'ECON_LIFE_RESTORE', target: p.id }) ?? false;
       markScene(p, 'Снова через ' + Math.ceil((p.source.readyAt - Math.max(state.now, Date.now())) / 1000) + ' с.');
       return false;
     }
@@ -347,30 +393,39 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!p || paused || sceneLoading || !localNav) return false;
     if (activate && sceneNear(p) && sceneControl(p)?.available === false && p.id !== 'herbalist')
       return sceneAction(p);
-    if (activate && sceneNear(p) && (!gestureKind(p) || p.kind === 'mirror')) return sceneAction(p);
+    if (activate && sceneNear(p) && (!gestureKind(p) || p.kind === 'mirror')) {
+      cancel(); return sceneAction(p);
+    }
     if (activate && sceneNear(p)) {
-      markScene(p, { drag: 'Перетащи на свободное место у берега.', hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
+      markScene(p, { drag: 'Перетащи камень в светлое кольцо.', hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
         trace: 'Проведи по живому корню от первой светлой точки.' }[p.kind]);
       return true;
     }
     cancel();
-    const result = findPath(localNav, hero, sceneApproach(p));
-    if (!result?.points.length) return false;
+    const result = walkPath(localNav, hero, sceneApproach(p));
+    if (!result?.complete) return false;
     route = result.points;
-    if (autoTalk) pending = 'herbalist';
+    if (autoTalk || (activate && isThreshold(p))) pending = p.id;
     return true;
   }
   function hintScene(id) {
     if (!activeScene || sceneLoading || paused) return false;
-    const p = sceneTarget(id) || scenePoints.find(p => {
+    const p = sceneTarget(id || expansion.scenes[activeScene]?.focus) || scenePoints.find(p => {
       const q = sceneControl(p);
       return q?.available && !q.solved && p.id !== 'herbalist';
     }) || sceneTarget('scene-exit');
     if (!p) return false;
-    markScene(p, expansion.scenes[activeScene].hint);
+    markScene(p, null);
     return sceneNear(p) || visitScene(p);
   }
   function arrive(p) {
+    if (p.portal) {
+      lastGate = p.id;
+      if (p.locked) {
+        onExpansionHint?.(expansion.scenes[p.kind].reason);
+        return;
+      }
+    }
     // A conversation is a detour, not a new quest. Return the line to the
     // player's next task even if the conversation left the stage unchanged.
     if ((p.resident || ['cat', 'bellows', 'board', 'well'].includes(p.id)) && pin === p.id) {
@@ -401,11 +456,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     cancel();
     pin = p.id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();
-    if (activate && nearby(p) && !p.plot && (p.id !== 'shrine' || distance(hero, approach(shrine)) < 22)) {
+    if (activate && nearby(p) && (!p.portal || distance(hero, p) < 34) && !p.plot && (p.id !== 'shrine' || distance(hero, approach(shrine)) < 22)) {
       arrive(p);
       return true;
     }
-    const result = findPath(nav, hero, approach(p));
+    const result = walkPath(nav, hero, approach(p));
     if (!result?.points.length) return false;
     route = result.points;
     if (activate && id !== 'place') pending = p.id;
@@ -419,6 +474,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   function move(dx, dy) {
     hero.x += dx; hero.y += dy;
     hero.walked += Math.hypot(dx, dy);
+    if ((petId || fox) && (!footprints.length || distance(hero, footprints[0]) > 5)) {
+      footprints.unshift({ x: hero.x, y: hero.y });
+      if (footprints.length > 18) footprints.pop();
+    }
     if (Math.abs(dx) + Math.abs(dy) < .1) return;
     hero.facing = Math.abs(dx) > Math.abs(dy) ? 'side' : dy > 0 ? 'down' : 'up';
     hero.flip = hero.facing === 'side' && dx < 0;
@@ -428,6 +487,42 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!g) return false;
     const i = Math.round((x - g.x) / g.cell), j = Math.round((y - g.y) / g.cell);
     return i >= 0 && j >= 0 && i < g.cols && j < g.rows && !g.blocked[j * g.cols + i];
+  }
+  function recoverFooting(g) {
+    if (walkable(hero.x,hero.y)) return;
+    // A built plot or a moved stone can replace the patch under the hero.
+    // Use the nearest free cell, never resume a line through the new prop.
+    const safe = findPath(g, hero, hero)?.end;
+    if (safe) Object.assign(hero, safe);
+    cancel(); footprints.length = 0;
+  }
+  function atDoor() {
+    const doors = activeScene ? scenePoints.filter(isThreshold) : nodes.filter(p => p.portal);
+    if (!doors.length) return;
+    const here = doors.find(p => {
+      return activeScene ? sceneNear(p) : distance(hero, p) <= 32;
+    });
+    if (!here) { lastGate = null; return; }
+    if (lastGate === here.id) return;
+    lastGate = here.id;
+    if (activeScene) sceneAction(here);
+    else arrive(here);
+  }
+  // Following the curve of a real bridge rather than interpolating through
+  // its rail. A narrow or blocked shoulder uses the last safe footprints.
+  function follow(ally, dt, cache = null) {
+    const old = { x: ally.x, y: ally.y };
+    followFox(ally, hero, cache, dt, noMotion, walkable, ally.waypoint);
+    if (walkable(old.x, old.y) && clearSegment(old, ally, walkable)) return;
+    const trail = footprints.findLast(q => distance(hero,q) < 85 && walkable(q.x,q.y));
+    const safe = trail || (walkable(old.x,old.y) && distance(old,hero) < 130 ? old : null);
+    if (safe) { Object.assign(ally, safe); return; }
+    // Newly loaded or displaced companion: find a shoulder on the same shore.
+    for (const [dx,dy] of [[-80,18],[80,18],[0,70],[0,-74],[-46,29],[46,29]]) {
+      const q = { x: hero.x + dx, y: hero.y + dy };
+      if (clearSegment(hero, q, walkable)) { Object.assign(ally, q); return; }
+    }
+    Object.assign(ally, { x: hero.x, y: hero.y });
   }
   const guidedCache = () => ritual?.stage === 'cache' ? foxCache : node(foxCache2.id) ? foxCache2 : null;
   function foxWaypoint(cache, now) {
@@ -447,7 +542,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (sceneLoading) return;
     if (catRun && (catRun.phase += dt / 1.15) >= 1) catRun = null;
     if (catReaction) catReaction = Math.max(0, catReaction - dt / 1.6);
-    const step = dt * (activeScene ? PLAYER.speed : movement);
+    const step = dt * (activeScene === 'chamber' ? PLAYER.speed : movement);
     const wasMoving = hero.moving || route.length > 0;
     hero.moving = false;
     if (held.size || stickX || stickY) {
@@ -455,20 +550,30 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       for (const key of held) { x += keys[key][0]; y += keys[key][1]; }
       const rate = step / Math.max(1, Math.hypot(x, y));
       const dx = x * rate, dy = y * rate;
-      const sx = walkable(hero.x + dx, hero.y) ? dx : 0;
-      const sy = walkable(hero.x + sx, hero.y + dy) ? dy : 0;
-      if (sx || sy) { move(sx, sy); hero.moving = true; }
+      const next = slideFeet(hero, dx, dy, walkable);
+      if (next.x !== hero.x || next.y !== hero.y) {
+        move(next.x - hero.x, next.y - hero.y); hero.moving = true;
+        atDoor();
+      }
     } else if (route.length) {
       const dest = route[0];
       const d = distance(hero, dest);
       const f = d ? Math.min(1, step / d) : 1;
-      move((dest.x - hero.x) * f, (dest.y - hero.y) * f);
-      if (f === 1) route.shift();
+      const to = { x: hero.x + (dest.x - hero.x) * f, y: hero.y + (dest.y - hero.y) * f };
+      if (!clearSegment(hero, to, walkable)) {
+        // A newly built plot may invalidate an older route mid-step.
+        const end = route.at(-1), next = walkPath(activeScene ? localNav : nav, hero, end);
+        if (!next?.complete || distance(next.points[0], dest) < .1) cancel();
+        else route = next.points;
+      } else {
+        move(to.x - hero.x, to.y - hero.y);
+        if (f === 1) route.shift();
+      }
       hero.moving = route.length > 0;
       if (!route.length && pending) {
         const p = activeScene ? sceneTarget(pending) : node(pending);
         pending = null;
-        if (activeScene && sceneNear(p)) sceneAction(p);
+        if (activeScene) { if (sceneNear(p)) sceneAction(p); }
         else if (p?.plot && placement && validBed(p) && nearby(p)) {
           onPlaceBed?.({ x: p.x, y: p.y });
         } else if (nearby(p) && !p.plot) arrive(p);
@@ -482,13 +587,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (activeScene || petId && petId !== 'kapel') {
       if (petId) {
         if (!pet) pet = { x: hero.x - 86, y: hero.y + 30, w: 108, h: 90, side: -1, idle: 0 };
-        followFox(pet, hero, null, dt, noMotion, walkable);
+        follow(pet, dt);
       }
     } else if (fox) {
       const cache = guidedCache();
       if (!cache) foxTrail = null;
       fox.waypoint = foxWaypoint(cache, now);
-      followFox(fox, hero, cache, dt, noMotion, walkable, fox.waypoint);
+      follow(fox, dt, cache);
     }
     if (practicing() && !hero.moving && !pointer) {
       if (!idleSince) idleSince = now;
@@ -501,7 +606,6 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function render(next, nextGoal = {}) {
-    const resumedFromDisk = !state;
     if (inactive(next.stage) && state?.stage !== next.stage) {
       cancel(); Object.assign(hero, start, { facing: 'down', flip: false, walked: 0 });
       effect = null; cast = null; spell = null; pin = null;
@@ -569,7 +673,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       ritual = current;
     }
     if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved || !!state?.free?.adventure !== !!next.free?.adventure ||
-        state?.trailOpen !== next.trailOpen || plotsStamp !== newerPlots) nav = navigation(bed, next);
+        state?.trailOpen !== next.trailOpen || !!state?.free !== !!next.free ||
+        !!state?.free?.expansion !== !!next.free?.expansion ||
+        !!state?.free?.expansion?.lens?.owned !== !!next.free?.expansion?.lens?.owned || plotsStamp !== newerPlots) {
+      nav = navigation(bed, next);
+      if (!activeScene) recoverFooting(nav);
+    }
     plotsStamp = newerPlots;
     if (state?.stage !== next.stage || goal?.target !== nextGoal.target) pin = null;
     // At the two western plots the robin is closer than the fresh soil.
@@ -598,7 +707,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     placement = next.stage === 'place' || (placement && next.stage === 'free' && !next.bed);
     projectNodes();
     if (activeScene !== (expansion?.scene || null)) {
-      setScene(expansion?.scene || null, resumedFromDisk);
+      setScene(expansion?.scene || null);
     }
     projectScene();
     updateGuide(); report(); camera();
@@ -692,7 +801,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (scenePlate) c.drawImage(scenePlate, 0, 0);
     if (!sceneLoading) {
       const tip = localHintUntil > now ? localHint : null;
-      paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip);
+      paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip, scenePlate);
       if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
       paintHero(c, images, hero, state.hero, t);
       if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
@@ -722,22 +831,19 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
   }
+  function getPhase() {
+    if (worldEpoch === null) return '';
+    const minute = Math.max(0, Math.max(state.now, Date.now()) - worldEpoch) % 1440000 / 60000;
+    return minute < 4 ? 'Утро' : minute < 14 ? 'День' : minute < 18 ? 'Вечер' : 'Ночь';
+  }
   function paintDaylight() {
     if (worldEpoch === null) return;
     // Clock relative to this story's start, not the player's time of day.
     // The light never changes a puzzle window, yield, price or collision.
     const minute = Math.max(0, Math.max(state.now, Date.now()) - worldEpoch) % 1440000 / 60000;
-    const phase = minute < 4 ? 'Утро' : minute < 14 ? 'День' : minute < 18 ? 'Вечер' : 'Ночь';
     const mix = minute < 1 ? .13 * (1 - minute) : minute < 16 ? 0
       : minute < 19 ? (minute - 16) * .045 : .135;
     if (mix) { c.fillStyle = `rgba(30,43,86,${mix})`; c.fillRect(0, 0, width, height); }
-    if (activeScene) return;
-    c.save();
-    c.fillStyle = '#211b16a4'; c.strokeStyle = '#e5c47899'; c.lineWidth = 1;
-    const y = height * .77;
-    c.beginPath(); c.roundRect(11, y, 65, 20, 9); c.fill(); c.stroke();
-    c.font = '12px PT Sans, sans-serif'; c.fillStyle = '#fff0bd'; c.textAlign = 'center';
-    c.fillText(phase, 43, y + 14); c.restore();
   }
   function tick(now) {
     const dt = Math.min(.055, (now - lastTime) * .001);
@@ -767,6 +873,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         }
       }
       test(0, 0, p.w, p.h);
+      if (p.portal) test(p.signOffset[0], p.signOffset[1] + p.h / 2, 182, 68);
       if (p.delivery) test(0, -p.h / 2 - 23, 44, 44, 16);
       if (p.home) {
         test(p.home.x - p.x, p.home.y - p.y + (p.h - p.home.h) / 2, p.home.w * .92, p.home.h * .9);
@@ -874,8 +981,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (!activeScene || paused || x < 0 || x > width || y < 0 || y > height) return;
       const choice = finishSceneHand(hand, unproject({ x, y }), performance.now());
       if (choice !== null) sceneAction(hand.control, choice);
-      else markScene(hand.control, { drag: 'Камень не попал на берег. Перетащи его в светлое кольцо.',
-        trace: 'Палец сошёл с живого корня. Проведи по трём светлым узлам по порядку.',
+      else markScene(hand.control, { drag: 'Перетащи камень точно в светлое кольцо.',
+        trace: 'Палец сошёл с живого корня. Проведи по всем светлым узлам по порядку.',
         hold: 'Не отпускай, пока кольцо не замкнётся.' }[hand.control.kind]);
       return;
     }
@@ -896,7 +1003,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (hit) visit(hit.id, !hit.focusOnly);
     else if (activeScene) {
       cancel();
-      route = findPath(localNav, hero, unproject({ x, y }))?.points || [];
+      route = walkPath(localNav, hero, unproject({ x, y }))?.points || [];
     }
     else if (placement) onPlaceBed?.(null);
     else {
@@ -904,7 +1011,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       pin = null; goalNode = node(goal.target); updateGuide();
       const dest = { x: origin.x + x / zoom, y: origin.y + y / zoom };
       const enter = roofAlpha() > .5 && Math.abs(dest.x - interior.x) < interior.w / 2 && dest.y >= floor.y;
-      route = findPath(nav, hero, enter ? start : dest)?.points || [];
+      route = walkPath(nav, hero, enter ? start : dest)?.points || [];
     }
   }, { signal });
   window.addEventListener('keydown', e => {
@@ -941,7 +1048,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene,
-    setScene, getScene: () => activeScene,
+    getPhase, getScene: () => activeScene,
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

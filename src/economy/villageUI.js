@@ -65,7 +65,8 @@ export function villageUI({ read, place, walk, closeSheet, sheet, btn, actions, 
     else if (id === 'well') {
       sheet('well', 'Старинный колодец', 'Деревенская площадь',
         '<p>По краю сруба идут четыре зарубки. Когда мельница молчит, вода в колодце стоит зеркалом. В деревне говорят, это один и тот же подземный ручей.</p>' +
-        (s.village?.miller?.count ? '<p>Теперь по воде расходятся маленькие круги в такт колесу.</p>' : '') +
+        ((s.free?.expansion ? s.free.expansion.mill.done : s.village?.miller?.count)
+          ? '<p>Теперь по воде расходятся маленькие круги в такт колесу.</p>' : '') +
         actions(btn('К доске объявлений', 'visit-board'), btn('Закрыть', 'close', { secondary: true })));
     } else if (Object.hasOwn(locals, id)) {
       const r = getOrder(s), daughter = id === 'daughter';

@@ -18,6 +18,7 @@ on:
       - 'tests/economy-expansion-progress-test.mjs'
       - 'tests/economy-expansion-economy-test.mjs'
       - 'tests/economy-expansion-world-test.mjs'
+      - 'tests/economy-physical-story-test.mjs'
       - 'tests/economy-days-compat-test.mjs'
       - 'tests/fixtures/economy-v06-baseline-49f7b19.json'
       - 'tests/e2e/economy-alpha.mjs'
@@ -49,6 +50,7 @@ jobs:
       - run: node tests/economy-expansion-progress-test.mjs
       - run: node tests/economy-expansion-economy-test.mjs
       - run: node tests/economy-expansion-world-test.mjs
+      - run: node tests/economy-physical-story-test.mjs
       - run: node tests/economy-days-compat-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium

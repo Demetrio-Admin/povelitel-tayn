@@ -239,7 +239,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     return winner;
   }
   function report() {
-    onPosition?.({ x: hero.x, y: hero.y, near: activeScene ? null : closest(), atShrine: atShrine(),
+    onPosition?.({ x: hero.x, y: hero.y, walked:hero.walked, near: activeScene ? null : closest(), atShrine: atShrine(),
       scene: activeScene, sceneTarget: activeScene ? localClosest()?.id ?? null : null, sceneLoading });
   }
   function updateGuide() {

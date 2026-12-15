@@ -71,3 +71,11 @@
 .sheet .actions:last-child { padding-bottom:3px }
 .sheet .bag-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .sheet .bag-item { overflow-wrap:anywhere }
+
+
+/* Sound preferences live inside the existing menu, not a separate window. */
+.sheet .audio-options{margin:8px 0 12px}
+.audio-options>.journal-switch:not(:first-child){border-top:1px solid #9a6f4763}
+.audio-volume{display:grid;grid-template-columns:minmax(0,1fr) minmax(74px,1fr) 37px;gap:7px;align-items:center;margin:0 10px 6px;min-height:44px;font:400 clamp(13px,3.8cqw,17px)/1.1 var(--body);color:#553821}
+.audio-volume input{width:100%;margin:0;min-width:0;accent-color:#395749;min-height:36px}
+.audio-volume b{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}

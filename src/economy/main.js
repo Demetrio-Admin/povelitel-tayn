@@ -12,6 +12,7 @@ import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
+import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudio.js';
 
 const $=id=>document.getElementById(id);
 function setLabel(node,text){if(node.textContent!==text)node.textContent=text;}
@@ -79,8 +80,23 @@ try{settings={...settings,...JSON.parse(localStorage.getItem(settingsKey)||'{}')
 settings.guideVisible=settings.guideVisible===true;
 settings.questVisible=settings.questVisible!==false;
 settings.investmentVisible=trial7 ? (settings.investmentVisible ?? !!(settings.saving||settings.expSaving)) : settings.investmentVisible!==false;
-const bgm=new Audio('./next/audio/home.mp3');bgm.loop=true;bgm.volume=.28;bgm.preload='none';
-function playMusic(){if(settings.music&&state.stage!=='select')bgm.play().catch(()=>{});}
+if(trial7)Object.assign(settings,audioSettings(settings));
+const sound=trial7?createEstateAudio(settings):null;
+const bgm=trial7?null:new Audio('./next/audio/home.mp3');
+if(bgm){bgm.loop=true;bgm.volume=.28;bgm.preload='none';}
+let currentCue=null,stepAt=0;
+function playMusic(){
+  if(sound){currentCue=audioCue(state,position,currentCue,cutsceneReplay);sound.setCue(currentCue);}
+  else if(settings.music&&state.stage!=='select'&&!document.hidden)bgm.play().catch(()=>{});
+}
+function playAction(action,before,after){
+  const cue=actionSound(action,before,after);
+  if(cue)sound?.play(cue);
+}
+function audioOptions(){
+  const slider=(title,key)=>`<label class="audio-volume"><span>${title}</span><input type="range" min="0" max="100" step="5" aria-label="${title}" data-audio-volume="${key}" value="${settings[key]}"><b>${settings[key]}%</b></label>`;
+  return `<div class="journal-options audio-options" role="group" aria-label="Звук">${optionSwitch('Музыка','music',settings.music)}${slider('Громкость музыки','musicVolume')}${optionSwitch('Звуки игры','effects',settings.effects)}${slider('Громкость звуков','effectsVolume')}</div>`;
+}
 function saveSettings(){try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{}}
 function enterFree(){
   if(!state.free && ['away','returned'].includes(state.bird)){
@@ -331,13 +347,14 @@ function renderWorld(){
   world?.setTutorialVisible(settings.questVisible&&tutorial());
   world?.render(state,goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
-function render(){drawHUD();renderWorld();}
+function render(){drawHUD();renderWorld();if(sound)playMusic();}
 function dispatch(action,{keep=false,silent=false}={}){
   const before=state;const result=reduce(state,{...action,now:validNow()});
   if(!result.ok){toast(result.message,true);return false;}
   state=result.state;
   if(action.type==='HEAL')enterFree();
   if(state.bed)placing=false;
+  playAction(action,before,state);
   if(!persist())toast('Не удалось сохранить игру. Прогресс этой сессии останется до закрытия страницы.',true);
   if(before.stage!==state.stage||action.type==='EXP_WALK')near=null;
   if(action.type==='EXP_WALK'){
@@ -395,7 +412,7 @@ function showExile(replay=false){
   cutscene?.cancel();
   cutsceneReplay=replay;
   intro.hidden=false;intro.className='intro-screen eco-cinematic';world?.setPaused(true);drawHUD();
-  cutscene=playExpulsion(intro,state.hero,replay,endIntro,storyProfile);
+  cutscene=playExpulsion(intro,state.hero,replay,endIntro,storyProfile);if(sound)playMusic();
 }
 function endIntro(){
   cutscene?.cancel();cutscene=null;
@@ -755,7 +772,7 @@ function menuSheet(){
   }
   sheet('menu','Меню','Своя печать',
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
-    `<div class="journal-options">${optionSwitch('Музыка','music',settings.music)}</div>`+
+    audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       btn('Старое сохранение','trial-profile',{secondary:true}),
       btn('Начать заново','reset',{secondary:true})));
@@ -979,8 +996,14 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm.pause();render();showSelection();return;}
-  if(actionName==='music'){settings.music=!settings.music;saveSettings();if(settings.music)playMusic();else bgm.pause();menuSheet();return;}
+  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
+  if(actionName==='music'||(sound&&actionName==='effects')){
+    settings[actionName]=!settings[actionName];saveSettings();
+    if(sound){sound.setSettings(settings);sound.unlock();playMusic();
+      modal.querySelector(`[data-action="${actionName}"]`)?.setAttribute('aria-checked',String(settings[actionName]));
+    }else{if(settings.music)playMusic();else bgm.pause();menuSheet();}
+    return;
+  }
   if(actionName==='go'){goToGoal();return;}
   if(actionName==='interact'){
     if(state.free?.expansion?.scene){
@@ -1057,6 +1080,11 @@ function tick(){
     const {category,selected}=panelData;
     free.catalogue(category,{...panelData,...(finished.includes(selected)?{before:old,message:'Готово!'}:{})});
   }
+  // Only announce a readiness transition seen live, never an old completed
+  // offline batch or a timer replay. The actual collection remains explicit.
+  if (!document.hidden && state.now-old.now<3000 && old.brewing && state.brewing &&
+      old.brewing.readyAt>old.now && state.brewing.readyAt<=state.now) sound?.play('potion');
+  if (finished.length && !document.hidden && state.now-old.now<3000) sound?.play('upgrade');
   // No timer grants a reward. Collection/sale still require explicit actions.
   if(finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
@@ -1072,12 +1100,35 @@ function tick(){
     if(button)button.disabled=left>0;
   }
 }
-$('eco-app').addEventListener('click',e=>{const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;e.preventDefault();action(el.dataset.action)});
+$('eco-app').addEventListener('click',e=>{
+  const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
+  e.preventDefault();if(e.isTrusted)sound?.unlock();
+  const before=state;action(el.dataset.action);
+  if(before===state && /^(menu|close|book|bag|village|homestead|daily|premium|palette|home-(house|brew|garden|magic)|project-.+|preview-.+|cancel-project|choose-(witch|warlock))$/.test(el.dataset.action))sound?.play('tap');
+});
+$('eco-app').addEventListener('input',e=>{
+  const el=e.target.closest('input[data-audio-volume]');if(!el||!sound)return;
+  const key=el.dataset.audioVolume;
+  if(!['musicVolume','effectsVolume'].includes(key))return;
+  settings[key]=Math.max(0,Math.min(100,Number(el.value)||0));
+  el.nextElementSibling.textContent=settings[key]+'%';sound.setSettings(settings);if(e.isTrusted)sound.unlock();
+});
 $('eco-guide').addEventListener('click',goToGoal);
+$('eco-app').addEventListener('change',e=>{if(e.target.matches('[data-audio-volume]')&&sound)saveSettings();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing())menuSheet();}});
-window.addEventListener('pagehide',()=>{persist();bgm.pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){persist();bgm.pause()}else{tick();playMusic();}});
-$('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
+window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pause();});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){sound?.visible(false);persist();bgm?.pause();}
+  else{tick();playMusic();sound?.visible(true);}
+});
+if(sound){
+  const gesture=e=>{if(e.isTrusted)sound.unlock();};
+  $('eco-app').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')gesture(e);},true);
+  $('eco-app').addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')gesture(e);},true);
+  $('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
+  window.addEventListener('keydown',gesture,true);
+}else $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>springHint(false),trial7,
   onExpansion:event=>!panel&&!cutsceneReplay&&expansion.puzzle(event),
   onExpansionHint:text=>!panel&&toast(text),
@@ -1086,7 +1137,15 @@ world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>spr
   onPosition:update=>{
     const crossed=trial7 && (!!position?.atShrine!==!!update.atShrine || position?.scene!==update.scene);
     const changed=near!==update.near||position?.sceneTarget!==update.sceneTarget||position?.sceneLoading!==update.sceneLoading;
+    const prior=position;
     near=update.near;position=update;
+    if(sound)playMusic();
+    if(sound && prior && prior.scene===update.scene && !panel && playing() && !cutsceneReplay && !update.sceneLoading){
+      const stride=update.walked-prior.walked, now=performance.now();
+      if(stride>0&&stride<80&&Math.floor(update.walked/55)!==Math.floor(prior.walked/55)&&now-stepAt>=290){
+        stepAt=now;sound.play('footstep');
+      }
+    }
     if(crossed){drawHUD();world?.setSpell(ritualSpell()||spell);}
     else if(changed)drawContext();
   },onPlaceBed:placeSheet});

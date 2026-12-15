@@ -735,27 +735,33 @@ async function play(width,height,hero) {
     hearth:'Печка','light-hearth':'Печка',cauldron:'Котёл',collect:'Котёл',Goran:'Горан','first payment':'Горан',
     herb1:'Лунная трава',log:'Бревно',mushroom1:'Лесной гриб',
   };
+  function tutorialMark({world,target,label,diagnostic=false}) {
+    const canvas=document.querySelector(world), box=canvas.getBoundingClientRect(), cam=window.__qaCamera;
+    const marker=cam.edge||cam.arrows?.[0];
+    if (!marker) return null;
+    const center=cam.halo&&[cam.x+cam.halo.x*720/canvas.width,cam.y+cam.halo.y*720/canvas.width];
+    const matches=cam.edge ? cam.edge.label===label : center&&Math.hypot(center[0]-target[0],center[1]-target[1])<8;
+    if (!diagnostic&&!matches) return null;
+    const x=box.x+marker.x*box.width/canvas.width, y=box.y+marker.y*box.height/canvas.height;
+    return {x,y,count:cam.arrows.length,route:cam.route,edge:cam.edge?.label,visible:document.elementFromPoint(x,y)===canvas,center};
+  }
   const tutorial = async id => {
     if (classic) return;
-    await page.waitForFunction(()=>window.__qaCamera.arrows?.length,null,{timeout:4000});
-    const mark = await page.evaluate(world=>{
-      const canvas=document.querySelector(world), box=canvas.getBoundingClientRect(), cam=window.__qaCamera;
-      const marker=cam.edge||cam.arrows[0];
-      const x=box.x+marker.x*box.width/canvas.width, y=box.y+marker.y*box.height/canvas.height;
-      return {x,y,count:cam.arrows.length,route:cam.route,edge:cam.edge?.label,visible:document.elementFromPoint(x,y)===canvas,
-        center:cam.halo&&[cam.x+cam.halo.x*720/canvas.width,cam.y+cam.halo.y*720/canvas.width]};
-    },world);
+    // The ledger updates before the next canvas paint. After a collect, the
+    // old arrow may still exist, so wait for the intended object, not any arrow.
+    const expected={world,target:places[id],label:tutorialLabels[id]};
+    const rendered=await page.waitForFunction(tutorialMark,expected,{timeout:4000}).catch(async error=>{
+      if (error.name!=='TimeoutError') throw error;
+      const last=await page.evaluate(tutorialMark,{...expected,diagnostic:true});
+      throw new Error('Expected tutorial marker for '+id+'; last paint: '+JSON.stringify(last),{cause:error});
+    });
+    const mark=await rendered.jsonValue();
+    await rendered.dispose();
     const why=id+' '+JSON.stringify(mark);
     assert.equal(mark.count,1,'Expected a single tutorial arrow: '+why);
     assert.equal(mark.route,false,'Tutorial enabled full route: '+why);
     assert.ok(mark.visible,'HUD overlaps tutorial marker: '+why);
-    if (mark.edge) {
-      assert.equal(mark.edge,tutorialLabels[id],why);
-      if (width===360) await shot('edge-'+id);
-    } else {
-      const [x,y]=places[id];
-      assert.ok(mark.center&&Math.hypot(mark.center[0]-x,mark.center[1]-y)<8,'Wrong halo: '+why);
-    }
+    if (mark.edge&&width===360) await shot('edge-'+id);
     return mark;
   };
   const goal = async (name, button, {spell, direct}={}) => {

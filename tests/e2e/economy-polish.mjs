@@ -3,7 +3,8 @@
  * recipes. Run after prepare-preview.mjs against the isolated / entry.
  * Only local browser contexts receive genuine old saves; all progress below
  * uses real UI actions and trusted touch / mouse input on the rendered world.
- * ECONOMY_POLISH_MODE=visual|recipes and ECONOMY_DIST are optional.
+ * ECONOMY_POLISH_MODE=visual|recipes|camera|regions and ECONOMY_DIST are optional.
+ * camera and regions support ECONOMY_VIEWPORTS=360,390,1280.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -23,7 +24,7 @@ const visualSeed=await readSeed('estate-6a6898e'), recipeSeed=await readSeed('ow
 const origin='https://economy-polish-preview.invalid';
 const key='koldovstvo.economy.alpha.v1.trial7', settings='koldovstvo.economy.alpha.settings.trial7';
 const shots=process.env.ECONOMY_SCREENSHOTS, mode=process.env.ECONOMY_POLISH_MODE||'both';
-assert.ok(['visual','recipes','both'].includes(mode));
+assert.ok(['visual','recipes','both','camera','regions'].includes(mode));
 if(shots)await fs.mkdir(shots,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||process.env.CHROME_PATH});
 const eOf=s=>s.free.expansion, stand=s=>eOf(s).trade, ix=s=>eOf(s).economy.upgrades;
@@ -49,7 +50,8 @@ function watchDressing(){
     if(!cottage&&!porch&&!actor&&!/^(stall|npc-seller|npc-clerk|prop_chest_open|seedrack)\.webp$/.test(url||''))return;
     const k=this.getTransform();
     if(actor){
-      const p={x:(k.e-tr.e)/tr.a,y:(k.f-tr.f)/tr.d,scene:probe.scene};
+      const p={x:(k.e-tr.e)/tr.a,y:(k.f-tr.f)/tr.d,scene:probe.scene,
+        sx:k.e/this.canvas.width,sy:k.f/this.canvas.height};
       const last=view.steps.at(-1);
       if(!last||last.scene!==p.scene||Math.hypot(last.x-p.x,last.y-p.y)>7)view.steps.push(p);
       return;
@@ -197,6 +199,51 @@ async function play(which,[width,height],seed,test){
   }finally{await page.context().close();}
 }
 
+const look=page=>page.evaluate(()=>({mats:window.polishArt.littleMats,items:window.polishArt.items,
+    hud:document.querySelector('.controls').getBoundingClientRect().top,
+    top:document.querySelector('#eco-app').getBoundingClientRect().top,width:innerWidth,height:innerHeight}));
+
+async function camera({page,read,step,walk,shot}){
+  step('north doorway interior');
+  await walk.walkGround({x:homeEntry.x,y:homeEntry.sill+275},38);
+  const before=await read();
+  const getZoom=()=>page.evaluate(()=>window.economyPhysical.transform.a);
+  const z=await getZoom(), s0=await walk.pos();
+  // A decorative painted rug is allowed. The two independent rectangular
+  // floor patches (old gold stroke) must not be drawn in the playable room.
+  assert.equal((await look(page)).mats,0,'Detached procedural mats are still painted');
+  await shot('house-inside');
+  for(const delta of [87,132]){
+    step('cross doorstep '+delta);
+    const outside=await walk.walkGround({x:homeEntry.x,y:homeEntry.sill-delta},20);
+    assert.ok(outside.y<=homeEntry.sill-67,'Did not exit through the threshold');
+    await page.waitForFunction(()=>window.polishArt.items['estate-exterior']?.alpha>.95);
+    const {items,hud,width,top}=await look(page), cottage=items['estate-exterior'], porch=items['estate-porch'];
+    assert.equal(await getZoom(),z,'Reframing the threshold changed world scale');
+    assert.ok(cottage.l>=-1&&cottage.r<=width+1&&cottage.t>=top-1&&cottage.t<hud,'Roof outside the view '+JSON.stringify({cottage,hud,width}));
+    assert.ok(porch&&porch.b<hud,'The north entrance is missing or hidden under the controls');
+    assert.ok(porch.l>=cottage.l&&porch.r<=cottage.r&&porch.t<cottage.t&&porch.b>cottage.t&&porch.b<cottage.b,
+      'Porch is not aligned with the painted house '+JSON.stringify({porch,cottage}));
+    await shot('house-outside-'+delta);
+  }
+  await walk.walkGround({x:homeEntry.x+220,y:homeEntry.apron},30);
+  await walk.walkGround({x:homeEntry.x,y:homeEntry.apron},25);
+  step('return through the same porch');
+  const back=await walk.walkGround({x:homeEntry.x,y:homeEntry.sill+273},38);
+  assert.ok(Math.hypot(back.x-s0.x,back.y-s0.y)<85&&back.y>floor.y+190,'Cannot re-enter by the same porch');
+  const footprints=await page.evaluate(()=>window.polishArt.steps);
+  // Check real screen anchors throughout both axes, not just endpoint zoom.
+  // This porch is well inside the unclamped area of the map on every viewport.
+  const path=footprints.filter(p=>!p.scene&&Math.abs(p.x-homeEntry.x)<260&&Math.abs(p.y-homeEntry.sill)<400);
+  assert.ok(path.some(p=>p.x>homeEntry.x+180),'No lateral approach to the doorway');
+  const drift=Math.max(...path.map(p=>Math.max(Math.abs(p.sx-.5),Math.abs(p.sy-.62))));
+  assert.ok(drift<.003,'Camera pulled the hero off-centre near home: '+drift);
+  console.log('Camera: '+path.length+' doorway samples, max anchor drift '+(drift*100).toFixed(3)+'%');
+  assert.ok(footprints.filter(p=>Math.abs(p.x-homeEntry.x)<45&&p.y>homeEntry.sill-119&&p.y<homeEntry.sill+50).length>=8,
+    'No real footsteps across the doorstep');
+  assert.deepEqual((await read()).history,before.history,'Door exploration changed game state');
+}
+
 async function visual(T){
   const {page,el,ctl,read,step,press,click,close,replay,event,catalogue,travel,use,comp,shopOpen,walk,shot,away}=T;
   const {before:bank,s:demo}=await (async()=>{
@@ -239,37 +286,7 @@ async function visual(T){
   }
   await catalogue();await owned([...ordinary,...premium].map(x=>x[0]));await shot('purchased-rooms');await close();
 
-  step('north doorway interior');
-  await walk.walkGround({x:homeEntry.x,y:homeEntry.sill+275},38);
-  const oldSettings=await read();
-  const getZoom=()=>page.evaluate(()=>window.economyPhysical.transform.a);
-  const z=await getZoom(), s0=await walk.pos();
-  const look=()=>page.evaluate(()=>({mats:window.polishArt.littleMats,items:window.polishArt.items,
-    hud:document.querySelector('.controls').getBoundingClientRect().top,
-    top:document.querySelector('#eco-app').getBoundingClientRect().top,width:innerWidth,height:innerHeight}));
-  // A decorative painted rug is allowed. The two independent rectangular
-  // floor patches (old gold stroke) must not be drawn in the playable room.
-  assert.equal((await look()).mats,0,'Detached procedural mats are still painted');
-  await shot('house-inside');
-  for(const delta of [87,132]){
-    step('cross doorstep '+delta);
-    const outside=await walk.walkGround({x:homeEntry.x,y:homeEntry.sill-delta},20);
-    assert.ok(outside.y<=homeEntry.sill-67,'Did not exit through the threshold');
-    await page.waitForFunction(()=>window.polishArt.items['estate-exterior']?.alpha>.95);
-    const {items,hud,width,top}=await look(), cottage=items['estate-exterior'], porch=items['estate-porch'];
-    assert.equal(await getZoom(),z,'Reframing the threshold changed world scale');
-    assert.ok(cottage.l>=-1&&cottage.r<=width+1&&cottage.t>=top-1&&cottage.b<hud+2,'Roof or facade behind HUD '+JSON.stringify({cottage,hud,width}));
-    assert.ok(porch,'The exterior has no painted north entrance');
-    assert.ok(porch.l>=cottage.l&&porch.r<=cottage.r&&porch.t<cottage.t&&porch.b>cottage.t&&porch.b<cottage.b,
-      'Porch is not aligned with the painted house '+JSON.stringify({porch,cottage}));
-    await shot('house-outside-'+delta);
-  }
-  const footprints=await page.evaluate(()=>window.polishArt.steps);
-  assert.ok(footprints.filter(p=>Math.abs(p.x-homeEntry.x)<45&&p.y>homeEntry.sill-119&&p.y<homeEntry.sill+50).length>=8,
-    'No real footsteps across the doorstep');
-  const back=await walk.walkGround({x:homeEntry.x,y:homeEntry.sill+273},38);
-  assert.ok(Math.hypot(back.x-s0.x,back.y-s0.y)<85&&back.y>floor.y+190,'Cannot re-enter by the same porch');
-  assert.deepEqual((await read()).history,oldSettings.history,'Door exploration changed game state');
+  await camera(T);
 
   const sellerSite=()=>tradeSitesSafe(T);
   async function portrait(id,heading,source,frame,display=source){
@@ -297,7 +314,7 @@ async function visual(T){
   let clearing=await sellerSite();
   // These are independent active painted objects, not a menu alias to the same stall.
   assert.ok(Math.hypot(clearing.x-salesCart.x,clearing.y-salesCart.y)>210,'Commercial stall replaced the Healer again');
-  const view=await look();
+  const view=await look(page);
   assert.ok(Math.abs((view.items['stall.webp']?.foot[0]??0)-salesCart.x)<12,'Public healer stall is not painted at its old plot');
   await portrait('cart',/Лекарь/,'stall.webp','item');
   step('real road route');
@@ -325,7 +342,7 @@ async function visual(T){
   assert.equal(clerk.before.sapphires-clerk.s.sapphires,320);assert.equal(clerk.s.coins-clerk.before.coins,150);
   await close();
   await page.waitForFunction(()=>Object.keys(window.polishArt.items).some(p=>/^npc-clerk\.webp$/.test(p)),null,{timeout:15000});
-  const hired=(await look()).items['npc-clerk.webp'];
+  const hired=(await look(page)).items['npc-clerk.webp'];
   clearing=await sellerSite();
   assert.ok(Math.hypot(hired.foot[0]-clearing.x,hired.foot[1]-clearing.y)<115,'Inessa not behind her own counter');
   await shot('inessa-in-world');
@@ -336,7 +353,7 @@ async function visual(T){
   await use('astral-niche');
   assert.equal(eOf(await read()).late.niche,true);
   await page.waitForFunction(()=>window.polishArt.items['prop_chest_open.webp']?.scene==='chamber');
-  const cache=(await look()).items['prop_chest_open.webp'];
+  const cache=(await look(page)).items['prop_chest_open.webp'];
   assert.ok(Math.hypot(cache.foot[0]-CHAMBER_CACHE.x,cache.foot[1]-CHAMBER_CACHE.y)<2,'Chest canvas feet differ from its floor footprint');
   assert.ok(cache.foot[1]>=575&&cache.foot[0]>420,'The chest is still in the ancient door');
   assert.ok((await walk.pos()).y>=495,'Wall magic puts the mage in the painted wall');
@@ -471,6 +488,13 @@ async function recipes(T){
 }
 
 try {
-  if(mode!=='recipes')await play('visual',[1280,800],visualSeed,visual);
-  if(mode!=='visual')await play('recipes',[390,844],recipeSeed,recipes);
+  if(mode==='visual'||mode==='both')await play('visual',[1280,800],visualSeed,visual);
+  if(mode==='recipes'||mode==='both')await play('recipes',[390,844],recipeSeed,recipes);
+  if(mode==='camera'||mode==='regions'){
+    const sizes=[[360,640],[390,844],[1280,800]].filter(([w])=>
+      !process.env.ECONOMY_VIEWPORTS||process.env.ECONOMY_VIEWPORTS.split(',').includes(String(w)));
+    assert.ok(sizes.length,'No matching viewports');
+    const run=mode==='camera'?camera:(await import('./economy-regions.mjs')).regions;
+    for(const size of sizes)await play(mode,size,visualSeed,run);
+  }
 } finally { await browser.close(); }

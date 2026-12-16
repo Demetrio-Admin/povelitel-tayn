@@ -64,7 +64,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late, exploring,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late, exploring, regional,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -278,7 +278,7 @@ export function createFreeUI({
         `<div class="journal-focus"><span><strong>${goal.title}</strong><small id="eco-journal-detail">${goal.detail}</small></span>
           ${help||btn(onSite?'Намёк':'К цели','go')}</div>${hintBox}
         <div class="journal-options">${optionSwitch('Показывать задание','toggle-quest',settings.questVisible)}</div>
-        ${route}${expansion().journalMarkup(goal)}
+        ${regional.link()}${route}${expansion().journalMarkup(goal)}
         ${!onSite?springJournal(s):''}
         ${accepted.length?sub('Мои заказы')+stack(...accepted.map(o=>orderRow(o,true))):''}${pendingErrands(s)}
         <details class="journal-fold"><summary>Истории жителей</summary>${chapterJournal(s)}</details>
@@ -862,6 +862,7 @@ export function createFreeUI({
         <small>Вместимость сейчас: ${u.limit} предметов.</small></span></div></article>`):[];
     sheet('homestead','Улучшения',wallet,
       tabs+intro+late().projectLinks(category)+link+
+      (category==='house'&&s.free.expansion.late?.road.done?btn('Подворье на тракте','atlas-road',secondary):'')+
       purchasedSection(ownedScope,[...past.map(render),...invested],{open:ownedOpen})+
       (away?note('Цены можно посмотреть здесь. Для покупки вернись в деревню.'):'')+
       `<section class="catalog-stock" aria-label="Улучшения в продаже">${stock||note('Все улучшения этой группы уже приобретены.')}</section>`,
@@ -1023,9 +1024,11 @@ export function createFreeUI({
       const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
         `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
       const upgrades=()=>{
-        const all=[...catalogueSapphires(s),...late().offers().filter(u=>u.currency==='sapphire')];
+        const all=[...catalogueSapphires(s),...late().offers().filter(u=>u.currency==='sapphire'),...regional.premium()];
         const owned=all.filter(u=>u.owned);
-        const line=u=>scrollRow('project-'+u.id,projectIcon(u),u.title,
+        const line=u=>u.regional?scrollRow('atlas-road',u.icon,u.title,
+          u.owned?u.effect:'Торговый тракт · '+projectPrice(u),u.owned?'✓ Уже есть':'Показать на карте',u.owned?'is-owned':''):
+          scrollRow('project-'+u.id,projectIcon(u),u.title,
           u.owned?u.effect||u.text||'Действует':(groups[categoryFor(u.id)]?.[0]||'Улучшения')+' · '+projectPrice(u),
           u.owned?'✓ Уже есть':u.reason,u.owned?'is-owned':'');
         return purchasedSection('shop-upgrades',owned.map(line),{open:!reset&&purchasedIsOpen('shop-upgrades')})+
@@ -1178,6 +1181,7 @@ export function createFreeUI({
     else if(key==='village') board();
     else if(key==='homestead'||key==='open-workshop') home();
     else if(key==='grimoire') grimoire();
+    else if(key==='atlas-return-shop'&&panel==='atlas'&&data?.origin==='premium') premium(data.shop,'upgrades',true);
     else if(key==='premium') premium(panel==='exp-offer'?data?.shop:null,
       panel==='exp-offer'||panel==='exp-familiars'?'familiars':'bank',panel!=='exp-offer');
     else if(panel==='premium'&&trial7&&s.free.expansion&&/^shop-(bank|familiars|upgrades)$/.test(key))

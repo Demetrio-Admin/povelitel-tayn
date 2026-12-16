@@ -62,11 +62,11 @@ export function watchPhysicalWorld(){
 
 export function physicalWalk(page,{read,mobile=page.viewportSize()?.width<600}){
   const pos=()=>page.evaluate(()=>window.economyPhysical.hero);
-  const sceneGeometry=s=>{
+  const sceneGeometry=(s,hero)=>{
     const scene=s.free?.expansion?.scene||null;
     const status=scene?expansionStatus(s):null;
     return {
-      scene, items:scene?sceneTargets(scene,s,status):entities(s),
+      scene, items:scene?sceneTargets(scene,s,status,hero):entities(s),
       grid:scene?sceneNav(scene,s.free.expansion):navigation(s.bed,s),
     };
   };
@@ -152,7 +152,7 @@ export function physicalWalk(page,{read,mobile=page.viewportSize()?.width<600}){
   async function walkGround(points, reach=32){
     let h=await ready();
     if(gap(h,points)<=reach)return h;
-    const {scene,items,grid}=sceneGeometry(await read());
+    const {scene,items,grid}=sceneGeometry(await read(),h);
     assert.equal(h.scene,scene,'Painted map is not current');
     const used=[];
     const cdp=mobile?await page.context().newCDPSession(page):null;
@@ -213,8 +213,8 @@ export function physicalWalk(page,{read,mobile=page.viewportSize()?.width<600}){
     assert.fail('Out of ground steps: '+JSON.stringify({h,points,scene}));
   }
   async function locate(id) {
-    await ready();
-    const s=await read(),{scene,items}=sceneGeometry(s);
+    const hero=await ready();
+    const s=await read(),{scene,items}=sceneGeometry(s,hero);
     const p=items.find(p=>p.id===(id==='bog-herbalist'?'herbalist':id));
     assert.ok(p,'No '+id+' in '+(scene||'the glade'));
     return {scene,items,p};

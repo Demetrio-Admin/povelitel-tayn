@@ -17,6 +17,7 @@ import {CACHE2_TARGET,WATER_TARGET,WATER_ITEM,familiarStatus} from './familiarPr
 import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
+import {createRegionalUI,regionalLabel} from './regionalUI.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -219,7 +220,8 @@ function drawContext(goal){
     const label=target==='scene-exit'?({swamp:'В лес',chamber:'К мельнице',station:'На тракт',town:'На тракт'}[local]||'В деревню'):
       target==='passage-station'?'На станцию':target==='passage-town'?'В городок':
       target==='passage-chamber'?'В комнату':target==='passage-swamp'?'На болота':
-      target==='herbalist'?'Травница':target==='treesap'&&expansion.lifeRestoreReady()?'Жизнь II':'';
+      target==='herbalist'?'Травница':target==='treesap'&&expansion.lifeRestoreReady()?'Жизнь II':
+      target==='reg-house'&&state.free.expansion.regional?.owned.house?'Войти':regionalLabel(target);
     $('eco-context').hidden=!label||!!panel||palette||!playing();
     setLabel($('eco-interact-label'),label);
     setAttr($('eco-guide'),'aria-label','Подсказка Уголька');
@@ -345,13 +347,15 @@ function workTasks(){
   if(!state.free)return [];
   // The HUD only needs the latest timers, not every candidate planting
   // option, resource check and growth forecast at each plot.
-  const plots=state.free.expansion?.economy?.plots,shop=state.free.expansion?.trade;
+  const plots=state.free.expansion?.economy?.plots,shop=state.free.expansion?.trade,road=state.free.expansion?.regional;
   const timer=at=>at?{readyAt:at}:null;
   return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
     ['bed2','Грядка II',plots?.bed2?.crop],['bed3','Грядка III',plots?.bed3?.crop],
     ['greenhouse','Теплица',plots?.greenhouse?.crop],['trade-log','Грибница',timer(shop?.logAt)],
     ['trade-still','Куб',timer(shop?.distill?.[0]?.at)],['trade-still','Погреб',timer(shop?.cellarAt)],
-    ['late-line','Сборщик',timer(shop?.routeAt)],['late-line','Смена',timer(shop?.line?.at)]].filter(([, ,t])=>t?.readyAt!=null);
+    ['late-line','Сборщик',timer(shop?.routeAt)],['late-line','Смена',timer(shop?.line?.at)],
+    ['reg-brew','Масло',timer(road?.brew?.at)],['reg-plot','Мята',timer(road?.crop?.at)],
+    ['reg-stock','Возчик',timer(road?.cargo?.at)]].filter(([, ,t])=>t?.readyAt!=null);
 }
 function drawWork(){
   const el=$('eco-work');
@@ -814,7 +818,7 @@ function menuSheet(){
   }
   sheet('menu','Меню','Своя печать',
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
-    late.shortcut()+audioOptions()+
+    regional.link()+late.shortcut()+audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       btn('Старое сохранение','trial-profile',{secondary:true}),
       btn('Начать заново','reset',{secondary:true})));
@@ -851,6 +855,7 @@ const village=villageUI({read:()=>state,place:()=>position,walk:walkBase,
 // Visiting an object in another area can only approach the next doorway.
 // Crossing it is a separate, local action; guidance never changes the map.
 function walkBase(id,focus=false,description){
+  if(id?.startsWith?.('reg-'))return regional.markSite(id);
   const scene=state.free?.expansion?.scene;
   const destination=id==='bog-herbalist'?'swamp':Object.keys(SCENES).find(k=>SCENES[k].entrance===id);
   if(destination&&scene!==destination)return expansion.guide(destination);
@@ -859,7 +864,8 @@ function walkBase(id,focus=false,description){
   return focus?world?.focus(id):world?.interact(id);
 }
 function focusBase(id){return walkBase(id,true);}
-const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
+const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast});
+const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:itemIcon,
@@ -940,7 +946,7 @@ function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
   if(palette){palette=false;drawSpells();drawWork();}
   if(id==='bog-herbalist'&&free.encounter(id))return;
-  if(late.encounter(id)||expansion.encounter(id))return;
+  if(regional.encounter(id)||late.encounter(id)||expansion.encounter(id))return;
   if(state.free?.adventure){
     if(id==='shrine'){touchSpring();return;}
     if(id==='kapel'){if(state.free.adventure.claimed)familiar.open();else foxSense();return;}
@@ -1110,7 +1116,7 @@ function action(actionName){
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
   if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
-  if(playing()&&!cutsceneReplay&&(late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
+  if(playing()&&!cutsceneReplay&&(regional.action(actionName,panel,data)||late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
     if(actionName==='spring-hint'){springHint();return;}
@@ -1230,11 +1236,14 @@ function tick(active=true){
   if (finished.length && !document.hidden && state.now-old.now<3000) sound?.play('upgrade');
   // Persist actual timed receipts, not every frame of the sales clock.
   const traded=old.history!==state.history||old.coins!==state.coins||old.sapphires!==state.sapphires;
+  // A delivery or a new caravan changes the world without a sale.
+  const beforeRoad=old.free?.expansion?.regional,afterRoad=state.free?.expansion?.regional;
+  const regionalChanged=beforeRoad?.cargo!==afterRoad?.cargo||beforeRoad?.caravan!==afterRoad?.caravan;
   if(panel==='daily'&&(traded||now>=panelData?.resetAt))dailySheet();
   if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
-  if(traded||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
+  if(traded||regionalChanged||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
-  if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);}
+  if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);regional.tick(panel,panelData);}
   if(panel==='brew-rush'||(panel==='recipe'&&!heatFrame))refreshBrewUI();
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;

@@ -2,7 +2,7 @@
 // is built around. Scene positions point to the centre of the touch target;
 // overworld entrances use the same feet anchors as the existing map.
 import { buildNav } from '../world/nav.js';
-import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART } from './lateWorld.js';
+import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART, inRoadHouse } from './lateWorld.js';
 
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
@@ -274,11 +274,12 @@ function canSee(scene, n, e, state) {
   return true;
 }
 
-export function sceneTargets(scene, state, status) {
+export function sceneTargets(scene, state, status, hero) {
   const e = state?.free?.expansion;
   if (!e || !SCENE_LAYOUT[scene]) return [];
   const list = LATE_LAYOUT[scene] ? lateTargets(scene,e) : Object.values(SCENE_LAYOUT[scene].controls);
-  const controls = list.filter(n => canSee(scene, n, e, state) &&
+  const inside = scene==='road' && inRoadHouse(hero,e);
+  const controls = list.filter(n => (!hero || !(inside ? n.outside : n.indoor)) && canSee(scene, n, e, state) &&
     (n.kind !== 'passage' || status?.scenes[n.destination]?.available));
   const sources = status?.scenes?.[scene]?.resources;
   // Resource list comes from the ledger (no map-side payout/ready override).

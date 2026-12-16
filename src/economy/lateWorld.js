@@ -20,6 +20,8 @@ export const LATE_ART = Object.freeze({
   pier:'assets/city-cozy/hedge.webp', guest:'assets/chapter2/resident_man.webp',
   trader:'assets/v2/npcs/npc_trader.webp', millhand:'assets/v2/npcs/npc_mitya.webp',
   hawker:'assets/chapter2/merchant.webp', lab:'assets/chapter2/lab_machine.webp',
+  ...Object.fromEntries(['cottage','interior','mint','mint-empty','stall','caravan'].map(k=>['road-'+k,path+'road-'+k+'.webp'])),
+  roadGlass:'assets/economy/expansion/greenhouse.webp', roadGemGlass:'assets/economy/expansion/gemglass.webp',
 });
 
 const pos = (x,y) => ({x,y});
@@ -84,11 +86,71 @@ export const LATE_LAYOUT = Object.freeze({
 export const LATE_RESOURCES = { road:[ctrl('mistmint','Туманная мята',2910,3310,null,'resource',[-72,89])] };
 const reunion = { x:2780,y:780 };
 
+// A real walk-in cabin on the same road, not a second map or a teleport.
+// Anchors are bottom centres; the controls below describe the clickable art.
+export const ROAD_WORKS = Object.freeze({
+  house:{x:1390,y:3680,w:514,h:532}, stall:{x:930,y:3660,w:236,h:274},
+  plot:{x:1820,y:3700,w:209,h:139}, contracts:{x:1650,y:2960,w:116,h:131},
+  caravan:{x:2140,y:2840,w:244,h:238}, rain:{x:2170,y:3000,w:119,h:123},
+  brew:{x:1240,y:3535,w:111,h:106}, stock:{x:1540,y:3535,w:105,h:89},
+});
+export const inRoadHouse = (hero,e) => !!(hero && e?.late?.road?.done && e.regional?.owned?.house &&
+  Math.abs(hero.x-ROAD_WORKS.house.x)<230 && hero.y>3456 && hero.y<=ROAD_WORKS.house.y);
+const local = (id,label,dy,approach,w,h,extra) => {
+  const place=ROAD_WORKS[id];
+  return ctrl('reg-'+id,label,place.x,place.y-dy,null,'regional',approach,
+    {w:w||place.w,h:h||place.h,...extra});
+};
+export function regionalTargets(e) {
+  if (!e?.late?.road?.done) return [];
+  const r=e.regional || {}, o=r.owned || {};
+  const out=[
+    local('contracts','Заказы тракта',60,[0,125]),
+    local('caravan','Обоз у развилки',90,[0,130]),
+    local('stall',o.stall?'Лавка':'Место для лавки',80,[0,150],234,181),
+    local('plot',o.plot?'Мятная грядка':'Участок под мяту',60,[0,130]),
+    local('house',o.house?'Войти в дом':'Дом на тракте',110,[0,170],495,244,
+      {outside:true,door:o.house?pos(1390,3590):null,reach:208}),
+  ];
+  // The innkeeper accompanies the daughter during the fair investigation,
+  // then resumes her work. This is a conversation, not the old rescue task.
+  const town=e.late.town;
+  if(town?.done || (!town?.driver && e.scene!=='town'))
+    out.push({...LATE_LAYOUT.road.controls.innkeeper,...reunion,approach:[12,156],kind:'regional',id:'reg-host'});
+  if (o.house) out.push(
+    local('brew','Дорожный котёл',75,[70,130],135,163,{indoor:true}),
+    local('stock','Запасы',75,[-70,130],135,163,{indoor:true}),
+    ctrl('reg-exit','Во двор',1390,3680,null,'regional',[0,-63],
+      {indoor:true,door:pos(1390,3760),w:136,h:78}),
+  );
+  if ((r.caravan==='city' || r.caravan==='inn') && r.rain!=='done')
+    out.push(local('rain','Груз под дождём',60,[0,125]));
+  return out;
+}
+
+function regionalSolids(solids,e) {
+  if (!e?.late?.road?.done) return;
+  const solid=(x,y,w,h)=>solids.push({x:x-w*.5,y:y-h,w,h});
+  const {house,stall,plot,contracts,brew,stock}=ROAD_WORKS;
+  solid(contracts.x,contracts.y,92,55);
+  solid(stall.x,stall.y,212,90);
+  solid(plot.x,plot.y,164,72);
+  // The foundation remains occupied until the construction site opens.
+  if (!e.regional?.owned?.house) {solid(house.x,house.y,480,250);return;}
+  solid(house.x,3456,480,26);
+  for (const dir of [-1,1]) {
+    solid(house.x+dir*225,house.y,30,249);
+    solid(house.x+dir*155,house.y,170,41);
+  }
+  solid(brew.x,brew.y,106,65);
+  solid(stock.x,stock.y,104,61);
+}
+
 export function lateTargets(id,e) {
   const q = e.late?.[id] || {};
   const out=[];
   for(const p of Object.values(LATE_LAYOUT[id].controls)){
-    if((p.id==='innkeeper' || p.id==='driver') && e.late?.station?.done)continue;
+    if(p.id==='innkeeper' && q.done || (p.id==='innkeeper' || p.id==='driver') && e.late?.station?.done)continue;
     if (p.id === 'innkeeper' && q.lit) out.push({...p,...reunion,approach:[12,156]});
     else if (p.id === 'driver' && !q.lit || p.id === 'keeper' && q.stopped ||
       p.id === 'workshop' && !q.stopped || p.id === 'apothecary' && q.done ||
@@ -98,6 +160,7 @@ export function lateTargets(id,e) {
     else if (p.id==='kryazh' && q.trial==='ready') out.push({...p,label:'Договор · 220 + травы'});
     else out.push(p);
   }
+  if (id==='road') out.push(...regionalTargets(e));
   return out;
 }
 
@@ -192,10 +255,10 @@ function dressRoad(add,gate,steps) {
   add('city_walk_herbbed',393,3438,121,91);
   add('lamp',431,3521,70,151);
   add('wagon',1630,2780,246,188);
-  add('wagon',2140,2840,240,182,true);
+  add('wagon',2140,2840,240,182,true,.86,.60,'trade-wagon');
   add('stable',1320,2960,234,189);
   add('well',1855,2980,187,190);
-  add('cargo',2170,3000,119,123);
+  add('cargo',2170,3000,119,123,false,.86,.60,'trade-cargo');
   add('city_barrel',2266,3010,83,105);
   add('city_walk_sacks',1930,2820,120,93);
   add('city_walk_woodpile',1230,3090,146,101);
@@ -388,10 +451,15 @@ function construct(id) {
         reserve(px,py,185) || (id==='station' && px>=873 && px<=2052 && py<1280 && py>972) || props.some(p=>!p.trunk && Math.abs(px-p.x)<p.w*.5+45 && py>p.y-p.h*.62 && py<p.y+140)) continue;
     const h=245+rng()*138, w=h*(.77+rng()*.16);
     const k=trees[Math.floor(rng()*trees.length)];
-    props.push({k,x:px,y:py,w,h,flip:rng()<.5,trunk:true});
-    solid(px,py-2,w*.41,h*.31);
+    const tree={k,x:px,y:py,w,h,flip:rng()<.5,trunk:true};
     const size=60+rng()*72;
-    details.push({k:rng()<.34?'flora':'bush',x:px+(rng()-.5)*195,y:py+20,w:size*1.25,h:size*.77,flip:rng()<.5});
+    const bush={k:rng()<.34?'flora':'bush',x:px+(rng()-.5)*195,y:py+20,w:size*1.25,h:size*.77,flip:rng()<.5};
+    // Keep the original seed sequence (and every distant tree) unchanged.
+    // Clear the front walk too; otherwise a tree south of the yard hides it.
+    if(id==='road' && px>=741 && px<=2055 && py>=3320 && py<=4140)continue;
+    props.push(tree);
+    solid(px,py-2,w*.41,h*.31);
+    details.push(bush);
   }
   // Irregular reed beds interspersed with bare banks. Keep both approaches
   // and the two mill wheels clear, even where river polylines join.
@@ -448,6 +516,7 @@ export function latePlan(id) {
 export function lateNav(id,e) {
   const plan=latePlan(id), q=e.late?.[id] || {};
   const solids=plan.solids.slice();
+  if (id==='road') regionalSolids(solids,e);
   for (const r of plan.terrain.waterRects) {
     if (id!=='road' || !q.roots || r.y<riverY-180 || r.y>riverY+180 || r.x>=riverX+bridgeRail || r.x+r.w<=riverX-bridgeRail) {
       solids.push(r);
@@ -462,7 +531,7 @@ export function lateNav(id,e) {
   if(id==='road' && q.lit && !e.late?.station?.done)
     solids.push({x:3131,y:734,w:168,h:80});
   if(id==='town'){
-    solids.push({x:(q.lantern?1668:1520)-21,y:2797,w:42,h:33});
+    if(!q.done)solids.push({x:(q.lantern?1668:1520)-21,y:2797,w:42,h:33});
     for(const p of Object.values(plan.controls)) if (p.drop) {
       const where=q[p.id.slice(5)] ? p.drop:p;
       solids.push({x:where.x-p.w*.41,y:where.y-p.h*.12,w:p.w*.82,h:p.h*.54});

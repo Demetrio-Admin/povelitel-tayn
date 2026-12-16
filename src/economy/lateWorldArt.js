@@ -1,7 +1,7 @@
 // The art on each large map is split by function. Only visible terrain tiles
 // are retained; interactive sprites, actors, depth sorting and effects remain
 // live. The 3600+ pixel concept sheets are never shipped as game textures.
-import { LATE_ART, latePlan } from './lateWorld.js';
+import { LATE_ART, latePlan, ROAD_WORKS, inRoadHouse } from './lateWorld.js';
 import { glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident,
   seamless, paintHero, paintSceneCompanion, loadOptionalArt } from './worldArt.js';
 import { mulberry32 } from '../world/geometry.js';
@@ -16,11 +16,14 @@ const fallback={
   valve:'mortar', wheel:'rune_sigil_01','plant-bed':'city_walk_herbbed',conservatory:'iva_hut',warehouse:'city_final_cellar_exterior',
   apothecary:'city_final_lab_exterior',bakery:'city_final_cellar_exterior',council:'city_final_lab_exterior',fountain:'well',
   kryazh:'bush',trel:'robin','trel-step':'robin',
+  'road-cottage':'cottage','road-interior':'interior','road-mint':'bed','road-stall':'stall','road-caravan':'city_walk_cart',
 };
 
 export async function loadLateMap(id,images) {
   const plan=latePlan(id), art=Object.create(images);
   const keys=new Set([...plan.props.map(p=>p.k),...Object.values(plan.controls).map(p=>p.key||p.actor)]);
+  if(id==='road')for(const key of ['road-cottage','road-interior','road-stall','road-mint','road-mint-empty','road-caravan',
+    'roadGlass','roadGemGlass','shop-shelf','runeburner','seedrack','npc-seller','insulatedcellar'])keys.add(key);
   if(id==='station')for(const key of ['arch','guildHall','pillar','shelf','lamp','mechanicTable'])keys.add(key);
   if(id==='town' && images.light){
     // The light hangs from a hook instead of carrying the street post
@@ -388,7 +391,7 @@ function mailChute(c,a,x,y,q){
 }
 function prop(c,a,p,t,q,hero,trade){
   const {x,y,w,h,k,tag=''}=p;
-  if((tag==='secret' && !q.done) || (tag==='root' && q.roots) || (tag==='bridge' && !q.roots))return;
+  if((tag==='secret' && !q.done) || (tag==='root' && q.roots) || (tag==='bridge' && !q.roots) || (tag==='family' && q.done))return;
   if(k==='old-mill'){
     const atlas=a.riverside;
     c.save();
@@ -577,6 +580,182 @@ function paintButton(c,a,p,t,hero,info,focus,light,q) {
 }
 
 
+// The plot, shop and cottage all face the same little lane. It joins the
+// mill road to the mint trail, without paving over anyone's foundations.
+function paintLane(c,view) {
+  if(!view.footpath){
+    const lane=new Path2D();
+    lane.moveTo(690,3530);
+    lane.bezierCurveTo(744,3800,1030,3748,1320,3745);
+    lane.bezierCurveTo(1590,3740,1880,3920,2010,3560);
+    view.footpath=lane;
+  }
+  c.save();
+  c.strokeStyle=grain(c,view.textures.path,569);
+  for(const [w,opacity] of [[121,.13],[95,.20],[73,.35],[54,.55]]) {
+    c.lineWidth=w;c.globalAlpha=opacity;c.stroke(view.footpath);
+  }
+  c.restore();
+}
+
+// Keep short names at the actual tap sites, with no route arrows or
+// objective colours. Hide a sign rather than cover the passing mage's face.
+function roadSign(c,hero,x,y,label) {
+  if(Math.abs(x-hero.x)<116 && Math.abs(y-hero.y+83)<64)return;
+  c.save();
+  c.font='bold 23px Philosopher, Georgia, serif';
+  c.textAlign='center';c.textBaseline='middle';
+  const w=Math.ceil(c.measureText(label).width)+32;
+  c.beginPath();c.roundRect(x-w*.5,y-19,w,38,15);
+  c.fillStyle='#27180ee6';c.fill();
+  c.strokeStyle='#ebc780';c.lineWidth=2;c.stroke();
+  c.fillStyle='#fff0c8';c.fillText(label,x,y+1);
+  c.restore();
+}
+
+// Surveyed sites occupy the same space before and after purchase. The
+// illustration on the plan identifies what will stand there, not a pile
+// of resources which the player could mistake for a collectable.
+function foundation(c,a,p,key) {
+  const {x,y}=p, house=key==='house', plot=key==='plot';
+  const w=house?480:plot?164:212,h=house?250:plot?72:90;
+  c.save(); c.translate(x,y);
+  c.fillStyle=grain(c,plot?a.path:a.floor,house?460:238);
+  c.beginPath();c.roundRect(-w/2,-h,w,h,14);c.fill();
+  c.fillStyle=plot?'#46201577':'#623b1844';c.fill();
+  c.strokeStyle='#402615';c.lineWidth=8;c.stroke();
+  c.strokeStyle='#dfb974';c.lineWidth=3;c.stroke();
+  for(const px of [8-w/2,w/2-8])for(const py of [9-h,-9]){
+    c.fillStyle='#5e3820';c.fillRect(px-7,py-36,14,39);
+    c.fillStyle='#b78549';c.fillRect(px-5,py-36,4,36);
+    oval(c,px,py-36,8,5,'#ecc587');
+  }
+  const icon=a[house?'road-cottage':plot?'road-mint':'road-stall'];
+  const size=house?179:100;
+  c.globalAlpha=.73;
+  sprite(c,icon,0,house?-57:-18,size,size,false,false);
+  c.restore();
+}
+
+function cargo(c,a,r,p,t) {
+  const {x,y,w,h}=p, shelter=!!r.rain;
+  const wet=r.rain!=='done' && (r.caravan==='city' || r.caravan==='inn');
+  if(shelter) {
+    c.fillStyle='#46250e';c.fillRect(x-55,y-h,9,h);c.fillRect(x+46,y-h,9,h);
+    c.fillStyle='#8c5431';c.fillRect(x-54,y-36,108,11);
+    c.fillStyle='#4d7271';c.beginPath();c.moveTo(x-70,y-128);c.lineTo(x,y-161);
+    c.lineTo(x+70,y-128);c.closePath();c.fill();
+    c.strokeStyle='#cb9759';c.lineWidth=5;c.stroke();
+  }
+  sprite(c,a.cargo,x,y-(shelter?30:0),w*.82,h*.77);
+  if(wet) {
+    c.save();c.lineWidth=2.7;c.strokeStyle='#b2e0ffc7';
+    c.beginPath();
+    for(let i=0;i<17;i++){
+      const dy=(t*279+47*i)%(shelter?67:188);
+      const dx=x+(i*59)%124-51-dy*.12;
+      c.moveTo(dx,y-217+dy);c.lineTo(dx-2,y-201+dy);
+    }
+    c.stroke();c.restore();
+  }
+  if(r.rain==='done')glow(c,x,y-80,60,'#ffb74787');
+}
+
+function paintRoadWork(c,a,p,r,t,now) {
+  const {x,y,w,h,key}=p, o=r.owned||{};
+  const art=(img,box=p)=>sprite(c,img,box.x,box.y,box.w,box.h);
+  if((key==='house'||key==='stall'||key==='plot')&&!o[key]){
+    foundation(c,a,p,key);
+  } else if(key==='house'){
+    art(a['road-cottage']);
+    if(o.gemhearth)glow(c,x,y-160,108,'#85defbc2');
+  } else if(key==='stock'){
+    if(o.rack)sprite(c,a.seedrack||a.shelf,x,y-76,105,82);
+    art(a.insulatedcellar||a['cache-closed']||a.shelf);
+    if(r.cargo)sprite(c,a.city_walk_sacks,x-51,y+1,60,55);
+  } else if(key==='brew'){
+    if(o.hearth)sprite(c,a['hearth-lit'],x,y-41,130,128);
+    art(o.gemhearth&&a.runeburner || a[o.hearth?'pot-upgrade':'pot-good']);
+    if(r.brew){
+      const ready=r.brew.at<=now;
+      glow(c,x,y-h*.81,61,ready?'#ffcd5fcf':'#65efbfb0');
+      for(let i=0;i<5;i++){
+        const u=(t*.56+i*.2)%1;
+        oval(c,x+Math.sin(7*u+i)*26,y-80-56*u,3,3,ready?'#fff5b4':'#afffce');
+      }
+    }
+  } else if(key==='stall'){
+    if(o.gemshelf)glow(c,x,y-120,133,'#a4e7ffff');
+    // The painted awning and counter are a single cutout. The vendor
+    // goes behind the counter, in the transparent opening between posts.
+    if(o.seller && r.duty)paintResident(c,a,{k:'npc-seller',x,y:y-64,w:83,h:136},t);
+    art(a['road-stall']);
+    if(o.shelf && a['shop-shelf'])sprite(c,a['shop-shelf'],x+79,y,88,102);
+    if(o.gemshelf)smallRing(c,x+80,y-7,46,9,'#94eaffbb',3);
+  } else if(key==='plot'){
+    const glass=o.gemglass?a.roadGemGlass:o.glass&&a.roadGlass;
+    if(glass)sprite(c,glass,x,y-28,207,167);
+    const bed=glass?{x,y,w:131,h:90}:p;
+    const ready=r.crop && now>=r.crop.at;
+    if(!ready)art(a['road-mint-empty']||a.bed,bed);
+    if(r.crop) {
+      if(!ready)c.globalAlpha*=.53;
+      art(a['road-mint'],bed);
+      if(ready)glow(c,x,y-69,70,'#daff778e');
+      if(r.crop.assisted)sprite(c,a.seedrack||a.herb,x-72,y,67,48);
+    }
+  } else if(key==='contracts'){
+    art(a.board);
+  } else if(key==='caravan'){
+    sprite(c,a['road-caravan'],x,y,w,h,r.caravan==='city');
+    if(r.caravan==='seen'){
+      sprite(c,a.flora,x-8,y+5,126,60,false,false);
+      glow(c,x-2,y-40,62,'#cdff898b');
+    }
+    if(r.caravan==='inn')glow(c,x-51,y-118,65,'#ffbb4982');
+  } else if(key==='rain')cargo(c,a,r,p,t);
+}
+
+function roadLayers(c,view,layers,state,hero,visible) {
+  const e=state.free.expansion,o=e.regional?.owned||{};
+  if(visible({x:1350,y:3910,w:1480,h:480}))paintLane(c,view);
+  const house=ROAD_WORKS.house;
+  // Fade on the actual threshold only; passing by the rear or side of
+  // the building neither reveals the interior nor moves the camera.
+  const inside=inRoadHouse(hero,e);
+  const entry=o.house && hero.y>=house.y && hero.y<=house.y+42;
+  const weight=Math.max(0,Math.min(1,(90-Math.abs(hero.x-house.x))/32));
+  const cutaway=inside?1:entry?(1-(hero.y-house.y)/42)*weight:0;
+  if(cutaway){
+    c.save();c.globalAlpha=cutaway;
+    sprite(c,view.art['road-interior'],house.x,house.y,536,370,false,false);
+    c.restore();
+  }
+  for(const [key,p] of Object.entries(ROAD_WORKS)){
+    if(!visible(p))continue;
+    const indoor=key==='stock' || key==='brew';
+    if(indoor&&!cutaway || key==='house'&&inside)continue;
+    const behind=hero.y<p.y && p.y-hero.y<p.h && Math.abs(hero.x-p.x)<p.w*.44+21;
+    const opacity=(key==='house'?1-cutaway:indoor?cutaway:1)*(behind?.39:1);
+    layers.push({...p,tag:'regional',key,opacity});
+  }
+}
+
+function roadCaption(c,p,r,hero,now) {
+  const {x,y}=p;
+  if(Math.abs(hero.x-x)>380 || Math.abs(hero.y-y)>445)return;
+  const o=r.owned||{};
+  const when=timer=>timer.at<=now?'Готово':Math.ceil((timer.at-now)/1000)+' с';
+  const labels={
+    'reg-contracts':'Заказы','reg-house':o.house?'Войти':'Построить дом','reg-host':'Настасья',
+    'reg-stall':o.stall?'Лавка':'Открыть лавку',
+    'reg-plot':r.crop?'Мята · '+when(r.crop):o.plot?'Посадить':'Разбить грядку',
+    'reg-brew':r.brew?'Масло · '+when(r.brew):'Котёл','reg-stock':'Запасы',
+    'reg-exit':'Во двор','reg-caravan':'Обоз','reg-rain':r.rain==='raised'?'Просушить':'Поднять груз',
+  };
+  roadSign(c,hero,x,y+(p.id==='reg-exit'?21:p.indoor?-54:p.id==='reg-house'?57:43),labels[p.id]);
+}
+
 // In-world lamps work outdoors, unlike production equipment; they do not
 // change any puzzle state or switch the active familiar.
 export function paintTrailLight(c,trade,hero,t) {
@@ -600,11 +779,17 @@ export function drawLateMap(c,view,scene,state,points,t,hand,now,tip,viewport,he
   }
   const layers=[hero];
   if(pet)layers.push(pet);
+  const roadOpen=id==='road' && q.done;
+  // Match the HUD's validNow(): draw frames receive performance.now(),
+  // while a saved batch has an absolute deadline and can outlast a reload.
+  const roadTime=roadOpen?Math.max(state.now,Date.now()):0;
+  if(roadOpen)roadLayers(c,view,layers,state,hero,visible);
   if(id==='road' && q.lit && !e.late?.station?.done)
     layers.push({x:3215,y:814,w:205,h:148,k:'wagon',tag:'arrival'});
   for(const p of plan.props) {
     if(p.y<top)continue;
     if(p.y>bottom+690)break;
+    if(roadOpen && (p.tag==='trade-wagon' || p.tag==='trade-cargo'))continue;
     if(!visible(p))continue;
     if(p.tag==='ground' || p.tag==='bridge')prop(c,a,p,t,q,hero,trade);
     else layers.push(p);
@@ -641,7 +826,11 @@ export function drawLateMap(c,view,scene,state,points,t,hand,now,tip,viewport,he
       paintSceneCompanion(c,a,pet,petId,t);
       if (behindFace)c.restore();
     }
-    else if(p.tag==='critter') {
+    else if(p.tag==='regional') {
+      c.save();c.globalAlpha*=p.opacity;
+      paintRoadWork(c,a,p,e.regional||{},t,roadTime);
+      c.restore();
+    } else if(p.tag==='critter') {
       glow(c,p.x,p.y-40,72,'#e7d0ac72');
       const frame=p.k==='trel'?t%2.85>2.42:q.trial==='lured' && t%3>2.42;
       sprite(c,(frame && a[p.k+'-step']) || a[p.k]||a.robin,p.x,p.y,p.w,p.h);
@@ -670,6 +859,10 @@ export function drawLateMap(c,view,scene,state,points,t,hand,now,tip,viewport,he
   }
   for(const p of points){
     if(!visible(p)) continue;
+    if(p.kind==='regional'){
+      roadCaption(c,p,e.regional||{},hero,roadTime);
+      continue;
+    }
     const info=scene.controls.find(o=>o.id===p.id);
     paintButton(c,a,p,t,hero,info,p.id===scene.focus,scene.lights?.includes(p.id),q);
     if(p.id===tip?.p?.id || (p.id===scene.focus && !info?.solved && !p.actor && !p.destination))glowTarget(c,p,t,'#ffd688');

@@ -11,7 +11,7 @@ import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCEN
   sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus, hasExpansionUpgrade } from './expansionEconomy.js';
-import { LATE_ART, LATE_LAYOUT } from './lateWorld.js';
+import { LATE_ART, LATE_LAYOUT, inRoadHouse } from './lateWorld.js';
 import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
@@ -29,17 +29,11 @@ const hasSources = stage => stage === 'free' || stage === 'first' || stage === '
 const inside = p => p?.x < 1795 && p.y >= floor.y + 16;
 const reach = 125;
 
+// The roof opens at the threshold; the camera never steers towards it.
+// In particular, crossing the doorstep sideways must not move the Y axis.
 export function homeCameraFocus(hero, viewHeight) {
-  const indoor = hero.x < 1795 ? ease((hero.y - homeEntry.sill + 12) / 118) : 0;
-  const byEntry = ease((370 - Math.abs(hero.x - homeEntry.x)) / 250)
-    * ease((hero.y - homeEntry.apron + 302) / 221);
-  // Hold the entire cottage above the nav/toast area while on its apron.
-  // This is a fixed spatial blend, not a pan that continues after stopping.
-  const exteriorY = Math.max(hero.y, homeEntry.south - viewHeight * (.8 - CAMERA.heroScreenY));
-  return {
-    x: hero.x + (homeEntry.x - hero.x) * Math.max(indoor, byEntry),
-    y: hero.y + (start.y - hero.y) * indoor + (exteriorY - hero.y) * byEntry * (1 - indoor),
-  };
+  const top = viewHeight * CAMERA.heroScreenY;
+  return { x: hero.x, y: clamp(hero.y, bounds.y + top, bounds.y + bounds.h - viewHeight + top) };
 }
 
 // A small floating jewel on the object, or a labelled direction at the safe
@@ -264,9 +258,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   };
   const exploration = () => trial7 && (state?.bird === 'returned' || Boolean(state?.free));
   const guided = () => guideVisible && !exploration();
-  const lookupSuggestion = id => activeScene
-    ? sceneTarget(({ village:'scene-exit', 'bog-herbalist':'herbalist' })[id] || id)
-    : destination(id);
+  const lookupSuggestion = id => {
+    if (!activeScene) return destination(id);
+    if (activeScene==='road' && (id==='reg-brew' || id==='reg-stock') && !inCabin()) return sceneTarget('reg-house');
+    if (id==='reg-house' && inCabin()) return sceneTarget('reg-exit');
+    return sceneTarget(({ village:'scene-exit', 'bog-herbalist':'herbalist' })[id] || id);
+  };
   function clearSuggestion() {
     suggestion = null;
     delete canvas.dataset.suggestion;
@@ -315,8 +312,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     return p?.plot ? 'place' : p?.id || null;
   }
-  const sceneNear = p => sceneWithinReach(hero, p);
+  const inCabin = () => activeScene==='road' && inRoadHouse(hero,state?.free?.expansion);
+  const sceneNear = p => (!p?.indoor || inCabin()) && sceneWithinReach(hero, p);
   const sceneTarget = id => scenePoints.find(p => p.id === id);
+  function regionalReach(id) {
+    if (activeScene!=='road' || sceneLoading || !state.free?.expansion?.late?.road?.done) return false;
+    if (inCabin() && (id==='reg-house' || id==='reg-brew' || id==='reg-stock')) return true;
+    const p=sceneTarget(id);
+    return p?.kind==='regional' && sceneNear(p);
+  }
   function localClosest() {
     let winner, shortest = Infinity;
     for (const p of scenePoints) {
@@ -410,13 +414,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!e) return;
     const q=e.late?.[activeScene] || {};
     const signature = [activeScene, q.roots, q.lit, q.stopped, q.kryazh, q.stall, q.cart, q.lantern,
-      q.done, q.trill, e.late?.station?.done, e.late?.niche, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
-      e.forest.trace, e.forest.veresk, e.forest.restored].join('/');
+      q.done, q.trill, e.late?.station?.done, e.late?.town?.driver, e.late?.town?.done, e.late?.niche, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
+      e.forest.trace, e.forest.veresk, e.forest.restored, activeScene==='road' && e.regional?.owned?.house].join('/');
     if (signature !== navStamp) {
       localNav = sceneNav(activeScene, e); navStamp = signature;
       recoverFooting(localNav);
     }
-    scenePoints = sceneTargets(activeScene, state, expansion);
+    scenePoints = sceneTargets(activeScene, state, expansion, hero);
   }
   function setScene(id) {
     id ||= null;
@@ -475,6 +479,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function sceneAction(p, choice = p.choice) {
     if (!activeScene || paused || sceneLoading || !sceneNear(p)) return false;
+    if (p.kind==='regional') {
+      if (!regionalReach(p.id)) return false;
+      if (p.door) return walkThroughDoor(p);
+      onInteract?.(p.id);
+      return true;
+    }
     if (isThreshold(p)) {
       lastGate = p.id;
       if (p.destination !== 'village') return onSceneLink ? onSceneLink(p.destination) : setScene(p.destination);
@@ -496,8 +506,18 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       : { type: 'EXP_PUZZLE', target: activeScene, id: p.id, choice };
     return onExpansion?.(event) ?? false;
   }
+  // A tap on an owned house crosses the physical doorway. Keep the very
+  // same actor, camera, route solver and followers on both sides of the sill.
+  function walkThroughDoor(p) {
+    const path=walkPath(localNav,hero,p.door);
+    if (!path?.complete) return false;
+    cancel();
+    route=path.points;
+    return true;
+  }
   function visitScene(p, activate = false, autoTalk = false) {
     if (!p || paused || sceneLoading || !localNav) return false;
+    if (activate && p.door) return walkThroughDoor(p);
     if (activate && sceneNear(p) && sceneControl(p)?.available === false && p.id !== 'herbalist')
       return sceneAction(p);
     if (activate && sceneNear(p) && (!gestureKind(p) || p.kind === 'mirror')) {
@@ -586,7 +606,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       footprints.unshift({ x: hero.x, y: hero.y });
       if (footprints.length > 48) footprints.pop();
     }
+    const wasInside = inCabin();
     hero.x += dx; hero.y += dy;
+    if (wasInside !== inCabin()) {
+      scenePoints=sceneTargets(activeScene,state,expansion,hero);
+      if (suggestion && !lookupSuggestion(suggestion.id)) clearSuggestion();
+    }
     hero.walked += Math.hypot(dx, dy);
     if (Math.abs(dx) + Math.abs(dy) < .1) return;
     hero.facing = Math.abs(dx) > Math.abs(dy) ? 'side' : dy > 0 ? 'down' : 'up';
@@ -624,15 +649,18 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   // Keep the shadow on the same safe path as other companions. Only the
   // bird rises, including when it crosses above the mage on a tight turn.
   function flyOwl(bird, dt) {
-    // Let her arc up over a conversation rather than hovering on a face.
-    let headroom=120;
+    // Keep outstretched wings clear of the mage at narrow doors even
+    // with reduced motion (which disables the animated arc below).
+    const sideGap=Math.abs(bird.x-hero.x);
+    const clearance=PLAYER.displayHeight+62+bird.y-hero.y;
+    let headroom=120+clamp(clearance-120,0,240)*ease((159-sideGap)/64);
     if (LATE_LAYOUT[activeScene]) for (const p of scenePoints){
       if (!p.actor || Math.abs(bird.x-p.x)>98)continue;
       const dy=bird.y-p.y;
       if (dy>=0 && dy<205) headroom=Math.max(headroom,dy+132);
     }
     if (noMotion) { bird.flightHeight = headroom; return; }
-    const crossing = Math.max(0, 1 - Math.abs(bird.x - hero.x) / 92);
+    const crossing = Math.max(0, 1 - sideGap / 92);
     const height = Math.max(headroom,120 + 18 * bird.pace + crossing * clamp(bird.y - hero.y + 48, 0, 114));
     const from = bird.altitude ?? height;
     bird.altitude = from + (height - from) * (1 - Math.exp(-9 * dt));
@@ -964,7 +992,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
     }
     c.restore();
-    if (!sceneLoading) paintDaylight(activeScene === 'chamber');
+    if (!sceneLoading) paintDaylight(activeScene === 'chamber' || inCabin());
     badge=null;
     if (big && !sceneLoading && !pointer?.sceneHand && !exploration()) {
       const p=sceneTarget(tip?.p?.id || scene.focus);
@@ -1222,7 +1250,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
-    getScene: () => activeScene,
+    getScene: () => activeScene, regionalReach,
     setLight(value) { daylight = value; },
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;

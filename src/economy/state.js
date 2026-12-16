@@ -8,6 +8,7 @@ import { newExpansion, isExpansionAction, applyExpansion } from './expansionProg
 import { newExpansionEconomy, applyExpansionEconomy, expansionAfterAction, expandedGrowMs, expandedHeatWindow } from './expansionEconomy.js';
 import { settleExpansionInventory } from './expansionInventory.js';
 import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herbPerks } from './lateEconomy.js';
+import { applyRegion, regionAt } from './regionalEconomy.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 const VERSION = 1;
@@ -266,6 +267,7 @@ function unavailable(nodes, now) {
 function atTime(s, now) {
   if (s.now === now) return s;
   if (s.free?.expansion?.trade) s=tradeAt(s,now);
+  if (s.free?.expansion?.regional) s=regionAt(s,now);
   const streak = dailyStatus(s, now).streak;
   return { ...s, now, gathered: s.free ? depleted(s, now) : unavailable(s.nodes, now), daily: { ...s.daily, streak } };
 }
@@ -310,6 +312,7 @@ function apply(s, a) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansion(s, a, ok, fail);
   }
+  if (type.startsWith('REGION_')) return applyRegion(s,a,ok,fail);
   if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansionEconomy(s, a, ok, fail);
@@ -707,7 +710,7 @@ export function reduce(s, action) {
   if (ticking && current===s) return fail('Время не изменилось.');
   // A personal sale is a receipt, not a clickable command. Only visible
   // play creates it; the journal otherwise stays independent of frame rate.
-  if (action?.type==='TRADE_SERVE') return fail('Дождись покупателя.');
+  if (action?.type==='TRADE_SERVE'||action?.type==='REGION_SERVE') return fail('Дождись покупателя.');
   const event=ticking?tickTrade(s,current,action.active===true):eventFor(action,now);
   if (ticking && !event) return { ok:true, state:current, message:'' };
   if (!event) return fail('Действие недоступно.');

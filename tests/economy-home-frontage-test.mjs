@@ -18,7 +18,7 @@ function route(g, a, b) {
   assert.deepEqual(a,b);
 }
 
-test('The physical rear entrance remains open, and framing preserves the entire cottage above the menu',()=>{
+test('The doorway stays walkable and the camera follows the mage, not the house',()=>{
   const s=owlSave(), g=navigation(s.bed,s);
   const doorstep={x:homeEntry.x,y:homeEntry.step-25};
   route(g,start,doorstep);
@@ -27,16 +27,19 @@ test('The physical rear entrance remains open, and framing preserves the entire 
   for (const h of [1280,844*720/390,915*720/412]){
     const framing=homeCameraFocus(doorstep,h);
     const top=framing.y-h*CAMERA.heroScreenY;
-    assert.ok(homeEntry.south <= top+h*.801);
+    assert.ok(homeEntry.sill > doorstep.y && homeEntry.sill < top+h*.75, 'entrance is visible below the mage');
     assert.ok(doorstep.y > top+h*.19, 'walking hero stays out of the header');
     let prior=homeCameraFocus(start,h);
     for(let y=start.y-1;y>=homeEntry.apron-330;y--){
       const current=homeCameraFocus({x:start.x,y},h);
-      assert.ok(Math.abs(current.y-prior.y)<5, 'framing is continuous at the threshold');
+      assert.equal(current.y-prior.y, -1, 'no acceleration, drift or snap at the door');
       prior=current;
     }
     const meadow={x:homeEntry.x,y:homeEntry.apron-330};
     assert.deepEqual(homeCameraFocus(meadow,h),meadow);
+    for (const y of [homeEntry.apron-175,homeEntry.apron,homeEntry.step])
+      for (let x=homeEntry.x-410;x<=homeEntry.x+410;x+=5)
+        assert.deepEqual(homeCameraFocus({x,y},h),{x,y},'passing the house must not pan or recenter the camera');
   }
 });
 

@@ -1,0 +1,104 @@
+/* A fold-out world map, kept inside the journal binding. Landmarks sit on
+   the same 100×100 drawing plane as their roads, even at 320px. */
+.estate-path.atlas-entry{
+  margin:7px 0 3px;padding:4px 8px;min-height:54px;
+  background:linear-gradient(112deg,#fef0c2,#eed7a671),#edd29c;
+  box-shadow:inset 0 1px #fff3cc;
+}
+.atlas-entry b{font:700 clamp(18px,5cqw,22px)/1.1 var(--title)}
+.sheet[data-kind="atlas"]{height:min(100%,785px)}
+#eco-app[data-journey="trial7"] .sheet[data-kind="atlas"] .sheet-body{
+  padding:0 clamp(4px,1.3cqw,8px) 7px;scrollbar-gutter:auto
+}
+.atlas-land{
+  position:relative;isolation:isolate;width:100%;margin:4px auto 0;
+  aspect-ratio:1;border:1px solid #9a6d32;border-radius:9px;
+  background:#e5c27e center/cover no-repeat;
+  box-shadow:inset 0 0 0 2px #bd833865,inset 0 0 12px #82531c52,0 1px 3px #714b204a;
+}
+.atlas-ways{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;pointer-events:none}
+.atlas-ways .closed{stroke:#6f4a28ac;stroke-dasharray:1.55 1.9;stroke-width:.73}
+.atlas-ways .open{stroke:#74441f;stroke-width:.89;filter:drop-shadow(0 1px 0 #fbe0ab)}
+.atlas-ways .follow{stroke:#1e584e;stroke-width:1.6;filter:drop-shadow(0 0 2px #ffefac)}
+.atlas-place{
+  display:flex;flex-direction:column;justify-content:center;align-items:center;
+  position:absolute;transform:translate(-50%,-50%);height:22%;width:31%;min-height:44px;
+  padding:0;border:0;background:none;color:#382214;
+}
+.atlas-place::before{
+  content:'';position:absolute;z-index:-1;inset:3% 15% 11%;
+  background:radial-gradient(closest-side,#fff5c3b0,transparent 98%);
+}
+.atlas-place[aria-pressed=true]::before{
+  inset:-4% 5% 1%;background:radial-gradient(closest-side,#fffec0 0%,#ffe490 58%,transparent 100%);
+}
+.atlas-place b{
+  position:relative;z-index:1;display:block;margin-top:-3px;
+  padding:2px clamp(4px,1.2cqw,7px);white-space:nowrap;
+  font:700 clamp(12px,3.8cqw,17px)/1.03 var(--title);
+  border:1px solid #9f6b30;border-radius:7px;background:#ffe8b3;
+  box-shadow:0 1px 2px #32170e40,inset 0 1px 0 #fff6cf;
+}
+.atlas-place[aria-current=location] b{color:#fff4ce;background:#7a3426;border-color:#ffc468;box-shadow:0 1px 2px #3517087a}
+.atlas-place[aria-pressed=true] b{color:#fff1bd;background:#184d40;border-color:#fbe2a5;box-shadow:0 0 0 1px #614122,0 1px 3px #52291487}
+.atlas-place b i{
+  position:absolute;right:-7px;top:-11px;width:18px;height:18px;line-height:16px;
+  background:#9e371c;color:#fff4be;border-radius:50%;border:1px solid #ffe6a1;font-style:normal;
+}
+.atlas-scene{
+  position:relative;display:block;width:78%;height:70%;
+  filter:drop-shadow(0 2px 2px #38180780)
+}
+.atlas-scene img{width:100%;height:100%;object-position:center bottom}
+.atlas-muted{filter:grayscale(.85) sepia(.35) drop-shadow(0 2px 1px #38180761);opacity:.74}
+.atlas-place[data-action="atlas-forest"] img{position:absolute;bottom:0;left:19%;width:65%}
+.atlas-place[data-action="atlas-forest"] img:first-child{left:0;bottom:5%;height:76%}
+.atlas-place[data-action="atlas-forest"] img:last-child{left:41%;width:61%;height:78%}
+.atlas-place[data-action="atlas-swamp"] .atlas-scene{background:radial-gradient(ellipse 52% 25% at 50% 88%,#83cfc6 0%,#3b786f 71%,transparent 84%)}
+.atlas-place[data-action="atlas-swamp"] img{position:absolute;bottom:2%;left:0;width:43%;height:70%}
+.atlas-place[data-action="atlas-swamp"] img:nth-child(2){left:16%;width:64%;height:100%;bottom:7%}
+.atlas-place[data-action="atlas-swamp"] img:last-child{left:60%;height:53%;transform:scaleX(-1)}
+.atlas-mill{display:block;width:100%;height:100%;position:relative;overflow:hidden}
+.atlas-mill img{position:absolute;left:11%;bottom:-88%;max-width:none;width:162%;height:188%;object-fit:fill}
+.atlas-lock,.atlas-pin{
+  position:absolute;top:3%;right:7%;width:clamp(16px,5.2cqw,24px);
+  aspect-ratio:1;color:#ffe9af;background:#47301ee8;box-shadow:0 1px 2px #45210d9c;
+  border:1px solid #f3cb78;border-radius:50%;padding:1px;
+}
+.atlas-pin{
+  right:6%;top:0;width:clamp(20px,6cqw,30px);aspect-ratio:auto;
+  border:0;background:none;box-shadow:none;padding:0;filter:drop-shadow(0 1px 2px #351c1588)
+}
+.atlas-info{display:grid;gap:4px;padding:7px 3px 4px;line-height:1.17}
+.sheet .atlas-info h3{margin:0;color:#25493b;font-size:clamp(18px,5.5cqw,23px)}
+.atlas-info>span,.atlas-work small,.sheet p.atlas-later{font:400 clamp(14px,4cqw,18px)/1.18 var(--body);color:#674424}
+.atlas-info .atlas-lock{display:inline-block;vertical-align:middle;position:static;width:17px;margin-right:4px}
+.sheet .atlas-info p{margin:0 0 2px;color:#523620;line-height:1.2}
+.atlas-info button{min-height:44px;margin:2px 0}
+.atlas-work{
+  display:flex;align-items:center;gap:7px;min-height:50px;width:100%;padding:6px 3px;
+  text-align:left;color:#294c3a;background:none;border:none;border-top:1px solid #b68b534f;
+}
+.atlas-work img{flex:none;width:clamp(41px,13cqw,65px);height:clamp(38px,12cqw,60px)}
+.atlas-work b{font:700 clamp(16px,4.6cqw,20px)/1.09 var(--title)}
+.atlas-work small{display:block;margin-top:3px}
+.atlas-work em{margin-left:auto;background:#ffeabc;border:1px solid #b88e55;color:#704221;padding:5px;border-radius:6px;font:700 clamp(13px,3.8cqw,16px)/1 var(--title)}
+.sheet[data-kind="atlas"] .sheet-body>.secondary:last-child{margin-top:7px}
+.region-price{display:flex;align-items:center;gap:4px;justify-content:flex-end;font:700 clamp(14px,4cqw,17px)/1.15 var(--body)}
+.region-price img{width:22px;height:22px}
+.region-offer>button,.region-confirm{margin-top:6px}
+.region-confirm{text-align:center}
+.region-offer.is-sapphire{background:linear-gradient(115deg,#edf4dfc9,#c4d2ba92);border-color:#799091}
+.region-offer.is-sapphire .region-price{color:#254660}
+.region-offer .late-intro img{width:clamp(49px,17cqw,82px);height:clamp(52px,18cqw,84px)}
+.sheet[data-kind="region"] .late-controls:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.sheet[data-kind="region"] .late-controls:has(>:nth-child(4)) button:last-child:nth-child(odd){grid-column:1/-1}
+.sheet[data-kind="region"] .late-tabs{grid-template-columns:1.24fr 1fr 1fr}
+.sheet[data-kind="region"]:has(.late-tabs){height:min(100%,590px)}
+.sheet[data-kind="region"]:has([data-region-section="brew"]){height:min(100%,430px)}
+.sheet[data-kind="region"] .late-welcome{margin:0;justify-content:center}
+.sheet[data-kind="region"] .late-welcome img{width:58%;height:clamp(82px,29cqw,150px)}
+@container(max-width:345px){
+  .sheet[data-kind="atlas"]{padding-inline:13px}
+  .atlas-place b{font-size:12px;padding-inline:3px}
+}

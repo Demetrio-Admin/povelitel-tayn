@@ -420,6 +420,7 @@ async function play(width,height,hero) {
     const [file,d] = Object.entries(window.__qaFrame).find(([file])=>new RegExp(source,'i').test(file)) || [];
     if (!d) return null;
     return {file,x:rect.left+d.x*rect.width/canvas.width,y:rect.top+d.y*rect.height/canvas.height,
+      worldX:window.__qaCamera.x+d.x*720/canvas.width,
       height:d.h*rect.height/canvas.height,logical:d.h*rect.height/canvas.height*720/rect.width};
   }, {source:regex.source,world});
   const heroFile = hero==='witch' ? /^hero_(?:down|side|up)\./ : /^warlock_(?:down|side|up)\./;
@@ -486,7 +487,10 @@ async function play(width,height,hero) {
     }
     await page.waitForTimeout(180);
     const after = await sprite(heroFile);
-    assert.ok(after && after.x > before.x+3, 'Movement control did not move the hero');
+    // At home the hero now stays at the same screen position while the
+    // terrain scrolls. Validate real movement against that terrain instead.
+    assert.ok(after && after.worldX > before.worldX+3*720/box.width, 'Movement control did not move the hero');
+    if (!classic) assert.ok(Math.abs(after.x-before.x)<1, 'Camera pulled away from the hero indoors');
     assert.deepEqual((await read()).history,saved.history,'Drag triggered interaction');
     assert.ok(await el('#eco-modal').isHidden(),'Drag opened an interaction');
     assert.equal(await active.count(),0,'Stick still visible after release');
@@ -712,7 +716,9 @@ async function play(width,height,hero) {
     Goran:[997,4759],'first payment':[1062,4792.5],log:[746,4730],
     herb1:[580,4656],herb2:[504,4422],herb3:[720,4338],herb4:[1579,4431],herb5:[2488,3955],
     mushroom1:[746,4754],mushroom2:[400,4656],mushroom3:[800,4272],
-    mushroom4:[1008,4402],mushroom5:[616,4153],mushroom6:[2329,4570],board:[1397,4409],
+    // The old (1008, 4402) tap is the healer's wagon. Aim at the actual
+    // sprite centre: feet at (1052, 4681), height 65.
+    mushroom4:[1052,4648.5],mushroom5:[616,4153],mushroom6:[2329,4570],board:[1397,4409],
     resin1:[238,4661],resin2:[1956,4635],dust1:[242,4347],dust2:[1566,4681],
     frost:[1472,3931],rare:[327,3731],plot2:[1185,4675],bed:[1185,4659],
   };

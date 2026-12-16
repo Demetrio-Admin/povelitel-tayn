@@ -71,6 +71,24 @@ const clone=t=>({...t,stock:{...t.stock},owned:{...t.owned},tiers:{...t.tiers},s
   line:t.line&&{...t.line},bin:{...t.bin},week:{...t.week},contracts:{...t.contracts},
   delivered:{...t.delivered},distill:[...t.distill]});
 const patchTrade=(s,t)=>({...s,free:{...s.free,expansion:{...exp(s),trade:t}}});
+// Road orders can precede Savva's optional tutorial. Use one book from the
+// very first reservation; opening the shutters never resets its quotas.
+export function marketStart(s) {
+  return shop(s)?.openedAt ?? s.history?.find(a=>a.type==='EXP_PUZZLE'&&a.id==='road-seal')?.now ?? s.now;
+}
+export function regionalLedger(s) {
+  const t=shop(s);
+  if(t)return clone(t);
+  const openedAt=marketStart(s);
+  return {...createShop(s),opened:false,openedAt,resetAt:openedAt+(Math.floor((s.now-openedAt)/shift)+1)*shift};
+}
+export function deliverRegionalOrder(t,id,at) {
+  const q=t.contracts[id];
+  t.contractsNet+=q.net;
+  t.delivered[id]=Math.floor((at-t.openedAt)/shift);
+  delete t.contracts[id];
+  progress(t,'orders',at);
+}
 function rate(t) {
   if(!(t.duty&&t.owned.clerk&&t.adaptive))return t.price;
   const n=total(t);
@@ -80,9 +98,10 @@ function terms(t,price=rate(t)){
   const {gross,units,label}=rates[price],fee=t.duty?Math.ceil(gross/10):0;
   return {label,gross,units,fee,net:gross-tare-fee};
 }
-function roll(t,at){
+function roll(t,at,r){
   if(at<t.resetAt)return;
   if(t.demand<terms(t).units&&t.nextAt)t.nextAt=Math.max(t.nextAt,t.resetAt+slotMs(t));
+  if(r?.nextAt && t.demand<roadQuote(r).units)r.nextAt=Math.max(r.nextAt,t.resetAt+visitor);
   t.resetAt+=(Math.floor((at-t.resetAt)/shift)+1)*shift;
   t.demand=demand;
 }
@@ -100,6 +119,36 @@ function sale(t,at){
 }
 const sellerDue=t=>!t.duty||!t.nextAt||!total(t)?Infinity:
   t.demand<terms(t).units?Math.max(t.resetAt+slotMs(t),t.nextAt):t.nextAt;
+
+// Two tills, one customer pool. Oil takes two regular demand units per
+// price step: selling it on the road must not double the network's income.
+const roadside=s=>exp(s)?.regional;
+const roadItem=r=>['potion','tonic','mintoil'].find(k=>r.shelf[k]);
+export function roadQuote(r,item=roadItem(r),price=r.price) {
+  const q=rates[price],factor=item==='mintoil'?2:1;
+  const gross=q.gross*factor,fee=r.duty?Math.ceil(gross/10):0;
+  return {item,price,label:q.label,gross,fee,net:gross-tare-fee,units:q.units*factor};
+}
+const roadDue=(t,r)=>!r?.duty||!r.nextAt?Infinity:
+  t.demand<roadQuote(r).units?Math.max(t.resetAt+visitor,r.nextAt):r.nextAt;
+function roadSale(t,r,at) {
+  const q=roadQuote(r);
+  if(!q.item||!r.nextAt||r.nextAt>at||t.demand<q.units)return false;
+  r.shelf[q.item]--;
+  r.sold++; r.net+=q.net; r.commission+=q.fee;
+  r.last={...q,at};
+  r.nextAt=roadItem(r)?at+visitor:0;
+  t.demand-=q.units;
+  progress(t,'sales',at);
+  return true;
+}
+const cloneRoad=r=>r&&({...r,shelf:{...r.shelf}});
+function patchMarket(s,t,r) {
+  const delta=t.net-shop(s).net+(r?r.net-roadside(s).net:0);
+  const state=patchTrade({...s,coins:s.coins+delta},t);
+  if(r)state.free.expansion.regional=r;
+  return state;
+}
 const brewTime=t=>(t.owned.alchemist?45000:brew)-(t.owned.mechanic?10000:0);
 const growthTime=t=>gardener-(t.owned.mechanic?15000:0);
 const distillTime=t=>60000-(t.owned.mechanic?10000:0)-(t.owned.herbarium?12000:0);
@@ -134,40 +183,68 @@ function advanceLine(t,at){
 // finite shift (<=4 crops and 4 batches) plus the shelf already filled by hand.
 // No loop scans elapsed minutes, days, or empty demand windows.
 export function tradeAt(s,now){
-  const current=shop(s);
-  if(!current?.opened)return s;
+  const current=shop(s),road=roadside(s);
+  if(!current)return s;
   if(now<current.resetAt&&now<(current.line?.at??Infinity)&&now<sellerDue(current)&&
-    current.week.no===weekOf(current,now))return s;
-  const t=clone(current);
+    now<roadDue(current,road)&&current.week.no===weekOf(current,now))return s;
+  const t=clone(current),r=cloneRoad(road);
   for(;;){
-    const saleAt=sellerDue(t),workAt=t.line?.at??Infinity;
-    const at=Math.min(saleAt,workAt);
+    const saleAt=sellerDue(t),workAt=t.line?.at??Infinity,roadAt=roadDue(t,r);
+    const at=Math.min(saleAt,workAt,roadAt);
     if(at>now)break;
-    roll(t,at);
-    if(saleAt<=workAt){
+    roll(t,at,r);
+    if(at===saleAt){
       if(!sale(t,at))throw new Error('Несогласованный таймер прилавка');
+    }else if(at===roadAt){
+      if(!roadSale(t,r,at))throw new Error('Несогласованный таймер тракта');
     }else advanceLine(t,at);
   }
-  roll(t,now);
+  roll(t,now,r);
   const number=weekOf(t,now);
   if(number!==t.week.no)t.week=week(number);
-  return patchTrade({...s,coins:s.coins+(t.net-current.net)},t);
+  return patchMarket(s,t,r);
 }
 
 // Personal service requires actual foreground ticks. A WeakMap is a view-only
 // stopwatch: partial seconds never enter a save, nor turn time away into sales.
 // Only a completed customer visit becomes a validated TRADE_SERVE receipt.
 const live=new WeakMap();
+const roadLive=new WeakMap();
+const roadPersonal=s=>exp(s)?.scene==='road'&&roadside(s)?.nextAt&&!roadside(s).duty;
+export function roadCustomerMs(s,r,t) {
+  if(!r.nextAt)return 0;
+  if(t.demand<roadQuote(r).units)return t.resetAt-s.now+visitor;
+  return Math.max(0,r.nextAt-s.now,r.duty?0:visitor-(roadLive.get(s)||0));
+}
+export function serveRoad(s,a,ok,fail) {
+  const current=roadside(s);
+  if(!roadPersonal(s)||a.step!==String(current.sold))return fail('Этот покупатель уже ушёл.');
+  const t=clone(shop(s)),r=cloneRoad(current);
+  if(!roadSale(t,r,s.now))return fail('Покупатель ещё не пришёл.');
+  const {coins,free}=patchMarket(s,t,r);
+  return ok('free','На тракте продано: +'+r.last.net+' монет.',{coins,free});
+}
 const personalShelf=t=>t?.opened&&!t.duty&&total(t)>0;
 const personal=t=>personalShelf(t)&&t.demand>=terms(t).units;
 export function carryTradeTime(before,next){
   const a=shop(before),b=shop(next);
   if(personalShelf(a)&&personalShelf(b)&&a.sold===b.sold&&a.nextAt===b.nextAt)
     live.set(next,live.get(before)||0);
+  const x=roadside(before),y=roadside(next);
+  if(roadPersonal(before)&&roadPersonal(next)&&x.sold===y.sold&&x.nextAt===y.nextAt)
+    roadLive.set(next,roadLive.get(before)||0);
 }
 export function tickTrade(before,next,active){
   const a=shop(before),t=shop(next);
   carryTradeTime(before,next);
+  if(active&&roadPersonal(before)&&roadPersonal(next)&&a.demand>=roadQuote(roadside(before)).units&&
+      t.demand>=roadQuote(roadside(next)).units){
+    const elapsed=(roadLive.get(next)||0)+(next.now-before.now);
+    roadLive.set(next,elapsed);
+    const r=roadside(next);
+    if(elapsed>=visitor&&next.now>=r.nextAt)
+      return {type:'REGION_SERVE',now:next.now,step:String(r.sold),rules:'walk1'};
+  }
   if(!active||!personal(a)||!personal(t))return null;
   const elapsed=(live.get(next)||0)+(next.now-before.now);
   live.set(next,elapsed);
@@ -345,6 +422,10 @@ function contractRows(s,t,day,home,stock){
     const story=spec?{ client:spec.client, story:day>=level?spec.text:'', recipeKind:kind }:{};
     const label=(spec?spec.client+' · ':'')+productTitles[item]+' × '+n+' · +'+(n*price)+' монет';
     const icon=artisanItems[item]?.icon||'bundle';
+    if(active?.regional){
+      rows.push(row(id,active.title+' · тракт','Заказ принят на тракте. Сдай или отмени его у постоялого двора.',[],icon));
+      continue;
+    }
     if(active){
       rows.push({...row(id,title+' · собрано',label+'. Партия отложена отдельно.',
         [button('Отправить · +'+n*price,command('DELIVER',{id}),home),button('Вернуть в сумку',command('CANCEL',{id}),home)],icon),...story});
@@ -524,6 +605,10 @@ export function applyTrade(s,a,ok,fail){
   }
   switch(type){
     case 'TRADE_OPEN':{
+      if(!t.opened){
+        const fresh=createShop(s);
+        t.opened=true; t.manual=fresh.manual; t.herb=fresh.herb; t.slots=fresh.slots;
+      }
       give('herb',2);give('mushroom',2);
       return finish('Савва открыл лавку. +2 травы и +2 гриба.'+
         (exp(s).late?.road?.done?'':' Первая гостья ушла, а тень осталась. Сова увидела на ней Печать Гильдии. След ведёт к тракту.'));

@@ -22,11 +22,19 @@ function springStage(s, a) {
   return a.claimed ? 'done' : 'cache';
 }
 
-const details = {
-  off: '', locked: 'Выполни первый заказ', available: 'Осмотри Спящий родник',
-  stones: 'Положи камни на парные знаки', heat: 'Зажги жаровни Огнём I',
-  awaken: 'Пробуди родник', sense: 'Попроси Капеля найти тайник',
-  cache: 'Загляни в тайник у родника', done: 'Родник ожил. Капель свободен.',
+// Immediate consequences are visible; the player requests method hints.
+const observations = {
+  off: [''],
+  locked: ['У родника слышен странный звук.', 'После первой продажи можно исследовать родник.'],
+  available: ['Кто-то скулит подо льдом.', 'Звук идёт от Спящего родника.', 'Родник к юго-востоку от площади.'],
+  stones: ['Лёд держится на трёх разрозненных знаках.', 'Метки на камнях повторяются на берегу.',
+    'Знаки есть и на подвижных камнях, и в выемках перед родником. Камни можно подхватить и передвинуть.'],
+  heat: ['Знаки соединились, а родник ещё спит.', 'Чаши холодны, но не совсем погасли.',
+    'При удерживании чаши видно, как растёт жар. У каждой чаши своя отметка.'],
+  awaken: ['Подо льдом слышна вода.', 'Жаровни держат тепло сами. Лёд уже треснул.', 'Родник теперь отзывается на касание.'],
+  sense: ['Из родника выбрался Капель.', 'Лисёнок вынюхивает что-то у берега.', 'Капель может показать, что почуял, если попросить.'],
+  cache: ['Капель взял след.', 'У воды остались его мокрые следы.', 'По каплям можно дойти до места, где след кончается.'],
+  done: ['Родник ожил. Капель свободен.', 'На крышке тайника герб Гильдии. Зачем они прятали здесь светящийся гриб?'],
 };
 
 export function springStatus(s) {
@@ -34,10 +42,11 @@ export function springStatus(s) {
   const stage = springStage(s, a);
   const progress = stage === 'stones' ? ' · ' + a.stones.length + '/' + RUNES.length
     : stage === 'heat' ? ' · ' + a.flames.length + '/' + BRAZIERS.length : '';
+  const [detail, hint, clue = hint] = observations[stage];
   return {
     stage, stones: a?.stones ?? [], flames: a?.flames ?? [],
     awake: !!a?.fox, fox: !!a?.fox, sensed: !!a?.sensed, claimed: !!a?.claimed,
-    title: a?.fox ? 'Чутьё источника' : 'Спящий родник', detail: details[stage] + progress,
+    title: a?.fox ? 'Чутьё источника' : 'Спящий родник', detail: detail + progress, hint, clue,
     target: stage === 'cache' ? 'fox-cache' : 'shrine',
   };
 }
@@ -54,14 +63,14 @@ export function applySpring(s, action, ok, fail) {
     free: { ...s.free, adventure: { ...a, ...change } }, ...reward,
   });
   if (type === 'SPRING_START' && stage === 'available')
-    return advance({ started: true }, 'Телекинезом перенеси каждый камень на такой же знак.');
+    return advance({ started: true }, 'На поверхности льда проступили те же знаки, что на камнях у берега.');
   if (type === 'SPRING_MOVE' && stage === 'stones') {
     if (s.magic.telekinesis < 1 || (spell !== undefined && spell !== 'telekinesis' && spell !== 'tk'))
       return fail('Чтобы сдвинуть камень, нужен Телекинез I.');
     if (!RUNES.includes(id) || id !== choice) return fail('Знаки разные. Попробуй другую выемку.');
     if (a.stones.includes(id)) return fail('Этот камень уже на месте.');
     const stones = [...a.stones, id];
-    return advance({ stones }, stones.length === RUNES.length ? 'Знаки соединились. Зажги три жаровни.' : 'Камень встал на место.');
+    return advance({ stones }, stones.length === RUNES.length ? 'Знаки соединились. В трёх чашах проступили тлеющие угольки.' : 'Камень встал на место.');
   }
   if (type === 'SPRING_HEAT' && stage === 'heat') {
     if (s.magic.fire < 1 || (spell !== undefined && spell !== 'fire')) return fail('Нужен Огонь I.');
@@ -71,17 +80,17 @@ export function applySpring(s, action, ok, fail) {
     if (Number(choice) < brazier.min) return fail('Слишком рано. Дай огню разгореться и попробуй ещё раз.');
     if (Number(choice) > brazier.max) return fail('Жар слишком сильный. Попробуй ещё раз, чуть раньше.');
     const flames = [...a.flames, id];
-    return advance({ flames }, flames.length === BRAZIERS.length ? 'Под камнями журчит вода. Пробуди родник!' : 'Пламя держится.');
+    return advance({ flames }, flames.length === BRAZIERS.length ? 'Под камнями журчит вода. По льду бежит трещина.' : 'Пламя держится.');
   }
   // Родник просыпается и Капель приходит в одном событии. Нельзя
   // получить второго лисёнка при перезагрузке или повторном касании.
   if (type === 'SPRING_AWAKEN' && stage === 'awaken')
-    return advance({ fox: true }, 'Родник ожил! Капель свободен. Его чутьё укажет на тайник.');
+    return advance({ fox: true }, 'Лёд раскололся. Капель выбрался на берег и тут же навострил уши.');
   if (type === 'FOX_SENSE' && stage === 'sense')
     return advance({ sensed: true }, 'Капель ведёт к тайнику. Посмотри, куда падают капли!');
   if (type === 'FOX_CACHE' && stage === 'cache')
     return advance({ claimed: true }, 'Светящийся гриб +1 · +5 опыта. На крышке герб Гильдии…', {
       inventory: { ...s.inventory, rare: s.inventory.rare + 1 }, xp: s.xp + 5,
     });
-  return fail(a.claimed ? 'Тайник уже открыт.' : 'Сейчас нужен другой шаг. ' + details[stage] + '.');
+  return fail(a.claimed ? 'Тайник уже открыт.' : 'Пока не получается. ' + observations[stage][0]);
 }

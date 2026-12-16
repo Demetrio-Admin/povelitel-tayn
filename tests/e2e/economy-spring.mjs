@@ -14,6 +14,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 import { shrine, stones, sockets, braziers, foxCache } from '../../src/economy/springWorld.js';
 
 const dist = path.resolve(process.env.ECONOMY_DIST || fileURLToPath(new URL('../../dist-economy/', import.meta.url)));
@@ -103,6 +104,7 @@ async function play(browser, origin, width, height, hero) {
   let skipped = 0, at = 'boot';
   page.setDefaultTimeout(25000);
   await page.addInitScript(watchWorld);
+  await page.addInitScript(watchPhysicalWorld);
   if (!realTime) await page.clock.install({ time: new Date('2026-12-15T08:00:00Z') });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
@@ -117,6 +119,7 @@ async function play(browser, origin, width, height, hero) {
     await press(control(name));
   };
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const walk=physicalWalk(page,{read,mobile});
   const isolated = async () => assert.deepEqual(await page.evaluate(own => Object.fromEntries(
     Object.keys(localStorage).filter(k => !own.includes(k)).map(k => [k, localStorage.getItem(k)])),
   [key, settingsKey + '.trial7']), sentinels);
@@ -355,6 +358,7 @@ async function play(browser, origin, width, height, hero) {
       if (width === 1280) {
         // This player talks to Agafya in person instead of taking the board's offer.
         await action('visit-' + target);
+        await walk.interact(target);
         await el('#eco-modal .sheet[data-kind^="client"]').waitFor();
         if (await control(card(who)).isVisible()) await action(card(who));
       }
@@ -377,7 +381,7 @@ async function play(browser, origin, width, height, hero) {
       assert.ok(await el('#eco-investment').isHidden());
       await action('book');
       assert.equal(await modal.locator('[data-action="spring-go"]').count(), 0, 'Early access');
-      await press(modal.locator('summary').filter({hasText:'Подсказки на карте'}));
+      if (!await control('toggle-investment').isVisible()) await press(modal.locator('summary').filter({hasText:/Подсказки|Экран|Настройки карты/}));
       await action('toggle-investment');
       await close();
       assert.ok(await el('#eco-investment').isVisible());
@@ -406,7 +410,9 @@ async function play(browser, origin, width, height, hero) {
       if (!await control('item-' + item).isVisible())
         await press(modal.locator('summary').filter({hasText:'Где найти'}));
       await action('item-' + item);
-      const after = await transaction('walk-' + next, 'GATHER');
+      await action('walk-' + next);
+      await walk.interact(next);
+      const after = await change(s, 'GATHER');
       assert.ok(after.inventory[item] > s.inventory[item]);
       assert.equal(after.history.at(-1).id, next);
       await close();
@@ -418,6 +424,7 @@ async function play(browser, origin, width, height, hero) {
       await action('home-brew');
     }
     await action('walk-' + dest);
+    await walk.interact(dest);
   }
   async function prepare(who) {
     await gather('herb'); await gather('mushroom');
@@ -444,6 +451,7 @@ async function play(browser, origin, width, height, hero) {
   async function handIn(who) {
     const [target] = customers[who];
     await action('book'); await action(card(who)); await action('visit-' + target);
+    await walk.interact(target);
     await el('#eco-modal .sheet[data-kind^="client"]').waitFor();
     assert.equal(await modal.locator('[data-action^="visit-"]').count(), 0, 'Client switch without a board');
     if (await control(card(who)).isVisible()) await action(card(who));
@@ -517,15 +525,20 @@ async function play(browser, origin, width, height, hero) {
     await action('book');
     assert.match(await modal.innerText(), /[Рр]одник/);
     await shot('11-journal');
-    const arrived = await transaction('spring-go', 'SPRING_START');
+    const beforeSpring=await read();
+    await action('spring-go');
+    await walk.interact('shrine');
+    const arrived=await change(beforeSpring,'SPRING_START');
     assert.ok(arrived.free.adventure.started);
     assert.ok(arrived.now < hot.brewing.readyAt, 'Reached shrine only after brewing ended');
     assert.deepEqual(arrived.brewing, hot.brewing);
     await close();
     await mark('spring-start');
-    assert.match(await el('#eco-goal-title').innerText(), /Телекинез/);
-    await action('spring-hint');
-    assert.match(await el('#eco-toast').innerText(), /Уголёк/);
+    assert.match(await el('#eco-goal-detail').innerText(), /знак/);
+    await press(el('#eco-guide'));
+    assert.match(await el('#eco-explore-hint').innerText(), /Уголёк/);
+    await action('close-goal-hint');
+    await action('palette'); await action('spell-telekinesis');
     await shot('12-asleep');
     await sample('shrine');
     assert.ok(await page.evaluate(() => window.storyProbe.springArt['sleep.webp'] > 0), 'Sleeping art missing');
@@ -553,7 +566,8 @@ async function play(browser, origin, width, height, hero) {
     };
     await drag('crescent', 'star');
     for (const id of ['crescent', 'star', 'spiral']) await drag(id, id);
-    assert.match(await el('#eco-goal-title').innerText(), /Огонь/);
+    assert.match(await el('#eco-goal-detail').innerText(), /родник.*спит/i);
+    await action('palette'); await action('spell-fire');
     await shot('14-stones');
     await mark('telekinesis');
     const light = async (id, ms, valid) => {
@@ -598,7 +612,7 @@ async function play(browser, origin, width, height, hero) {
     await close();
     await shot('19-sense');
     at = 'fox-cache';
-    await gesture({ ...foxCache, y: foxCache.y - foxCache.h / 2 });
+    await walk.interact('fox-cache');
     const done = await change(found, 'FOX_CACHE');
     assert.deepEqual(done.inventory, { ...hot.inventory, rare: hot.inventory.rare + 1 });
     assert.deepEqual([done.coins, done.sapphires, done.xp, done.orders], [60, 5, 45, 1]);

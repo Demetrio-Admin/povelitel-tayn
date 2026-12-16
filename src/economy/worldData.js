@@ -30,20 +30,20 @@ const creek = map.waters.find(r => r.id === 'creek');
 export const terrain = buildTerrain({
   ROADS: [
     ...map.roads.filter(r => ['cross', 'rd001', 'rd002', 'west'].includes(r.id)),
-    lane('landing', 86, [[905, 4204], [1138, 4201], [1360, 4226], [1550, 4342], [1765, 4544]]),
+    lane('landing', 86, [[875, 4176], [1000, 4170], [1132, 4164], [1270, 4194], [1380, 4250], [1550, 4342], [1765, 4544]]),
     lane('cart-lane', 81, [[1256, 4553], [1286, 4407], [1246, 4218]]),
     lane('spring-path', 58, [[1246, 4218], [1255, 4146], [1290, 4072], [1322, 4008]]),
     lane('village', 97, [[1560, 4571], [1800, 4539], [2000, 4459], [2220, 4458], [2390, 4483], [2622, 4482], [2810, 4395]]),
     lane('millers-way', 94, [[1980, 4461], [2030, 4320], [2160, 4210], [2296, 3983], [2394, 3854], [2523, 3807], [2690, 3782]]),
     lane('garden', 63, [[1788, 4551], [1770, 4390], [1750, 4208]]),
     lane('square', 70, [[2153, 4210], [2302, 4164], [2428, 4273], [2390, 4482]]),
-    lane('mill-race', 73, [[2730, 4450], [2911, 4384], [2872, 4146], [2779, 3997], [2690, 3782], [2630, 3668]]),
+    lane('mill-race', 73, [[2730, 4450], [2873, 4378], [2846, 4206], [2790, 4010], [2690, 3782], [2630, 3668]]),
     lane('scribe', 56, [[2232, 4104], [2110, 4055], [2070, 3912]]),
     lane('bakery', 58, [[2690, 4472], [2722, 4375], [2729, 4320]]),
     lane('veda-path', 84, [[501, 4565], [379, 4553], [264, 4543], [145, 4538]]),
     lane('forest-path', 78, [[1295, 4221], [1470, 4168], [1491, 4072], [1496, 3988], [1496, 3864]]),
     lane('mill-steps', 76, [[2542, 3804], [2616, 3785], [2612, 3673]]),
-    lane('trade-steps', 86, [[2418, 3841],[2354,3779],[2332,3696],[2308,3555]]),
+    lane('trade-steps', 86, [[2418, 3841],[2354,3779],[2332,3696],[2308,3540]]),
   ],
   WATERS: [
     // A single outline avoids a second shoreline under the boat.
@@ -78,7 +78,8 @@ const catByHearth = { x: 833, y: 5094 };
 const catByPot = { x: 1014, y: 5249, left: true };
 export const bubble = { x: 37, y: -34, w: 47, h: 33 };
 const bellows = { x: 729, y: 5045, w: 95, h: 75, id: 'bellows', name: 'Мехи', k: 'bellows' };
-const cart = { x: 1130, y: 4478 };
+export const salesCart = { x: 1130, y: 4454, wagon: [-115,-21] };
+const cart = salesCart;
 const veda = coords(at('npc_veda'));
 const goran = { x: 997, y: 4826 };
 const bird = { x: 1095, y: 4830 };
@@ -96,6 +97,32 @@ const village = {
   miller: { x: 2501, y: 3762, w: 96, h: 137, home: { x: 2612, y: 3660, w: 414, h: 357, k: 'mill' } },
 };
 export const villagers = neighbours.map(({ id, name, k }) => ({ id, name, k, ...village[id] }));
+// The axle plugs into the right-hand mill beam; the lower blades dip into
+// the same stream polygon that excludes the player. Keep one visual hit.
+export const millWheel = { x:2830, y:3579, w:177, h:182 };
+export const villageDressing = [
+  // Two sides of Agafya's dooryard, not a row across its entrance.
+  ['city_walk_fence_wood',1600,4300,133,61,124,36],
+  ['city_walk_fence_wood',1893,4310,119,51,106,38],
+  ['city_walk_pumpkins',1626,4234,104,75,92,48],
+  ['city_walk_herbbed',1942,4235,143,87,129,58],
+  ['city_walk_porch_pots',1835,4225,75,74,63,38],
+  ['city_walk_flowerbed',1974,3946,117,64,101,50],
+  ['city_walk_porch_pots',2175,3939,96,83,60,55],
+  ['city_walk_sacks',2487,3682,89,73,71,57],
+  ['city_barrel',2716,3673,62,82,58,68],
+  ['city_walk_sacks',2810,4330,96,73,90,59],
+  // Lamps stay on the shoulders of the shared road and light the turns.
+  ...[[1506,4604],[1981,4342],[2132,4499],[2420,4125],[2313,3881],[2582,4515]]
+    .map(([x,y])=>['city_walk_lamp',x,y,42,139,28,44]),
+];
+export const estateSites = Object.freeze({
+  'late-shop': { name:'Своя лавка',k:'shop',x:1100,y:4317,w:168,h:176,approach:[106,49] },
+  'trade-log': { name:'Грибное бревно',k:'mushroom-log',x:588,y:4350,w:156,h:112,approach:[-10,81] },
+  'trade-hive': { name:'Опылители',k:'hive',x:617,y:4264,w:78,h:92,approach:[78,74] },
+  'trade-still': { name:'Перегонный куб',k:'still',x:1448,y:4708,w:126,h:141,approach:[-8,86] },
+  'trade-annex': { name:'Пристройка',k:'annex',x:2610,y:4054,w:186,h:191,approach:[-84,85] },
+});
 const residents = [...docks, ...villagers].map(p => ({ ...p, resident: true }));
 const board = { id: 'board', name: 'Объявления', k: 'board', x: 1397, y: 4478, w: 117, h: 138 };
 const well = { id: 'well', name: 'Родник', k: 'well', x: 2275, y: 4363, w: 148, h: 163 };
@@ -125,7 +152,7 @@ const mushroom = (p, i) => ({ ...coords(p), id: 'mushroom' + (i + 1), name: 'Л�
 export const resources = [
   ...[0, 1, 2].map(herb),
   ...[blockers.log, ...[400, 800, 1008, 616].map(x => mushrooms.find(p => p.x === x))].map(mushroom),
-  { ...herb(0), id: 'herb4', x: 1579, y: 4473 }, { ...herb(0), id: 'herb5', x: 2488, y: 3997 },
+  { ...herb(0), id: 'herb4', x: 1579, y: 4473 }, { ...herb(0), id: 'herb5', x: 2488, y: 3997, approach: [36,85] },
   mushroom({ x: 2329, y: 4602 }, 5),
 ];
 const resin = (id, x, y) => ({ id, x, y, name: 'Смола', k: 'resin-stump', w: 122, h: 155, spell: 'fire' });
@@ -162,7 +189,8 @@ const obstacles = [
   ...villagers.map(({ home: p }) => solidAt(p.x, p.y, p.w * .91, p.h * .87)),
   ...residents.map(p => solidAt(p.x, p.y, 37, 29)),
   solidAt(board.x, board.y, 82, 28), solidAt(well.x, well.y, 121, 71),
-  solidAt(2520, 4316, 99, 73), solidAt(2823, 3654, 139, 120),
+  solidAt(2520,4316,99,73), solidAt(millWheel.x,3667,112,123),
+  ...villageDressing.map(([,x,y,,,w,h])=>solidAt(x,y,w,h)),
   // Preserve the north-west opening through the original 200px forest gap.
   { x: 130, y: 3500, w: 64, h: 470 }, { x: 620, y: 3500, w: 1080, h: 343 },
   { x: 146, y: 3960, w: 95, h: 90 }, { x: 620, y: 3840, w: 520, h: 150 },
@@ -170,14 +198,11 @@ const obstacles = [
   solidAt(spring.x, spring.y - 17, 214, 141),
   solidAt(hearth.x, hearth.y, 111, 58), solidAt(cauldron.x, cauldron.y, 78, 42),
   solidAt(cart.x, cart.y, 151, 68), solidAt(goran.x, goran.y, 40, 35),
+  solidAt(cart.x+cart.wagon[0],cart.y+cart.wagon[1],70,44),
   // Full footprint of the painted bed including its pillow, the bookcase,
   // and the back of the cauldron. A 74px threshold remains at x=900.
   solidAt(730, 5229, 117, 131), solidAt(987, 4970, 80, 72),
   solidAt(1075, 5132, 98, 79), solidAt(810, 4856, 37, 46),
-  solidAt(1616, 4314, 202, 44), solidAt(1942, 4235, 129, 58),
-  solidAt(1633, 4260, 101, 59), solidAt(1984, 3946, 101, 50),
-  solidAt(2810, 4330, 90, 59), solidAt(2498, 3682, 84, 66), solidAt(2716, 3673, 58, 68),
-  ...[[1506,4604],[1981,4342],[2132,4499],[2420,4125],[2313,3881],[2582,4515]].map(([x,y])=>solidAt(x,y,28,44)),
   solidAt(veda.x, veda.y, 38, 35), solidAt(lantern.x, lantern.y, 26, 22),
 ];
 const grid = { x: glade.x, y: 3340, width: bounds.w, height: floor.y + floor.h - 3340 };
@@ -263,19 +288,15 @@ export function tradeSites(state) {
   const e=state?.free?.expansion;
   if(!e?.swamp?.owl) return [];
   const t=e.trade || {}, o=t.owned || {};
-  const sites=[{ id:'late-shop', name:'Своя лавка', k:'shop', x:1136,y:4310,
-    w:168,h:176, approach:[68,79], built:!!t.opened, shelf:!!o.shelf, seller:!!o.seller }];
+  const place=(id,extra)=>({id,...estateSites[id],...extra,trade:true});
+  const sites=[place('late-shop',{built:!!t.opened,shelf:!!o.shelf,seller:!!o.seller})];
   if(t.opened){
-    if (o.log || o.gemlog) sites.push({id:'trade-log',name:'Грибное бревно',k:'mushroom-log',
-      x:436,y:4328,w:156,h:112,approach:[0,85], gem:!!o.gemlog});
-    if (o.still || o.gemstill) sites.push({id:'trade-still',name:'Перегонный куб',k:'still',
-      x:1345,y:4284,w:126,h:141,approach:[-74,76],gem:!!o.gemstill});
-    if(o.annex) sites.push({id:'trade-annex',name:'Пристройка',k:'annex',
-      x:2704,y:3970,w:210,h:202,approach:[-70,89]});
-    if(o.pollinators) sites.push({id:'trade-hive',name:'Опылители',k:'hive',
-      x:626,y:4287,w:78,h:92,approach:[0,73]});
+    if (o.log || o.gemlog) sites.push(place('trade-log',{gem:!!o.gemlog}));
+    if (o.still || o.gemstill) sites.push(place('trade-still',{gem:!!o.gemstill}));
+    if(o.annex) sites.push(place('trade-annex'));
+    if(o.pollinators) sites.push(place('trade-hive'));
   }
-  return sites.map(p=>({...p,trade:true}));
+  return sites;
 }
 
 export function entities(state, placing = false, expansion = state.free?.expansion ? expansionStatus(state) : null) {
@@ -377,14 +398,16 @@ export function entities(state, placing = false, expansion = state.free?.expansi
 
 // Layout art is projected onto the original world coordinates. Keep the house,
 // resource patches and road entrances clear of generated trees and stones.
-const reserved = [...repair, ...resources, ...pocket, ...plots, ...clearings, spring, frost, cart, veda, goran, bird, lantern, blockers.log.to, ...docks, board];
+export const keptClear = [...repair, ...resources, ...pocket, ...plots, ...clearings, spring, frost,
+  cart,{x:cart.x+cart.wagon[0],y:cart.y+cart.wagon[1]},veda,goran,bird,lantern,blockers.log.to,
+  ...docks,board,well,...Object.values(estateSites),...Object.values(EXPANSION_PORTALS)];
 export const props = map.props.filter(p =>
   p.x < glade.w && p.y >= 3450 && p.y <= 5430 &&
   !(p.x >= 1425 && p.y < 4880) &&
   (p.fill || p.y >= glade.y || ['s100', 's197', 's235', 's328'].includes(p.id)) &&
   !(p.x >= 538 && p.x < 1262 && p.y > 4850) &&
   p.id !== 'd04' && !['mushroom_red_01', 'candle_group_01', 'rock_small_01'].includes(p.k) &&
-  !reserved.some(node => Math.hypot(node.x - p.x, node.y - p.y) < (p.fill ? 109 : 58)),
+  !keptClear.some(node => Math.hypot(node.x - p.x, node.y - p.y) < (p.fill ? 117 : 62)),
 );
 export const interior = { x: 900, y: 5335, w: 620, h: 560 };
 const originalKeys = [
@@ -393,7 +416,7 @@ const originalKeys = [
   'candle_group_01', 'city_walk_cart',
   'mushroom_red_01', 'mushroom_blue_01', 'city_walk_woodpile', 'life_leaf',
   'resin_log_01', 'icon_fire', 'icon_telekinesis', 'icon_dust', 'icon_resin', 'icon_coin',
-  'rock_medium_01', 'rune_sigil_01', 'reeds_01',
+  'rock_medium_01', 'rock_small_01', 'rune_sigil_01', 'reeds_01',
   'npc_ilaria', 'npc_rowena', 'signpost_01', 'city_final_cellar_exterior', 'city_final_lab_exterior', 'iva_hut',
   'city_walk_lamp', 'city_walk_pumpkins', 'city_walk_porch_pots', 'city_walk_sacks',
   'city_walk_flowerbed', 'city_walk_fence_wood', 'city_walk_herbbed', 'city_walk_tree_plum', 'city_barrel',

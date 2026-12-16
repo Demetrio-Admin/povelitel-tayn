@@ -74,7 +74,7 @@ export function expItem(id) {
 }
 
 function readChest(obj){return Object.entries(obj||{}).filter(([,n])=>Number(n)>0)}
-export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,workTasks,openBag,openKapel,openMainGarden,openRecipe,openProject,late}) {
+export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,workTasks,openBag,openKapel,openMainGarden,openRecipe,openProject,late,exploring,suggestPlace}) {
   const a=()=>expView(read(),now());
   const sto=()=>expStorage(read())||emptySto;
   const shop=()=>expHouse(read(),now());
@@ -101,23 +101,23 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function displaySceneGoal(view=a()) {
     const id=view?.scene, q=view?.scenes?.[id];
     if(!q||!SCENES[id])return null;
-    return {title:SCENES[id].title,detail:q.detail||q.objective||q.intro,target:q.focus};
+    return {title:SCENES[id].title,detail:q.detail||q.objective||q.intro,target:q.focus,hint:q.hint,clue:q.clue,scene:id};
   }
   function journalMarkup(goal){
     const data=a();if(!data)return '';
-    const id=data.scene, current=data.scenes[id], next=data.lead;
+    const id=data.scene, current=data.scenes[id], next=data.lead,wandering=exploring();
     const parts=[];
     if(id) {
       const via=SCENES[id].parent;
       parts.push(line('К выходу',via?'Сначала: '+placeName(via):'Тропа в деревню',
-        'Подойти к выходу','trail-village',iconFile('map')));
+        wandering?'Отметить выход':'Подойти к выходу','trail-village',iconFile('map')));
     }
     for(const [key,d] of Object.entries(SCENES)){
       const q=data.scenes[key];
       if(!q||key===id||(!q.available&&!q.done&&next?.id!==key))continue;
       const path=waypoint(id,key);
       const enabled=q.available&&!!path;
-      const progress=!enabled?q.reason:q.done?'Знакомое место':next?.id===key&&!id&&goal?.id!==key?next.detail:q.detail||q.objective;
+      const progress=!enabled?q.reason:q.done?'Знакомое место':wandering?'Открытая тропа':next?.id===key&&!id&&goal?.id!==key?next.detail:q.detail||q.objective;
       const direction=(id||d.parent)&&enabled?'Сначала: '+path.place:d.way;
       const pic=d.picture?'./assets/economy/late/'+d.picture+'.webp':art(key);
       const row=line(d.place,progress,direction,'trail-'+key,pic,!enabled);
@@ -126,7 +126,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const notes=(data.memories||[]).map(n=>note(escape(n.text))).join('');
     return (current?.intro?`<p class="small">${escape(current.intro)}</p>`:'')+
       (data.lens?.owned?line(data.familiar.owned.owl?'Артефакты':'Лунная линза',data.lens.equipped?'Линза надета':'Линза в коллекции','Снаряжение','exp-gear',iconFile('astral_lens')):'')+
-      late().shortcut()+(parts.length?heading('Тропы')+section(parts):'')+
+      late().shortcut()+(parts.length?heading('Тропы')+(wandering?'<p class="small">Выбери тропу, чтобы ненадолго отметить её. Идти и входить будешь сам.</p>':'')+section(parts):'')+
       workMarkup(goal)+(notes?`<details class="journal-fold"><summary>Улики · ${data.memories.length}</summary>${notes}</details>`:'');
   }
 
@@ -156,11 +156,12 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function guide(target){
     const from=sceneNow(), path=waypoint(from,target);
     close();
-    if(!path){if(from)hint();return false;}
-    if(!world()?.focus(path.id)){
+    if(!path){if(from&&!exploring())hint();return false;}
+    const marked=exploring()?suggestPlace(path.id,path.place+' · тропа отмечена ненадолго.'):world()?.focus(path.id);
+    if(!marked){
       toast('Сейчас сюда не пройти. '+(status(target)?.reason||'Проверь тропу.'),true);return false;
     }
-    toast(path.place+': подойди и коснись прохода.');
+    if(!exploring())toast(path.place+': подойди и коснись прохода.');
     return true;
   }
   function hint(){
@@ -196,7 +197,10 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       const route=key.slice(17);
       if(status('forest')?.routes?.some(r=>r.id===route&&r.available))enter('forest',route);
     }else if(key.startsWith('exp-hint-source-')&&sceneNow()){
-      close();world()?.hintScene?.(key.slice(16));
+      close();
+      const id=key.slice(16);
+      if(exploring()){if(!suggestPlace(id))toast('Этого места не видно на текущей карте.');}
+      else world()?.hintScene?.(id);
     }else return false;
     return true;
   }

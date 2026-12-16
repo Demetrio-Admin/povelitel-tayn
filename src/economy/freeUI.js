@@ -62,7 +62,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late, exploring,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -118,7 +118,7 @@ export function createFreeUI({
   function screenGoal(g,view=expView(read(),now())){
     // Only the immediate ritual has priority on-site. Jobs, timers and
     // pins keep running and come back into focus when we walk away.
-    const a=springGuide(read());
+    const a=springGuide(read(),exploring());
     if(a && !a.claimed && (g.target==='shrine'||g.target==='fox-cache'||
       (where()?.atShrine && read().free.adventure.started)))return a;
     // The local objective takes precedence while exploring. Back home,
@@ -126,6 +126,11 @@ export function createFreeUI({
     if(view?.scene)return expansion().displaySceneGoal(view);
     if(view?.lead&&view.lead.id!=='board'&&!read().free.accepted.length&&
       (!read().brewing||read().brewing.readyAt>now()))return view.lead;
+    if(exploring()){
+      if(g.target==='seal')return {...g,detail:'Разберись, что связывает метку на пере и старую плиту.'};
+      if(g.target==='board'&&!read().free.accepted.length)return {...g,detail:'Обустрой усадьбу, помоги жителям или изучи окрестности.'};
+      return g;
+    }
     // Accepted jobs and ready batches keep their normal controls. Only
     // the idle board prompt shows an example of what one job would earn.
     if(g.target!=='board'||read().free.accepted.length)return g;
@@ -187,20 +192,20 @@ export function createFreeUI({
     return `<div class="item-summary chapter-aside">${img(art('cat'),'Уголёк')}<p>«${text}»</p></div>`;
   }
   function springInvitation(before) {
-    const a=springGuide(read());
+    const a=springGuide(read(),exploring());
     if(before.orders || a?.stage!=='available')return '';
-    return storyAside(a.hint)+btn(a.link,a.action);
+    return storyAside(a.hint)+btn(exploring()?'Отметить родник':a.link,a.action);
   }
   function springJournal(s) {
-    const a=springGuide(s);
+    const a=springGuide(s,exploring());
     if(!a)return '';
     const title=sub('Спящий родник');
-    if(a.stage==='locked')return title+note('К юго-востоку от доски скулит зверёк. Выполни один заказ с доски, чтобы отправиться на поиски.');
+    if(a.stage==='locked')return title+note(exploring()?'Из-под льда доносится тихий скулёж. Сначала пригодится знакомство с жителями.':'К юго-востоку от доски скулит зверёк. Выполни один заказ с доски, чтобы отправиться на поиски.');
     const picture='./assets/economy/world/spring/'+(a.fox?'fox':'sleep')+'.webp';
-    const detail=a.claimed?'В тайнике под гербом Гильдии лежал светящийся гриб. Теперь Капель может искать следы и развивать умения.':'Уголёк: «'+a.hint+'»';
+    const detail=a.claimed?'В тайнике под гербом Гильдии лежал светящийся гриб. Теперь Капель может искать следы и развивать умения.':exploring()?a.detail:'Уголёк: «'+a.hint+'»';
     if(s.free.expansion&&a.claimed)return '<details class="journal-fold"><summary>Спящий родник · Капель</summary>'+note(detail)+'</details>';
     const progress=a.claimed?'Родник пробуждён':a.spell?a.title:'';
-    const label=a.claimed?'Капель · способности':a.stage==='available'?'К Спящему роднику':a.link;
+    const label=a.claimed?'Капель · способности':exploring()?'Отметить район':a.stage==='available'?'К Спящему роднику':a.link;
     return title+stack(scrollRow(a.claimed?'familiar':a.action,picture,label,
       detail,progress,a.claimed?'is-ready':'is-active'));
   }
@@ -211,7 +216,7 @@ export function createFreeUI({
         `<div class="folio-bird">${img(art('robin'))}<p>Малиновка вспорхнула на крышу. На ладони Горана осталось перо с золотым месяцем и звездой.</p></div>
         ${reward(coin(TERMS.help),gems(5),'+'+TERMS.milestoneXP+' опыта')}
         <p>Уголёк: «На доске появилась просьба Агафьи. По-моему, у нас первый покупатель!»</p>
-        ${read().free.adventure?'<p class="small">После первой продажи ищи Спящий родник к юго-востоку от доски.</p>':''}
+        ${read().free.adventure?'<p class="small">'+(exploring()?'Теперь можно исследовать поляну самому. Если потеряешься, Уголёк подскажет в журнале.':'После первой продажи ищи Спящий родник к юго-востоку от доски.')+'</p>':''}
         ${actions(btn('Просьба Агафьи · +'+money(o.pay),o.id),btn('Посмотреть заказы','village',secondary))}
         ${sub('На что копить?')}
         <div class="folio-list first-choices">${choice('hearth')}${choice('bed')}${magicChoice()}</div>
@@ -259,6 +264,8 @@ export function createFreeUI({
   function journal() {
     const s = read(), goal = screenGoal(getGoal(s)), accepted = freeBoard(s).filter(o => o.accepted);
     const saved = settings.saving && known(settings.saving);
+    const help=exploring()?'<button type="button" class="primary" data-action="go" aria-controls="eco-journal-hint" aria-expanded="false">Подсказка</button>':'';
+    const hintBox=exploring()?'<div id="eco-journal-hint" class="explore-hint journal-hint" role="region" aria-label="Подсказка Уголька" hidden></div>':'';
     if(s.free.expansion){
       const onSite=s.free.expansion.scene;
       const clue=expView(s,now())?.lead;
@@ -266,24 +273,24 @@ export function createFreeUI({
         `<div class="notice"><b>${clue.title}</b><br>${clue.detail}</div>`:'';
       sheet('book','Журнал','Тайна Великой Печати',
         `<div class="journal-focus"><span><strong>${goal.title}</strong><small id="eco-journal-detail">${goal.detail}</small></span>
-          ${btn(onSite?'Намёк':'К цели','go')}</div>
+          ${help||btn(onSite?'Намёк':'К цели','go')}</div>${hintBox}
         <div class="journal-options">${optionSwitch('Показывать задание','toggle-quest',settings.questVisible)}</div>
         ${route}${expansion().journalMarkup(goal)}
         ${!onSite?springJournal(s):''}
         ${accepted.length?sub('Мои заказы')+stack(...accepted.map(o=>orderRow(o,true))):''}${pendingErrands(s)}
         <details class="journal-fold"><summary>Истории жителей</summary>${chapterJournal(s)}</details>
-        <details class="journal-fold"><summary>Подсказки на карте</summary>
-          ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}
+        <details class="journal-fold"><summary>Настройки карты</summary>
+          ${exploring()?'':optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}
           ${optionSwitch('Цель накопления','toggle-investment',settings.investmentVisible)}
         </details>`);
       return;
     }
     sheet('book','Журнал','Личные цели и поручения',
       `<div class="notice journal-goal"><b>${goal.title}</b><br><span id="eco-journal-detail">${goal.detail}</span></div>
-      ${btn('Идти к цели','go')}
+      ${help||btn('Идти к цели','go')}${hintBox}
       <div class="journal-options">${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
       ${optionSwitch('Улучшение на экране','toggle-investment',settings.investmentVisible)}
-      ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
+      ${exploring()?'':optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
       ${springJournal(s)}
       ${expansion()?.journalMarkup()||''}
       ${saved && !saved.owned ? sub('На что коплю')+upgradeRow(saved) : ''}
@@ -401,7 +408,7 @@ export function createFreeUI({
     const s = read();
     if(o.stored)return 'Готовое в сундуке';
     if(o.reserved)return 'Вещи на хранении';
-    if (o.runePending) return o.accepted ? (s.free.chapter.rune ? 'Переверни камень' : 'Исследуй камень') : 'Тайна Печати';
+    if (o.runePending) return o.accepted ? (exploring()?'Тайна плиты ещё не раскрыта':s.free.chapter.rune ? 'Переверни камень' : 'Исследуй камень') : 'Тайна Печати';
     if (o.ready) return o.accepted ? 'Можно отдать' : 'Уже в сумке';
     if (!o.unlocked) return o.reason;
     if (o.accepted&&s.brewing?.product === o.product) return 'Котёл · '+timer(s.brewing.readyAt,'забери готовое');
@@ -487,11 +494,11 @@ export function createFreeUI({
     const source = o.unlocked && !o.ready && !o.stored && !o.reserved && !read().brewing
       ? o.missing?.[0]??Object.keys(o.needs).find(k=>(homeInventory(read())[k]||0)<o.needs[k]) : null;
     const first = !accepted ? btn('Взять заказ','accept',{disabled:!o.unlocked})
-      : o.runePending ? pathButton('seal',read().free.chapter.rune ? 'К камню · Телекинез I' : 'К камню · Огонь I')
+      : o.runePending ? pathButton('seal',exploring()?'Отметить район плиты':read().free.chapter.rune ? 'К камню · Телекинез I' : 'К камню · Огонь I')
       : o.stored ? pathButton('house-chest','Забрать из сундука')
       : o.reserved ? btn('Получить из хранилища','exp-overflow')
       : handoff && at ? o.haggle?'':btn('Передать · +'+money(o.proceeds??o.pay),'hand-in')
-      : handoff ? btn('Отнести заказ лично','visit-'+o.target)
+      : handoff ? btn(exploring()?'Отметить заказчика':'Отнести заказ лично','visit-'+o.target)
       : source ? btn('Где взять: '+product(source),'item-'+source)
       : pathButton('cauldron',read().brewing ? 'К котлу' : 'К котлу · '+product(o.product));
     const s = read();
@@ -514,7 +521,7 @@ export function createFreeUI({
         o.story==='veda'&&accepted ? btn('Веда показывает посадку','seed-lesson',secondary) : '',
         o.story==='goran'&&!o.runePending ? btn('Запись о Печати','seal-memory',secondary) : '',
         !o.unlocked&&r ? btn('Как открыть рецепт','formula-'+o.kind,secondary) : '',
-        !at&&!handoff ? btn('Встретиться с заказчиком','visit-'+o.target,secondary) : '',
+        !at&&!handoff ? btn(exploring()?'Отметить заказчика':'Встретиться с заказчиком','visit-'+o.target,secondary) : '',
         !at&&accepted&&s.free.tracked!==id ? btn('Сделать главной целью','track',secondary) : '',
         at ? story(target) : '',
         !at ? btn('К объявлениям','village',secondary) : btn('До встречи','close',secondary),
@@ -597,10 +604,10 @@ export function createFreeUI({
       const current = card(s.free.tracked);
       if (current?.runePending) task = side('Пока варится: осмотреть камень','walk-seal');
       else if (current?.story==='veda') task = s.bed ? side('Пока варится: к грядке','walk-bed') : side('Пока варится: совет Веды','seed-lesson');
-      const a=springGuide(s);
-      if(a?.link && !a.claimed) task = side('Пока варится: '+a.link,a.action)+task;
+      const a=springGuide(s,exploring());
+      if(a?.link && !a.claimed) task = side(exploring()?'Пока варится: район родника':'Пока варится: '+a.link,a.action)+task;
       else if(a?.claimed&&!s.free.expansion) task = side('Пока варится: способности Капеля','familiar')+task;
-      if(s.free.expansion) task = !task&&expView(s,now())?.lead?.detail ? note(expView(s,now()).lead.detail) : task;
+      if(s.free.expansion&&!exploring()) task = !task&&expView(s,now())?.lead?.detail ? note(expView(s,now()).lead.detail) : task;
       else if (!task && (!s.orders || current?.story)) task = side('Пока варится: сравнить улучшения','homestead');
     }
     if(!next.length)return task;
@@ -733,11 +740,11 @@ export function createFreeUI({
     const tasks=[!lens&&'Лунная линза',!spell&&'Огонь II или Телекинез II'].filter(Boolean).join(' и ');
     return `<details class="estate-roadmap" data-roadmap>
       <summary>${shop.stageName} · Что дальше?</summary>
-      ${shop.day===1?`<p><b>Глава 2 · Лес.</b> Для открытия: ${tasks}. ${lens?'':'Линза в тайной комнате мельника. '}Надень её у входа в лес.</p>`:''}
-      ${shop.day<3?'<p><b>Глава 3 · Болота.</b> Оживи древний дуб и осмотри свет под правой аркой через линзу.</p>':''}
-      <p><b>4–5 · Своя лавка.</b> После спасения совы отыщи Савву у ставни. Верни караваны на тракт и получишь первый оптовый заказ.</p>
-      <p><b>6–7 · Станция.</b> Разберись с насосом под оврагом. В мастерской ищи чертёж перегонного куба.</p>
-      <p><b>8–10 · Ярмарка.</b> В городке ищи след отвара. Дома продавец, садовник и ученик смогут вести дело вместе.</p>
+      ${shop.day===1?`<p><b>Глава 2 · Лес.</b> Понадобятся ${tasks||'Лунная линза и вторая ступень одного дара'}.</p>`:''}
+      ${shop.day<3?'<p><b>Глава 3 · Болота.</b> Там у живых и отражённых огней разное прошлое.</p>':''}
+      <p><b>4–5 · Своя лавка.</b> Когда на тракт вернётся торговля, появятся оптовые заказы и продавец.</p>
+      <p><b>6–7 · Новое ремесло.</b> Научись перегонке и найди мастера для усадьбы.</p>
+      <p><b>8–10 · Ярмарка.</b> Заработай доверие городка и постепенно собери команду для лавки.</p>
       <p class="small">Этапы открывают твои поступки, не даты. Договор с сойкой после ярмарки ещё в разработке.</p>
     </details>`;
   }
@@ -929,7 +936,7 @@ export function createFreeUI({
       (!s.free?note('Спаси малиновку, чтобы открыть испытания и изучать новые ступени.'):'')+sub('Следующие главы')+
       `<div class="folio-preview">${img(sprite('heart'))}<div><b>Жизнь ${s.magic.life?(s.magic.life===2?'II':'I'):'· в лесу'}</b><br>Вернуть силу живым корням.</div></div>
       ${s.magic.life?btn('Развить Жизнь','exp-repair-life',secondary):''}
-      <div class="folio-preview">${img(sprite('astral_lens'))}<div><b>Астрал ${s.magic.astral>=2?'II':s.magic.astral?'I':'· в болотных руинах'}</b><br>${s.magic.astral>=2?'Проявляет скрытые проходы. Загляни и в тайную комнату мельника.':s.magic.astral?'Вместе с совой найди колею на тракте. Вторая ступень откроет потайные проходы.':'Увидеть след, которого прежде не было.'}</div></div>
+      <div class="folio-preview">${img(sprite('astral_lens'))}<div><b>Астрал ${s.magic.astral>=2?'II':s.magic.astral?'I':'· в болотных руинах'}</b><br>${s.magic.astral>=2?'Проявляет скрытые проходы.':s.magic.astral?'Позволяет увидеть следы исчезнувшей магии.':'Увидеть след, которого прежде не было.'}</div></div>
       ${s.free?.expansion?.lens?.owned?btn('Лунная линза · снаряжение','exp-gear',secondary):''}
       <p class="small">Опыт дают за помощь жителям. Новая ступень требует уровня, испытания и ресурсов. Опыт не тратится.</p>`);
   }

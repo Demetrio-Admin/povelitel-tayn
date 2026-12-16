@@ -35,10 +35,11 @@ const steps = {
     hint: 'На крышке тайника герб Гильдии. Зачем им прятать здесь светящийся гриб?',
   },
 };
-export function springGuide(s) {
+export function springGuide(s,exploring=false) {
   if (!s.free?.adventure) return null;
   const status = springStatus(s);
   const step = steps[status.stage];
+  if(exploring)return {...step,...status,target:status.stage==='sense'?'kapel':status.target,action:status.claimed?'fox-sense':'spring-go'};
   let title = status.title, detail = status.detail;
   switch (status.stage) {
     case 'stones':

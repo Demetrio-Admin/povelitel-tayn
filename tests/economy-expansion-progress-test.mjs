@@ -165,7 +165,10 @@ test('Two chamber clues precede an ordered fire puzzle: mistakes reset fire, not
 test('Lens and the newly introduced magic are actually used; Veresk and Life I are once-only, not auto-work', () => {
   const p = baseDone(fixture({ fire: 2 }));
   const scene = play(p, forestEntry(p), lens('remove'));
-  reject(scene, forest('root-trace'), forest('fawn', 'life'), forest('tree-stones', 'telekinesis'), call('veresk'));
+  reject(scene, forest('root-trace'), forest('fawn', 'life'), call('veresk'));
+  const clearedFirst = play(scene, forest('tree-stones', 'telekinesis'), forest('tree-bramble', 'fire'));
+  assert.equal(clearedFirst.free.expansion.forest.veresk, false);
+  assert.ok(clearedFirst.free.expansion.forest.stones && clearedFirst.free.expansion.forest.bramble);
   const clue = play(scene, lens('equip'), forest('root-trace'));
   assert.equal(status(clue).magic.life, 0);
   assert.equal(status(clue).familiar.owned.veresk, false);

@@ -33,30 +33,36 @@ export function lateAccess(s, target) {
   if (!s.free?.expansion?.swamp.owl || !(s.magic.astral > 0)) return 'Освободи лунную сову на болотах и освой Астрал I.';
   if (target === 'road') return '';
   const { road, station } = lateState(s);
-  if (!road.done || s.magic.astral < 2) return 'Верни возницу и открой Астралом II проход на тракте.';
+  if (!road.done || s.magic.astral < 2) return 'Под трактом есть след Гильдии, но пока не видно входа.';
   if (target === 'station') return '';
-  return station.done ? '' : 'Узнай у механика станции, куда уходит груз.';
+  return station.done ? '' : 'Адрес получателя груза ещё неизвестен.';
 }
 
 export function lateLead(s) {
   const e = s.free.expansion;
   const { road, station, town } = lateState(s);
+  const lead = (id, title, detail, target, hint, clue = hint) => ({ id, title, detail, target, hint, clue });
   // Keep the journal's old "Эхо Печати" reference while in the swamp.
   // Visiting the echo is optional; the route itself never requires it.
   if (!road.entered && e.scene === 'swamp')
     return e.swamp.echo
-      ? { id: 'north', title: 'След на север', detail: 'За мельницей начинается торговый тракт.', target: 'trade-road' }
-      : { id: 'swamp', title: 'Эхо Печати', detail: 'Можно изучить эхо или идти на тракт.', target: 'trade-road' };
-  if (!e.trade?.opened && !road.entered) return { id: 'shop', title: 'Собственная лавка',
-    detail: 'Савва ждёт у прилавка. Или иди на тракт.', target: 'late-shop' };
-  if (!road.done) return { id: 'road', title: 'Исчезнувшая колея',
-    detail: road.inn ? 'Вернись на тракт за мельницей.' : 'Поговори с хозяйкой двора на тракте у мельницы.', target: 'trade-road' };
-  if (!station.done) return { id: 'station', title: 'По ту сторону Печати',
-    detail: 'Иди через тракт на тайную станцию.', target: 'trade-road' };
-  if (!town.done) return { id: 'town', title: 'Чудесный отвар',
-    detail: 'Пройди по тракту в торговый городок.', target: 'trade-road' };
-  return { id: 'fair', title: 'Место на ярмарке', detail: e.trade?.opened
-    ? 'У лавки появились городские заказы.' : 'Открой лавку у Саввы для городских заказов.', target: 'late-shop' };
+      ? lead('north', 'След на север', 'Груз со светом увезли на север.', 'trade-road', 'За мельницей начинается торговый тракт.')
+      : lead('swamp', 'Эхо Печати', 'Отражение что-то шепчет. Астрал позволяет узнать больше.', 'trade-road',
+        'Эхо можно оставить на потом. На торговом тракте тоже исчезают силы.');
+  if (!e.trade?.opened && !road.entered) return lead('shop', 'Собственная лавка',
+    'Савва приготовил доски для первого прилавка.', 'late-shop', 'Ставня у дома теперь может стать лавкой.');
+  if (!road.done) return lead('road', 'Исчезнувшая колея',
+    road.inn ? 'Настасья ждёт вестей о дочери.' : 'У переправы пропала повозка.', 'trade-road',
+    'Караванщики расспрашивают людей у переправы.', 'На тракт можно выйти у мельницы.');
+  if (!station.done) return lead('station', 'По ту сторону Печати',
+    'Что отводило свет с тракта?', 'trade-road', 'Астрал II проявил затаившуюся под трактом лестницу.',
+    'Спуск находится у грузовой площадки.');
+  if (!town.done) return lead('town', 'Чудесный отвар',
+    'Груз со станции отправляли на ярмарку. Туда же уехала Ульяна.', 'trade-road',
+    'С тракта в городок ведёт дорога караванов.');
+  return lead('fair', 'Место на ярмарке', e.trade?.opened
+    ? 'Городские купцы предлагают новые контракты.' : 'Савва ждёт у ставни. Городским купцам нужны настои.', 'late-shop',
+    'Городские контракты лежат у прилавка, а не на деревенской доске.');
 }
 
 const waystones = [
@@ -69,18 +75,19 @@ const tubes = [
   ['east', 'Правая', 'drain', 'closed', 'Ветка побелела. Магия уходит из неё в трубу!'],
 ];
 const locals = {
-  coachman: ['Караванщик', 'Три камня ставили по ветру. У моста встречали восход, у сосны провожали закат. А двор глядит на юг.'],
+  coachman: ['Караванщик', 'Старые фонари ловили солнечный свет. У моста ждали самую первую полоску над горизонтом, у сосны ловили последнюю, а у двора смотрели на солнце, когда тень была короче всего.'],
   archivist: ['Архивариус', 'Печати на приказах свежие. А тот, кто ими подписывал, по нашим спискам пропал триста лет назад.'],
-  baker: ['Пекарь', 'Ульяна всегда подавала знак фонарём под окном. Я тогда доставал из печи хлеб для её матери.'],
-  artisan: ['Ремесленник', 'Тележку отправляли к пекарне. Тормоз можно придержать у рычага или просто сдвинуть телегу Телекинезом.'],
-  neighbor: ['Соседка', 'Раньше прилавок стоял боком. Окно пекаря с него было видно, как на ладони.'],
+  baker: ['Пекарь', 'Когда у окна загорался рыжий свет, я знал: приехала Ульяна. Для неё держал горячую горбушку. Посмотри, крюк от её фонаря так и висит.'],
+  artisan: ['Ремесленник', 'Эту тележку не спутаешь: из колеса всегда сыпалась мука. Тормоз тяжёлый, одному держать не слишком удобно.'],
+  neighbor: ['Соседка', 'Старый прилавок стоял не так. У передних ножек мостовая потёрлась, и раньше отсюда было видно прямо в окно пекаря.'],
 };
 const driver = 'Ульяна: «До сих пор руки трясутся. Дорога петляла, а свет из фонарей стекал под грузовую площадку».';
 const root = 'Настасья: «Корни держат! Я думала, от вашей магии один вред. Найди мою дочь, прошу».';
 const badge = 'Уголёк: «Эта печать тянула свет со всего тракта. Я научу тебя видеть, что за ней».';
 const order = 'На свежем приказе отпечаток лапы. Уголёк: «Моя. Только я ей запирал, а не открывал».';
 const lab = 'Прохор: «Нам твердили, что станция спасает рощу. А мы откачивали из неё жизнь… Вот чертёж куба. Груз шёл в городскую аптеку».';
-const vial = 'В стекле проступает клеймо. Слышен голос Прохора: «Узнаю наш осадок! От него пропадает дрожь. И память».';
+const vial = 'В стекле мелькнули расписная боковина, след колеса в муке и рыжий свет у окна. На клеймо отозвался голос Прохора: «Осадок со станции. От него пропадает дрожь. И память».';
+const roadMarks = 'На ободе колеса остались три выжженных рисунка: силуэт моста на светлеющем небе, сосна на румяном закате и двор с солнцем высоко над крышей.';
 const lantern = 'Ульяна: «Мам, я же тебе хлеба везла… Ты чего плачешь?» Настасья молча прижимает её к себе.';
 const collusion = 'Лавр: «Конечно, я знал. Куда удобнее свидетель, который к утру ничего не вспомнит».';
 const verdict = 'Совет запретил отвар. Лавр скрылся. В его книгах нет получателя, только рисунок раскрытого глаза.';
@@ -120,7 +127,7 @@ function costReason(s) {
 export function lateControls(s, scene, familiar) {
   const late = lateState(s), q = late[scene];
   if (scene === 'road') {
-    const roots = !q.inn ? 'Узнай у хозяйки, что случилось у моста.'
+    const roots = !q.inn ? 'У старых корней видна знакомая упряжь. На стоянке, кажется, кто-то её ищет.'
       : familiar.active !== 'veresk' ? 'Выбери Вереска спутником.' : noLife(s);
     const trace = !q.roots ? 'Восстанови корневой мост.' : familiar.active !== 'owl'
       ? 'Выбери лунную сову спутником.' : noAstral(s);
@@ -129,7 +136,7 @@ export function lateControls(s, scene, familiar) {
     const road = [
       talk('innkeeper', 'Хозяйка двора', 'Настасья', q.inn, '', q.lit
         ? 'Слышишь, колесо поскрипывает? Я и за версту узнаю нашу телегу.'
-        : q.roots ? 'Проверь след за рекой. Покажи его своей сове.' : 'Хоть бы корни у моста уцелели…'),
+        : q.roots ? 'За рекой колея обрывается прямо посреди дороги. Что-то там не так.' : 'Хоть бы корни у моста уцелели…'),
       once('bridge-roots', 'Корни у моста', 'life', 'cast', q.roots, roots),
       once('wheel-track', 'Исчезнувшая колея', 'astral', 'cast', q.track, trace),
       ...waystones.map(([key, name, goal]) => button('waystone-' + key, name, 'turn', 'rotate', q.stones[key] === goal,
@@ -143,14 +150,14 @@ export function lateControls(s, scene, familiar) {
   }
   if (scene === 'station') {
     const lock = !q.keeper ? 'Сначала расспроси дежурного Гильдии.' : noLife(s);
-    const valveLock = q.stopped ? 'Откачка остановлена.' : !tested(q) ? 'Проверь с помощью Жизни все три пробы.' : '';
-    const trial = !q.done ? 'Сначала узнай у механика о поставках.' : q.trial === 'lured'
-      ? 'Удерживая решётку вместе с Кряжем, поверни рычаг рядом.' : q.trial === 'ready' ? costReason(s) : '';
+    const valveLock = q.stopped ? 'Откачка остановлена.' : !tested(q) ? 'Прохор не даёт трогать вентили, пока не ясно, что течёт по трубам.' : '';
+    const trial = !q.done ? 'Кряж не выходит, пока на станции чужие.' : q.trial === 'lured'
+      ? 'Кряж держит решётку. Сам он до затвора не достаёт.' : q.trial === 'ready' ? costReason(s) : '';
     return [
       talk('keeper', 'Дежурный Гильдии', 'Прохор', q.keeper, '',
-        tested(q) ? 'И правда, правая ветка белая… Давай оставим только питающий поток.' : 'Дай каждой веточке по капле Жизни.'),
-      ...tubes.map(([key, side]) => button('sample-' + key, side + ' проба', 'life', 'cast', !!q.samples[key],
-        q.samples[key] ? 'Эта проба уже проверена.' : lock, q.samples[key] || 'untested')),
+        tested(q) ? 'Я во всех трёх оставил одинаковые веточки. Значит, дело всё-таки в трубах…' : 'Я оставил веточки у проб. На живом листе видно то, что не видно в воде.'),
+      ...tubes.map(([key, side,,, text]) => button('sample-' + key, side + ' проба', 'life', 'cast', !!q.samples[key],
+        q.samples[key] ? side + ' проба. ' + text : lock, q.samples[key] || 'untested')),
       ...tubes.map(([key,,, goal], i) => button('valve-' + key, ['Левый', 'Средний', 'Правый'][i] + ' вентиль',
         'turn', 'switch', q.valves[key] === goal, valveLock, q.valves[key])),
       once('dispatch', 'Пневмопочта', 'inspect', 'inspect', q.dispatch, q.stopped ? '' : 'Останови откачку в машинном зале.'),
@@ -162,16 +169,17 @@ export function lateControls(s, scene, familiar) {
       local('archivist', q),
     ];
   }
-  const brake = !q.stall ? 'Разверни прилавок.' : q.cart ? 'Тележка уже на месте.'
-    : familiar.active !== 'kryazh' ? 'Сюда можно позвать Кряжа. Или передвинь тележку Телекинезом.' : '';
+  const brake = !q.vial ? 'Ульяна не помнит, зачем здесь оставили тележку.' : q.cart ? 'Тележка уже на месте.'
+    : familiar.active !== 'kryazh' ? 'Тяжёлый тормоз. Кряж мог бы его придержать.' : '';
   return [
     talk('fair-driver', 'Возница на ярмарке', 'Ульяна', q.driver, '', q.lantern
       ? 'Мама опять отрезала мне горбушку. Вечно спорим, кому она достанется.' : 'Флакон я оставила у лавки. Зачем он тебе?'),
     once('vial', 'Флакон отвара', 'astral', 'cast', q.vial, q.driver ? noAstral(s) : 'Расспроси Ульяну на ярмарке.'),
     once('fair-stall', 'Прилавок', 'place', 'drag', q.stall, q.vial ? noTK(s) : 'Прочитай память пустого флакона.'),
-    once('fair-cart', 'Хлебная тележка', 'place', 'drag', q.cart, q.stall ? noTK(s) : 'Сначала разверни прилавок.'),
+    once('fair-cart', 'Хлебная тележка', 'place', 'drag', q.cart, q.vial ? noTK(s) : 'Ульяна не помнит, зачем здесь оставили тележку.'),
     once('balance-lock', 'Тормоз тележки', 'turn', 'familiar', q.brake, brake),
-    once('fair-lantern', 'Домашний фонарь', 'place', 'drag', q.lantern, q.cart ? noTK(s) : 'Подведи тележку к пекарне.'),
+    once('fair-lantern', 'Домашний фонарь', 'place', 'drag', q.lantern,
+      q.cart && q.stall ? noTK(s) : 'Ульяна ещё не узнаёт этот уголок ярмарки.'),
     talk('apothecary', 'Аптекарь', 'Лавр', q.apothecary, q.lantern ? '' : 'Помоги Ульяне вспомнить, как всё было.',
       'Да кто в совете поверит изгнанникам?'),
     once('council', 'Торговый совет', 'inspect', 'inspect', q.done, q.apothecary ? '' : 'Расспроси аптекаря об отваре.'),
@@ -181,73 +189,87 @@ export function lateControls(s, scene, familiar) {
 }
 
 
-// The same reachable step feeds the task, journal, focus marker and cat.
-// First hint tells what to look for; the second supplies an exact gesture.
+// The task states what is wrong; the cat offers context if asked. For a
+// riddle, a requested marker points to evidence, not the correct control.
 function step(focus, detail, hint, clue = hint) { return { focus, detail, hint, clue }; }
-function guide(s, scene, familiar) {
+function guide(s, scene) {
   const { road: r, station: m, town: t } = lateState(s);
   if (scene === 'road') {
-    if (!r.inn) return step('innkeeper', 'Поговори с хозяйкой двора.', 'У переправы спорят о пропавшей повозке.', 'Коснись хозяйки у стоянки.');
-    if (!r.roots) return step('bridge-roots', familiar.active !== 'veresk' ? 'Позови Вереска к мосту.' : 'Подними корни у моста Жизнью.',
-      'Под опорами есть живые корни. Нужен Вереск.', 'Выбери Вереска спутником, затем удерживай корни у моста.');
-    if (!r.track) return step('wheel-track', familiar.active !== 'owl' ? 'Возьми лунную сову в спутники.' : 'Прояви колею Астралом.',
-      'Там, где обрывается дорога, сова заметила след колеса.', 'Выбери сову и проведи пальцем по всей светящейся колее.');
-    if (!r.lit) {
-      const [key, name, goal] = waystones.find(([k,, v]) => r.stones[k] !== v);
-      const count = waystones.filter(([k,, v]) => r.stones[k] === v).length;
-      return step('waystone-' + key, name + ' · свет ' + count + '/3',
-        'Караванщик помнит: у моста встречали восход, у сосны закат, двор глядит на юг.',
-        'Касаниями поверни ' + name.toLowerCase() + ' на ' + directions[goal] + '. Сейчас он смотрит на ' + directions[r.stones[key]] + '.');
-    }
-    if (!r.driver) return step('driver', 'Найди возницу у двора.', 'На дороге снова слышен стук колёс.', 'Коснись Ульяны у постоялого двора.');
+    if (!r.inn) return step('innkeeper', 'У переправы пропала повозка.', 'Люди на стоянке кого-то ждут.',
+      'Хозяйка постоялого двора сама вышла к мосту узнать, кто вернулся.');
+    if (!r.roots) return step('bridge-roots', 'Мост рухнул. Ульяна не вернулась домой.',
+      'Под опорами есть живые корни. Вереск чувствует их даже из-под земли.',
+      'Возле старых свай ещё держатся молодые корни.');
+    if (!r.track) return step('wheel-track', 'За рекой пропал даже след колёс.',
+      'Сова видит то, что исчезло из обычного мира.',
+      'Последний отпечаток колеса остался там, где обрывается колея.');
+    if (!r.lit) return step('coachman', 'Пропавшая повозка не может найти дорогу назад.',
+      'На колесе были рисунки не только мест, но и неба. Они связаны с путевыми камнями.',
+      'Караванщик помнит, по каким приметам здесь ориентировались до появления указателей.');
+    if (!r.driver) return step('driver', 'Повозка вернулась. Где её возница?',
+      'На дороге снова слышен стук колёс.', 'Настасья узнала голоса у постоялого двора.');
     if (!r.done) {
-      if (s.xp < 180) return step('scene-exit', 'Набери 180 опыта у жителей.', 'Для Астрала II нужен 3-й уровень мага.');
-      return step('road-seal', 'Сними Печать у площадки.',
-        'Три осколка света можно сложить в ключ.', 'Удерживай Печать Астралом. Три осколка уже при тебе.');
+      if (s.xp < 180) return step('scene-exit', 'Для Печати нужен 3-й уровень · ' + s.xp + '/180 опыта.',
+        'Уже найденные улики не пропадут. Набрать опыт можно на заказах жителей.');
+      return step('road-seal', 'Ульяна видела, как свет уходит под землю.',
+        'Три осколка света звенят тише, когда мы отходим от старой метки.',
+        'Возница упоминала грузовую площадку.');
     }
-    if (!m.done) return step('passage-station', 'Спустись на тайную станцию.',
-      'Астрал II проявил лестницу под грузовой площадкой.', 'Коснись прохода «Станция» на тракте.');
-    if (!t.done) return step('passage-town', 'Пройди в торговый городок.',
-      'Последняя поставка со станции шла в аптеку. На ярмарку как раз уехала Ульяна.', 'Коснись указателя в город.');
-    return step('scene-exit', 'Вернись в деревню к лавке.', 'Двор снова принимает оптовые партии. Городским купцам нужно шесть флаконов.');
+    if (!m.done) return step('passage-station', 'Под трактом работает сооружение Гильдии.',
+      'Астрал II проявил лестницу под грузовой площадкой.', 'На следе Печати теперь виден вход.');
+    if (!t.done) return step('passage-town', 'Груз со станции отправляли в городок.',
+      'Прохор выдал адрес аптеки. На ярмарку как раз уехала Ульяна.', 'К городку ведёт дорога караванов.');
+    return step('scene-exit', 'Тракт открыт для караванов.',
+      'Двор снова принимает оптовые партии. Городским купцам нужно шесть флаконов.');
   }
   if (scene === 'station') {
-    if (!m.keeper) return step('keeper', 'Поговори с дежурным.', 'Почему у работающей машины белеют листья?');
+    if (!m.keeper) return step('keeper', 'В оранжерее белеют листья.',
+      'Дежурный работал с насосом раньше.', 'Прохор стоит в погрузочном дворе.');
     if (!tested(m)) {
-      const [key, side] = tubes.find(([key]) => !m.samples[key]);
-      return step('sample-' + key, 'Жизнь: пробы · ' + Object.values(m.samples).filter(Boolean).length + '/3',
-        'Помести по веточке в каждую пробу. Одна зацветёт, другая побелеет.', side + ' проба ещё не проверена. Удерживай её до вспышки Жизни.');
+      const [key] = tubes.find(([key]) => !m.samples[key]);
+      return step('sample-' + key, 'Откуда насос забирает силу растений?',
+        'Прохор оставил одинаковые веточки у разных труб. Жизнь проявит разницу.',
+        'Возле каждого вентиля есть проба. Осматривать их можно в любом порядке.');
     }
-    if (!m.stopped) {
-      const [key] = tubes.find(([k,, ,goal]) => m.valves[k] !== goal);
-      return step('valve-' + key, 'Оставь только питающий поток.',
-        'Лист ожил в левой пробе, посередине не изменился, справа побелел. Вентили можно крутить обратно.',
-        'Открой левый вентиль, закрой средний и правый.');
-    }
-    if (!m.dispatch) return step('dispatch', 'Проверь пневмопочту.', 'После остановки машины пришла свежая капсула.', 'Дотронься до пневмопочты у архива.');
-    if (!m.done) return step('workshop', 'Покажи приказ механику.', 'Прохор видел, как ожили растения. Теперь он выслушает нас.');
-    if (m.trial === 'lured') return step('kryazh-lock', 'Помоги Кряжу: поверни затвор.',
-      'Барсучок держит решётку. Без спешки дойди до затвора рядом.', 'Коснись рычага слева от Кряжа. Договор заключать не обязательно.');
-    if (m.trial === 'ready' && !costReason(s)) return step('kryazh', 'Кряж: договор или путь в город.',
-      'Договор необязателен: 220 монет, 1 туманная мята и 1 живой корень.', 'Удерживай знак Кряжа или иди к выходу на тракт.');
-    return step('scene-exit', 'Через тракт в городок.', 'Чертёж куба у нас. По пути можно освободить барсучка. Договор с ним не обязателен.');
+    if (!m.stopped) return step('sample-center', 'Станция глушит живые растения.',
+      'Даже вода, которая не вредит ветке, способна разбавить другой поток.',
+      'Можно сравнить состояние листьев у проб и в журнале. Переключение вентилей обратимо.');
+    if (!m.dispatch) return step('dispatch', 'Откачка остановлена. Слышен короткий звон.',
+      'Похоже на сигнал о новой капсуле.', 'Пневмопочта приходит в архивное крыло.');
+    if (!m.done) return step('workshop', 'На свежем приказе отпечаток лапы Уголька.',
+      'Прохор видел, как ожили растения; он может знать, куда отправляли груз.',
+      'После остановки насоса Прохор ушёл в мастерскую.');
+    if (m.trial === 'lured') return step('kryazh-lock', 'Кряж удерживает решётку.',
+      'Сам он не может дотянуться до механизма, пока держит вес.',
+      'Решётка связана с рычагом возле её основания. Спешить не нужно.');
+    if (m.trial === 'ready' && !costReason(s)) return step('kryazh', 'Кряж готов к договору. Это необязательно.',
+      'Кряжу нужны 220 монет, туманная мята и живой корень. Можно вернуться позже.');
+    return step('scene-exit', 'Груз ушёл к аптекарю. Чертёж куба у тебя.',
+      'В город ведёт дорога с тракта. Кряж останется на станции, пока не заключите договор.');
   }
-  if (!t.driver) return step('fair-driver', 'Найди Ульяну на ярмарке.', 'Ульяна больше не дрожит. Почему же она не откликается на голос матери?');
-  if (!t.vial) return step('vial', 'Прояви память флакона.',
-    'Внутри осталась крупинка. Астрал покажет, откуда она.', 'Удерживай пустой флакон, пока не проступит клеймо.');
-  if (!t.stall) return step('fair-stall', 'Разверни прилавок.',
-    'В отражении виднеется окно, которого отсюда не видно.', 'Зажми прилавок и тащи к светлой метке.');
-  if (!t.cart) return step('fair-cart', 'Отведи тележку к пекарне.',
-    'На брусчатке сохранились следы колёс. Если Кряж рядом, можно доверить ему рычаг.',
-    'Перетащи тележку вдоль переулка к светлой метке.');
-  if (!t.lantern) return step('fair-lantern', 'Верни фонарь на крюк.',
-    'Ульяна узнаёт запах хлеба. Над окном остался пустой крюк.', 'Зажми фонарь и перетащи на метку у окна.');
-  if (!t.apothecary) return step('apothecary', 'Спроси аптекаря про отвар.', 'Теперь есть кому опознать Лавра.');
-  if (!t.done) return step('council', 'Отнеси улики в торговый совет.',
-    'Приказ, флакон и свидетельство Ульяны связаны одним клеймом.', 'Коснись двери совета. Все улики уже при тебе.');
-  if (!t.trill) return step('trill', 'Прислушайся к сойке.',
-    'Аптека закрыта, а колокольчик всё звенит. Необязательная встреча.', 'Коснись сойки на ярмарке.');
-  return step('scene-exit', 'Через тракт к своей лавке.', 'У Совета можно получить место на ярмарке. Сойка пока не готова к договору.');
+  if (!t.driver) return step('fair-driver', 'Ярмарка торгует чудесным отваром.',
+    'В толпе знакомое лицо. Почему Ульяна не отзывается на голос матери?');
+  if (!t.vial) return step('vial', 'Ульяна перестала узнавать Настасью.',
+    'После отвара осталась тара. Возможно, память исчезла не бесследно.',
+    'Ульяна оставила флакон у лавки; на его донышке ещё что-то блестит.');
+  if (!t.stall || !t.cart) return step(t.stall ? 'artisan' : 'neighbor',
+    'Что поможет Ульяне узнать знакомый уголок ярмарки?',
+    'Во флаконе мелькнули обрывки воспоминаний. Местные помнят, как здесь всё стояло.',
+    t.stall ? 'Ремесленник замечает на мостовой то, мимо чего проходят покупатели.'
+      : 'Соседка помнит ярмарку до перестройки. Ищи также следы на мостовой.');
+  if (!t.lantern) return step('baker', 'Ульяна почти вспомнила дорогу домой.',
+    'Вспомни, что ещё блеснуло во флаконе, кроме тележки и прилавка.',
+    'Пекарь каждый день ждал одного знака от Ульяны.');
+  if (!t.apothecary) return step('apothecary', 'Ульяна узнала мать. Кто знал о действии отвара?',
+    'Груз со станции принимали в аптеке.');
+  if (!t.done) return step('council', 'Можно остановить продажу отвара.',
+    'Приказ, флакон и свидетельство Ульяны связаны одним клеймом.',
+    'Дела торговцев разбирают в здании городского совета.');
+  if (!t.trill) return step('trill', 'Отвар запрещён, аптекарь исчез.',
+    'Аптека закрыта, а колокольчик всё звенит. Это отдельная тайна.',
+    'Кто-то на ярмарке умеет повторять чужие звуки.');
+  return step('scene-exit', 'В городе доступны новые контракты.',
+    'У Совета можно получить место на ярмарке. Сойка пока не готова к договору.');
 }
 
 function intro(scene, late) {
@@ -260,24 +282,26 @@ function intro(scene, late) {
     : q.lantern ? 'У пекарни обнялись мать и дочь.' : 'В очереди за «Чудесным отваром» знакомое лицо. Это же Ульяна!';
 }
 
-// Extra points are visual aids, never extra actions or automatic solutions.
+// Research lamps reveal world detail, not the next correct move. Keep the
+// objects stable even while the player changes the puzzle configuration.
+const lampClues = {
+  road: ['coachman', 'waystone-bridge', 'waystone-pine', 'waystone-inn'],
+  station: ['sample-center', 'sample-west', 'sample-east', 'archivist'],
+  town: ['neighbor', 'artisan', 'baker', 'vial'],
+};
 function lightTargets(s, layer, focus, controls) {
   const trade = s.free.expansion.trade;
   const lamp = trade?.slots?.research;
   const bonus = (lamp === 'moonlamp' ? 2 : lamp === 'waylamp' ? 1 : 0);
   if (!bonus || layer !== s.free.expansion.scene) return [];
   const count = bonus + ((trade.tiers?.[lamp] || 1) - 1);
-  const ahead = controls.filter(c => !c.solved && c.available && c.id !== focus);
-  const others = controls.filter(c => !c.solved && !c.available && c.id !== focus && !c.speaker
-    && !['balance-lock', 'kryazh-lock'].includes(c.id));
-  const options = [...ahead.filter(c => !Object.hasOwn(locals, c.id)), ...others, ...ahead.filter(c => Object.hasOwn(locals, c.id))];
-  return options.slice(0, count).map(c => c.id);
+  return lampClues[layer].filter(id => id !== focus && controls.some(c => c.id === id)).slice(0, count);
 }
 
 export function lateScene(s, id, familiar, reason) {
   if (reason) return { id, title: LATE_SCENES[id], reason, available: false, done: false, entered: false,
     intro: reason, ...step(null, reason, reason), controls: [], lights: [] };
-  const late = lateState(s), q = late[id], current = guide(s, id, familiar);
+  const late = lateState(s), q = late[id], current = guide(s, id);
   const controls = lateControls(s, id, familiar);
   return {
     id, title: LATE_SCENES[id], reason, available: true, done: q.done, entered: q.entered,
@@ -289,7 +313,8 @@ export function lateMemories(s) {
   const { road: r, station: m, town: t, niche: found } = lateState(s);
   return [
     [r.roots, 'road', 'bridge-roots', root],
-    [r.track, 'road', 'wheel-track', 'Колея уходит под землю. Камни у моста, сосны и двора направляют свет на восток, запад и юг.'],
+    [r.track, 'road', 'wheel-track', roadMarks],
+    [r.coachman, 'road', 'coachman', locals.coachman[1]],
     [r.driver, 'road', 'driver', driver],
     [r.done, 'road', 'road-seal', badge + ' Астрал II проявил лестницу на станцию и нишу в комнате мельника.'],
     [found, 'chamber', 'astral-niche', niche],
@@ -297,6 +322,7 @@ export function lateMemories(s) {
     [m.dispatch, 'station', 'dispatch', order],
     [m.done, 'station', 'workshop', lab],
     [t.vial, 'town', 'vial', vial],
+    ...['neighbor', 'artisan', 'baker'].map(id => [t[id], 'town', id, locals[id][1]]),
     [t.lantern, 'town', 'fair-lantern', lantern],
     [t.apothecary, 'town', 'apothecary', collusion],
     [t.done, 'town', 'council', verdict],
@@ -325,8 +351,7 @@ export function applyLate(s, a, update, fail) {
     if (id === 'innkeeper') return commit({ inn: true },
       'Настасья: «Опять маги! После ваших чар мост рухнул. Дочь возит здесь хлеб. Второй день её нет».');
     if (id === 'bridge-roots') return commit({ roots: true }, root, 'roots');
-    if (id === 'wheel-track') return commit({ track: true },
-      'Колея сворачивает под землю. На ободе три знака: мост на восход, сосна на закат, двор на юг.');
+    if (id === 'wheel-track') return commit({ track: true }, 'Колея сворачивает под землю. ' + roadMarks);
     if (id.startsWith('waystone-')) {
       const [key, name, goal] = waystones.find(([k]) => id === 'waystone-' + k);
       const stones = { ...q.stones, [key]: (q.stones[key] + 1) % 4 };
@@ -346,7 +371,7 @@ export function applyLate(s, a, update, fail) {
     if (id.startsWith('sample-')) {
       const [key, side, result,, text] = tubes.find(([key]) => id === 'sample-' + key);
       const samples = { ...q.samples, [key]: result };
-      return commit({ samples }, side + ' проба. ' + text + (tested({ samples }) ? ' Оставь только питающий поток.' : ''));
+      return commit({ samples }, side + ' проба. ' + text);
     }
     if (id.startsWith('valve-')) {
       const key = id.slice('valve-'.length), open = q.valves[key] !== 'open';
@@ -355,15 +380,15 @@ export function applyLate(s, a, update, fail) {
       if (stopped) return commit({ valves, stopped },
         'Листья вновь зеленеют. Прохор: «Выходит, мы их обескровливали? Слышишь? В почте что-то есть».', 'stop');
       const effect = valves.east === 'open' ? 'Листья всё ещё белеют.' : valves.west === 'closed'
-        ? 'Нет подпитки. Проверь левый вентиль.' : 'Обычная вода разбавляет подпитку.';
+        ? 'Станция больше не отбирает силу, но растению нечем питаться.' : 'Обычная вода разбавляет подпитку.';
       return commit({ valves }, (open ? 'Вентиль открыт. ' : 'Вентиль закрыт. ') + effect);
     }
     if (id === 'dispatch') return commit({ dispatch: true }, order);
     if (id === 'workshop') return commit({ done: true }, lab + ' Теперь Прохора можно нанять.', 'workshop');
     if (id === 'kryazh-lock') return commit({ trial: 'ready' },
-      'Барсучок удержал решётку до щелчка. Хочет стать спутником. ' + price + '. Удерживай его знак для договора.');
+      'Барсучок удержал решётку до щелчка. Хочет стать спутником. ' + price + '.');
     if (id === 'kryazh' && q.trial === 'none') return commit({ trial: 'lured' },
-      'Кряж подпер головой решётку! Поверни рычаг рядом, пока он держит. Спешить не нужно.');
+      'Кряж подпер решётку головой. Держит спокойно, только до рычага не дотягивается.');
     if (id !== 'kryazh' || q.trial !== 'ready') return fail('Договор пока недоступен.');
     return commit({ kryazh: true, trial: 'signed' }, 'Кряж оставил след лапы на договоре. Спутник доступен · −220 монет · −1 мята · −1 корень.',
       null, { coins: -220, inventory: { ...s.inventory, mistmint: s.inventory.mistmint - 1, forestroot: s.inventory.forestroot - 1 } });
@@ -371,10 +396,13 @@ export function applyLate(s, a, update, fail) {
   if (id === 'fair-driver') return commit({ driver: true },
     'Ульяна: «Выпила чудесный отвар, руки не дрожат. А та женщина всё плачет, говорит, что я её дочь. Я её не знаю».');
   if (id === 'vial') return commit({ vial: true }, vial, 'vial');
-  if (id === 'fair-stall') return commit({ stall: true }, 'Ульяна: «Вот так и было! За прилавком стояла тележка. Пахло тёплым хлебом».');
+  if (id === 'fair-stall') return commit({ stall: true }, q.cart
+    ? 'Ульяна: «Теперь вижу всё окно. Здесь мы ждали, когда загорится рыжий огонёк».'
+    : 'Ульяна: «С этого угла было видно окно. Кажется, здесь ещё пахло тёплым хлебом».');
   if (id === 'balance-lock' || id === 'fair-cart') return commit({ cart: true, brake: id === 'balance-lock' },
     (id === 'balance-lock' ? 'Кряж придержал тормоз. Тележка подкатилась к окну. ' : '') +
-    'Ульяна: «Мы сюда вешали фонарь. Чтобы пекарь знал, что мы приехали».');
+    (q.stall ? 'Ульяна: «Я отсюда подавала пекарю знак. Какой же это был знак?..»'
+      : 'Ульяна: «Вот этот звук колеса помню. А что было дальше, не помню».'));
   if (id === 'fair-lantern') return commit({ lantern: true }, lantern, 'lantern');
   if (id === 'apothecary') return commit({ apothecary: true }, collusion);
   if (id === 'council') return commit({ done: true }, verdict + ' Открыты городские заказы.', 'council');

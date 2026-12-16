@@ -182,6 +182,31 @@ test('The fair can be finished without a shop, premium, companion buy, or even o
   }
 });
 
+test('Road, station and fair clues identify evidence, not a required switch or sequence', () => {
+  const atRoad = use(load(fixture), gate, ...first);
+  const roadClue = view(atRoad).scenes.road;
+  assert.equal(roadClue.focus, 'coachman');
+  assert.doesNotMatch(roadClue.detail + roadClue.hint + roadClue.clue, /восток|запад|юг|поверни/i);
+  const talked = use(atRoad, road('coachman', 'talk'));
+  assert.match(view(talked).memories.find(m => m.id === 'coachman').text, /первую полоску/);
+  const roadEnd = use(talked, ...points, road('driver', 'talk'), seal, toStation, repairs[0], ...samples.toReversed());
+  const stationClue = view(roadEnd).scenes.station;
+  assert.equal(stationClue.focus, 'sample-center');
+  assert.doesNotMatch(stationClue.detail + stationClue.hint + stationClue.clue, /открой|закрой/i);
+  assert.equal(view(roadEnd).memories.filter(m => m.id.startsWith('sample-')).length, 3);
+  const fair = use(roadEnd, ...valves, station('dispatch'), mechanic, walk('station','road'), toTown, ...meet.slice(0, 2));
+  assert.equal(view(fair).scenes.town.focus, 'neighbor');
+  assert.doesNotMatch(view(fair).scenes.town.detail, /поставь|передвинь|разверни/i);
+  const reversed = use(fair, cart, ...meet.slice(2));
+  const ordered = use(fair, ...meet.slice(2), cart);
+  assert.deepEqual(lateState(reversed).town, lateState(ordered).town);
+  assert.deepEqual(cash(reversed), cash(ordered));
+  reject(use(fair, cart), finale[0]);
+  const done = replay(use(reversed, ...finale));
+  assert.ok(view(done).lateComplete);
+  assert.deepEqual(cash(done), cash(use(ordered, ...finale)));
+});
+
 test('Kryazh requires trial, coins and both plants. Signing does not displace the active companion; his brake is optional', () => {
   const mint = gather('road', 'mistmint'), root = gather('forest', 'forestroot');
   const prepared = use(load(fixture), walk('village','forest'), root, walk('forest','village'), gate, mint);

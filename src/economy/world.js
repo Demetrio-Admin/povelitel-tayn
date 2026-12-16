@@ -1,6 +1,6 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
-import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites } from './worldData.js';
+import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
   homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
@@ -93,23 +93,36 @@ function drawStick(c, pointer, zoom) {
 // grid cells. Route through the neighbouring cell, never across that corner.
 function guardCorners(g, first, points) {
   const result=[];
-  const open=(i,j)=>!g.blocked[j*g.cols+i];
-  const append=(i,j)=>result.push({x:g.x+i*g.cell,y:g.y+j*g.cell});
+  const open=(i,j)=>i>=0 && j>=0 && i<g.cols && j<g.rows && !g.blocked[j*g.cols+i];
+  const centre=(i,j)=>({x:g.x+i*g.cell,y:g.y+j*g.cell});
   let i=Math.round((first.x-g.x)/g.cell), j=Math.round((first.y-g.y)/g.cell);
   for(const p of points){
     const dx=Math.round((p.x-g.x)/g.cell)-i, dy=Math.round((p.y-g.y)/g.cell)-j;
     const w=Math.abs(dx),h=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
+    // Keep maximal runs of equal step direction. After a corrective
+    // corner, rejoining the distant vertex in a straight line would change
+    // the geometry of the remaining leg and could clip the next wall.
+    const corners=[];
+    let detour=false, ux=0, uy=0, steps=0, fromX=i, fromY=j;
+    function step(x,y){
+      const di=x-fromX,dj=y-fromY;
+      if (steps++ && (di!==ux || dj!==uy)) corners.push(centre(fromX,fromY));
+      ux=di;uy=dj;fromX=x;fromY=y;
+    }
     for(let x=0,y=0;x<w||y<h;){
       const gap=(2*x+1)*h-(2*y+1)*w;
       if(!gap && (!open(i+sx,j) || !open(i,j+sy))){
-        if(x||y)append(i,j);
-        if(open(i+sx,j))append(i+sx,j);
-        else append(i,j+sy);
-        if(x+1<w || y+1<h)append(i+sx,j+sy);
+        detour=true;
+        if(open(i+sx,j))step(i+sx,j);
+        else if(open(i,j+sy))step(i,j+sy);
+        else return null;
       }
       if(gap<=0){i+=sx;x++;}
       if(gap>=0){j+=sy;y++;}
+      if(!open(i,j))return null;
+      step(i,j);
     }
+    if(detour)result.push(...corners);
     result.push(p);
   }
   return result;
@@ -119,7 +132,11 @@ export function walkPath(g, from, to) {
     y: g.y + Math.round((pt.y-g.y)/g.cell)*g.cell });
   const a = centre(from), b = centre(to), path = findPath(g, a, b);
   if (!path) return null;
-  if(g.cell>=12) path.points=guardCorners(g,a,path.points);
+  if(g.cell>=12) {
+    const guarded=guardCorners(g,a,path.points);
+    if(!guarded) return null;
+    path.points=guarded;
+  }
   if (distance(a, from) > .01) path.points.unshift(a);
   if (path.complete && distance(b, to) > .01) path.points.push(to);
   return path;
@@ -135,7 +152,7 @@ export function slideFeet(from, dx, dy, free) {
   return {x,y};
 }
 
-export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure, onAdventureHint,
+export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure,
   onExpansion, onSceneLink, onExitExpansion, onExpansionHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
@@ -155,10 +172,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
-  let ritual, fox, hintUntil = 0, idleSince = 0, hintedStage = null, awakenedAt = null;
+  let ritual, fox, hintUntil = 0, awakenedAt = null;
   let foxTrail = null;
   let expansion = null, activeScene = null, scenePlate = null, sceneLoading = false, sceneSerial = 0;
   let scenePoints = [], localNav = null, navStamp = '', overworldHero = null, localHint = null, localHintUntil = 0;
+  let suggestion = null;
   let pet = null, petId = null, lastGate = null;
   const footprints = [];
   let home = null, movement = PLAYER.speed, plotsStamp = '', daylight = null;
@@ -232,19 +250,47 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const x = (p.x - origin.x) * zoom, y = (p.y - origin.y) * zoom;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height };
   };
+  const exploration = () => trial7 && (state?.bird === 'returned' || Boolean(state?.free));
+  const guided = () => guideVisible && !exploration();
+  const lookupSuggestion = id => activeScene
+    ? sceneTarget(({ village:'scene-exit', 'bog-herbalist':'herbalist' })[id] || id)
+    : destination(id);
+  function clearSuggestion() {
+    suggestion = null;
+    delete canvas.dataset.suggestion;
+    invalidate();
+  }
+  // An explicit clue highlights a landmark briefly. It neither steers the
+  // player nor switches magic, opens a conversation or advances the ledger.
+  function markSuggestion(id = null) {
+    if (!id) { clearSuggestion(); return true; }
+    if (!state || inactive(state.stage) || sceneLoading) return false;
+    const p = lookupSuggestion(id);
+    if (!p) return false;
+    if (suggestion?.id === p.id) { clearSuggestion(); return true; }
+    suggestion = { id:p.id, until:performance.now()+6500 };
+    canvas.dataset.suggestion = p.id;
+    invalidate();
+    return true;
+  }
+  function paintSuggestion(t) {
+    const p = suggestion && lookupSuggestion(suggestion.id), pos = p && target(p.id);
+    if (!pos) return;
+    // This badge is purely a mark, never a click-to-walk target.
+    drawGuide(c, { ...p, name:p.name || p.label }, pos, width, height, zoom, t, false);
+  }
   const nearby = p => p && distance(hero, p) <= reach && inside(hero) === inside(p);
   const atShrine = () => !!ritual && !activeScene && !placement && nearby(shrine);
   const practicing = () => atShrine() && springSpell(ritual.stage);
   function hintAdventure() {
     if (!practicing()) return false;
     hintUntil = performance.now() + 5000;
-    idleSince = performance.now();
     stickDirty = true;
     return true;
   }
   function closest() {
     if (placement) return nearby(goalNode) ? 'place' : null;
-    if ((state?.stage !== 'free' || guideVisible || pin) && nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
+    if ((state?.stage !== 'free' || guided() || pin) && nearby(goalNode)) return goalNode.plot ? 'place' : goalNode.id;
     // The broom is beside the spawn. Avoid a conflicting action hint
     // before the player has learnt to approach the highlighted cobweb.
     if (state?.stage === 'cleanup' && !state.cleaned?.length) return nearby(node('cat')) ? 'cat' : null;
@@ -274,7 +320,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function updateGuide() {
     const p = tutorialVisible && tutorialNode ? node(tutorialNode.id) : goalNode;
-    if (activeScene || !guideVisible || !p || nearby(p)) {
+    if (activeScene || !guided() || !p || nearby(p)) {
       guidePath = []; guidePlan = null;
       return;
     }
@@ -376,6 +422,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     const back = id && SCENE_LAYOUT[id].controls['passage-' + activeScene]?.landing;
     activeScene = id;
+    clearSuggestion();
     lastGate = null; footprints.length = 0;
     scenePlate = null;
     sceneLoading = !!id;
@@ -448,7 +495,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       cancel(); return sceneAction(p);
     }
     if (activate && sceneNear(p)) {
-      markScene(p, { drag: p.key ? 'Перетащи предмет на его светящийся силуэт.' : 'Перетащи камень в светлое кольцо.',
+      markScene(p, { drag: 'Коснись предмета и перемести его, не отпуская.',
         hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
         trace: p.id==='wheel-track' ? 'Проведи по следу колеса от первой светлой точки.' : 'Проведи по живому корню от первой светлой точки.' }[p.kind]);
       return true;
@@ -467,6 +514,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       return q?.available && !q.solved && p.id !== 'herbalist';
     }) || sceneTarget('scene-exit');
     if (!p) return false;
+    if (exploration()) return markSuggestion(p.id);
     markScene(p, null);
     return sceneNear(p) || visitScene(p);
   }
@@ -657,14 +705,6 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       fox.waypoint = foxWaypoint(cache, now);
       follow(fox, dt, cache);
     }
-    if (practicing() && !hero.moving && !pointer) {
-      if (!idleSince) idleSince = now;
-      if (hintedStage !== ritual.stage && now - idleSince >= 10000) {
-        hintedStage = ritual.stage;
-        hintAdventure();
-        onAdventureHint?.();
-      }
-    } else idleSince = 0;
   }
 
   function render(next, nextGoal = {}) {
@@ -721,7 +761,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (trial7) {
       const current = next.free?.adventure ? springStatus(next) : null;
       if (current?.stage !== ritual?.stage) {
-        idleSince = hintUntil = 0;
+        hintUntil = 0;
         if (pointer?.hand) resetPointer();
       }
       if (current?.fox && !fox) {
@@ -731,7 +771,6 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
           y: emerging ? shrine.y - 100 : hero.y + 23, side: -1, idle: 0 };
       }
       if (!current?.fox) { fox = null; awakenedAt = null; }
-      if (!current) hintedStage = null;
       ritual = current;
     }
     if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved || !!state?.free?.adventure !== !!next.free?.adventure ||
@@ -777,6 +816,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       setScene(expansion?.scene || null);
     }
     projectScene();
+    if (suggestion && !lookupSuggestion(suggestion.id)) clearSuggestion();
     updateGuide(); report(); camera();
     invalidate();
   }
@@ -820,8 +860,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof, home);
     const tutorial = tutorialVisible && tutorialNode;
-    const marker = tutorial || (guideVisible && !practicing() && pose(goalNode));
-    if (guideVisible && marker && progress >= .65) {
+    const marker = tutorial || (guided() && !practicing() && pose(goalNode));
+    if (guided() && marker && progress >= .65) {
       const p = marker;
       if (!tutorial && !p.plot) {
         c.strokeStyle = '#ffdc89b0'; c.lineWidth = 2.4;
@@ -882,12 +922,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof && origin.x < 1300 && right > 490 && bottom > 4700) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
-    if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guideVisible ? goalNode : null);
-    if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero);
+    if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
+    if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
     paintDaylight(inside(hero));
     badge = marker && progress >= .65 && !inactive(state.stage)
       ? drawGuide(c, marker, project(marker), width, height, zoom, t, !!tutorial) : null;
+    if(!tutorial) paintSuggestion(t);
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
   }
@@ -897,8 +938,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
     const big=LATE_LAYOUT[activeScene];
     const tip = localHintUntil > now ? localHint : null;
+    const scene = expansion.scenes[activeScene];
     if (scenePlate && big) {
-      drawLateMap(c,scenePlate,expansion.scenes[activeScene],state,scenePoints,t,pointer?.sceneHand,now,tip,
+      drawLateMap(c,scenePlate,exploration()?{...scene,focus:null}:scene,state,scenePoints,t,pointer?.sceneHand,now,tip,
         {x:origin.x,y:origin.y,w:width/zoom,h:height/zoom},hero,pet,petId);
     } else if (scenePlate) {
       c.drawImage(scenePlate, 0, 0);
@@ -910,14 +952,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.restore();
     if (!sceneLoading) paintDaylight(activeScene === 'chamber');
     badge=null;
-    if (big && !sceneLoading && !pointer?.sceneHand) {
-      const p=sceneTarget(tip?.p?.id || expansion.scenes[activeScene].focus);
+    if (big && !sceneLoading && !pointer?.sceneHand && !exploration()) {
+      const p=sceneTarget(tip?.p?.id || scene.focus);
       const pos=p && target(p.id);
       if(p && !sceneNear(p) && (!pos.visible || pos.y < height*.24 || pos.y > height*.73)){
         badge=drawGuide(c,{...p,name:p.label},pos,width,height,zoom,t,false);
         badge.focusOnly=true;
       }
     }
+    if (!sceneLoading) paintSuggestion(t);
     if (sceneLoading) {
       c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
       c.fillText('Открывается тропа…', width / 2, height * .53);
@@ -948,6 +991,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.fillRect(0, 0, width, height);
   }
   function tick(now) {
+    if (suggestion && now >= suggestion.until) clearSuggestion();
     const elapsed = Math.max(0, now - lastTime);
     const frameMs = Math.max(0, now - previousFrame);
     previousFrame = now;
@@ -994,9 +1038,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         if (state.village?.[p.id]?.accepted) test(0, -p.h / 2 - 23, 40, 40, 16);
       }
       if (p.id === 'cat' && p.chat && !catRun && !catReaction) test(bubble.x, bubble.y, bubble.w, bubble.h, 12);
-      if (p.id === 'cart') test(91, p.h / 2 - 7, 89, 73);
+      if (p.id === 'cart') test(salesCart.wagon[0],p.h/2+salesCart.wagon[1]-36,89,73);
       if (p.id === 'ferryman') test(751 - p.x, 4129 - p.y + p.h / 2, 205, 107);
-      if (p.id === 'miller') test(2801 - p.x, 3599 - p.y + p.h / 2, 171, 173);
+      if (p.id === 'miller') test(millWheel.x-p.x,millWheel.y-p.y+p.h/2,millWheel.w,millWheel.h);
       if (p.id === 'baker') test(2520 - p.x, 4240 - p.y + p.h / 2, 116, 144);
       if (p.id === 'goran' && state.bird === 'injured') test(patient.x, (p.h - patient.h) / 2 + patient.y, patient.w, patient.h);
     }
@@ -1095,7 +1139,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (!activeScene || paused || x < 0 || x > width || y < 0 || y > height) return;
       const choice = finishSceneHand(hand, unproject({ x, y }), performance.now());
       if (choice !== null) sceneAction(hand.control, choice);
-      else markScene(hand.control, { drag: hand.control.key ? 'Совмести предмет с его светлым силуэтом.' : 'Перетащи камень точно в светлое кольцо.',
+      else markScene(hand.control, { drag: 'Не держится здесь. Присмотрись к площадке рядом.',
         trace: hand.control.id==='wheel-track' ? 'Продолжи след колеса по светлым точкам по порядку.'
           : 'Палец сошёл с живого корня. Проведи по всем светлым узлам по порядку.',
         hold: 'Не отпускай, пока кольцо не замкнётся.' }[hand.control.kind]);
@@ -1106,8 +1150,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       resetPointer();
       if (paused || hand.spell !== practicing() || spell !== hand.spell || x < 0 || x > width || y < 0 || y > height) return;
       const ok = onAdventure?.(springGesture(hand, unproject({ x, y }), performance.now() - hand.start));
-      if (!ok) hintAdventure();
-      else idleSince = hintUntil = 0;
+      if (!ok && !exploration()) hintAdventure();
+      else hintUntil = 0;
       return;
     }
     const tap = !pointer.moved && performance.now() - pointer.time <= CONTROLS.tapMaxMs &&
@@ -1162,7 +1206,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
-    render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene,
+    render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
     getScene: () => activeScene,
     setLight(value) { daylight = value; },
     setTutorialVisible(value) {

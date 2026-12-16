@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 
 const dist = path.resolve(process.env.ECONOMY_DIST || 'dist-economy-preview');
 const shots = process.env.ECONOMY_SCREENSHOTS;
@@ -86,6 +87,7 @@ async function play(browser,origin,[width,height,seed]) {
   page.setDefaultTimeout(15000);
   await page.clock.install({time:new Date(old.now)});
   if(!early)await page.addInitScript(watchFlight);
+  await page.addInitScript(watchPhysicalWorld);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
   page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
@@ -94,6 +96,7 @@ async function play(browser,origin,[width,height,seed]) {
   const control=name=>el('[data-action="'+name+'"]:visible').last();
   const project=id=>sheet.locator('[data-project="'+id+'"]');
   const read=()=>page.evaluate(k=>JSON.parse(localStorage[k]),saveKey);
+  const walk=physicalWalk(page,{read,mobile});
   let at='/';
   const press=async name=>{
     at=name;
@@ -232,6 +235,7 @@ async function play(browser,origin,[width,height,seed]) {
     assert.match(await sheet.innerText(),/Лунная сова/);
     await close();
     await press('book');await press('trail-mill');
+    await walk.approach('mill');
     await page.waitForFunction(y=>window.flightProbe.samples.some(p=>Math.abs(p.y-y)>300),bird.y);
     const samples=await page.evaluate(()=>window.flightProbe.samples);
     const valid=samples.filter(p=>p.lift!==null && p.wings.length===2);

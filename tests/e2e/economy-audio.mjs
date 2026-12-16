@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 import { EXPANSION_PORTALS } from '../../src/economy/expansionWorld.js';
 
 const dist = path.resolve(process.env.ECONOMY_DIST || 'dist-economy-preview');
@@ -83,7 +84,9 @@ try {
      }
    };
  });
+ await page.addInitScript(watchPhysicalWorld);
  await page.goto(base+'/');
+ const walk=physicalWalk(page,{mobile:true,read:()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saved)});
  const press=async n=>page.locator(`[data-action="${n}"]:visible`).last().tap();
  await press('menu');
  await page.waitForFunction(()=>window.__audioQA.starts.some(x=>x.loop&&x.duration>41));
@@ -96,6 +99,7 @@ try {
  const guide=async id=>{
    await press('book');await press('trail-'+id);
    const p=EXPANSION_PORTALS[id];
+   await walk.approach(p.id);
    await page.waitForFunction(p=>{const h=window.__audioQA.hero;return h&&!h.moving&&Math.hypot(h.x-p.x,h.y-p.y)<125;},{x:p.x,y:p.y});
    return p;
  };

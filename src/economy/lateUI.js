@@ -22,7 +22,7 @@ const tabs=[['counter','Прилавок'],['contracts','Контракты'],['
 const physical={TRADE_OPEN:'late-shop',TRADE_LOG:'trade-log',TRADE_DISTILL:'trade-still',TRADE_CELLAR:'trade-still',TRADE_BLEND:'trade-still'};
 const sites={'late-shop':'counter','trade-log':'log','trade-still':'still'};
 const projects={'trade-annex':'annex','trade-hive':'pollinators'};
-const walks={'late-shop':'Подойти к прилавку','trade-log':'К грибному бревну','trade-still':'К перегонному кубу'};
+const walks={'late-shop':'Отметить прилавок','trade-log':'Отметить грибницу','trade-still':'Отметить куб'};
 const tabTitle={counter:'Своя лавка',contracts:'Контракты',line:'Помощники',log:'Грибница',still:'Перегонный куб'};
 const actionKey=a=>['type','id','target','item','choice','step'].map(k=>a[k]).filter(n=>n!=null).join('-');
 export const eventAttrs=a=>['type','id','target','item','choice'].filter(k=>a[k]!=null)

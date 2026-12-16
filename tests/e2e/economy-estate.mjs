@@ -13,6 +13,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 
 const dist = path.resolve(process.env.ECONOMY_DIST ?? fileURLToPath(new URL('../../dist-economy-preview/', import.meta.url)));
 const shots = process.env.ECONOMY_SCREENSHOTS;
@@ -83,6 +84,7 @@ async function play(browser,origin,[width,height]){
   let at='boot';
   page.setDefaultTimeout(25000);
   await page.addInitScript(watchMap);
+  await page.addInitScript(watchPhysicalWorld);
   await page.clock.install({ time:new Date(previous.now) });
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{ if(e.type()==='error')errors.push(e.text()); });
@@ -92,10 +94,12 @@ async function play(browser,origin,[width,height]){
   const control=name=>el('[data-action="'+name+'"]:visible').last();
   const modal=el('#eco-modal'), panel=el('#eco-modal .sheet:visible');
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
+  const walk=physicalWalk(page,{read,mobile});
   const action=async name=>{
     at=name;
     if(process.env.ECONOMY_TRACE)console.log(width,name);
     if(mobile)await control(name).tap();else await control(name).click();
+    if(name.startsWith('walk-'))await walk.interact(name.slice(5));
   };
   const close=async()=>{
     if(await control('close').isVisible())await action('close');

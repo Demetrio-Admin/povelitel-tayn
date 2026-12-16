@@ -17,6 +17,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 import { EXPANSION_PORTALS, SCENE_LAYOUT, SCENE_RESOURCES, HOLD_MS, sceneWithinReach } from '../../src/economy/expansionWorld.js';
 import { expansionStatus } from '../../src/economy/expansionProgress.js';
 import { storageStatus } from '../../src/economy/expansionInventory.js';
@@ -109,6 +110,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   const began = Date.now();
   page.setDefaultTimeout(25000);
   await page.addInitScript(watchWorld);
+  await page.addInitScript(watchPhysicalWorld);
   await page.clock.install({ time:new Date(old.now) });
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{ if(e.type()==='error') errors.push(e.text()); });
@@ -123,9 +125,13 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   const trace = (...msg) => { if (process.env.ECONOMY_TRACE) console.log(prefix,at,...msg); };
   const action = async name => {
     at=name; trace('press');
+    const chest=name==='exp-chest-walk'||name==='exp-storage'&&storageStatus(await read()).chestReady;
     if (mobile) await control(name).tap(); else await control(name).click();
+    if(name.startsWith('walk-')&&!scene)await walk.interact(name.slice(5));
+    else if(chest)await walk.interact('house-chest');
   };
   const read = () => page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
+  const walk=physicalWalk(page,{read,mobile});
   const idleSheet = () => modal.waitFor({state:'hidden'});
   async function close() {
     if (await modal.isVisible() && await control('close').isVisible()) await action('close');
@@ -268,11 +274,10 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await journal();
     await action('trail-'+id);
     await idleSheet();
-    // The journal only walks us to the threshold. It must not enter for us.
-    await page.waitForFunction(p=>{
-      const h=window.daysProbe.hero;
-      return h && !h.moving && Math.hypot(h.x-p.x,h.y-p.y)<125;
-    },door);
+    // The journal only marks the trail. Move to it with game controls.
+    assert.ok(Math.hypot(start.x-(await heroPosition()).x,start.y-(await heroPosition()).y)<1,
+      'Journal moved the player');
+    await walk.approach(door.id);
     assert.deepEqual((await read()).history,before.history,'Journal crossed the threshold');
     const trace=await checkFootprints();
     if(Math.hypot(start.x-door.x,start.y-door.y)>400)
@@ -522,13 +527,15 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     reward(found.before,found.result,30,20);
     assert.equal(expansionStatus(found.result).day,1,'Day 2 should require a magic-II entrance');
     await screenshot('03-chamber');
-    // A home shortcut used to teleport directly out of the underground
-    // room. It can only lead to the stairs now; leaving takes TWO doors.
+    // A shortcut to home can mark the stairs, but not move our hero or
+    // use either of the two doors. Leave by touching the actual passages.
+    const stood=await heroPosition();
     await journal();
     await action('walk-cauldron');
     await idleSheet();
-    await stopWalking();
-    assert.ok(sceneWithinReach(await heroPosition(),worldPoint('scene-exit')),'Remote shortcut missed the exit');
+    assert.equal(await canvas.getAttribute('data-suggestion'),'scene-exit','Remote shortcut did not point to the stairs');
+    const still=await heroPosition();
+    assert.ok(!still.moving&&Math.hypot(stood.x-still.x,stood.y-still.y)<1,'A home shortcut moved the hero');
     await unchangedEconomy(found.result,{sameHistory:true});
     await leave();
     await journal();
@@ -610,7 +617,9 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await travel('swamp');
     await puzzle('herbalist');
     await el('#eco-modal .sheet[data-kind="exp-herbalist"]').waitFor();
-    assert.match(await modal.innerText(),/лист.*глаз.*лун|сумерках/is);
+    const clue=await modal.innerText();
+    assert.match(clue,/в воду[\s\S]*растёт[\s\S]*взгляд[\s\S]*ночь/i,'No water reflection riddle');
+    assert.doesNotMatch(clue,/лист\s*[→,›-]\s*глаз\s*[→,›-]\s*лун/i,'Herbalist gave the exact sequence');
     await close();
     let before=await read();
     assert.equal(before.magic.astral||0,0);

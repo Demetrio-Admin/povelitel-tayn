@@ -16,6 +16,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 import { EXPANSION_PORTALS, SCENE_LAYOUT, SCENE_RESOURCES, sceneNav, sceneHit, sceneWithinReach,
   sceneApproach, sceneTargets, HOLD_MS } from '../../src/economy/expansionWorld.js';
 import { expansionStatus } from '../../src/economy/expansionProgress.js';
@@ -108,6 +109,7 @@ async function play(browser,origin,[width,height,hero]){
   const start=Date.now();
   page.setDefaultTimeout(25000);
   await page.addInitScript(observe);
+  await page.addInitScript(watchPhysicalWorld);
   await page.clock.install({time:new Date(original.now)});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
@@ -119,11 +121,16 @@ async function play(browser,origin,[width,height,hero]){
   const el=q=>page.locator(q);
   const control=name=>el('[data-action="'+name+'"]:visible').last(), modal=el('#eco-modal');
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),saveKey);
+  const walk=physicalWalk(page,{read,mobile});
   const position=()=>page.evaluate(()=>window.lateProbe.hero);
   const trace=(...msg)=>{if(process.env.ECONOMY_TRACE)console.log(width,Math.round((Date.now()-start)/1000),scene,...msg);};
   const mark=id=>{at=id;trace(id);};
   const press=async b=>{if(mobile)await b.tap();else await b.click();};
-  const action=async id=>{mark(id);await press(control(id));};
+  const action=async id=>{
+    mark(id);await press(control(id));
+    // The shortcut identifies the place; only a world tap now engages it.
+    if(id.startsWith('walk-'))await walk.interact(id.slice(5));
+  };
   const closed=()=>modal.waitFor({state:'hidden'});
   async function close(){
     if(await control('close').isVisible())await action('close');
@@ -262,7 +269,10 @@ async function play(browser,origin,[width,height,hero]){
     assert.equal(await el('[data-action="exp-travel"],[data-action^="exp-go-"],[data-action="exp-exit"]').count(),0);
     await action('trail-'+(returning?'village':to));
     await closed();mark(from+' → '+to);
-    await walkFrom(prev,surface?null:door);
+    const afterHint=await position();
+    assert.ok(distance(afterHint,prev)<1&&!afterHint.moving,'Journal moved the player');
+    await walk.approach(door.id);
+    await walkFrom(prev);
     assert.equal((eOf(await read()).scene||'village'),from,'Journal teleported the player');
     if(surface)assert.ok(distance(await position(),door)<130,'Not at village entrance');
     await inspect('approach-'+from+'-'+to);
@@ -284,11 +294,6 @@ async function play(browser,origin,[width,height,hero]){
   async function walkTo(p){
     const state=await read(), view=expansionStatus(state), start=await position();
     if(sceneWithinReach(start,p))return;
-    if(view.scenes[scene].focus===p.id){
-      await press(el('#eco-guide'));
-      await walkFrom(start,p);
-      return;
-    }
     const nav=sceneNav(scene,eOf(state)), targets=sceneTargets(scene,state,view);
     for(let i=0;i<60;i++){
       const before=await position();

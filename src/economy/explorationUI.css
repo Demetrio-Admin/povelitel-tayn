@@ -1,0 +1,34 @@
+/* Optional investigation notes use the same compact rail as the goal.
+   Empty space around the note never takes pointer events from the map. */
+.explore-hint{
+  min-width:0;padding:7px 9px;border:1px solid #d5b978;border-radius:12px;
+  background:linear-gradient(115deg,#244838f5,#202e2bf8);color:#fff3d4;
+  box-shadow:inset 0 0 0 2px #172a26aa,0 3px 7px #0006;
+}
+.explore-hint>strong{font:700 clamp(15px,4.35cqw,20px)/1.08 var(--title);color:#ffe0a2}
+.explore-hint>p{margin:3px 0 4px;font:400 clamp(13px,3.8cqw,16px)/1.2 var(--body);overflow-wrap:anywhere}
+.explore-hint-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.explore-hint-actions button{min-height:44px;padding:4px 8px;font:700 clamp(13px,3.75cqw,16px)/1.1 var(--title)}
+.explore-hint-actions button:only-child{grid-column:1/-1}
+#eco-app.is-exploring #eco-hud .explore-hint-actions button{
+  color:#fff1d2;border:1px solid #bc9a58;border-radius:8px;
+  background:linear-gradient(115deg,#3b624f,#264336);box-shadow:none;
+}
+.journal-hint{
+  margin:5px 0;color:#482f23;border-color:#bc995e;background:#fff2ca88;box-shadow:none;
+}
+.journal-hint>strong{color:#315044}
+.sheet .journal-hint>p{margin:3px 0 5px}
+#eco-app.is-exploring #eco-guide .quest-flourish{
+  display:grid;place-items:center;min-width:22px;min-height:22px;
+  width:22px;height:22px;border:1px solid #dcb365;border-radius:50%;
+  font:700 16px/1 var(--title);
+}
+#eco-app.is-exploring:has(#eco-toast:not([hidden])):not(:has(canvas[data-joystick="active"])) #eco-hud .quest-banner button{pointer-events:none}
+@container (max-width:365px){
+  #eco-app.is-exploring #eco-guide{padding-inline-start:6px;gap:5px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .explore-hint:not([hidden]){animation:explore-show .16s ease-out}
+  @keyframes explore-show{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+}

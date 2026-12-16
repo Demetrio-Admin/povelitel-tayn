@@ -22,10 +22,10 @@ const BRAZIERS = ['ember-roots', 'ember-moon', 'ember-tide'];
 const REFLECTIONS = ['reflect-leaf', 'reflect-eye', 'reflect-moon'];
 const GARDEN_SIGN = 'На лепестке проступили месяц и звезда. Такой же знак Горан заметил у мельницы.';
 const MILL_SIGN = 'Колесо сдвинуло засов. Слева от него открылась дверь со знаком Гильдии.';
-const MURAL = 'Между месяцем и звездой на фреске золотой росток. Уголёк шепчет: «Я караулил эту дверь… Но когда?»';
-const MILL_RECORD = 'Запись мельника: «Гильдия велела спрятать линзу. Ключ к тайнику: сперва корень, потом луна, последней вода».';
+const MURAL = 'У корней на фреске золотой росток; высоко над ним серебряный серп, под серпом его отблеск на воде. Уголёк шепчет: «Я караулил эту дверь… Но когда?»';
+const MILL_RECORD = 'Запись мельника: «Гильдия велела спрятать линзу. Пламя должно подняться от того, что ушло в землю, к тому, что висит в небе. Отражение не может загореться раньше того, что отражает».';
 const FOREST_SIGN = 'Через линзу видно, как свет уходит по корням живого дуба к болотам. Сила не исчезает, её отводят.';
-const HERBALIST = 'Травница: «От совы осталось отражение. Ищи круги на воде: внизу лист, над ним глаз, выше всех луна».';
+const HERBALIST = 'Травница: «Не верь резьбе на камнях, смотри в воду. Она помнит то, что растёт у сапог путника, потом сам его взгляд, а в конце свет, которым ночь смотрит на него».';
 const ECHO = 'В воде проступает печать Гильдии. Голос приказывает: «Соберите свет из всех родников. В отчёте пишите: погасли сами. Груз отправьте на север».';
 const SOURCE_META = {
   forestroot: { scene: 'forest', title: 'Живой корень', amount: 1, interval: 180000 },
@@ -56,11 +56,11 @@ function access(s, e, id) {
   if (isLateScene(id)) return lateAccess(s, id);
   if (id === 'garden') return s.orders ? '' : 'Сдай один заказ с доски. Тогда Веда доверит тебе свой сад.';
   if (id === 'mill') return e.garden.done ? '' : 'Веда знает путь к мельнице. Сначала помоги ей в саду.';
-  if (id === 'chamber') return e.mill.done ? '' : 'Направь воду на колесо. Оно сдвинет засов двери слева.';
+  if (id === 'chamber') return e.mill.done ? '' : 'Пока мельница стоит, замок не поддаётся.';
   if (id === 'forest') return !e.lens.owned ? 'Найди Лунную линзу в тайной комнате мельника.'
     : s.magic.fire >= 2 || s.magic.telekinesis >= 2 ? '' : 'Для лесной тропы нужны Огонь II или Телекинез II. Достаточно одной силы.';
   return e.forest.done ? '' : e.forest.restored
-    ? 'Посмотри через Лунную линзу на свет под правой аркой.'
+    ? 'Свет за дубом ведёт дальше, но новая тропа ещё скрыта.'
     : 'Оживи древний дуб и осмотри свет под правой аркой.';
 }
 
@@ -179,10 +179,10 @@ function controls(s, e, scene, familiar) {
   }
   if (scene === 'chamber') {
     const q = e.chamber;
-    const clue = !q.mural || !q.record ? 'Сначала осмотри рисунок и старую запись.' : '';
+    const clue = !q.mural || !q.record ? 'Чаша не отзывается. В комнате есть следы тех, кто пользовался ею.' : '';
     return [
-      control('mural', 'Роспись на стене', 'inspect', bit(q.mural), [inspect], q.mural, unless(q.mural)),
-      control('record', 'Запись мельника', 'inspect', bit(q.record), [inspect], q.record, unless(q.record)),
+      control('mural', 'Роспись на стене', 'inspect', bit(q.mural), [inspect], q.mural, q.mural ? MURAL : ''),
+      control('record', 'Запись мельника', 'inspect', bit(q.record), [inspect], q.record, q.record ? MILL_RECORD : ''),
       ...(s.magic.astral >= 2 && e.late?.road.done && !e.late.niche ?
         [control('astral-niche', 'Ниша за фреской', 'cast', 'off', [choice('astral', 'Открыть Астралом II')], false)] : []),
       ...BRAZIERS.map((id, i) => control(id, ['Чаша Корня', 'Чаша Луны', 'Чаша Воды'][i], 'cast',
@@ -196,16 +196,16 @@ function controls(s, e, scene, familiar) {
     return [
       control('root-trace', 'След под мёртвыми корнями', 'inspect', bit(q.trace), [inspect], q.trace, unless(q.trace, lens)),
       control('fawn', 'Запутавшийся оленёнок', 'learn', bit(q.veresk), [choice('life', 'Разбудить живой росток')], q.veresk,
-        unless(q.veresk, q.trace ? '' : 'Рассмотри след под корнями через Лунную линзу.')),
+        unless(q.veresk, q.trace ? '' : 'Под корнями виднеется слабый свет.')),
       control('tree-stones', 'Камни на молодых корнях', 'cast', bit(q.stones), [choice('telekinesis', 'Сдвинуть Телекинезом')],
-        q.stones, unless(q.stones, tree)),
+        q.stones, unless(q.stones)),
       control('tree-bramble', 'Сухие путы', 'cast', bit(q.bramble), [choice('fire', 'Снять сухие путы Огнём')],
-        q.bramble, unless(q.bramble, tree)),
+        q.bramble, unless(q.bramble)),
       control('tree-roots', 'Корневая сеть', 'familiar', bit(q.roots), [choice('veresk', 'Попросить Вереска найти живые корни')],
-        q.roots, unless(q.roots, tree || (!(q.stones && q.bramble) ? 'Освободи корни от камней и сухих пут.'
+        q.roots, unless(q.roots, tree || (!(q.stones && q.bramble) ? 'Часть корней всё ещё придавлена.'
           : familiar.active !== 'veresk' ? 'Выбери Вереска своим спутником.' : ''))),
       control('tree-heart', 'Сердце древнего дерева', 'cast', bit(q.restored), [choice('life', 'Пробудить Жизнью')], q.restored,
-        unless(q.restored, tree || (!q.roots ? 'Пусть Вереск найдёт живые корни.' : ''))),
+        unless(q.restored, tree || (!q.roots ? 'Сердце дуба не чувствует связи с живыми корнями.' : ''))),
       control('swamp-trace', 'Свет за деревом', 'inspect', bit(q.done), [inspect], q.done,
         unless(q.done, !q.restored ? 'Оживи древнее дерево.' : lens)),
     ];
@@ -218,113 +218,102 @@ function controls(s, e, scene, familiar) {
       q.water, unless(q.water, !familiar.owned.kapel ? 'Сначала освободи Капеля у Спящего родника.'
         : familiar.active !== 'kapel' ? 'Выбери Капеля своим спутником.' : '')),
     control('swamp-roots', 'Низкие корни над водой', 'familiar', bit(q.roots), [choice('veresk', 'Позвать Вереска к корням')],
-      q.roots, unless(q.roots, !q.water ? 'Сначала попроси Капеля отвести воду с тропы.'
+      q.roots, unless(q.roots, !q.water ? 'До корней не добраться: тропа ушла под воду.'
         : familiar.active !== 'veresk' ? 'Выбери Вереска своим спутником.' : '')),
     ...REFLECTIONS.map((id, i) => control(id, ['Отражение листа', 'Отражение глаза', 'Отражение луны'][i], 'inspect',
       bit(q.reflections.includes(id)), [inspect], q.reflections.includes(id),
       unless(q.reflections.includes(id), q.roots ? '' : 'Открой водный и корневой проходы.'))),
     control('owl', 'Сова за отражением', 'rescue', bit(q.owl), [choice('rescue', 'Освободить сову')], q.owl,
-      unless(q.owl, q.reflected ? '' : 'Сначала сними иллюзию тремя отражениями.')),
+      unless(q.owl, q.reflected ? '' : 'Виден лишь силуэт птицы. Его удерживает отражение.')),
     control('astral-echo', 'Шёпот под водой', 'cast', bit(q.echo), [choice('astral', 'Применить Астрал I')], q.echo,
       unless(q.echo, q.owl && s.magic.astral >= 1 ? '' : 'Освободи сову и узнай Астрал.')),
   ];
 }
 
-// The same step drives the HUD, the journal and the cat. Nothing here is
-// persisted: resuming an old save or taking a different order is harmless.
-// The short reminder names the gesture; only a second request gives a solution.
+// The journal states the problem. A requested hint directs attention to
+// evidence, not the next correct move. None of these texts change a receipt.
 const step = (focus, detail, hint, clue = hint) => ({ focus, detail, hint, clue });
-const exit = (detail, hint) => step('scene-exit', detail, hint, 'Дойди до нижней тропы и коснись указателя.');
+const exit = (detail, hint) => step('scene-exit', detail, hint, 'Отсюда ведёт та же тропа, по которой мы пришли.');
 function gardenStep(e) {
   if (e.garden.done) return e.mill.done
-    ? exit('Цветок ожил. Выйди в деревню.', 'Зеркала теперь сами держат свет.')
-    : exit('Выйди из сада к мельнице Гордея.', 'На лепестке знак Гильдии. Такой же видели у колеса к северо-востоку от доски.');
-  if (e.garden.mirrors.west !== 1)
-    return step('mirror-west', 'Поверни левое зеркало к правому.', 'Свет падает на левое зеркало. Коснись его, чтобы повернуть луч.',
-      'Поворачивай левое зеркало касаниями, пока луч не попадёт на правое.');
-  return step('mirror-east', 'Правым зеркалом освети цветок.', 'Первый луч на месте. Теперь поверни второе зеркало.',
-    'Касайся правого зеркала, пока свет не попадёт на бутон.');
+    ? exit('Лунный цветок спасён.', 'Зеркала теперь сами держат свет.')
+    : exit('На ожившем цветке проступило клеймо.', 'Горан видел похожий знак у мельничного колеса.');
+  return step('mirror-west', 'Лунному цветку не хватает света.',
+    'Луч видно даже между деревьями. Проследи, где он теряется.',
+    'Вода в пруду тоже отражает свет. Могут ли здешние зеркала делать это вместе?');
 }
 
 function millStep(e) {
-  const { stones, gates, done } = e.mill;
-  if (done) return e.chamber.done
-    ? exit('Колесо крутится. Выйди в деревню.', 'Для помола живых корней нужна мастерская.')
-    : step('passage-chamber', 'Войди в дверь слева от колеса.', 'Слышишь? Колесо сдвинуло засов. Что за этой дверью?',
-      'Подойди к двери вверху слева и коснись указателя.');
-  if (stones.west === 'channel' || stones.east === 'channel') {
-    const top = stones.west === 'channel';
-    return step(top ? 'stone-west' : 'stone-east', 'Перетащи ' + (top ? 'верхний' : 'нижний') + ' камень на берег.',
-      'В желобе застряли камни. С берега их можно вытянуть Телекинезом.',
-      'Зажми камень и перетащи его в отмеченный круг на берегу.');
-  }
-  if (gates.center === 'open')
-    return step('gate-center', 'Перекрой отвод мимо колеса.', 'Часть воды уходит в сторону. Проследи за потоком.',
-      'Коснись бокового отвода слева. Верхний и нижний шлюзы должны быть открыты.');
-  const upper = gates.west === 'closed';
-  return step(upper ? 'gate-west' : 'gate-east', 'Пусти воду по желобу к колесу.',
-    'Отвод закрыт. Где ещё задерживается вода?', 'Открой ' + (upper ? 'верхний' : 'нижний') + ' шлюз касанием.');
+  if (e.mill.done) return e.chamber.done
+    ? exit('Вода снова крутит колесо.', 'Для помола живых корней нужна мастерская.')
+    : step('passage-chamber', 'За работающим колесом что-то щёлкнуло.',
+      'Гордей рассказывал, что его дед прятал вещи от Гильдии.',
+      'Рядом с колесом теперь виден старый дверной проём.');
+  return step('gate-center', 'Гордею нужна вода для колеса.',
+    'Присмотрись к сухим участкам желоба и к тому, где сейчас течёт вода.',
+    'В мельнице есть рабочее русло и отвод. По какому из них вода доходит до колеса?');
 }
 
 function chamberStep(e) {
-  const { mural, record, braziers, done } = e.chamber;
-  if (done) return exit('Поднимись обратно на мельницу.',
-    e.forest.entered ? 'Тайник уже пуст.' : 'Линза покажет лесную тропу к северу от доски. Дома можно оставить лишнее в сундуке.');
-  if (!mural) return step('mural', 'Рассмотри фреску на стене.', 'Видишь месяц и звезду? Присмотрись к знаку между ними.', 'Коснись старой фрески вверху слева.');
-  if (!record) return step('record', 'Прочитай запись мельника.', 'На бумаге остался оттиск печати.', 'Коснись записи справа от двери.');
-  const i = braziers.length;
-  return step(BRAZIERS[i], 'Зажги чаши по записи · ' + i + '/3', 'Свет поднимается из земли в небо и отражается в воде.',
-    'Удерживай чашу ' + ['Корня слева', 'Луны в центре', 'Воды справа'][i] + ' до вспышки Огня.');
+  const { mural, record, done } = e.chamber;
+  if (done) return exit('Лунная линза теперь у тебя.',
+    e.forest.entered ? 'Тайник уже пуст.' : 'С Лунной линзой старые дорожные знаки выглядят иначе.');
+  return step(!mural ? 'mural' : 'record', 'Мельник оставил за собой запертый тайник.',
+    'Знаки на чашах не случайны: такие же есть в комнате.',
+    record ? 'Запись и фреску можно прочитать ещё раз. Почему одно из изображений не может возникнуть само собой?'
+      : 'Мельник писал об этом месте. Поищи бумагу с его печатью.');
 }
 
 function forestStep(e, f) {
   const q = e.forest;
   if (q.done) {
-    if (e.swamp.owl) return exit('Вернись в деревню к мельнице.', 'За мельницей начинается торговый тракт. У дома ждёт Савва.');
+    if (e.swamp.owl) return exit('Источник утечки ведёт дальше болот.', 'За мельницей начинается торговый тракт. У дома ждёт Савва.');
     if (!f.owned.kapel)
-      return exit('Вернись к Спящему роднику за Капелем.', 'У воды понадобится лисёнок. Родник к юго-востоку от доски.');
-    return step('passage-swamp', 'Пройди под правой аркой на болота.',
-      e.swamp.owl ? 'У руин осталось эхо старого заклятия.' : e.swamp.water ? 'Продолжи путь к руинам за водой.'
-        : 'За аркой свет теряется в тумане. Возьми с собой Капеля.',
-      'Коснись указателя за дубом, вверху справа.');
+      return exit('Свет уходит в болота. Тропа затоплена.', 'В Спящем роднике может быть кто-то, кто знает воду лучше нас.');
+    return step('passage-swamp', 'След утечки уходит за дуб.',
+      'За аркой свет теряется в тумане. У кого из твоих спутников получается менять течение?',
+      'По другую сторону арки начинается болото.');
   }
   if (!e.lens.equipped && (!q.trace || q.restored))
-    return step(null, 'Надень Лунную линзу.', 'Без неё свет под корой не разглядеть.', 'В журнале выбери Лунную линзу и надень её.');
-  if (!q.trace) return step('root-trace', 'Проведи свет от земли к дубу.', 'Соедини светлые узелки корня. Чёрная ветвь мертва.',
-    'Веди пальцем от нижнего узелка вверх по зелёной нити. Не отрывайся до конца.');
-  if (!q.veresk) return step('fawn', 'Удерживай свет у оленёнка.', 'Смотри на рожки. Оленёнок показывает, как разбудить живой росток.',
-    'Нажми и удерживай оленёнка, пока росток не раздвинет корни.');
-  if (!q.stones) return step('tree-stones', 'Убери завал у дуба Телекинезом.', 'Камень слева придавил молодые побеги.',
-    'Перетащи камень слева от ствола к метке на земле.');
-  if (!q.bramble) return step('tree-bramble', 'Сожги сухие путы на корнях.', 'Справа лоза иссохла. Живые побеги не трогай.',
-    'Нажми и удерживай сухие путы справа от дуба.');
-  if (!q.roots) return step('tree-roots', f.active === 'veresk' ? 'Покажи Вереску корни дуба.' : 'Возьми Вереска в спутники.',
-    'Вереск слышит, в каком корне ещё бьётся жизнь.', 'Выбери Вереска спутником, затем коснись корней под дубом.');
-  if (!q.restored) return step('tree-heart', 'Пробуди сердце дуба Жизнью.', 'Корень светится. Дай дереву ту же силу, что и ростку.',
-    'Удерживай светящееся сердце в стволе дуба.');
-  return step('swamp-trace', 'Осмотри свет под правой аркой.', 'Дерево ожило, но свет всё ещё уходит из корней.',
-    'Коснись светящегося следа справа вверху. Линза покажет, куда уходит сила.');
+    return step(null, q.restored ? 'Дуб ожил, но след пропал.' : 'У старых корней гаснет свет.',
+      'Без Лунной линзы свет под корой не разглядеть.', 'Линза хранится в снаряжении.');
+  if (!q.trace) return step('root-trace', 'Кто-то попал в ловушку у дуба.',
+    'Линза различает светлые узлы и сухие ответвления.',
+    'Посмотри, откуда тянется живая нить к стволу.');
+  if (!q.veresk) return step('fawn', 'Оленёнка держат корни.',
+    'Рожки оленёнка отливают зелёным в такт маленькому ростку.',
+    'Если присмотреться, росток отвечает на прикосновение к свету.');
+  if (!q.restored) return step(!q.stones ? 'tree-stones' : !q.bramble ? 'tree-bramble' : !q.roots ? 'tree-roots' : 'tree-heart',
+    'Древний дуб теряет силу.',
+    q.roots ? 'Живые корни снова проводят свет, но в стволе ещё темно.'
+      : 'У молодых побегов тяжёлый груз и сухая лоза. Живые ветви трогать не надо.',
+    q.roots ? 'В стволе и в ростке, который освободил Вереска, пульсирует одна и та же сила.'
+      : 'Вереск различает живые корни даже под землёй.');
+  return step('swamp-trace', 'Дуб ожил, но кто-то всё ещё забирает свет.',
+    'Лунная линза отличает его след от обычных бликов.',
+    'За стволом тускло светится тропа.');
 }
 
 function swampStep(e, f) {
   const q = e.swamp;
-  if (q.echo) return exit('Вернись через лес в деревню.', 'В журнале остался приказ Гильдии. Дальше след ведёт на север.');
-  if (q.owl) return step('astral-echo', 'Исследуй эхо Печати Астралом I.', 'Сова на свободе. Слышишь шёпот под водой? Астрал покажет прошлое.',
-    'Удерживай отблеск Печати у руин, чтобы услышать приказ.');
-  if (q.reflected) return step('owl', 'Освободи сову у руин.', 'Отражение рассеялось. Теперь видна настоящая сова.', 'Коснись совы справа у руин.');
-  if (!q.herbalist && !q.water) return step('herbalist', 'Расспроси травницу у воды.', 'Похоже, мы не первые, кто заметил эти огни.',
-    'Подойди к травнице слева от тропы и коснись её.');
+  if (q.echo) return exit('За утечкой стоит Гильдия.', 'В журнале остался приказ. Груз увезли на север.');
+  if (q.owl) return step('astral-echo', 'Сова спасена. У руин осталось эхо.',
+    'Это шёпот под водой, а не новая опасность. Можно уйти и вернуться позже.',
+    'Печать в отражении отзывается на Астрал.');
+  if (q.reflected) return step('owl', 'Иллюзия исчезла. У руин видна сова.',
+    'Мы слышали крылья совсем рядом.', 'На камнях у воды видно настоящее перо.');
+  if (!q.herbalist && !q.water) return step('herbalist', 'На болотах слышны взмахи крыльев.',
+    'Похоже, мы не первые, кто заметил эти огни.', 'Травница у старой косы здешняя.');
   if (!q.water) {
-    if (!f.owned.kapel) return exit('Вернись через лес за Капелем.', 'Освободи лисёнка у Спящего родника к юго-востоку от доски.');
-    return step('swamp-water', f.active === 'kapel' ? 'Попроси Капеля отвести воду.' : 'Возьми Капеля в спутники.',
-      'Лисёнок умеет управлять течением.', 'Выбери Капеля спутником и коснись воды на тропе у травницы.');
+    if (!f.owned.kapel) return exit('Под водой пропала тропа.', 'Лисёнок у Спящего родника умеет менять течение.');
+    return step('swamp-water', 'Под водой пропала тропа.',
+      'Лисёнок умеет управлять течением.', 'У косы течение меняет направление.');
   }
-  if (!q.roots) return step('swamp-roots', f.active === 'veresk' ? 'Подними с Вереском корневой мост.' : 'Возьми Вереска в спутники.',
-    'Там, где сошла вода, показались живые корни.', 'Выбери Вереска спутником и коснись корней у воды.');
-  const i = q.reflections.length;
-  return step(REFLECTIONS[i], 'Проверь отражения · ' + i + '/3',
-    'Ищи круги на воде. Начни с того, что растёт у земли, и поднимайся к небу.',
-    'Коснись отражения ' + ['листа', 'глаза', 'луны'][i] + '. Весь путь: лист, глаз, луна.');
+  if (!q.roots) return step('swamp-roots', 'Отмель открылась, но до руин не дойти.',
+    'Там, где сошла вода, показались живые корни.', 'Вереск умеет разговаривать с тем, что растёт под ногами.');
+  return step('herbalist', 'Что на самом деле отражается в воде?',
+    'Вырезанное на камнях не совпадает с тем, что видно снизу.',
+    'Травница помнит, как путник смотрел на эти места. Её слова можно перечитать в журнале.');
 }
 
 const guides = { garden: gardenStep, mill: millStep, chamber: chamberStep, forest: forestStep, swamp: swampStep };
@@ -341,22 +330,30 @@ function sceneIntro(e, id) {
     ? 'Сова свободна. Астрал позволяет услышать эхо прошлого.' : 'Над водой бьют крылья. Вижу только отражение, а самой птицы нет.';
 }
 
-// Outside, direct the player to a reachable landmark, not a room in another
-// map. The optional evidence remains visible after the owl's actual rescue.
+// On the village map the next chapter is a lead, not an instruction to walk.
+// `target` remains solely a destination for an explicitly requested map hint.
 function villageLead(s, e, f) {
-  const lead = (id, title, detail, target) => ({ id, title, detail, target });
-  if (!s.orders) return lead('board', 'Первый заказ', 'Сдай заказ с доски. Веда ждёт вестей.', 'board');
-  if (!e.garden.done) return lead('garden', 'Сад Веды', 'Помоги цветку в саду к западу от доски.', 'veda-garden');
-  if (!e.mill.done) return lead('mill', 'Знак у мельницы', 'Проверь колесо к северо-востоку от доски.', 'mill');
-  if (!e.chamber.done) return lead('chamber', 'Тайная комната', 'На мельнице войди в дверь слева от колеса.', 'mill');
+  const lead = (id, title, detail, target, hint, clue = hint) => ({ id, title, detail, target, hint, clue });
+  if (!s.orders) return lead('board', 'Первый заказ', 'Жители ищут нового знахаря.', 'board',
+    'У доски объявлений можно выбрать, кому помочь.');
+  if (!e.garden.done) return lead('garden', 'Сад Веды', 'У Веды гаснет последний лунный цветок.', 'veda-garden',
+    'Веда рассказывала о зачарованном саде.', 'Вход в сад к западу от площади.');
+  if (!e.mill.done) return lead('mill', 'Знак у мельницы', 'Горан заметил знакомый знак у мельника.', 'mill',
+    'Колесо Гордея встало в ту же ночь, когда погас цветок.', 'Мельница стоит к северо-востоку от площади.');
+  if (!e.chamber.done) return lead('chamber', 'Тайна мельника', 'За работающим колесом открылась старая дверь.', 'mill',
+    'У мельника есть история о дедовом тайнике.', 'Дверь находится внутри мельницы.');
   if (!e.forest.done) {
     const reason = access(s, e, 'forest');
-    const detail = reason ? 'Изучи Огонь II или Телекинез II.' : !e.lens.equipped && !e.forest.route
-      ? 'Надень Лунную линзу у лесной тропы.' : e.forest.entered ? 'Вернись к дубу в лесу.' : 'След линзы ведёт на север от доски.';
-    return lead('forest', 'Лесная тропа', detail, 'forest-gate');
+    const hint = reason ? 'Для завала пригодится усиленный Огонь или Телекинез. Испытания записаны в гримуаре.'
+      : !e.lens.equipped && !e.forest.route ? 'Лунная линза помогает искать тропы. Сейчас она в коллекции.' :
+        'У дороги есть знак, который видно только через линзу.';
+    return lead('forest', 'Лесная тропа', e.forest.entered ? 'Древний дуб теряет силу.' : 'У старого леса исчезла тропа.',
+      'forest-gate', hint, reason ? hint : 'Лесной указатель стоит к северу от площади.');
   }
-  if (!f.owned.kapel) return lead('shrine', 'Водяной лисёнок', 'Освободи Капеля у Спящего родника.', 'shrine');
-  if (!e.swamp.owl) return lead('swamp', 'Болотные огни', 'Пройди через арку справа от дуба.', 'forest-gate');
+  if (!f.owned.kapel) return lead('shrine', 'Водяной лисёнок', 'Для пути через болото нужен кто-то, кто знает воду.', 'shrine',
+    'У Спящего родника кто-то скулит подо льдом.', 'Тропа к роднику начинается к юго-востоку от площади.');
+  if (!e.swamp.owl) return lead('swamp', 'Болотные огни', 'След утечки ведёт к затопленным руинам.', 'forest-gate',
+    'В болота можно попасть через лес.', 'За древним дубом есть арка.');
   return lateLead(s);
 }
 
@@ -487,8 +484,8 @@ export function applyExpansion(s, a, ok, fail) {
     const done = mirrors.west === 1 && mirrors.east === 3;
     return update({ garden: { ...q, mirrors, done } }, done
       ? 'Веда дала семена. На лепестке знак с мельницы! · +25 монет · +10 опыта.'
-      : mirrors.west === 1 ? 'Луч попал на правое зеркало. Поверни его к цветку.'
-        : 'Луч не доходит до правого зеркала. Поверни левое.', done ? { coins: 25, xp: 10, item: 'seedLunarflower' } : {});
+      : mirrors.west === 1 ? 'Луч попал на второе зеркало. Бутон пока в тени.'
+        : 'Отражение потерялось в ветках.', done ? { coins: 25, xp: 10, item: 'seedLunarflower' } : {});
   }
   if (target === 'mill') {
     const stones = { ...q.stones }, gates = { ...q.gates }, stone = id.startsWith('stone-');
@@ -507,7 +504,7 @@ export function applyExpansion(s, a, ok, fail) {
     const done = stones.west === 'bank' && stones.east === 'bank' &&
       gates.west === 'open' && gates.center === 'closed' && gates.east === 'open';
     return update({ mill: { ...q, stones, gates, done } }, done
-      ? 'Колесо крутится! Слева открылась дверь · +45 монет · +15 опыта.'
+      ? 'На колесе снова вода. За спиной щёлкнул засов · +45 монет · +15 опыта.'
       : stone ? (picked === 'bank' ? 'Камень теперь на берегу.' : 'Камень снова перекрыл желоб.')
         : (gates[side] === 'open' ? 'Заслонка поднята.' : 'Заслонка опущена.'),
       done ? { coins: 45, xp: 15 } : {});
@@ -520,18 +517,18 @@ export function applyExpansion(s, a, ok, fail) {
     if (id === 'record') return update({ chamber: { ...q, record: true } }, MILL_RECORD);
     if (!(s.magic.fire >= 1)) return fail('Для жаровни нужен Огонь I.');
     if (BRAZIERS[q.braziers.length] !== id) {
-      const message = 'Чаши погасли. Начни с корня, дальше следуй записи мельника.';
+      const message = 'Чаши погасли. Пламя не нашло связи с рисунком на стене.';
       return q.braziers.length ? update({ chamber: { ...q, braziers: [] } }, message) : fail(message);
     }
     const braziers = [...q.braziers, id], done = braziers.length === BRAZIERS.length;
     const found = done ? { lens: { owned: true, equipped: true } } : {};
     return update({ chamber: { ...q, braziers, done }, ...found }, done
       ? 'Линза надета. Видна тропа в лес. Дома открыт сундук · +30 монет · +20 опыта.'
-      : 'Руна откликнулась. Возьми следующий знак из записи.', done ? { coins: 30, xp: 20 } : {});
+      : 'Руна откликнулась. Пламя держится.', done ? { coins: 30, xp: 20 } : {});
   }
   if (target === 'forest') {
     if (id === 'root-trace') return update({ forest: { ...q, trace: true } },
-      'Оленёнок тянется к свету. Удерживай его сияние, чтобы пробудить росток.');
+      'Живые корни привели к оленёнку. У него рядом тлеет крошечный росток.');
     if (id === 'fawn') return update({ forest: { ...q, veresk: true } },
       'Росток разжал корни. Вереск свободен и показал тебе Жизнь I · +25 монет · +15 опыта.',
       { coins: 25, xp: 15, magic: { life: Math.max(s.magic.life ?? 0, 1) } });
@@ -544,13 +541,13 @@ export function applyExpansion(s, a, ok, fail) {
       return update({ forest: { ...q, bramble: true } }, 'Сухие путы осыпались, зелёные корни целы.');
     }
     if (id === 'tree-roots') return update({ forest: { ...q, roots: true } },
-      'Вереск нашёл живой корень. Направь к нему Жизнь.');
+      'Вереск нашёл живой корень. По коре побежали зелёные искры.');
     if (id === 'tree-heart') {
       if (!(s.magic.life >= 1)) return fail('Сначала изучи Жизнь I.');
       return update({ forest: { ...q, restored: true } }, 'Древнее дерево зеленеет. Открыты пыльца и сок · +55 монет · +25 опыта.',
         { coins: 55, xp: 25 });
     }
-    return update({ forest: { ...q, done: true } }, 'Свет уходит к болотам. Там понадобится Капель · +20 монет · +10 опыта.',
+    return update({ forest: { ...q, done: true } }, 'Свет уходит к болотам. Через арку слышно воду · +20 монет · +10 опыта.',
       { coins: 20, xp: 10 });
   }
   if (id === 'herbalist') return update({ swamp: { ...q, herbalist: true } }, HERBALIST);
@@ -563,7 +560,7 @@ export function applyExpansion(s, a, ok, fail) {
     { coins: 75, xp: 30, magic: { astral: Math.max(s.magic.astral ?? 0, 1) } });
   if (id === 'astral-echo') return update({ swamp: { ...q, echo: true } }, ECHO);
   if (REFLECTIONS[q.reflections.length] !== id) {
-    const message = 'Отражения погасли. Начни с листа и двигайся от земли к небу.';
+    const message = 'На воде прошла рябь, и отражения погасли. Резьба на камнях не изменилась.';
     return q.reflections.length ? update({ swamp: { ...q, reflections: [] } }, message) : fail(message);
   }
   const reflections = [...q.reflections, id], reflected = reflections.length === REFLECTIONS.length;

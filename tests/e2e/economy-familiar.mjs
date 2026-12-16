@@ -17,6 +17,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
 import { foxCache2, waterPool } from '../../src/economy/springWorld.js';
 
 const dist = path.resolve(process.env.ECONOMY_DIST || fileURLToPath(new URL('../../dist-economy-preview/', import.meta.url)));
@@ -429,6 +430,7 @@ async function play(browser, origin, width, height, hero) {
   let at = 'boot';
   page.setDefaultTimeout(20000);
   await page.addInitScript(watchWorld);
+  await page.addInitScript(watchPhysicalWorld);
   await page.clock.install({ time: new Date(seed.save.now) });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()); });
@@ -442,12 +444,15 @@ async function play(browser, origin, width, height, hero) {
   const action = async name => {
     at = name; log('press');
     await press(control(name));
+    if(name.startsWith('walk-'))await walk.interact(name.slice(5));
+    if(name.startsWith('visit-'))await walk.interact(name.slice(6));
   };
   const close = async () => {
     if (await control('close').isVisible()) await action('close');
     await modal.waitFor({ state: 'hidden' });
   };
   const read = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const walk=physicalWalk(page,{read,mobile});
   const protectedStorage = async () => assert.deepEqual(await page.evaluate(k => Object.fromEntries(
     Object.keys(localStorage).filter(name => name !== k).map(name => [name, localStorage.getItem(name)])), key),
   { ...protectedKeys, [backup]: old, [expansionBackup]:old }, 'An old profile, settings or backup changed');
@@ -580,11 +585,12 @@ async function play(browser, origin, width, height, hero) {
     await action('item-' + item);
     const before = await read();
     if (before.nodes[id]?.readyAt) await until(before.nodes[id].readyAt);
-    await action('walk-' + id);
     if (spell) {
-      await control('hint-' + spell).waitFor();
-      await action('hint-' + spell);
-    }
+      await press(control('walk-' + id)); // mark-only inventory shortcut
+      await walk.approach(id);
+      await action('palette'); await action('spell-' + spell);
+      await walk.interact(id);
+    } else await action('walk-' + id);
     const s = await event(before, type);
     assert.equal(s.history.at(-1)[type === 'CAST' ? 'target' : 'id'], id);
     assert.equal(s.inventory[item], (before.inventory[item] || 0) + 1);
@@ -693,6 +699,7 @@ async function play(browser, origin, width, height, hero) {
   async function enterWater() {
     await openFamiliar();
     await action('fox-water');
+    await walk.interact(waterPool.id);
     await modal.locator('.sheet[data-kind="familiar-water"]').waitFor();
   }
   const rejectedChoice = async (choice) => {
@@ -745,8 +752,8 @@ async function play(browser, origin, width, height, hero) {
     await openFamiliar();
     const arrival = await read();
     await action('fox-find-cache2');
-    // Focus walks to the new landmark but must not open it. Wait until the
-    // observed camera has reached its approach, then tap it ourselves.
+    // Focus shows the landmark but must neither walk there nor open it.
+    await walk.approach(foxCache2.id);
     await page.waitForFunction(({ x, y, approach }) => {
       const c = document.querySelector('#eco-world canvas'), view = window.familiarProbe;
       const r = c.getBoundingClientRect();

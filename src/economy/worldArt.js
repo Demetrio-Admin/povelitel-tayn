@@ -2,9 +2,9 @@ import { DISPLAY_SIZE } from '../config/assets.manifest.js';
 import { PLAYER } from '../config/game.config.js';
 import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
-import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk,
+  keptClear, estateSites, salesCart, villageDressing, millWheel } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
 import { HOME_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
@@ -124,7 +124,10 @@ function tile(c, image, targetWidth) {
 
 // Feather opposite edges across a narrow strip in each axis. A simple
 // mirrored tile would leave pairs of identical leaves beside each other.
+const seamlessTiles = new WeakMap();
 function seamless(image) {
+  const cached=seamlessTiles.get(image);
+  if(cached)return cached;
   const tile = document.createElement('canvas');
   const d = Math.floor(Math.min(image.width, image.height) * .11);
   tile.width = image.width - d; tile.height = image.height - d;
@@ -141,19 +144,17 @@ function seamless(image) {
     sc.fillStyle = alpha; sc.fillRect(0, 0, strip.width, strip.height);
     c.drawImage(strip, 0, 0);
   }
+  seamlessTiles.set(image,tile);
   return tile;
 }
 
 function terrainLayer(c, a) {
   const { w, h } = bounds;
-  // The water and roads use the same polygons as the collision grid.
-  paintTerrainChunk(c, bounds, { roads: [], waters: terrain.waters }, { water: seamless(a.water) });
-  c.globalCompositeOperation = 'destination-over';
   c.save();
   c.translate(0, 3450 - bounds.y);
   c.fillStyle = tile(c, seamless(a.meadow), 830);
   c.fillRect(0, bounds.y - 3450, w, h);
-  c.restore(); c.globalCompositeOperation = 'source-over';
+  c.restore();
   c.translate(-bounds.x, -bounds.y);
   const rnd = mulberry32(298);
   c.save();
@@ -173,17 +174,26 @@ function terrainLayer(c, a) {
   }
   const ground = tile(c, seamless(a.path), 595);
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  // Dirt and loose leaves stop on dry land even where neighbouring splines
+  // overlap. Bridges, docks and the wheel have their own distinct layers.
+  const land = new Path2D();
+  land.rect(bounds.x,bounds.y,w,h);
+  for (const { poly } of terrain.waters) {
+    land.moveTo(...poly[0]);
+    for (const p of poly.slice(1)) land.lineTo(...p);
+    land.closePath();
+  }
+  c.clip(land,'evenodd');
   c.strokeStyle = ground;
-  for (const px of [48, 34, 24, 15, 8]) {
-    c.globalAlpha = .12 + (48 - px) / 140;
+  for (const px of [58,42,30,18,8]) {
+    c.globalAlpha = .085 + (58 - px) / 170;
     c.lineWidth = px; c.stroke(path);
   }
-  c.fillStyle = ground; c.globalAlpha = .83; c.fill(path);
-  c.restore();
+  c.fillStyle = ground; c.globalAlpha = .8; c.fill(path);
   for (const { poly } of terrain.roads) {
     for (const [x, y] of poly) {
-      if (y < 3390 || y > 4887 || rnd() < .32) continue;
-      const d = 3 + rnd() * 8;
+      if (y < 3390 || y > 4887 || rnd() < .63) continue;
+      const d = 3 + rnd() * 6;
       if (rnd() < .29) {
         sprite(c, a.life_leaf, x + rnd() * 25 - 10, y + rnd() * 14, d * 1.6, d, rnd() < .5, false);
       } else {
@@ -192,6 +202,36 @@ function terrainLayer(c, a) {
         oval(c, px, y, d * .43, d * .32, rnd() < .5 ? '#bc957043' : '#f7cb7545');
       }
     }
+  }
+  c.restore();
+  paintCreeks(c,a);
+}
+
+function paintCreeks(c,a) {
+  const water=tile(c,seamless(a.water),512), shore=mulberry32(2731);
+  for(const {poly} of terrain.waters){
+    const bank=new Path2D();
+    bank.moveTo(...poly[0]);
+    for (const p of poly.slice(1))bank.lineTo(...p);
+    bank.closePath();
+    c.save();c.lineJoin=c.lineCap='round';
+    // Grass and silt blend with the shallow edge, without a dark contour
+    // or a continuous ring of equally spaced rocks. Water remains the
+    // exact collision contour, not a rescaled image.
+    for(const [w,color] of [[43,'#69703829'],[27,'#af986038'],[11,'#645a336c']]){
+      c.lineWidth=w;c.strokeStyle=color;c.stroke(bank);
+    }
+    c.fillStyle=water;c.fill(bank);c.clip(bank);
+    for (const [w,ink] of [[48,'#88a46b1c'],[36,'#96ac7031'],[26,'#a8b67e30'],[15,'#afc58436']]) {
+      c.lineWidth=w;c.strokeStyle=ink;c.stroke(bank);
+    }
+    c.lineWidth=2.2;c.strokeStyle='#d3e2be69';
+    for(let i=0;i<poly.length;i+=7){
+      if(poly[i][1]<3450 || poly[i][1]>4780 || shore()<.61)continue;
+      const [x,y]=poly[i], [x1,y1]=poly[(i+2+Math.floor(shore()*3))%poly.length];
+      c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+x1)*.5+2,(y+y1)*.5,x1,y1);c.stroke();
+    }
+    c.restore();
   }
 }
 
@@ -213,7 +253,8 @@ function forest(c, a) {
       const village = py > 3500 && py < 5065 && px > 1810 && px < 2940;
       const stream = py > 3200 && py < 4270 && px >= 610 && px <= 935;
       const cottage = py >= 4820 && py <= 5490 && px > 546 && px < 1254;
-      if (pocket || yard || stream || cottage || village || px > 2450 && distToWater(terrain, px, py) < 70) continue;
+      if (pocket || yard || stream || cottage || village || distToWater(terrain,px,py,95)<62) continue;
+      if (py>3400 && py<4940 && (distToRoad(terrain,px,py,115)<83 || keptClear.some(p=>Math.hypot(p.x-px,p.y-py)<148))) continue;
       tree(px, py, 209 + rnd() * 101);
     }
   }
@@ -228,32 +269,32 @@ function forest(c, a) {
       vegetation.push({ ...p, k, w: s * w, h: s * h });
     }
   }
-  // Small scattered wildflowers, clumps of undergrowth and grassy margins.
-  for (let i = 0; i < 115; i++) {
-    const x = 132 + rnd() * 1502, y = 4100 + rnd() * 785;
-    if (Math.abs(x - 905) < 70 && y > 4480 || Math.abs(y - 4570) < 76 ||
-        x > 970 && x < 1420 && y > 4610 && y < 4780 ||
-        Math.abs(x - 747) < 117 && y < 4255 || Math.abs(x - 410) < 76) continue;
-    const k = i % 3 ? 'flora' : 'bush';
-    const size = k === 'bush' ? 42 + rnd() * 65 : 19 + rnd() * 42;
-    vegetation.push({ x, y, k, w: size * 1.4, h: size, f: rnd() < .5 });
+  // Cluster cover around copses, homes and banks, with open grass between.
+  // No procedural objects in the player-built parcels or the swept lanes.
+  const cover = [[345,4280,128,144,14],[576,4186,95,98,11],[214,4647,160,119,13],
+    [756,4680,100,95,8],[1100,4770,145,54,10],[1410,4160,230,151,27],
+    [1890,4134,145,130,15],[2110,3960,115,100,13],[2320,4260,139,133,14],
+    [2585,4120,224,91,16],[2807,4304,95,134,13],[1877,4730,164,103,13]];
+  const protectedLand=keptClear.concat(villagers,villageDressing.map(([,x,y,w])=>({x,y,w})));
+  for(const [cx,cy,rx,ry,n] of cover) for(let j=0;j<n;j++){
+    const theta=rnd()*tau, d=Math.sqrt(rnd()), x=cx+Math.cos(theta)*rx*d, y=cy+Math.sin(theta)*ry*d;
+    if(distToRoad(terrain,x,y,83)<35 || distToWater(terrain,x,y,85)<41 ||
+       protectedLand.some(p=>Math.abs(p.x-x)<Math.max(31,(p.w||60)*.55) && Math.abs(p.y-y)<53))continue;
+    const h=21+rnd()*56, k=j%4===0?'bush':j%4===2?'flower_white_01':'flora';
+    vegetation.push({x,y,k,w:h*(1.12+rnd()*.40),h,f:rnd()<.5});
   }
-  // The narrow creek opens into a cove at the end of the landing lane.
-  for (let i = 0; i < 22; i++) {
-    const x = 754 + (i % 2 ? -1 : 1) * (78 + rnd() * 22);
-    const y = 3516 + i * 27 + rnd() * 20;
-    vegetation.push({ k: i % 5 === 0 ? 'rock_medium_01' : i % 3 ? 'reeds_01' : 'flora', x, y, w: 60, h: 44 + rnd() * 48 });
-  }
-  for (let i = 0; i < 145; i++) {
-    const x = 1380 + rnd() * 1538, y = 3570 + rnd() * 1290;
-    if (distToRoad(terrain, x, y) < 23 || distToWater(terrain, x, y) < 22) continue;
-    if (villagers.some(p => Math.hypot(p.x - x, p.y - y) < 90)) continue;
-    const h = 21 + rnd() * 62;
-    vegetation.push({ x, y, w: h * 1.15, h, k: rnd() < .72 ? 'flora' : 'bush', f: rnd() < .5 });
-  }
-  for (const [x, y] of terrain.waters.at(-1).poly) {
-    if (y < 3470 || y > 4900 || rnd() < .38) continue;
-    vegetation.push({ x, y, k: rnd() < .3 ? 'rock_medium_01' : 'reeds_01', w: 57, h: 34 + rnd() * 39 });
+  // Reeds follow the true bank curve; alternate stones with stretches of
+  // clear water so they look like natural deposits, not a retaining fence.
+  for(const stream of terrain.waters) for(let i=0;i<stream.poly.length;i++){
+    const [x,y]=stream.poly[i];
+    if (y<3470 || y>4900 || i%6!==0 || rnd()<.5 ||
+      x>633 && x<900 && y>4040 && y<4250 ||
+      x>2710 && x<2910 && y>3460 && y<3690)continue;
+    const stone=rnd()<.28;
+    vegetation.push({x,y:y+4,k:stone?'rock_medium_01':'reeds_01',w:38+rnd()*30,h:36+rnd()*34});
+    if(stone && rnd()<.5){
+      vegetation.push({x:x+14,y:y+12,k:'rock_small_01',w:32+rnd()*12,h:22+rnd()*7});
+    }
   }
   for (const p of vegetation.sort((a, b) => a.y - b.y)) {
     if (a['water-sleep'] && p.x > 1930 && p.x < 2920 && p.y > 4710 && p.y < 5520) continue;
@@ -264,10 +305,71 @@ function forest(c, a) {
     // Keep procedural canopies outside the walkable southern edge. Their
     // trunks are always behind the map boundary, not on collectable plots.
     if (p.h > 105 && p.x > 115 && p.x < 1910 && p.y > 4840 && p.y-p.h < 4770) continue;
-    if (p.y > 4090 && (p.k === 'bush' || p.k === 'flora' || p.k.startsWith('flower')) &&
-      distToRoad(terrain, p.x, p.y - p.h * .33) < 14) continue;
+    if (p.y > 3460 && (p.k === 'bush' || p.k === 'flora' || p.k.startsWith('flower')) &&
+      (distToRoad(terrain,p.x,p.y-p.h*.30,90)<18 || distToWater(terrain,p.x,p.y,85)<22))continue;
+    if (p.h>94 && protectedLand.some(q=>Math.abs(q.x-p.x)<(q.w||55)*.5+45 &&
+         p.y-p.h*.59<q.y && p.y>q.y-44))continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
     if (p.light) glow(c, p.x, p.y - p.h * .75, p.light, '#ffb2396b');
+  }
+}
+
+// Shallow forecourts complete a visual entrance without moving the real
+// approach. Feathered clipped texture, then a short cluster of old pavers.
+function dressedGround(c,a,x,y,rx,ry,angle=0,pave=false) {
+  c.save();
+  c.translate(x,y);c.rotate(angle);
+  c.save();c.scale(1,ry/rx);
+  glow(c,0,0,rx,'#422a1b99');
+  c.restore();
+  c.fillStyle=tile(c,seamless(a.path),245);
+  for (const [scale,alpha] of [[.98,.14],[.88,.18],[.77,.25],[.64,.34]]) {
+    c.globalAlpha=alpha;
+    c.beginPath();c.ellipse(0,0,rx*scale,ry*scale,0,0,tau);c.fill();
+  }
+  c.globalAlpha=1;
+  if(pave){
+    const rand=mulberry32(Math.floor(x+y*11));
+    for(let i=0;i<15;i++) {
+      const dx=(rand()-.5)*rx*1.35,dy=(rand()-.5)*ry*1.26,h=2.3+rand()*2.2,w=h*(1.85+rand());
+      oval(c,dx,dy+1,w,h,'#463729be');oval(c,dx-1,dy,w*.92,h*.78,'#b0986e8a');
+    }
+  }
+  c.restore();
+}
+
+function paintForecourts(c,a) {
+  for(const { home:p } of villagers)
+    dressedGround(c,a,p.x,p.y+23,p.w*.53,58,.04,true);
+  for (const [id,p] of Object.entries(estateSites)){
+    const plot=id==='trade-log' || id==='trade-hive';
+    dressedGround(c,a,p.x,p.y+13,p.w*(plot?.76:.72),plot?44:54,plot?-.12:.11,!plot);
+  }
+  dressedGround(c,a,salesCart.x-57,salesCart.y-6,184,76,-.06,true);
+  dressedGround(c,a,895,4831,115,127,.02,true);
+  // A pair of wide, level boards across the threshold, not a loose plank
+  // hanging over the hillside. Flat dressings don't add colliders.
+  oval(c,900,4842,61,23,'#2c221caf');
+  const boards=tile(c,a.floor,112);
+  for(let i=0;i<4;i++){
+    const w=104-i*7,y=4803+i*13;
+    c.fillStyle='#492f21';c.beginPath();c.roundRect(900-w/2-2,y,w+4,17,3);c.fill();
+    c.fillStyle=boards;c.globalAlpha=.91;c.beginPath();c.roundRect(900-w/2,y-2,w,12,2);c.fill();
+    c.globalAlpha=1;
+    c.strokeStyle='#d5a77c9c';c.lineWidth=1.6;
+    c.beginPath();c.moveTo(902-w/2,y-1);c.lineTo(897+w/2,y-1);c.stroke();
+    for(const x of [903-w/2,897+w/2])oval(c,x,y+3,1.7,1.6,'#312116');
+  }
+  // Edge stones mark the shady mushroom nursery without blocking the
+  // garden side track. Same position whether the log is built or not.
+  const log=estateSites['trade-log'], r=mulberry32(422);
+  for(let i=0;i<16;i++){
+    const theta=(i+.5)*tau/16;
+    if(theta>.9 && theta<2.32)continue;
+    const x=log.x+Math.cos(theta)*94, y=log.y-21+Math.sin(theta)*37;
+    const w=12+r()*13;
+    sprite(c,a.rock_medium_01,x,y,w,w*.64,i%2,false);
+    if(i===1||i===13)sprite(c,a.flora,x+8,y,45,38,i%2,false);
   }
 }
 
@@ -279,12 +381,12 @@ function paintCove(c, a) {
   c.save();
   c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = tile(c, seamless(a.path), 585);
-  for (const width of [136, 108, 81]) {
-    c.globalAlpha = width > 90 ? .15 : .41;
+  for (const width of [168,138,110,87,68]) {
+    c.globalAlpha = width > 103 ? .095 : .26;
     c.lineWidth = width;
     c.beginPath(); c.moveTo(2152, 4485);
-    c.bezierCurveTo(2240, 4624, 2062, 4760, 2130, 5060);
-    c.bezierCurveTo(2209, 5247, 2460, 5205, 2690, 5170); c.stroke();
+    c.bezierCurveTo(2240, 4624, 2085, 4760, 2130, 5060);
+    c.bezierCurveTo(2209, 5227, 2428, 5198, 2610, 5178); c.stroke();
   }
   c.restore();
   glow(c, x, y + 93, 305, '#ffb05461');
@@ -301,11 +403,12 @@ function paintCove(c, a) {
     const kind = ['gold-oak', 'red-maple', 'forest-pine', 'maple'][Math.floor(random() * 4)];
     sprite(c, a[kind], px, py, size, size, random() < .5);
   }
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 46; i++) {
     const angle = random() * tau, span = random() * 41;
     const px = x + Math.cos(angle) * (306 + span);
     const py = y - 25 + Math.sin(angle) * (304 + span);
-    if (px < 2215 && py > 5030 && py < 5230) continue;
+    if (px<2215 && py>4780 || py>5128 && py<5240 ||
+        Math.hypot(px-foxCache.x,py-foxCache.y)<118) continue;
     const size = 25 + random() * 62;
     sprite(c, i % 3 ? a.flora : a.bush, px, py, size * 1.33, size, i % 2, false);
   }
@@ -315,6 +418,7 @@ function paintCove(c, a) {
 // the mill. The boat is tied to the landing, not a walkable bridge across land.
 function paintVillage(c, a) {
   const atlas = a.riverside;
+  paintForecourts(c,a);
   oval(c, 746, 4134, 102, 39, '#16211b68');
   c.drawImage(atlas, 162, 722, 928, 521, 643, 4068, 217, 122);
   for (const { home: p } of villagers) {
@@ -322,19 +426,19 @@ function paintVillage(c, a) {
     if (p.k === 'mill') c.drawImage(atlas, 3, 0, 780, 668, p.x - p.w / 2, p.y - p.h, p.w, p.h);
     else sprite(c, a[p.k], p.x, p.y, p.w, p.h, false, false);
   }
-  for (const [key, x, y, w, h] of [
-    ['city_walk_fence_wood', 1598, 4314, 154, 66], ['city_walk_fence_wood', 1674, 4314, 76, 62],
-    ['city_walk_pumpkins', 1614, 4261, 110, 82], ['city_walk_herbbed', 1937, 4235, 143, 87],
-    ['city_walk_porch_pots', 1835, 4225, 75, 74], ['city_walk_flowerbed', 1974, 3946, 117, 64],
-    ['city_walk_porch_pots', 2175, 3939, 96, 83], ['city_walk_sacks', 2487, 3682, 89, 73],
-    ['city_barrel', 2716, 3673, 62, 82], ['city_walk_sacks', 2810, 4330, 96, 73],
-    ['city_walk_lamp', 1506, 4604, 42, 139], ['city_walk_lamp', 1981, 4342, 42, 139],
-    ['city_walk_lamp', 2132, 4499, 42, 139], ['city_walk_lamp', 2420, 4125, 42, 139],
-    ['city_walk_lamp', 2313, 3881, 42, 139], ['city_walk_lamp', 2582, 4515, 42, 139],
-  ]) {
+  for (const [key,x,y,w,h] of [...villageDressing].sort((a,b)=>a[2]-b[2])) {
     sprite(c, a[key], x, y, w, h);
     if (key === 'city_walk_lamp') glow(c, x, y - 112, 82, '#ffbe5a96');
   }
+  // Wood bearing joins the house beam to the stream wheel. Rotor water is
+  // painted below, the timbers and the two rocks physically on the bank.
+  const {x,y}=millWheel;
+  c.lineCap='round';
+  for(const [dy,w,color] of [[8,18,'#38241b'],[4,10,'#7f5736'],[1,3,'#b78d59']]){
+    c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x-91,y+dy);c.lineTo(x-3,y+dy+6);c.stroke();
+  }
+  oval(c,x-62,y+79,18,15,'#2c221baf');
+  sprite(c,a['moss-rock'],x-61,y+79,53,42,false,false);
 }
 
 export function paintVillageLife(c, a, s, t) {
@@ -345,13 +449,15 @@ export function paintVillageLife(c, a, s, t) {
   }
   const running = s.free?.expansion ? s.free.expansion.mill.done : helped('miller');
   c.save();
-  c.translate(2801, 3599);
+  const {x:wheelX,y:wheelY,w:wheelW,h:wheelH}=millWheel;
+  oval(c,wheelX,wheelY+87,66,21,'#142d27a6');
+  c.translate(wheelX,wheelY);
   if (running) c.rotate(t * .69);
-  c.drawImage(a.riverside, 785, 143, 464, 486, -90, -93, 177, 182);
+  c.drawImage(a.riverside,785,143,464,486,-wheelW*.5,-wheelH*.5,wheelW,wheelH);
   c.restore();
   if (running) for (let i = 0; i < 12; i++) {
     const u = (i * .28 + t * .88) % 1;
-    oval(c, 2811 + i * 7 + u * 13, 3670 + u * 51, 10 * (1 - u), 2, '#fff3c397');
+    oval(c,wheelX-22+(i%6)*9+u*5,wheelY+83+u*69,12*(1-u),2,'#d9f9e4b7');
   }
   const warm = helped('baker');
   sprite(c, warm ? a['oven-lit'] : a.oven, 2520, 4316, 121, 152);
@@ -400,7 +506,30 @@ function paintDesk(c, a, p, alchemy = false) {
   }
 }
 
-function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}) {
+function mat(c,x,y,width,height,colors) {
+  // Woven runner sits flat on the boards, not a blocking furnishing.
+  c.save();c.translate(x,y);
+  const left=-width/2;
+  oval(c,0,height*.74,width*.57,height*.56,'#1e120c62');
+  const pleats=new Path2D();
+  pleats.moveTo(left+7,0);pleats.lineTo(-left-7,0);pleats.lineTo(-left,height);
+  pleats.lineTo(left,height);pleats.closePath();
+  c.fillStyle=colors[0];c.fill(pleats);c.clip(pleats);
+  for(let dy=0;dy<height;dy+=2.8){
+    c.fillStyle=dy%5.6===0?'#200f263a':'#d6a86a29';
+    c.fillRect(left,dy,width,1);
+  }
+  c.strokeStyle=colors[1];c.lineWidth=2;
+  for (const [pad,dim] of [[6,3],[12,7]]) c.strokeRect(left+pad,dim,width-pad*2,height-dim*2);
+  c.fillStyle=colors[1];c.globalAlpha=.77;
+  for(let dx=left+22;dx<-left-17;dx+=17){
+    c.beginPath();c.moveTo(dx,height*.33);c.lineTo(dx+5,height*.50);c.lineTo(dx,height*.66);
+    c.lineTo(dx-5,height*.50);c.closePath();c.fill();
+  }
+  c.restore();
+}
+
+function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer, tidy } = {}) {
   // The actual north doorway is walkable. Lay a timber threshold between
   // the existing road and cutaway, with the sunlit window to the east.
   c.fillStyle = tile(c, a.floor, 216); c.fillRect(863, 4827, 74, 175);
@@ -409,6 +538,12 @@ function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}
   c.fillStyle = shade; c.fillRect(863, 4827, 74, 175);
   sprite(c, a.interior, interior.x, interior.y, interior.w, interior.h, true, false);
   if (finish) parquet(c, finish);
+  // A saucer at the candle and a clean runner are small changes the room
+  // earns, leaving the central aisle and every furniture footprint clear.
+  if (tidy) {
+    mat(c,903,5027,116,34,['#5a3a43','#c2a579']);
+    mat(c,741,5238,115,31,['#583949','#c1996d']);
+  }
   if (pane) {
     // Both sides use the same arch. Set it in front of the old shutters
     // but behind the shelf and accessories on the sill.
@@ -430,8 +565,9 @@ function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}
     for (const x of [949,1015]) oval(c, x, 4894, 3, 3, '#cc9858');
   } else if (bench) sprite(c, a.shelf, 982, 4945, 75, 96, false, false);
   else sprite(c, a.shelf, 982, 4969, 75, 96);
-  sprite(c, a.candle_group_01, 1112, 5010, 43, 61);
-  glow(c, 1112, 4977, 99, '#ffc45f7d');
+  oval(c,1104,5010,24,7,'#2b1d18bc');oval(c,1104,5008,22,6,'#a67a4c');
+  sprite(c,a.candle_group_01,1104,5006,43,60,false,false);
+  glow(c,1104,4977,99,'#ffc45f7d');
   if (stock) paintDesk(c, a, stock);
   if (bench) paintDesk(c, a, bench, alchemy);
 }
@@ -501,12 +637,13 @@ export function paintHome(c, a, state, time, roof, home) {
   const desk = brewDesk(state, home), bench = desk && a[desk.k] ? desk : null;
   const alchemy = !!(bench && home?.alchemy && a['flask-blue'] && a['flask-gold']);
   const dryer = !!(state.free?.expansion && state.dryer);
+  const tidy = !!state.cleaned?.includes('broom');
   let room = a.room;
-  if (finish || pane || stock || bench || dryer) {
+  if (finish || pane || stock || bench || dryer || tidy) {
     const prev = a.furnished;
     if (!prev || prev.finish !== finish || prev.pane !== pane || prev.stock !== stock ||
-        prev.bench !== bench || prev.alchemy !== alchemy || prev.dryer !== dryer) {
-      const parts = { finish, pane, stock, bench, alchemy, dryer };
+        prev.bench !== bench || prev.alchemy !== alchemy || prev.dryer !== dryer || prev.tidy !== tidy) {
+      const parts = { finish, pane, stock, bench, alchemy, dryer, tidy };
       a.furnished = { ...parts, plate: roomPlate(a, parts) };
     }
     room = a.furnished.plate;
@@ -704,7 +841,7 @@ function timedObject(c, p, start, end, now) {
 }
 
 function paintCat(c, a, p, t) {
-  const { x, y, w, h, stride, reaction } = p;
+  const { x, y, w, h, stride, reaction=0 } = p;
   const bounce = stride ? Math.abs(Math.sin(stride * Math.PI * 4)) : 0;
   const delight = Math.sin(Math.PI * reaction);
   const play = delight > .35 || Boolean(stride);
@@ -935,7 +1072,17 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.mushroom_blue_01, x + 24, y + 14, 61, 58);
     glow(c, x, y - 26, 95 + Math.sin(t * 3) * 9, '#90ffd582');
   }
-  if (id === 'cart') sprite(c, a.city_walk_cart, x + 91, y + 29, 89, 73);
+  if (id === 'cart') {
+    sprite(c,a.city_walk_cart,x+salesCart.wagon[0],y+salesCart.wagon[1],89,73);
+    if(state.free?.expansion?.trade?.opened){
+      // The first stall becomes the delivery stand beside the new shop.
+      // Its original target and receipt remain, but it no longer looks like
+      // a second potion counter stacked behind Savva's actual one.
+      sprite(c,a.city_walk_sacks,x+15,y,113,84);
+      sprite(c,a.city_walk_woodpile,x+62,y-5,83,56);
+      return;
+    }
+  }
   if (id === 'lantern') {
     sprite(c, a[p.k], x, y, w, h);
     if (state.lanternLit) {
@@ -1384,7 +1531,7 @@ function paintGauge(c, p, heat) {
   c.restore();
 }
 
-export function paintRitual(c, a, ritual, t, hand, now, hint, hero) {
+export function paintRitual(c, a, ritual, t, hand, now, hint, hero, discover=false) {
   const placing = ritual.stage === 'stones';
   const remaining = (placing ? stones : braziers).filter(p => !(placing ? ritual.stones : ritual.flames).includes(p.id));
   const source = hand ? remaining.find(p => p.id === hand.id) : hint ? remaining[0] : null;
@@ -1397,21 +1544,22 @@ export function paintRitual(c, a, ritual, t, hand, now, hint, hero) {
     }
     if (!source) return;
     const dest = sockets.find(p => p.id === source.id);
-    trace(c, dest, '#abffea', 55, t);
+    if(!discover) trace(c, dest, '#abffea', 55, t);
     if (hand) {
       const p = socketAt(hand);
-      if (p && p !== dest) trace(c, p, '#ff9079', 56, t);
+      if(discover && p) trace(c,p,'#e7e2bb',55,t);
+      if (!discover && p && p !== dest) trace(c, p, '#ff9079', 56, t);
       c.save(); c.lineCap = 'round'; c.strokeStyle = '#85ffe6ae'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(hero.x - 20, hero.y - 65); c.quadraticCurveTo(hand.x, hero.y - 130, hand.x, hand.y); c.stroke(); c.restore();
       glow(c, hand.x, hand.y, 94, '#8affebce');
       sprite(c, a['water-' + hand.id], hand.x, hand.y + 30, 128, 104, false, false);
-    } else {
+    } else if(!discover) {
       trace(c, source, '#fff3b4', 62, t);
       c.save(); c.lineWidth = 4; c.lineCap = 'round'; c.strokeStyle = '#c9fff3';
       c.setLineDash([6, 12]); c.lineDashOffset = -t * 44;
       c.beginPath(); c.moveTo(source.x, source.y - 34); c.lineTo(dest.x, dest.y + 35); c.stroke();
       c.restore();
-    }
+    } else trace(c,source,'#fff3b4',62,t);
   } else {
     for (const p of remaining) trace(c, p, '#ffd584', 52, t);
     if (!source) return;
@@ -1624,6 +1772,13 @@ function drawGarden(c, a, q, cfg, t) {
   const w = q.mirrors.west, e = q.mirrors.east;
   const wLive = w === 1, eLive = wLive && e === 3;
   const plant = a[q.done ? 'exp-moonflower-bloom' : 'exp-moonflower-wilt'] || (q.done ? a.herb : a.reeds_01);
+  // Both stands have the same brass wear marks, not a dot at the solution.
+  for(const p of [west,east]){
+    c.save();c.translate(p.x,p.y+38);c.scale(1,.50);
+    c.strokeStyle='#514226b0';c.lineWidth=3.0;c.beginPath();c.arc(0,0,35,0,tau);c.stroke();
+    for(let i=0;i<4;i++){c.rotate(tau/4);oval(c,31,0,4,3,'#f3d288ba');}
+    c.restore();
+  }
   sprite(c, plant, GARDEN_BED.x, GARDEN_BED.y + 40, q.done ? 150 : 115, q.done ? 167 : 93, false, false);
   if (q.done) glow(c, GARDEN_BED.x, GARDEN_BED.y - 19, 69 + Math.cos(t * 2) * 6, '#d0fff2b0');
   beam(c, GARDEN_LAMP, west);
@@ -1663,9 +1818,11 @@ function paintMillWater(c, a, banks, flow, t) {
   c.beginPath(); c.moveTo(...banks[0]);
   for (let i = 1; i < banks.length; i++) c.lineTo(...banks[i]);
   c.closePath();
+  c.strokeStyle='#594a35b5';c.lineWidth=4;c.lineCap=c.lineJoin='round';c.stroke();
   c.fillStyle = '#224a4c'; c.fill();
   c.clip();
   c.globalAlpha = .9; c.fillStyle = pattern; c.fillRect(141, 425, 401, 522);
+  c.strokeStyle='#b8d7aa9c';c.lineWidth=2.3;c.stroke();
   c.globalAlpha = .77;
   for (let j = 0; j < flow.length - 1; j++) {
     const u = (t * .47 + j * .36) % 1;
@@ -1698,6 +1855,12 @@ function drawMill(c, a, mill, cfg, t, hand) {
     if (mill.gates[gate] === 'open' && stone && (i !== 2 || (mill.gates.west === 'open' && mill.stones.west === 'bank'))) paintMillWater(c, a, millStreams[i], millCurrents[i], t + i * .47);
   }
   const moving = mill.done;
+  // The wheel sits in a headrace; foamy water peels around its spokes only
+  // once the solved channels lead into it.
+  if (moving) for(let j=0;j<5;j++){
+    const u=(t*.71+j*.2)%1;
+    oval(c,401+j*6+u*5,461+u*27,9*(1-u),2,'#d7f0d7b6');
+  }
   c.save();
   c.translate(448, 364);
   if (moving) c.rotate(t * 1.42);
@@ -1729,31 +1892,39 @@ function drawChamber(c, a, q, layout, t) {
   }
   if (q.braziers.length === 3) {
     c.save();
-    c.beginPath(); c.moveTo(300, 444); c.lineTo(300, 267);
-    c.quadraticCurveTo(366, 176, 451, 264); c.lineTo(451, 444); c.closePath();
-    const shade = c.createLinearGradient(0, 226, 0, 445);
-    shade.addColorStop(0, '#23282e'); shade.addColorStop(1, '#201a17');
+    // Inlay inside the stone jambs follows the painted masonry. A shallow
+    // shelf seam and brass ring replace the flat black panel.
+    c.beginPath();c.moveTo(299,439);c.lineTo(299,270);
+    c.quadraticCurveTo(362,179,446,267);c.lineTo(446,438);c.closePath();
+    const shade = c.createLinearGradient(0,226,0,440);
+    shade.addColorStop(0,'#262d36');shade.addColorStop(.52,'#40433b');shade.addColorStop(1,'#2a211b');
     c.fillStyle = shade; c.fill();
-    c.strokeStyle = '#79583e'; c.lineWidth = 6; c.stroke(); c.clip();
-    glow(c, 374, 367, 111, '#6d9db699');
+    c.strokeStyle='#7d5c40'; c.lineWidth=4;c.stroke();c.clip();
+    for(let j=0;j<8;j++){
+      const y=234+j*28;
+      c.fillStyle='#504137';c.fillRect(294,y,160,1.3);
+      c.fillStyle='#bba07830';c.fillRect(294,y+1.4,160,1.1);
+      c.fillStyle='#251f1e75';c.fillRect(327+j%2*37,y,1.5,26);
+    }
+    glow(c,374,343,94,'#718b8e86');
+    smallRing(c,371,342,51,51,'#8e653e',3.3);
+    smallRing(c,371,342,47,47,'#d7ac628c',1.8);
+    c.fillStyle='#513527';c.fillRect(298,425,148,14);
+    c.fillStyle='#b28a5b56';c.fillRect(298,425,148,2);
     c.restore();
-    glow(c, 365, 365, 135, '#f4c76792');
-    magicGlyph(c, 'moon', 361, 351, 28, '#fff0b8');
+    magicGlyph(c,'moon',371,342,23,'#f4db9d');
   }
 }
 
 function drawForest(c, a, e, cfg, t, hand) {
   const q = e.forest;
   const branch = cfg['root-trace'].trace;
-  if (e.lens.equipped || q.trace) {
-    strokeSeries(c, branch, '#77dbac31', 18);
-    strokeSeries(c, branch, q.restored ? '#e1ffb7' : '#9cdfafc8', q.restored ? 6 : 3.8);
-    for (let i = 0; i < branch.length; i++) {
-      const k = branch[i];
-      smallRing(c, k.x, k.y, 13 + 2 * Math.sin(t * 2.6 + i), 8, q.trace ? '#c1f7cda2' : '#c0f6b8');
-      if (q.restored) oval(c, k.x + Math.cos(t + i) * 12, k.y - 19, 2.5, 3.5, '#f5ffd4');
-    }
-    strokeSeries(c, [branch[4], shortPt(463, 506), shortPt(508, 518), shortPt(522, 479)], '#847561a6', 4.2);
+  if (e.lens.equipped && !q.trace && !hand) {
+    // Under the lens the first nub glints. The actual painted root leads
+    // from there, but a completed answer line isn't pinned to the map.
+    const first=branch[0];
+    glow(c,first.x,first.y,38+Math.sin(t*2)*4,'#a5e89b63');
+    oval(c,first.x+3,first.y-2,3.8,2.4,'#f1f8bcac');
   }
   const stone = cfg['tree-stones'], thorn = cfg['tree-bramble'], fawn = cfg.fawn;
   if (hand?.control.id !== stone.id) {
@@ -1761,8 +1932,19 @@ function drawForest(c, a, e, cfg, t, hand) {
     sprite(c, a['moss-rock'], at.x, at.y + 23, 100, 91);
   }
   if (!q.bramble) {
-    sprite(c, a.resin_log_01, thorn.x, thorn.y + 28, 115, 77);
-    glow(c, thorn.x, thorn.y, 45, '#473f5391');
+    // Thorny ground cover is rooted on the right bank and crawls across
+    // the arched path. It isn't a second loose log lying on the trail.
+    const r=mulberry32(347);
+    for(let i=0;i<9;i++){
+      const x=thorn.x-59+i*11,y=thorn.y+22+r()*21;
+      c.lineCap='round';c.beginPath();c.moveTo(x,y);
+      c.bezierCurveTo(x-54,y-36,x+40,y-54,x+23,y-29-r()*45);
+      c.strokeStyle='#392d2b';c.lineWidth=6;c.stroke();
+      c.strokeStyle='#9a6f52';c.lineWidth=2;c.stroke();
+      c.beginPath();c.moveTo(x-6,y-19);c.lineTo(x-21,y-20);c.moveTo(x+17,y-39);c.lineTo(x+28,y-29);
+      c.stroke();
+    }
+    glow(c,thorn.x,thorn.y,42,'#513a5166');
   }
   if (q.trace && !q.veresk) {
     const img = a['familiar-veresk'];
@@ -1784,7 +1966,8 @@ function drawForest(c, a, e, cfg, t, hand) {
     for (const [x, y, h] of [[292, 470, 65], [445, 533, 54], [359, 667, 39], [234, 734, 72]]) {
       sprite(c, a.flora, x, y, h * 1.5, h, x > 300, false);
     }
-    glints(c, { x: 353, y: 460, h: 68 }, t, 87, 7);
+    glow(c,350,453,102,'#b0e78969');
+    glints(c,{x:353,y:460,h:68},t,87,5);
   }
 }
 
@@ -1862,8 +2045,10 @@ function drawSwamp(c, a, q, cfg, t, plate) {
   crossings.ford(c);
   if (!q.water) {
     const p=cfg['swamp-water'];
-    glow(c,p.x,p.y,51,'#8dcffa70');
-    smallRing(c,p.x,p.y,44 + Math.sin(t*2.7)*6,16,'#c1f3ebcd',2);
+    glow(c,p.x,p.y,44,'#83bed93e');
+    const spread=6*Math.sin(t*2.2);
+    smallRing(c,p.x,p.y,32+spread,10,'#b5dfd888',2);
+    smallRing(c,p.x+7,p.y+4,43+spread,13,'#b5dfd846',1.8);
   } else {
     for(let i=FORD.length-1;i>=0;i--) {
       const [x,y]=FORD[i], w=i%2 ? 72 : 80;
@@ -1882,7 +2067,8 @@ function drawSwamp(c, a, q, cfg, t, plate) {
     magicGlyph(c,'roots',p.x,p.y,18,'#effebd');
   }
   const herb = cfg.herbalist;
-  sprite(c, a['npc-herbalist'] || a['npc-veda'], herb.x, herb.y + 52 + Math.sin(t * 2.4) * 2, 91, 136);
+  sprite(c,a.city_walk_porch_pots,herb.x-30,herb.y+49,48,38,false,false);
+  paintResident(c,a,{...herb,k:a['npc-herbalist']?'npc-herbalist':'npc-veda',y:herb.y+51,w:91,h:136},t);
   if (q.water && q.roots && !q.reflected) for (const [real, falseMark, x, y] of swampReflectionPairs) {
     const p = cfg['reflect-' + real], lit = q.reflections.includes(p.id);
     // Faint symbols on stone are deliberately not the ones reflected.
@@ -1904,7 +2090,8 @@ function drawSwamp(c, a, q, cfg, t, plate) {
 
 const sourceLook = {
   mistmint: ['frost', 93, 92],
-  forestroot: ['resin_log_01', 72, 41], pollen: ['life_leaf', 72, 62], treesap: ['herb', 64, 78],
+  seedLunarflower:['flower_white_01',46,35],
+  forestroot:['resin_log_01',72,41],pollen:['herb',52,48],treesap:['herb',51,60],
   marshreed: ['reeds_01', 69, 90], mistflower: ['flora', 74, 65], astraldust: ['rune_sigil_01', 70, 65]
 };
 
@@ -1920,7 +2107,7 @@ function drawSceneSources(c, a, points, state, t) {
       c.fillStyle = '#fff0bd'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 24px Georgia, serif';
       c.fillText(label, p.x, p.y + 19); c.restore();
     } else {
-      glow(c, p.x, p.y, 48, '#88dacf82');
+      glow(c,p.x,p.y, p.id==='seedLunarflower'?28:45, p.id==='pollen'?'#d2eef78b':'#88dacf82');
       sprite(c, a[key], p.x, p.y + 21, w, h, false, false);
       glints(c, { x: p.x, y: p.y + 12, h }, t, 38, 3);
     }
@@ -1938,6 +2125,7 @@ function drawSceneHand(c, a, hand, now) {
     c.beginPath(); c.arc(p.x, p.y, 51, -Math.PI / 2, -Math.PI / 2 + tau * u);
     c.lineWidth = 5; c.strokeStyle = color; c.stroke();
   } else if (p.kind === 'drag') {
+    if (Math.hypot(hand.initial.x-hand.at.x,hand.initial.y-hand.at.y)<14) return;
     const valid = Math.hypot(hand.at.x - p.drop.x, hand.at.y - p.drop.y) <= 68;
     smallRing(c, p.drop.x, p.drop.y, 56, 32, valid ? '#fff9b2' : '#a9eec7');
     strokeSeries(c, [p, hand.at], '#88fff297', 3.3);
@@ -2041,7 +2229,6 @@ export function paintExpansionPortal(c, a, p, t) {
     sprite(c, a.flora, x - 46, y-22, 75, 73, true);
   }
   fingerpost(c,x+p.signOffset[0],y+p.signOffset[1],p.sign,kind==='garden'?'left':'up',p.locked,t);
-  if(!p.locked) smallRing(c,x,y+2,38+Math.sin(t*2.3)*3,10,'#fdde9dbc');
 }
 // Shared by the larger scrolling maps; art remains in its original scale.
 export { tile, seamless, glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident };

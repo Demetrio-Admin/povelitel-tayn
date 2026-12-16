@@ -83,7 +83,8 @@ test('Walking has a source, reward-free round trips and no direct village entran
   no(s, walk('village', 'garden'), walk('garden', 'mill'), { type: 'EXP_EXIT' });
   assert.equal(view(s).scenes.garden.focus, 'mirror-west');
   s = go(s, flower[0]);
-  assert.equal(view(resume(s)).scenes.garden.focus, 'mirror-east');
+  assert.equal(view(resume(s)).scenes.garden.focus, 'mirror-west', 'Hint points at the incoming beam, not to the required next mirror');
+  assert.doesNotMatch(view(s).scenes.garden.detail, /поверни|левое|правое/i);
   s = go(s, flower[1]);
   assert.equal(view(s).scenes.garden.focus, 'scene-exit');
   assert.equal(view(s).lead.target, 'mill');
@@ -97,9 +98,10 @@ test('Walking has a source, reward-free round trips and no direct village entran
   assert.match(storyGreeting(s, 'miller'), /Слева от колеса открылась дверь/);
   const atWheel = s;
   s = go(s, walk('mill', 'chamber'), ...lens.slice(0, 3));
-  assert.equal(view(s).scenes.chamber.focus, 'ember-moon');
+  assert.equal(view(s).scenes.chamber.focus, 'record');
+  assert.match(view(s).scenes.chamber.controls.find(c => c.id === 'record').reason, /Отражение не может загореться раньше/);
   s = go(s, puzzle('chamber', 'ember-tide', 'fire'));
-  assert.equal(view(s).scenes.chamber.focus, 'ember-roots');
+  assert.equal(view(s).scenes.chamber.focus, 'record', 'A failed riddle does not reveal the correct brazier');
   no(s, walk('chamber', 'village'));
   s = go(resume(s), ...lens.slice(2), walk('chamber', 'mill'), walk('mill', 'village'));
   assert.equal(view(s).lead.target, 'forest-gate');
@@ -126,7 +128,8 @@ test('The lens is needed to discover the forest, not to walk home; owl rescue an
   assert.equal(walkReason(s, 'forest'), '');
   no(s, walk('village', 'forest', 'fire'), walk('village', 'forest'));
   s = go(s, walk('village', 'forest', 'telekinesis'), ...grove.slice(0, 4));
-  assert.match(view(s).scenes.forest.detail, /Вереска/);
+  assert.match(view(s).scenes.forest.detail, /дуб/i);
+  assert.match(view(s).scenes.forest.clue, /Вереск/);
   no(s, grove[4], walk('forest', 'swamp'));
   s = go(s, companion('veresk'), ...grove.slice(4), equip('remove'));
   assert.equal(view(s).scenes.forest.focus, 'passage-swamp');
@@ -137,7 +140,8 @@ test('The lens is needed to discover the forest, not to walk home; owl rescue an
   s = go(resume(s), puzzle('swamp', 'herbalist', 'talk'), companion('kapel'),
     puzzle('swamp', 'swamp-water', 'kapel'), companion('veresk'), puzzle('swamp', 'swamp-roots', 'veresk'),
     puzzle('swamp', 'reflect-leaf'), puzzle('swamp', 'reflect-moon'));
-  assert.equal(view(s).scenes.swamp.focus, 'reflect-leaf');
+  assert.equal(view(s).scenes.swamp.focus, 'herbalist');
+  assert.doesNotMatch(view(s).scenes.swamp.clue, /лист.*глаз.*лун/i);
   s = go(s, ...['leaf', 'eye', 'moon'].map(id => puzzle('swamp', 'reflect-' + id)), puzzle('swamp', 'owl', 'rescue'));
   assert.ok(view(s).complete && s.magic.astral === 1);
   assert.equal(view(s).scenes.swamp.focus, 'astral-echo');

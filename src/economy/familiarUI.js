@@ -193,7 +193,7 @@ export function createFamiliarUI({read,now,clock,sheet,btn,actions,close,dispatc
       const {cache2} = view();
       if (cache2.sensed && !cache2.claimed) {
         close();
-        if (focus(cache2.target)) toast('Капель ведёт к старой ели. Коснись тайника на месте.');
+        if (focus(cache2.target)) toast('Капель заметил след у старой ели. Коснись тайника на месте.');
         else toast('Тайник у старой ели. Попробуй подойти ближе.');
       }
     } else if (key==='fox-water' && panel==='familiar' && view().branches.water.level>=2) {

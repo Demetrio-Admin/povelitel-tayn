@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium} from 'playwright';
+import {watchPhysicalWorld,physicalWalk} from './economy-walk.mjs';
 
 const dist=path.resolve(process.env.ECONOMY_DIST||fileURLToPath(new URL('../../dist-economy-preview/',import.meta.url)));
 const fixture=JSON.parse(await fs.readFile(new URL('../fixtures/economy-estate-6a6898e.json',import.meta.url),'utf8'));
@@ -20,6 +21,7 @@ try {
     reducedMotion:'reduce',locale:'ru-RU',storageState:{cookies:[],origins:[{origin,localStorage:[
       {name:key,value:JSON.stringify(fixture)},
     ]}]}});
+  await page.addInitScript(watchPhysicalWorld);
   await page.clock.install({time:new Date(fixture.now)});
   page.setDefaultTimeout(18000);
   await page.route('**/*',async route=>{
@@ -34,6 +36,7 @@ try {
   });
   page.on('pageerror',e=>errors.push(e.message));
   const read=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+  const walk=physicalWalk(page,{read,mobile:true});
   const control=id=>page.locator('[data-action="'+id+'"]:visible').last();
   const tap=id=>control(id).tap();
   const sheet=page.locator('#eco-modal .sheet:visible');
@@ -71,9 +74,28 @@ try {
   }
 
   await page.goto(origin+'/');
+  await page.waitForFunction(()=>window.economyPhysical?.hero);
+  const canvas=page.locator('#eco-world canvas');
+  const start=await walk.pos(),save=await read();
+  await page.locator('#eco-guide').tap();
+  await page.locator('#eco-explore-hint:visible').waitFor();
+  assert.equal(await canvas.getAttribute('data-suggestion'),null,'The first hint must not reveal the target');
+  await tap('close-goal-hint');await tap('hide-quest');
+  await tap('book');await tap('go');
+  await page.locator('#eco-journal-hint:visible').waitFor();
+  await tap('show-goal-marker');
+  assert.equal(await canvas.getAttribute('data-suggestion'),'late-shop');
+  await page.clock.fastForward(6700);
+  await page.waitForFunction(()=>!document.querySelector('#eco-world canvas').dataset.suggestion);
+  const afterHelp=await walk.pos();
+  assert.ok(Math.hypot(start.x-afterHelp.x,start.y-afterHelp.y)<.01,'A hint moved the hero');
+  assert.deepEqual((await read()).history,save.history,'A hint advanced the story');
   await tap('village');await tap('late-counter');
   assert.equal(await event('OPEN').count(),0,'The board must lead to the physical counter');
-  await tap('walk-late-shop');await event('OPEN').waitFor();
+  await tap('walk-late-shop');
+  assert.equal(await canvas.getAttribute('data-suggestion'),'late-shop');
+  assert.equal(await event('OPEN').count(),0,'The shop shortcut must not interact');
+  await walk.interact('late-shop');await event('OPEN').waitFor();
   await check();await event('OPEN').tap();
   assert.ok((await read()).free.expansion.trade.opened);
   await check();
@@ -94,7 +116,7 @@ try {
   const purchased=await read();
   assert.equal(purchased.sapphires,initial.sapphires-150);
   assert.ok(purchased.free.expansion.trade.owned.gemlog);
-  await tap('walk-trade-log');await event('LOG').tap();
+  await tap('walk-trade-log');await walk.interact('trade-log');await event('LOG').tap();
   assert.ok(await event('LOG').isDisabled());
   const planted=await read();
   await page.clock.setSystemTime(planted.free.expansion.trade.logAt+100);
@@ -107,6 +129,6 @@ try {
   await check();
   assert.deepEqual((await read()).free.expansion.trade.owned,harvested.free.expansion.trade.owned);
   assert.deepEqual([...new Set(errors)],[]);
-  console.log('320×568 · one sheet · physical shops · live timers · premium confirmation · calendar · reload');
+  console.log('320×568 · optional help without movement · one sheet · physical shops · live timers · premium confirmation · calendar · reload');
 } finally { await browser.close(); }
 

@@ -98,8 +98,8 @@ export const SCENE_RESOURCES = Object.freeze({
   garden: [resource('seedLunarflower', 468, 395, 'Лунноцвет', [-37, 118])],
   forest: [resource('forestroot', 149, 782, 'Живой корешок', [119, 49]), resource('pollen', 508, 890, 'Серебряная пыльца', [-126, 62]),
     resource('treesap', 219, 353, 'Живица', [-116, 74])],
-  swamp: [resource('marshreed', 306, 782, 'Болотный камыш', [-102, 3]), resource('mistflower', 606, 497, 'Туманница', [-91, 56]),
-    resource('astraldust', 285, 345, 'Астральная пыль', [-111, 15])],
+  swamp: [resource('marshreed',274,760,'Болотный камыш',[-70,25]), resource('mistflower',606,497,'Туманница',[-91,56]),
+    resource('astraldust',217,292,'Астральная пыль',[-43,68])],
   ...LATE_RESOURCES,
 });
 
@@ -223,6 +223,10 @@ export function sceneNav(scene, e) {
   }
   if (scene === 'forest') {
     if (!e.forest.stones && !e.forest.restored) polygon(g, [[138,476],[233,469],[241,541],[123,561]], 1);
+    if (e.forest.stones) {
+      const { x, y } = SCENE_LAYOUT.forest.controls['tree-stones'].drop;
+      polygon(g,[[x-46,y-17],[x+38,y-17],[x+44,y+19],[x-36,y+22]],1);
+    }
     if (!e.forest.bramble && !e.forest.restored) polygon(g, [[497,433],[646,410],[595,500],[547,510]], 1);
     if (!e.forest.restored) polygon(g, [[507,427],[710,423],[710,125],[503,124]], 1);
     if (e.forest.trace && !e.forest.veresk && !e.forest.restored)

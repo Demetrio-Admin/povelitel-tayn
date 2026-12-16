@@ -4,7 +4,7 @@ import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { paintTerrainChunk } from '../world/terrainPaint.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities } from './worldData.js';
+import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
 import { HOME_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
@@ -382,7 +382,25 @@ function parquet(c, texture) {
   c.restore();
 }
 
-function paintInterior(c, a, finish, pane) {
+function paintDesk(c, a, p, alchemy = false) {
+  const { k, x, y, w, h } = p;
+  // Soft shadow under the table and two darker contact points directly
+  // beneath the front feet. This is baked into the static room layer.
+  c.save();
+  c.translate(x, y - 4); c.scale(w * .65, 16);
+  glow(c, 0, 0, 1, '#1d0a08d4');
+  c.restore();
+  const foot = w * (p === workTables.workshop ? .45 : .41);
+  for (const dx of [-foot,foot]) oval(c, x + dx, y - 1, w * .083, 3, '#1a0809a1');
+  sprite(c, a[k], x, y, w, h, false, false);
+  if (alchemy) {
+    glow(c, x + 17, y - 50, 42, '#8451f891');
+    sprite(c, a['flask-blue'], x + 12, y - 38, 34, 34, false, false);
+    sprite(c, a['flask-gold'], x + 32, y - 38, 27, 27, false, false);
+  }
+}
+
+function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}) {
   // The actual north doorway is walkable. Lay a timber threshold between
   // the existing road and cutaway, with the sunlit window to the east.
   c.fillStyle = tile(c, a.floor, 216); c.fillRect(863, 4827, 74, 175);
@@ -405,17 +423,25 @@ function paintInterior(c, a, finish, pane) {
     glow(c, 0, 87, 136, gem ? '#81ceff94' : '#ffeb9e80'); c.restore();
   }
   sprite(c, a['bedroom-bed'], 730, 5232, 119, 144);
-  sprite(c, a.shelf, 982, 4969, 75, 96);
+  // The wall bay between door and window takes a shelf or a hanging
+  // herb rail. Use the actual crossbar and bundles, not the stand's feet.
+  if (dryer) {
+    c.drawImage(a.dryer, 74, 21, 390, 297, 947, 4886, 70, 53);
+    for (const x of [949,1015]) oval(c, x, 4894, 3, 3, '#cc9858');
+  } else if (bench) sprite(c, a.shelf, 982, 4945, 75, 96, false, false);
+  else sprite(c, a.shelf, 982, 4969, 75, 96);
   sprite(c, a.candle_group_01, 1112, 5010, 43, 61);
   glow(c, 1112, 4977, 99, '#ffc45f7d');
+  if (stock) paintDesk(c, a, stock);
+  if (bench) paintDesk(c, a, bench, alchemy);
 }
 
-function roomPlate(a, finish, pane) {
+function roomPlate(a, furnishings) {
   const room = document.createElement('canvas');
   room.width = interior.w; room.height = interior.h;
   const rc = room.getContext('2d');
   rc.translate(interior.w / 2 - interior.x, interior.h - interior.y);
-  paintInterior(rc, a, finish, pane);
+  paintInterior(rc, a, furnishings);
   return room;
 }
 
@@ -434,10 +460,11 @@ export function paintBase(a) {
   return canvas;
 }
 
+const deskFocus = p => [p.x - 100, p.y - 91, 200];
 const focusBoxes = {
   floor: [620,4976,560], window: [931,4833,249], roof: [627,4831,548],
   facade: [774,5014,422], showcase: [655,5050,273], hearth: [600,4807,342],
-  stocktable: [888,4879,197], workshop: [948,4915,221], alchemy: [948,4915,221],
+  stocktable: deskFocus(workTables.stocktable), workshop: deskFocus(workTables.workshop), alchemy: deskFocus(workTables.workshop),
   capacity: [956,5009,242], land: [1576,4565,384], greenhouse: [1576,4565,384],
 };
 function renderEstatePreview(canvas, a, s, home, id) {
@@ -458,7 +485,7 @@ function renderEstatePreview(canvas, a, s, home, id) {
     paintHome(c, a, s, 0, 0, home);
     const preview = { ...s, free: { ...s.free, upgrades: { ...s.free?.upgrades, hearth: home.hearth } } };
     for (const p of entities(preview,false,null)) {
-      if (p.id === 'hearth' || p.id === 'cauldron') paintEntity(c, a, { ...p, enchanted: home.enchantedhearth, capacity: home.capacity }, preview, 0);
+      if (p.id === 'hearth' || p.id === 'cauldron' || p.id === 'bellows') paintEntity(c, a, { ...p, enchanted: home.enchantedhearth, capacity: home.capacity }, preview, 0);
     }
   }
   c.restore();
@@ -470,9 +497,21 @@ export function paintHome(c, a, state, time, roof, home) {
   c.globalAlpha = 1 - roof;
   const finish = home?.floor && ((home.gemfloor && a.gemfloor) || a.parquet);
   const pane = home?.window && ((home.gemwindow && a.gemwindow) || a['exp-house-2']);
-  if ((finish || pane) && (a.furnished?.finish !== finish || a.furnished?.pane !== pane))
-    a.furnished = { finish, pane, plate: roomPlate(a, finish, pane) };
-  c.drawImage((finish || pane) ? a.furnished.plate : a.room, interior.x - interior.w / 2, interior.y - interior.h);
+  const stock = a.coven_table && stockDesk(state, home);
+  const desk = brewDesk(state, home), bench = desk && a[desk.k] ? desk : null;
+  const alchemy = !!(bench && home?.alchemy && a['flask-blue'] && a['flask-gold']);
+  const dryer = !!(state.free?.expansion && state.dryer);
+  let room = a.room;
+  if (finish || pane || stock || bench || dryer) {
+    const prev = a.furnished;
+    if (!prev || prev.finish !== finish || prev.pane !== pane || prev.stock !== stock ||
+        prev.bench !== bench || prev.alchemy !== alchemy || prev.dryer !== dryer) {
+      const parts = { finish, pane, stock, bench, alchemy, dryer };
+      a.furnished = { ...parts, plate: roomPlate(a, parts) };
+    }
+    room = a.furnished.plate;
+  }
+  c.drawImage(room, interior.x - interior.w / 2, interior.y - interior.h);
   if (!state.cleaned?.includes('broom')) {
     const rnd = mulberry32(811);
     for (let i = 0; i < 43; i++) {
@@ -480,16 +519,10 @@ export function paintHome(c, a, state, time, roof, home) {
       sprite(c, a.life_leaf, x, y, d, d * .66, rnd() < .5, false);
     }
   }
-  if (home?.stocktable && a.coven_table) sprite(c, a.coven_table, 983, 4977, 117, 76);
-  if (home?.workshop && a.society_workbench) {
-    sprite(c, a.society_workbench, 1064, 5024, 130, 91);
-    if (home.alchemy && a['flask-blue'] && a['flask-gold']) {
-      glow(c, 1072, 4969, 69, '#8451f891');
-      sprite(c, a['flask-blue'], 1081, 4984, 42, 42, false, false);
-      sprite(c, a['flask-gold'], 1105, 4985, 32, 32, false, false);
-    }
-  } else if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
-  if (state.dryer) sprite(c, a.dryer, 1062, 4905, 121, 78, false, false);
+  if (!state.free?.expansion) {
+    if (state.mortar) sprite(c, a.mortar, 1056, 5024, 100, 94);
+    if (state.dryer) sprite(c, a.dryer, 1062, 4905, 121, 78, false, false);
+  }
   if (state.hearthLit) glow(c, 797, 5087, 211 + Math.cos(time * 4) * 10, '#ffae4c53');
   c.restore();
 }

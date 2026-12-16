@@ -45,9 +45,11 @@
    small and separated so the player can always touch the middle of it. */
 #eco-app[data-journey="trial7"] {
   --medallion:clamp(44px,12.5cqw,65px);
-  --quest-top:calc(var(--medallion) + 27px + env(safe-area-inset-top,0px));
+  --sky-height:clamp(24px,6.8cqw,30px);
+  --quest-top:calc(var(--medallion) + 23px + var(--sky-height) + env(safe-area-inset-top,0px));
 }
 #eco-app[data-journey="trial7"] .topbar{
+  top:calc(var(--sky-height) + 3px + env(safe-area-inset-top,0px));
   align-items:start;gap:clamp(6px,2.4cqw,13px);
   grid-template-columns:var(--medallion) minmax(0,1fr) max-content var(--medallion);
 }
@@ -270,3 +272,35 @@
 .investment.is-sapphire .investment-funds span{color:#c4e7ff}
 .investment.is-sapphire .investment-funds progress::-webkit-progress-value{background:linear-gradient(#aeecff,#7495d3)}
 .investment.is-sapphire .investment-funds progress::-moz-progress-bar{background:#7495d3}
+
+/* Keep the same shop frame and tab locations when switching departments. */
+.sheet[data-kind="premium"]:has(.shop-tabs){height:min(100%,760px)}
+.shop-tabs{
+  position:sticky;top:-7px;z-index:2;margin:-5px 0 2px;padding:4px 0;
+  grid-template-columns:minmax(0,.72fr) repeat(2,minmax(0,1.14fr));
+  background:#f8dfb2;
+}
+.shop-tabs button{display:grid;justify-items:center;place-content:center;gap:2px;min-height:48px;padding:3px 1px}
+.shop-tabs img{width:28px;height:24px;object-fit:contain;filter:drop-shadow(0 1px 1px #35171344)}
+.shop-pets{display:grid;gap:6px;padding:2px 0}
+.shop-pet{
+  display:grid;grid-template-columns:clamp(54px,19cqw,100px) minmax(0,1fr) 9px;
+  align-items:center;gap:6px;text-align:left;padding:9px 6px;
+  color:#502f1e;font:400 clamp(13px,3.8cqw,17px)/1.17 var(--body);
+  border:1px solid #b88e56;border-radius:10px;
+  background:linear-gradient(110deg,#eacb947d,#fff1cead 42%,#ffe4b684);
+  box-shadow:inset 0 1px #fff3d4,0 1px 1px #66421b2b;
+}
+.shop-pet:active{background:#fff0bd9e}
+.shop-pet>span{display:grid;gap:4px;overflow-wrap:anywhere}
+.shop-pet strong{font:700 clamp(16px,4.7cqw,22px)/1.08 var(--title)}
+.shop-pet>img{width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 3px 2px #4e322348)}
+.shop-pet .shop-price{color:#224c67;font-weight:700}
+.shop-pet b{color:#85421c}
+.shop-pet b.is-ready{color:#325929}
+.shop-pet i{font:700 23px Georgia;color:#8f4e27}
+@container (max-width:350px){
+  .shop-pets{gap:4px}
+  .shop-pet{padding:5px 4px;gap:4px}
+  .shop-pet>span{gap:1px}
+}

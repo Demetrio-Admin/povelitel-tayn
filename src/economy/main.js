@@ -1,6 +1,8 @@
 import './ui.css';
 import './sheets.css';
 import './bank.css';
+import './sky.css';
+import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
 import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
@@ -44,6 +46,7 @@ const testHome=/\/(?:index\.html)?$/.test(location.pathname);
 const journey=params.get('journey')??(testHome?'trial7':null);
 const trial7=journey==='trial7', storyProfile=journey==='trial6'||trial7;
 const trial7Label='Тестовая игра';
+const skyClock=trial7 ? createSkyClock($('eco-sky')) : null;
 if(storyProfile)modal.dataset.journey=journey;
 if(trial7){
   $('eco-app').dataset.journey=journey;
@@ -254,9 +257,11 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
   return g;
 }
 function drawHUD(){
-  const goal=getGoal(state),view=expView(state,validNow()),g=screenGoal(view,goal);
+  const now=validNow(),goal=getGoal(state),view=expView(state,now),g=screenGoal(view,goal);
   if(trial7){
-    setLabel($('eco-phase'),world?.getPhase?.()||'');
+    const sky=skyClock(state,now);
+    setLabel($('eco-phase'),sky.label);
+    world?.setLight(sky.tone);
     const app=$('eco-app'), available=!!state.free, prelude=!available&&!state.hearthRepaired;
     if(view?.scene){if(app.dataset.scene!==view.scene)app.dataset.scene=view.scene;}
     else if(app.dataset.scene)delete app.dataset.scene;

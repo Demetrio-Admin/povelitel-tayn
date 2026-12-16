@@ -8,7 +8,7 @@ import { springGuide } from './springUI.js';
 import { familiarStatus, WATER_ITEM } from './familiarProgress.js';
 import { gardenBlessing } from './familiarUI.js';
 import { homeInventory } from './expansionInventory.js';
-import { expItem, expView, expHouse, expGarden, expStorage, iconFile, estateCharms, catalogueSapphires } from './expansionUI.js';
+import { expItem, expView, expHouse, expGarden, expStorage, iconFile, petImage, estateCharms, catalogueSapphires } from './expansionUI.js';
 import { lifeTrial, estateTrialGrant, expandedGrowMs, expandedHeatWindow } from './expansionEconomy.js';
 import { estatePreview } from './worldArt.js';
 import { expansionSource } from './expansionProgress.js';
@@ -948,7 +948,7 @@ export function createFreeUI({
       <p class="small">Это тренировка. Монеты и пыль останутся при тебе, пока ты не подтвердишь изучение.</p>`,
       {data:{id}});
   }
-  function premium(returnData=null) {
+  function premium(returnData=null,page='bank',reset=false) {
     const s = read(),grant=estateTrialGrant(s);
     const bank=trial7&&s.free?.expansion;
     const trial=grant?`<section class="estate-trial">${sub('Для тестирования')}
@@ -957,14 +957,22 @@ export function createFreeUI({
           ${btn('Получить '+grant.amount+' тестовых сапфиров','estate-gift',secondary)}`}
       </section>`:'';
     if(bank){
-      const links=catalogueSapphires(s).map(u=>{
+      // Shop navigation is local to this sheet. Keep the original project
+      // intact across tabs, pet details, test credits and returns to the bank.
+      const tabs=[['bank','Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','Улучшения',sprite('bank')]];
+      const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
+        `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
+      const upgrades=()=>stack(...catalogueSapphires(s).map(u=>{
         const category=groups[categoryFor(u.id)][0];
         return scrollRow('project-'+u.id,projectIcon(u),u.title,
           category+' · '+(u.owned?'Уже есть':projectPrice(u)),u.owned?'':u.reason,u.owned?'is-owned':'');
-      });
-      sheet('premium','Банк сапфиров','Тестовые наборы · без оплаты',
-        bankMarkup(s,returnData)+trial+sub('За сапфиры')+stack(...links)+
-        expansion().premiumMarkup()+actions(btn('Лунный календарь','daily',secondary)),{data:returnData});
+      }));
+      const subtitle=page==='familiars'?'Премиум-фамильяры · в тесте 0 ₽':
+        page==='upgrades'?'За сапфиры · в кошельке '+s.sapphires:'Банк сапфиров · тест без оплаты';
+      const content=page==='familiars'?expansion().premiumMarkup():page==='upgrades'?upgrades():
+        bankMarkup(s,returnData)+trial+actions(btn('Лунный календарь','daily',secondary));
+      sheet('premium','Ведьмина лавка',subtitle,nav+content,{data:returnData});
+      if(reset)document.querySelector('#eco-modal .sheet-body').scrollTop=0;
       return;
     }
     sheet('premium','Лавка сапфиров',s.sapphires+' сапф. · постоянные улучшения',
@@ -1104,7 +1112,10 @@ export function createFreeUI({
     else if(key==='village') board();
     else if(key==='homestead'||key==='open-workshop') home();
     else if(key==='grimoire') grimoire();
-    else if(key==='premium') premium();
+    else if(key==='premium') premium(panel==='exp-offer'?data?.shop:null,
+      panel==='exp-offer'||panel==='exp-familiars'?'familiars':'bank',panel!=='exp-offer');
+    else if(panel==='premium'&&trial7&&s.free.expansion&&/^shop-(bank|familiars|upgrades)$/.test(key))
+      premium(data,key.slice(5),true);
     else if(key.startsWith('item-')) itemSheet(key.slice(5));
     else if(key.startsWith('walk-')) path(key.slice(5));
     else if(key.startsWith('visit-') && data?.id && !data.target && card(data.id)?.target===key.slice(6)) path(key.slice(6));

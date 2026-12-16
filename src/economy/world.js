@@ -1,6 +1,6 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
-import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient } from './worldData.js';
+import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
   homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
@@ -132,7 +132,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let scenePoints = [], localNav = null, navStamp = '', overworldHero = null, localHint = null, localHintUntil = 0;
   let pet = null, petId = null, lastGate = null;
   const footprints = [];
-  let home = null, movement = PLAYER.speed, plotsStamp = '', worldEpoch = null;
+  let home = null, movement = PLAYER.speed, plotsStamp = '', daylight = null;
   const optionalArt = new Map(), requestedArt = new Set();
   const loadOptional = (key, file) => {
     if (!file || requestedArt.has(key)) return;
@@ -691,6 +691,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (next.bed?.x !== state?.bed?.x || state?.logMoved !== next.logMoved || !!state?.free?.adventure !== !!next.free?.adventure ||
         state?.trailOpen !== next.trailOpen || !!state?.free !== !!next.free ||
         !!state?.free?.expansion !== !!next.free?.expansion ||
+        stockDesk(state) !== stockDesk(next) || brewDesk(state) !== brewDesk(next) ||
         !!state?.free?.expansion?.lens?.owned !== !!next.free?.expansion?.lens?.owned || plotsStamp !== newerPlots) {
       nav = navigation(bed, next);
       if (!activeScene) recoverFooting(nav);
@@ -709,7 +710,6 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         resetAlly(fox, hero, walkable);
     }
     if (expansion) {
-      worldEpoch ??= next.history?.find(a => a.type === 'EXPANSION_START')?.now ?? next.now;
       home = homeVisual(next);
       for (const [k, file] of estateAssets(home)) loadOptional(k, file);
       if (next.free.expansion.garden.done) loadOptional('exp-moonflower-bloom', EXPANSION_PROPS['moonflower-bloom']);
@@ -720,7 +720,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         loadOptional('familiar-veresk', COMPANION_ART.veresk);
       if (expansion.scenes.swamp.available && !expansion.familiar.owned.owl)
         loadOptional('familiar-owl', COMPANION_ART.owl);
-    } else { home = null; worldEpoch = null; }
+    } else home = null;
     movement = PLAYER.speed * clamp(expandedMovementBonus(next) || 1, 1, 1.2);
     placement = next.stage === 'place' || (placement && next.stage === 'free' && !next.bed);
     projectNodes();
@@ -833,7 +833,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guideVisible ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero);
     c.restore();
-    if (!inside(hero)) paintDaylight();
+    paintDaylight(inside(hero));
     badge = marker && progress >= .65 && !inactive(state.stage)
       ? drawGuide(c, marker, project(marker), width, height, zoom, t, !!tutorial) : null;
     if (pointer?.moved) drawStick(c, pointer, zoom);
@@ -852,7 +852,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
     }
     c.restore();
-    if (activeScene !== 'chamber' && !sceneLoading) paintDaylight();
+    if (!sceneLoading) paintDaylight(activeScene === 'chamber');
     if (sceneLoading) {
       c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
       c.fillText('Открывается тропа…', width / 2, height * .53);
@@ -876,19 +876,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
   }
-  function getPhase() {
-    if (worldEpoch === null) return '';
-    const minute = Math.max(0, Math.max(state.now, Date.now()) - worldEpoch) % 1440000 / 60000;
-    return minute < 4 ? 'Утро' : minute < 14 ? 'День' : minute < 18 ? 'Вечер' : 'Ночь';
-  }
-  function paintDaylight() {
-    if (worldEpoch === null) return;
-    // Clock relative to this story's start, not the player's time of day.
-    // The light never changes a puzzle window, yield, price or collision.
-    const minute = Math.max(0, Math.max(state.now, Date.now()) - worldEpoch) % 1440000 / 60000;
-    const mix = minute < 1 ? .13 * (1 - minute) : minute < 16 ? 0
-      : minute < 19 ? (minute - 16) * .045 : .135;
-    if (mix) { c.fillStyle = `rgba(30,43,86,${mix})`; c.fillRect(0, 0, width, height); }
+  // Same snapshot as the HUD; no per-frame gradients, time reads or layers.
+  function paintDaylight(indoor) {
+    if (!daylight) return;
+    c.fillStyle = indoor ? daylight.indoor : daylight.outdoor;
+    c.fillRect(0, 0, width, height);
   }
   function tick(now) {
     const elapsed = Math.max(0, now - lastTime);
@@ -1105,7 +1097,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene,
-    getPhase, getScene: () => activeScene,
+    getScene: () => activeScene,
+    setLight(value) { daylight = value; },
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

@@ -16,7 +16,8 @@ const fixture = file => fs.readFile(new URL('../fixtures/'+file,import.meta.url)
 const root = 'koldovstvo.economy.alpha.v1', saveKey = root+'.trial7';
 const witch = (await fixture('economy-v06-baseline-49f7b19.json')).routes.witch;
 const warlock = { [saveKey]:JSON.stringify(await fixture('economy-estate-6a6898e.json')) };
-const routes = [[320,568,witch],[360,640,warlock],[390,844,witch],[390,844,warlock],[1280,800,warlock]]
+const routes = [[320,568,witch],[320,568,warlock],[360,640,warlock],[390,844,witch],[390,844,warlock],
+  [1280,800,witch],[1280,800,warlock]]
   .filter(([w]) => !process.env.ECONOMY_VIEWPORTS || process.env.ECONOMY_VIEWPORTS.split(',').includes(String(w)));
 assert.ok(routes.length);
 if (shots) await fs.mkdir(shots,{recursive:true});
@@ -159,6 +160,39 @@ async function play(browser,origin,[width,height,seed]) {
     assert.ok((await el('[data-bank-status]').innerText()).replace(/\s/g,'').includes(String(gain)));
     return after;
   };
+  const familiarShop=async()=>{
+    const before=await read();
+    const tab=control('shop-familiars'), box=await tab.boundingBox();
+    assert.ok(box.y>=0&&box.y+box.height<height&&box.height>=44,'Shop entry below the fold');
+    await press('shop-familiars');
+    await snap('familiars','premium');
+    const offers=[['salamander',500,2,'15%'],['griffin',1500,3,'четвёртый'],['dragon',3000,3,'20%']];
+    for(const [id,price,chapter,benefit] of offers){
+      assert.equal(await tab.getAttribute('aria-pressed'),'true');
+      const card=control('exp-offer-'+id);
+      assert.ok(await card.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0));
+      const text=(await card.innerText()).replace(/\s/g,'');
+      assert.ok(text.includes(price+'₽')&&text.includes('втесте0₽')&&text.includes(benefit),text);
+      if(early)assert.ok(text.includes('Откроетсявглаве'+chapter),text);
+      await press('exp-offer-'+id);
+      assert.equal(await sheet.getAttribute('data-kind'),'exp-offer');
+      assert.equal(await control('exp-offer-buy').isDisabled(),early);
+      assert.match(await control('exp-offer-buy').innerText(),/0 ₽/);
+      if(!early){
+        await press('exp-offer-buy');
+        assert.equal(await control('exp-offer-buy').count(),0);
+      }
+      await press('premium');
+      assert.equal(await tab.getAttribute('aria-pressed'),'true','Offer return lost shop section');
+      if(!early)assert.match(await card.innerText(),/В коллекции/);
+    }
+    const after=await read();
+    assert.deepEqual(after.history.slice(before.history.length).map(e=>[e.type,e.id]),
+      early?[]:offers.map(([id])=>['PET_DEMO',id]));
+    for(const k of ['coins','sapphires','xp','inventory'])assert.deepEqual(after[k],before[k],k);
+    assert.equal(after.free.expansion.active,before.free.expansion.active);
+    await press('shop-bank');
+  };
   const catalogue=async()=>{
     await press('homestead');
     await snap('house','homestead');
@@ -218,6 +252,7 @@ async function play(browser,origin,[width,height,seed]) {
     await snap('bank','premium');
     assert.match(await sheet.innerText(),/тест/iu);
     for(const id of ['50','100','250','500','1000'])assert.ok(await control('bank-'+id).isVisible());
+    await familiarShop();
     await buy('50',50,true);
     await snap('credited','premium');
     // Wait for accidental double-tap suppression to expire, then repeat deliberately.
@@ -250,6 +285,15 @@ async function play(browser,origin,[width,height,seed]) {
     const end=await open();
     assert.equal(end.sapphires,old.sapphires+325);
     assert.deepEqual(end.history.filter(e=>e.type==='ECON_BANK').map(e=>e.id),['50','50','250']);
+    await press('exp-familiars');await press('premium');
+    assert.equal(await control('shop-familiars').getAttribute('aria-pressed'),'true');
+    for(const id of ['salamander','griffin','dragon']){
+      const card=control('exp-offer-'+id);
+      assert.match(await card.innerText(),early?/Откроется в главе/:/В коллекции/);
+    }
+    await press('shop-upgrades');await press('project-gemfloor');
+    assert.equal(await project('gemfloor').evaluate(b=>b.classList.contains('is-selected')),true);
+    await close();
     if(!early)await flight();
     assert.deepEqual(errors,[]);
     console.log('PASS',prefix,old.history.length,'→',end.history.length,'sapphires',old.sapphires,'→',end.sapphires);

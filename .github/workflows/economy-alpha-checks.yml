@@ -29,7 +29,9 @@ on:
       - 'tests/e2e/economy-estate.mjs'
       - 'tests/e2e/economy-audio.mjs'
       - 'tests/e2e/economy-market.mjs'
+      - 'tests/e2e/economy-sky.mjs'
       - 'tests/economy-audio-test.mjs'
+      - 'tests/economy-sky-test.mjs'
       - 'tests/fixtures/economy-estate-6a6898e.json'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
@@ -58,6 +60,7 @@ jobs:
       - run: node tests/economy-physical-story-test.mjs
       - run: node tests/economy-days-compat-test.mjs
       - run: node tests/economy-audio-test.mjs
+      - run: node tests/economy-sky-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -72,6 +75,7 @@ jobs:
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-audio.mjs
       - run: node tests/e2e/economy-market.mjs
+      - run: node tests/e2e/economy-sky.mjs
       - run: node tests/e2e/economy-familiar.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/familiar

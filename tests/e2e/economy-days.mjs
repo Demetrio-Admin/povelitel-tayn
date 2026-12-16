@@ -795,6 +795,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   async function demoPremium() {
     for(const [id,price] of [['salamander',500],['griffin',1500],['dragon',3000]]) {
       await action('premium');
+      await action('shop-familiars');
       await action('exp-offer-'+id);
       const text=(await modal.innerText()).replace(/[\s\u00a0]/g,' ');
       assert.ok(text.includes(String(price)) || text.includes(String(price).replace(/(\d)(?=(\d{3})+$)/g,'$1 ')),text);

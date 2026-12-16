@@ -53,6 +53,19 @@ export const terrain = buildTerrain({
 });
 
 const solidAt = (x, y, w, h) => ({ x: x - w / 2, y: y - h, w, h });
+// Bottom centres on the actual boards (which begin at y=4995). Leave
+// the doorway and a clear aisle to both sides of the house. Older saves
+// can also have the bellows immediately in front of the firewood.
+export const workTables = {
+  stocktable: { k:'coven_table', x:731, y:5073, w:110, h:56 },
+  compact: { k:'coven_table', x:746, y:5084, w:80, h:39 },
+  workshop: { k:'society_workbench', x:992, y:5033, w:108, h:74 },
+  mortar: { k:'mortar', x:992, y:5033, w:76, h:80 },
+};
+export const stockDesk = (s, home = s?.free?.expansion?.economy?.upgrades) =>
+  home?.stocktable ? (s.bellows ? workTables.compact : workTables.stocktable) : null;
+export const brewDesk = (s, home = s?.free?.expansion?.economy?.upgrades) =>
+  home?.workshop ? workTables.workshop : s?.free?.expansion && s.mortar ? workTables.mortar : null;
 // The player's house, north-west lock, old beds and village stay put. A short
 // spur on the east bank of the creek ends at the spring, not behind the rock.
 const original = map.colliders.filter(c => c.id !== 'c2' && c.x < glade.w && c.y + c.h >= glade.y && c.y < floor.y + floor.h);
@@ -188,14 +201,22 @@ export function greenhouseNode(s, built = hasExpansionUpgrade(s, 'greenhouse'), 
     crop: built ? q?.plots?.greenhouse?.crop : null };
 }
 
-export function navigation(bed, { logMoved, trailOpen, free } = {}) {
+export function navigation(bed, state = {}) {
+  const { logMoved, trailOpen, free } = state;
   const log = logMoved ? blockers.log.to : blockers.log;
   const rock = trailOpen ? blockers.trail.to : blockers.trail;
+  // Neither station has a walkable strip behind it: the western one
+  // backs onto the stove, the eastern one onto the wall beside the door.
+  const desks = [stockDesk(state),brewDesk(state)].filter(Boolean)
+    .map(p => solidAt(p.x, p.y, p.w, p.y - 4992));
+  // Seal the one-cell slit behind the pot when its west exit is occupied.
+  // The remaining aisle is within the 14-cell recovery radius on both sides.
+  if (brewDesk(state)) desks.push(solidAt(cauldron.x, 5056, 98, 8));
   return buildNav({
     ...grid,
     solids: [
       ...original, ...(free?.adventure ? [...obstacles.filter(p => p !== south), ...cove] : obstacles),
-      ...terrain.waterRects,
+      ...terrain.waterRects, ...desks,
       ...(free ? [
         solidAt(748, 4539, 87, 67), solidAt(242, 4412, 69, 84), solidAt(1566, 4746, 71, 88),
         solidAt(238, 4738, 84, 81), solidAt(1956, 4712, 89, 84),

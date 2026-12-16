@@ -1,0 +1,51 @@
+/* A tiny, non-interactive astrolabe above the controls. Both orbs use
+   percentage transforms so rotating the device never needs a layout read. */
+#eco-sky {
+  position:absolute; inset:env(safe-area-inset-top,0px) 0 auto; height:var(--sky-height);
+  overflow:hidden; pointer-events:none; z-index:1; color:#ffe4a0;
+  background:linear-gradient(180deg,#193c54,#457c85 52%,#eba964);
+}
+#eco-sky::before,#eco-sky::after,#eco-sky .sky-horizon {
+  position:absolute; inset:0; width:100%; height:100%;
+}
+#eco-sky::before,#eco-sky::after {
+  content:""; opacity:0;
+  background:linear-gradient(105deg,#ffb966ab,transparent 58%),linear-gradient(#503756,#ab6661 65%,#ffb457);
+}
+#eco-sky[data-phase="morning"]::before { opacity:1 }
+#eco-sky[data-phase="evening"]::before { opacity:1; transform:scaleX(-1) }
+#eco-sky::after { background:linear-gradient(#121230,#243867 70%,#517b9c) }
+#eco-sky[data-phase="night"]::after { opacity:1 }
+#eco-sky[data-phase="night"] { color:#b9dafb }
+#eco-sky .sky-horizon { z-index:1 }
+.sky-stars { opacity:.06 }
+.sky-clouds { fill:#fff3bf; opacity:.2 }
+[data-phase="morning"] .sky-stars,[data-phase="evening"] .sky-stars { opacity:.45 }
+[data-phase="night"] .sky-stars { opacity:1 }
+[data-phase="night"] .sky-clouds { opacity:0 }
+.sky-course { position:absolute; inset:0 16px; z-index:2 }
+.sky-course>svg,.sky-sun,.sky-moon { position:absolute; inset:0; width:100%; height:100%; overflow:visible }
+.sky-sun,.sky-moon { --glow:#ffb12e; --light:#fff68e }
+.sky-moon { --glow:#72bfff; --light:#adebff; opacity:0 }
+[data-phase="night"] .sky-sun { opacity:0 }
+[data-phase="night"] .sky-moon { opacity:1 }
+.sky-sun svg,.sky-moon svg {
+  display:block; height:82%; width:auto; aspect-ratio:1; position:absolute;
+  top:-41%; left:0; transform:translateX(-50%);
+}
+.sky-sun::before,.sky-moon::before {
+  content:""; position:absolute; inset:-120% auto auto -52px; width:104px; height:240%;
+  background:radial-gradient(ellipse,var(--light) 1%,var(--glow) 11%,transparent 67%);
+  opacity:.75;
+}
+#eco-hud[inert] #eco-sky { visibility:hidden }
+@media (prefers-reduced-motion:no-preference) {
+  #eco-sky::after,#eco-sky::before,.sky-clouds,.sky-stars { transition:opacity 1.6s }
+  .sky-sun,.sky-moon { transition:opacity .7s }
+  .sky-course .glide { transition:opacity .7s,transform .35s linear }
+  #eco-sky:not([data-phase="night"]) .sky-sun svg { animation:sky-turn 24s linear infinite }
+  #eco-sky:not([data-phase="night"]) .sky-sun::before,
+  #eco-sky[data-phase="night"] .sky-moon::before { animation:sky-glow 4.5s ease-in-out infinite alternate }
+  @keyframes sky-turn { to { transform:translateX(-50%) rotate(1turn) } }
+  @keyframes sky-glow { from { opacity:.57; transform:scale(.88) } to { opacity:.88; transform:scale(1.09) } }
+}

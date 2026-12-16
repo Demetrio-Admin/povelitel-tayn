@@ -281,8 +281,9 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         </div>`;
     }).join('');
     sheet('exp-familiars','Фамильяры','1 активный спутник · смена бесплатна',
+      actions(btn('Премиум-фамильяры в лавке ›','premium',secondary))+
       `<p class="small">Спутники помогают разными способами. Уголёк остаётся рядом и не занимает слот.</p>${visual}`+
-      actions(btn('Тестовая лавка','premium',secondary),btn('Закрыть','close',secondary)));
+      actions(btn('Закрыть','close',secondary)));
   }
   function petCard(id,notice='') {
     const f=a()?.familiar,t=FAMILIARS[id];if(!t||!f?.owned?.[id])return;
@@ -350,22 +351,27 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     if(!a())return '';
     // The bag and fittings are already listed with the other upgrades.
     const offers=economy.expansionPremium(read(),now()).filter(o=>o.currency==='ruble');
-    return heading('Фамильяры')+
-      `<p class="small">Все покупки локальные. Настоящих платежей, списаний с карты и покупок за ₽ здесь нет.</p>`+
-      section(offers.map(o=>line(o.title,o.text||o.effect,
-        o.owned?'Получено':o.available?(o.currency==='ruble'?cash(o.price)+' ₽ в плане · бесплатно в тесте':cash(o.price)+' сапф.') :o.reason,'exp-offer-'+o.id,
-        FAMILIARS[o.id]?petImage(o.id):null)));
+    return `<section class="shop-pets" aria-label="Премиум-фамильяры">${offers.map(o=>{
+      const status=o.owned?'В коллекции':o.available?'Доступно':'Откроется в главе '+o.day;
+      return `<button type="button" class="shop-pet" data-action="exp-offer-${o.id}">
+        ${img(petImage(o.id))}
+        <span><strong>${escape(o.title)}</strong><span>${escape(o.text||o.effect)}</span>
+          <span class="shop-price">${cash(o.price)} ₽ · в тесте 0 ₽</span>
+          <b class="${o.owned||o.available?'is-ready':''}">${status}</b></span>
+        <i aria-hidden="true">›</i>
+      </button>`;
+    }).join('')}</section>`;
   }
-  function premiumOffer(id) {
+  function premiumOffer(id,shop=null) {
     const o=economy.expansionPremium(read(),now()).find(x=>x.id===id);if(!o)return;
     if(o.baseId){openProject(id);return;}
     const isDemo=o.currency==='ruble';
-    sheet('exp-offer',o.title,isDemo?cash(o.price)+' ₽ в проектном каталоге':'Цена: '+cash(o.price)+' сапф.',
+    sheet('exp-offer',o.title,isDemo?cash(o.price)+' ₽ · в тесте 0 ₽':'Цена: '+cash(o.price)+' сапф.',
       (FAMILIARS[id]?`<div class="item-showcase">${img(petImage(id))}</div>`:'')+`<p>${escape(o.text||o.effect)}</p>`+
       note(isDemo?'Это пробный доступ на этом устройстве. Платёж не создаётся и денег не спишут.':'Используются только заработанные в тесте сапфиры.')+
       (!o.available&&!o.owned?note(o.reason):'')+
       actions(o.owned?(FAMILIARS[id]?btn('Смотреть фамильяров','exp-familiars',secondary):''):btn(isDemo?'Попробовать · 0 ₽':'Получить · '+cash(o.price)+' сапф.','exp-offer-buy',{disabled:!o.available}),
-        btn('К витрине','premium',secondary)),{data:{id}});
+        btn('К витрине','premium',secondary)),{data:{id,shop}});
   }
   function petActions(id,v,selected){
     if(!selected)return [];
@@ -481,7 +487,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     } else if(key.startsWith('exp-repair-'))openProject(key.slice(11));
     else if(key==='exp-process')processSheet();
     else if(key==='exp-process-do'&&panel==='exp-process')transaction({type:'ECON_PROCESS',id:'rootpowder'},processSheet);
-    else if(key.startsWith('exp-offer-')&&key!=='exp-offer-buy')premiumOffer(key.slice(10));
+    else if(key.startsWith('exp-offer-')&&key!=='exp-offer-buy')premiumOffer(key.slice(10),panel==='premium'?data:null);
     else if(key==='exp-offer-buy'&&panel==='exp-offer'){
       const id=data.id;
       if(id==='bag')expandStorage('bag',false);
@@ -489,7 +495,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         const o=(economy.expansionPremium?.(read(),now())||[]).find(x=>x.id===id);
         if(o?.available) {
           const event=o.currency==='ruble'?{type:'PET_DEMO',id}:id==='bondboost'?{type:'PET_BOOST',target:active()}:{type:'ECON_PREMIUM',id};
-          transaction(event,()=>premiumOffer(id));
+          transaction(event,()=>premiumOffer(id,data.shop));
         }
       }
     } else if(/^exp-(plant|harvest|water)-/.test(key)){

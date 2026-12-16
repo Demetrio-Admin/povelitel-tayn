@@ -267,7 +267,7 @@ function unavailable(nodes, now) {
 function atTime(s, now) {
   if (s.now === now) return s;
   if (s.free?.expansion?.trade) s=tradeAt(s,now);
-  if (s.free?.expansion?.regional) s=regionAt(s,now);
+  if (s.free?.expansion?.regional || s.free?.expansion?.forestRegion) s=regionAt(s,now);
   const streak = dailyStatus(s, now).streak;
   return { ...s, now, gathered: s.free ? depleted(s, now) : unavailable(s.nodes, now), daily: { ...s.daily, streak } };
 }

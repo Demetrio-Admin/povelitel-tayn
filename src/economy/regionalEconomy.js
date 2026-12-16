@@ -1,11 +1,14 @@
-// The tract is an optional physical workshop, not a second estate save.
+// Regional workshops are optional physical places, not separate estate saves.
 // Timers and all prices are derived from accepted journal events. No screen
 // state, coordinates, money, quantities or rewards are imported from the UI.
 import { storageStatus } from './expansionInventory.js';
+import { hasExpansionUpgrade } from './expansionEconomy.js';
+import { activeFamiliarId } from './expansionFamiliars.js';
 import { freeItems } from './freeEconomy.js';
 import { artisanFormula, artisanLock } from './recipeGrowth.js';
-import { TRADE_TERMS, marketStart, regionalLedger, deliverRegionalOrder, roadQuote, roadCustomerMs,
-  serveRoad, tradeAt } from './lateEconomy.js';
+import { FOREST_ORDER, TRADE_TERMS, marketStart, marketQuota, forestSlot, regionalLedger, deliverRegionalOrder,
+  regionalProducts, regionalQuote, regionalCustomerMs, serveRegional, tradeAt } from './lateEconomy.js';
+import { recipeResidents } from './lateRecipeOrders.js';
 
 const { shift, visitor, demand } = TRADE_TERMS;
 const expansion = s => s.free?.expansion;
@@ -21,10 +24,10 @@ const add = (stock,id,n) => { stock[id]=count(stock,id)+n; };
 const capacity = r => r.owned.house ? (r.owned.rack ? 16 : 12) : 0;
 const shelfCapacity = r => r.owned.stall ? (r.owned.shelf ? 6 : 4) : 0;
 const growMs = r => r.owned.glass ? 127500 : 150000;
-const oil = artisanFormula('MINTOIL');
-const oilNeeds = r => r.dryResin ? {...oil.needs,resin:0} : oil.needs;
-const brewMs = r => Math.round(oil.seconds*1000*(r.owned.hearth?0.9:1));
-const quota = (s,now) => Math.floor((now-marketStart(s))/shift);
+const oil = artisanFormula('MINTOIL'), lacquer=artisanFormula('ROOTLACQUER');
+const recipeNeeds = (r,g) => g.id==='road'&&r.dryResin ? {...g.recipe.needs,resin:0} : g.recipe.needs;
+const brewMs = (r,g) => Math.round(g.recipe.seconds*1000*(r.owned.hearth?0.9:1));
+const millOutput = s => hasExpansionUpgrade(s,'dryer')?2:1;
 const both = (s,r,item) => count(s.inventory,item)+count(r.stock,item);
 const lack = (s,r,needs) => {
   const miss=Object.entries(needs).find(([id,n])=>both(s,r,id)<n);
@@ -33,41 +36,53 @@ const lack = (s,r,needs) => {
 const empty = () => ({
   owned:{},stock:{},crop:null,brew:null,cargo:null,harvests:0,brewed:0,shipments:0,
   price:'normal',shelf:{},duty:false,nextAt:0,sold:0,net:0,commission:0,last:null,
-  caravan:null,rain:null,settledAt:0,orders:0,dryResin:false,
+  orders:0,
 });
 
 // A started encounter, open reservation, or cart mid-rescue never times out.
 // Only a paid (not cancelled) encounter may be replaced in the next shift.
 export function regionalState(s,now=s.now) {
   const r=expansion(s)?.regional;
-  if(!r)return empty();
+  if(!r)return {...empty(),caravan:null,rain:null,settledAt:0,dryResin:false};
   if(r.settledAt&&now>=r.settledAt&&r.rain!=='raised')
     return {...r,caravan:null,rain:null,settledAt:0};
   return r;
+}
+export function forestRegionState(s,now=s.now) {
+  const r=expansion(s)?.forestRegion;
+  if(!r)return {...empty(),crop2:null,irrigation:null,seeds:null,irrigationAt:0,seedsAt:0,bonusWater:false,seedLegacy:false};
+  const resetIrrigation=r.irrigationAt&&now>=r.irrigationAt;
+  const resetSeeds=r.seedsAt&&now>=r.seedsAt;
+  if(!resetIrrigation&&!resetSeeds)return r;
+  return {...r,...(resetIrrigation?{irrigation:null,irrigationAt:0}:{}),...(resetSeeds?{seeds:null,seedsAt:0}:{})};
 }
 
 // One paid-for trip, not a farm. Goods in transit are outside both stock
 // counts and wait on the wagon if the owner fills the main chest meanwhile.
 export function regionAt(s,now) {
-  const e=expansion(s),r=regionalState(s,now);
-  let storage=e.storage,regional=r;
-  if(r.cargo&&r.cargo.at<=now) {
-    const {item,n}=r.cargo,st=storageStatus(s);
-    if(st.chestReady&&st.chestUsed+n<=st.chestLimit) {
-      const chest={...storage.chest}; add(chest,item,n);
-      storage={...storage,chest};
-      regional={...r,cargo:null,shipments:r.shipments+1};
+  const e=expansion(s),patch={};
+  for(const [key,read] of [['regional',regionalState],['forestRegion',forestRegionState]]) {
+    if(!e[key])continue;
+    let r=read(s,now);
+    if(r.cargo&&r.cargo.at<=now) {
+      const {item,n}=r.cargo,st=storageStatus(s);
+      if(st.chestReady&&st.chestUsed+n<=st.chestLimit) {
+        const chest={...e.storage.chest}; add(chest,item,n);
+        patch.storage={...e.storage,chest};
+        r={...r,cargo:null,shipments:r.shipments+1};
+      }
     }
+    if(r!==e[key])patch[key]=r;
   }
-  if(regional===e.regional)return s;
-  return {...s,free:{...s.free,expansion:{...e,regional,storage}}};
+  if(!Object.keys(patch).length)return s;
+  return {...s,free:{...s.free,expansion:{...e,...patch}}};
 }
 
 const command=(suffix,props={})=>({type:'REGION_'+suffix,...props});
 const button=(label,action,hint='',selected=false)=>({label,action,hint,disabled:!!hint,selected});
 const row=(id,title,text,buttons=[],icon='bundle')=>({id,title,text,buttons,icon});
 const section=(id,title,text,rows)=>({id,title,text,rows});
-const projects=[
+const roadProjects=[
   ['house','Путевой дом',180,'house','alchemy','В доме появятся свой котёл и кладовая на 12 предметов.'],
   ['stall','Лавка у тракта',120,'stall','bank','4 места. Здесь берут настои, тоники и мятное масло. Для розницы открой лавку Саввы в усадьбе.'],
   ['plot','Мятная грядка',90,'plot','frost_herb','Одна веточка туманной мяты даст две за 150 с.'],
@@ -82,57 +97,110 @@ const projects=[
   ['gardener','Садовница Дарья',190,'plot','moon_herb','Два посева за поручение. Из одной веточки вырастут три, сбор у грядки.'],
   ['courier','Возчик Федот',220,'house','bundle','Везёт до 4 одинаковых вещей из кладовой в сундук усадьбы за 120 с.'],
 ];
-const buildings={house:'путевой дом',plot:'мятную грядку',stall:'лавку у тракта'};
+const forestProjects=[
+  ['house','Лесной дом',120,'house','alchemy','В доме появятся свой котёл и кладовая на 12 предметов.'],
+  ['stall','Лесная лавка',85,'stall','bank','4 места. Здесь берут настои, тоники и лесной лак. Розница после знакомства с лавкой Саввы.'],
+  ['plot','Лесной питомник',70,'plot','moon_herb','Выращивай живой корень. Нужна лесная селекция или «Семена леса II» Вереска.'],
+  ['rack','Полки из ольхи',100,'house','bundle','Кладовая: 12 → 16 мест.'],
+  ['plot2','Вторая грядка',95,'plot','moon_herb','Вторая независимая грядка для живых корней.',{mintoil:1}],
+  ['gemplot2','Рунная грядка',150,'plot','moon_herb','Вторая грядка, как обычная. Не требует флакона масла.',{},'plot2'],
+  ['hearth','Медный очаг',125,'house','ember','Новая варка лака на 10% быстрее: 80 → 72 с.',{reedwax:1}],
+  ['gemhearth','Очаг из лунного камня',190,'house','ember','Те же 72 с. Вместо медного очага, без воска.',{},'hearth'],
+  ['shelf','Лакированная витрина',110,'stall','bundle','На витрине поместятся 6 флаконов вместо 4.',{rootlacquer:1}],
+  ['gemshelf','Серебряная витрина',150,'stall','bundle','Те же 6 мест. Вместо лакированной витрины, без лака.',{},'shelf'],
+  ['seller','Продавец Ефим',150,'stall','bank','Продаёт выставленные флаконы даже без тебя. Комиссия 10%, спрос общий.'],
+  ['gardener','Лесничая Лукерья',190,'plot','moon_herb','Два посева за поручение. Из одного живого корня вырастут три, сбор у грядки.'],
+];
+const regions={
+  road:{
+    id:'road',key:'regional',open:s=>!!expansion(s)?.late?.road?.done,progress:'Восстанови тракт и открой Печать.',
+    projects:roadProjects,state:regionalState,recipe:oil,plant:'mistmint',title:'Путевой дом',brew:'Дорожный котёл',
+    houseText:'Дом и свой котёл на торговом тракте.',recipeText:'Одного флакона масла хватит на все фонари двора.',
+    plotTitle:'Мятная грядка',plotText:'Туманная мята идёт на масло или эссенцию росы.',
+    place:'на тракте',go:'на торговый тракт',seller:'Назар',call:'Назара',gardener:'Дарья',
+    seedClue:'Найди туманную мяту за переправой.',
+    buildings:{house:'путевой дом',plot:'мятную грядку',stall:'лавку у тракта'},
+  },
+  forest:{
+    id:'forest',key:'forestRegion',open:s=>!!expansion(s)?.forest?.restored,progress:'Оживи древний дуб.',
+    projects:forestProjects,state:forestRegionState,recipe:lacquer,plant:'forestroot',title:'Лесной дом',brew:'Лесной котёл',
+    houseText:'Дом и свой котёл на поляне у древнего дуба.',recipeText:'Лесной лак бережёт дерево от сырости и не скрывает узоры.',
+    plotTitle:'Лесной питомник',plotText:'Живой корень можно вырастить. Пыльцу и сок дуба по-прежнему ищи в диком лесу.',
+    place:'в лесу',go:'на лесную поляну',seller:'Ефим',call:'Ефима',gardener:'Лукерья',
+    seedClue:'Найди живой корень у древнего дуба.',
+    buildings:{house:'лесной дом',plot:'лесной питомник',stall:'лесную лавку'},
+  },
+};
 const staff=['seller','gardener','courier'];
-function offers(s,r,access) {
+const actionFor=(g,suffix,props={})=>command(suffix,{...(g.id==='road'?{}:{target:g.id}),...props});
+function offers(s,r,g,access) {
   const e=expansion(s);
-  return projects.map(([id,title,price,group,icon,effect,materials={},baseId])=>{
+  return g.projects.map(([id,title,price,group,icon,effect,materials={},baseId])=>{
     const owned=!!r.owned[id],currency=baseId?'sapphire':'coin';
-    const replacedBy=owned&&projects.find(p=>p[7]===id&&r.owned[p[0]])?.[0]||null;
+    const replacedBy=owned&&g.projects.find(p=>p[7]===id&&r.owned[p[0]])?.[0]||null;
     const exclusive=!!(baseId&&!owned&&r.owned[baseId]);
     const funds=baseId?s.sapphires:s.coins;
     const supply=Object.entries(materials).map(([k,n])=>name(k)+' × '+n).join(', ');
     const reason=owned?'Уже куплено.':exclusive?'Уже есть обычный вариант. Эффекты не складываются.':
-      id!==group&&!r.owned[group]?'Сначала построй '+buildings[group]+'.':
-      id==='seller'&&!r.sold?'Лично продай первый флакон на тракте.':
-      id==='gardener'&&!r.harvests?'Сначала собери мяту со своей грядки.':
+      id!==group&&!r.owned[group]?'Сначала построй '+g.buildings[group]+'.':
+      id==='seller'&&!r.sold?'Лично продай первый флакон '+g.place+'.':
+      ['gardener','plot2','gemplot2'].includes(id)&&!r.harvests?'Сначала собери урожай со своей грядки.':
       id==='courier'&&!e?.late?.station?.done?'Помоги Прохору на станции.':
       id==='courier'&&!r.orders?'Сдай первый заказ у постоялого двора.':
       access||(funds<price?'Не хватает '+(baseId?'сапфиров: ':'монет: ')+(price-funds)+'.':'')||lack(s,r,materials);
-    const action=command('BUY',{id});
-    return {id,title,price,group,icon,effect,day:id==='courier'?7:5,materials,baseId:baseId||null,
+    const action=actionFor(g,'BUY',{id});
+    return {id,title,price,group,icon,effect,day:g.id==='forest'?2:id==='courier'?7:5,materials,baseId:baseId||null,
       credit:0,currency,owned,replacedBy,exclusive,available:!reason,reason,action,
       text:effect+(supply?' Материал: '+supply+'.':''),
       buttons:[button(owned?'Уже куплено':staff.includes(id)?'Нанять':id===group?'Построить':'Купить',action,reason)]};
   });
 }
-function brewSection(s,r,now,access,room) {
-  const batch=r.brew,wait=batch?batch.at-now:0;
-  const lock=access||(!r.owned.house?'Поставь путевой дом.':batch?
-    wait>0?'Масло ещё варится.':room<1?'Нет места в сумке и кладовой.':'':artisanLock(s,'MINTOIL')||lack(s,r,oilNeeds(r)));
-  const recipe=Object.keys(oil.needs).map(k=>k==='resin'&&r.dryResin?'Смолу дал возница':name(k)+' '+both(s,r,k)+'/1').join(' · ');
-  const info=batch?wait>0?'Осталось '+clock(wait)+'. Можно уйти и вернуться.':'Котёл остыл, масло можно разлить.':
+function brewSection(s,r,g,now,access,room) {
+  const {kind,needs,product,title,icon}=g.recipe;
+  const batch=r.brew,wait=batch?batch.at-now:0,batchName=g.id==='forest'?'лак':'масло';
+  const lock=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':batch?
+    wait>0?'Котёл ещё занят.':room<1?'Нет места в сумке и кладовой.':'':artisanLock(s,kind)||lack(s,r,recipeNeeds(r,g)));
+  const recipe=Object.keys(needs).map(k=>k==='resin'&&r.dryResin?'Смолу дал возница':name(k)+' '+both(s,r,k)+'/'+needs[k]).join(' · ');
+  const info=batch?wait>0?'Осталось '+clock(wait)+'. Можно уйти и вернуться.':'Котёл остыл, '+batchName+' можно разлить.':
     recipe+'. Сначала берём из кладовой, затем из сумки.';
-  return section('brew','Дорожный котёл','Одного флакона масла хватит на все фонари двора.',[
-    row('mintoil','Мятное масло',info,[button(batch?'Забрать масло':'Сварить · '+clock(brewMs(r)),
-      command(batch?'COLLECT':'BREW'),lock)],oil.icon)]);
+  const rows=[
+    row(product,title,info,[button(batch?'Забрать '+batchName:'Сварить · '+clock(brewMs(r,g)),
+      actionFor(g,batch?'COLLECT':'BREW'),lock)],icon)];
+  if(g.id==='forest'){
+    const n=millOutput(s),bag=storageStatus(s),freed=count(r.stock,'forestroot')||bag.bagUsed<=bag.bagLimit?1:0;
+    const why=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':!hasExpansionUpgrade(s,'workshop')?
+      'Купи мастерскую помола в деревне.':lack(s,r,{forestroot:1})||(room+freed<n?'Не хватает места для порошка.':''));
+    rows.push(row('rootpowder','Ручной помол','Один живой корень → порошок × '+n+'.',
+      [button('Смолоть корень',actionFor(g,'PROCESS',{id:'rootpowder'}),why)],'compound'));
+  }
+  return section('brew',g.brew,g.recipeText,rows);
 }
-function plotSection(s,r,now,access,room) {
-  const crop=r.crop,wait=crop?crop.at-now:0;
-  const lock=access||(!r.owned.plot?'Устрой мятную грядку.':crop?
-    wait>0?'Мята ещё растёт.':room<crop.n?'Освободи места для всего урожая: '+crop.n+'.':'':
-    !both(s,r,'mistmint')?'Найди туманную мяту за переправой.':'');
-  const buttons=[button(crop?'Собрать × '+crop.n:'Посадить · '+clock(growMs(r)),command(crop?'HARVEST':'PLANT'),lock)];
-  if(!crop&&r.owned.gardener)buttons.push(button('Дарья · два посева',command('PLANT',{choice:'help'}),lock));
-  return section('plot','Мятная грядка','Туманная мята идёт на масло или эссенцию росы.',[
-    row('mistmint',crop?(crop.assisted?'Дарья · ':'')+clock(wait):'Веточек: '+both(s,r,'mistmint'),
-      crop?'Урожай: '+crop.n+'. Срывай вручную.':'Одна веточка → две. Поливать не нужно.'+
-        (r.owned.gardener?' Дарья пересадит одну: получишь три за '+clock(growMs(r)*2)+'.':''),
-      buttons,'frost_herb')]);
+const cropKey = id=>id==='plot2'?'crop2':'crop';
+function plotSection(s,r,g,now,access,room,id='plot') {
+  const e=expansion(s),crop=r[cropKey(id)],wait=crop?crop.at-now:0,forest=g.id==='forest';
+  const learn=forest&&!e?.economy?.upgrades?.seeds&&!e?.pets?.entries?.veresk?.progress?.seeds ?
+    'Нужна лесная селекция или «Семена леса II» Вереска.':'';
+  const n=crop?crop.n+Number(!crop.assisted&&!!r.bonusWater):0;
+  const lock=access||(!r.owned[id]?'Сначала устрой '+(id==='plot2'?'вторую грядку':g.buildings.plot)+'.':crop?
+    wait>0?'Урожай ещё растёт.':room<n?'Освободи места для всего урожая: '+n+'.':'':
+    learn||(!both(s,r,g.plant)?g.seedClue:''));
+  const cycle=(type,props={})=>actionFor(g,type,{...(forest?{id}:{}),...props});
+  const buttons=[button(crop?'Собрать × '+n:'Посадить · '+clock(growMs(r)),cycle(crop?'HARVEST':'PLANT'),lock)];
+  if(!crop&&r.owned.gardener)buttons.push(button(g.gardener+' · два посева',cycle('PLANT',{choice:'help'}),lock||
+    (forest&&[r.crop,r.crop2].some(q=>q?.assisted)?'Лукерья уже занята на соседней грядке.':'')));
+  const intro=forest?'Один живой корень → два.':'Одна веточка → две. Поливать не нужно.';
+  return section(id,id==='plot2'?'Вторая грядка':g.plotTitle,g.plotText,[
+    row(g.plant,crop?(crop.assisted?g.gardener+' · ':'')+clock(wait):name(g.plant)+' · '+both(s,r,g.plant),
+      (crop?'Урожай: '+n+'. Собери вручную.':intro+
+        (r.owned.gardener?' Садовница пересадит один: получишь три за '+clock(growMs(r)*2)+'.':''))+
+        (r.bonusWater&&!crop?.assisted?' +1 корень при следующем ручном сборе.':''),
+      buttons,icon(g.plant))]);
 }
-function stockSection(s,r,now,access,bagFree) {
+function stockSection(s,r,g,now,access,bagFree) {
+  const e=expansion(s),courier=!!e?.regional?.owned.courier;
+  const cargo=e?.regional?.cargo||e?.forestRegion?.cargo;
   const free=capacity(r)-sum(r.stock),rows=[];
-  const lock=access||(!r.owned.house?'Нужен путевой дом.':'');
+  const lock=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':'');
   if(r.cargo)rows.push(row('cargo','Федот · '+name(r.cargo.item)+' × '+r.cargo.n,
     r.cargo.at>now?'До усадьбы: '+clock(r.cargo.at-now)+'.':'Федот ждёт у дома. Освободи место в сундуке.'));
   const keys=new Set([...Object.keys(r.stock),...Object.keys(s.inventory)]);
@@ -141,37 +209,39 @@ function stockSection(s,r,now,access,bagFree) {
     if(!held&&!bag)continue;
     const buttons=[];
     const transfer=(op,label,max,hint)=>{
-      buttons.push(button(label+' 1',command(op,{item,choice:'one'}),lock||hint));
-      if(max>1)buttons.push(button(label+' '+max,command(op,{item,choice:'all'}),lock||hint));
+      buttons.push(button(label+' 1',actionFor(g,op,{item,choice:'one'}),lock||hint));
+      if(max>1)buttons.push(button(label+' '+max,actionFor(g,op,{item,choice:'all'}),lock||hint));
     };
     if(held)transfer('WITHDRAW','Забрать',Math.min(bagFree,held),!bagFree?'Сумка полна.':'');
     if(bag)transfer('DEPOSIT','Оставить',Math.min(free,bag),!free?'Кладовая полна.':'');
-    if(held&&r.owned.courier&&!r.cargo)
-      transfer('SHIP','В усадьбу',Math.min(4,held),!storageStatus(s).chestReady?'Открой домашний сундук.':'');
+    if(held&&courier&&!r.cargo)
+      transfer('SHIP','В усадьбу',Math.min(4,held),cargo?'Федот ещё занят на другом маршруте.':
+        !storageStatus(s).chestReady?'Открой домашний сундук.':'');
     rows.push(row(item,name(item),'В кладовой: '+held+' · с собой: '+bag,buttons,icon(item)));
   }
   return section('stock','Кладовая · '+sum(r.stock)+'/'+capacity(r),
-    'Запасы остаются на тракте. Сундук усадьбы отдельно.'+(r.owned.courier?' Посылка до 4 вещей, в пути 120 с.':''),rows);
+    'Запасы остаются '+g.place+'. Сундук усадьбы отдельно.'+
+    (courier?' Посылка до 4 вещей, в пути 120 с.':g.id==='forest'?' Позже Федот с тракта сможет забрать груз.':''),rows);
 }
-function stallSection(s,r,t,access,room,nextMs) {
+function stallSection(s,r,g,t,access,room,nextMs) {
   const n=sum(r.shelf),limit=shelfCapacity(r),rows=[];
   const lock=access||(!r.owned.stall?'Сначала построй лавку.':!t?.opened?'Открой лавку Саввы в усадьбе.':'');
-  const q=roadQuote(r);
+  const q=regionalQuote(g.id,r);
   const title=!n?'Витрина пуста':t.demand<q.units?'Спрос исчерпан':!r.duty&&access?'Нет продавца':'К покупателю · '+clock(nextMs);
-  const text=(r.duty?'Назар берёт 10% с продажи.':'Лично, только пока играешь на тракте.')+
+  const text=(r.duty?g.seller+' берёт 10% с продажи.':'Лично, только пока играешь '+g.place+'.')+
     ' Тара 2. Спрос общий: '+(t?.demand??demand)+'/'+demand+'.';
   rows.push(row('price',title,text,['low','normal','high'].map(choice=>{
-    const v=roadQuote(r,'potion',choice);
-    return button(v.label+' '+v.gross,command('PRICE',{choice}),lock||(r.price===choice?'Выбрано.':''),r.price===choice);
+    const v=regionalQuote(g.id,r,'potion',choice);
+    return button(v.label+' '+v.gross,actionFor(g,'PRICE',{choice}),lock||(r.price===choice?'Выбрано.':''),r.price===choice);
   }),'bank'));
-  if(r.owned.seller)rows.push(row('duty',r.duty?'Назар у прилавка':'Торгуешь лично','Отключить и вернуть продавца можно бесплатно.',
-    [button(r.duty?'Торговать лично':'Позвать Назара',command('DUTY',{choice:r.duty?'off':'on'}),lock)],'bank'));
-  for(const item of ['potion','tonic','mintoil']) {
-    const held=count(r.shelf,item),have=both(s,r,item),max=Math.min(have,limit-n),u=roadQuote(r,item);
+  if(r.owned.seller)rows.push(row('duty',r.duty?g.seller+' у прилавка':'Торгуешь лично','Отключить и вернуть продавца можно бесплатно.',
+    [button(r.duty?'Торговать лично':'Позвать '+g.call,actionFor(g,'DUTY',{choice:r.duty?'off':'on'}),lock)],'bank'));
+  for(const item of regionalProducts(g.id)) {
+    const held=count(r.shelf,item),have=both(s,r,item),max=Math.min(have,limit-n),u=regionalQuote(g.id,r,item);
     const reason=lock||(!have?'Сначала свари.':!max?'Витрина полна.':'');
-    const buttons=[button('Выставить 1',command('STOCK',{item,choice:'one'}),reason)];
-    if(max>1)buttons.push(button('Выставить '+max,command('STOCK',{item,choice:'all'}),reason));
-    if(held)buttons.push(button('Снять × '+held,command('UNSTOCK',{item}),lock||(room<held?'Нет места для снятых флаконов.':'')));
+    const buttons=[button('Выставить 1',actionFor(g,'STOCK',{item,choice:'one'}),reason)];
+    if(max>1)buttons.push(button('Выставить '+max,actionFor(g,'STOCK',{item,choice:'all'}),reason));
+    if(held)buttons.push(button('Снять × '+held,actionFor(g,'UNSTOCK',{item}),lock||(room<held?'Нет места для снятых флаконов.':'')));
     rows.push(row(item,name(item)+' · '+held+' на полке','В запасе: '+have+'. Цена '+u.gross+' → +'+u.net+
       ' чистыми. Спрос: '+u.units+'.',buttons,icon(item)));
   }
@@ -180,7 +250,7 @@ function stallSection(s,r,t,access,room,nextMs) {
 
 const routed = r => r.caravan==='city'||r.caravan==='inn';
 function contracts(s,r,now) {
-  const late=expansion(s)?.late, index=quota(s,now);
+  const late=expansion(s)?.late, index=marketQuota(s,now);
   const city=late?.town?.done, tier=city?2:late?.station?.done?1:0;
   const event=routed(r)&&!r.settledAt?r.caravan:null;
   // These are replacements for "mint-lamp" and "road", never additional
@@ -215,7 +285,7 @@ function contractSection(s,r,t,access,now) {
     if(active)return row(id,q.title+' · принят',q.client+': «'+q.text+'» '+detail,
       [button('Сдать · +'+q.net,command('DELIVER',{id}),access||(have<q.n?'Не хватает: '+(q.n-have)+'.':'')),
        button('Отказаться',command('CANCEL',{id}),access)],icon(q.item));
-    if(t?.delivered[id]===quota(s,now))return row(id,card.title+' · выполнен','Общее место уже использовано. Смена через '+clock(t.resetAt-now)+'.',[],icon(q.item));
+    if(t?.delivered[id]===marketQuota(s,now))return row(id,card.title+' · выполнен','Общее место уже использовано. Смена через '+clock(t.resetAt-now)+'.',[],icon(q.item));
     const lock=access||(Object.keys(t?.contracts||{}).length>=(t?.owned.desk?2:1)?'Освободи место в контрактах.':'');
     return row(id,q.title,q.client+': «'+q.text+'» '+detail,[button('Принять',command('ACCEPT',{id,orderId:q.orderId}),lock)],icon(q.item));
   });
@@ -245,30 +315,129 @@ function events(s,r,access) {
     section('rain','Груз под дождём','Торговый тракт · у навеса',[rain])];
 }
 
-export function regionView(s,now=s.now) {
+const cycleEnd=(s,now,g)=>marketStart(s,g.id)+(marketQuota(s,now,g.id)+1)*shift;
+const forestIrrigationOpen=r=>!['private','paid'].includes(r.irrigation);
+const forestSeedsOpen=r=>!['take','leave'].includes(r.seeds);
+function forestOrder(s,r,now) {
+  const index=marketQuota(s,now,'forest'),publicJob=r.irrigation==='public';
+  const [,client,title,text,thanks]=recipeResidents.ROOTLACQUER[index%2];
+  const premium=!publicJob&&index%2===1?2:0;
+  return {regional:'forest',id:FOREST_ORDER,orderId:'forest:'+index+':'+(publicJob?'water':'trade'),
+    item:lacquer.product,n:1,net:lacquer.gross-lacquer.fee+premium,xp:lacquer.xp,event:publicJob?'irrigation':null,
+    title:publicJob?'Питомник после засухи':title,client:publicJob?'Лукерья':client,
+    text:publicJob?'Вода пошла к саженцам. Теперь покрой лесным лаком деревянные бортики, чтобы канавка прослужила дольше.':
+      text+(premium?' За срочный переплёт доплачу 2 монеты.':'')+' Оставь флакон у лесничей.',
+    thanks:publicJob?'Лукерья проверила сток. «Теперь корни не пересохнут, а доски переживут сырую весну».':thanks};
+}
+function forestContractSection(s,r,g,t,access,now) {
+  const card=t?.contracts[FOREST_ORDER]||forestOrder(s,r,now),active=!!t?.contracts[FOREST_ORDER];
+  const title=card.title+(active?' · принят':''),have=both(s,r,card.item);
+  const label=name(card.item)+' × '+card.n+' · +'+card.net+' монет, +'+card.xp+' опыта';
+  const status=forestSlot(s,now);
+  let buttons=[],note=card.client+': «'+card.text+'» '+label+'. В наличии '+have+'.';
+  if(active) {
+    buttons=[button('Сдать · +'+card.net,actionFor(g,'DELIVER',{id:card.id}),access||
+      (have<card.n?'Не хватает: '+(card.n-have)+'.':'')),
+      button('Отказаться',actionFor(g,'CANCEL',{id:card.id}),access)];
+  } else if(status==='accepted'){
+    note='Заказ на лак уже приняли в деревне. Сдай или отмени его там.';
+  } else if(status==='spent'){
+    note='Место для лесного заказа в этой смене использовано. Следующее через '+clock(cycleEnd(s,now,g)-now)+'.';
+  } else {
+    const lock=access||(Object.keys(t?.contracts||{}).length>=(t?.owned.desk?2:1)?'Освободи место в общих контрактах.':'')||
+      artisanLock(s,'ROOTLACQUER');
+    buttons=[button('Принять',actionFor(g,'ACCEPT',{id:card.id,orderId:card.orderId}),lock)];
+  }
+  return section('contracts','Заказы лесной поляны',
+    'Тот же заказ на лак, что в деревне. Сдаётся один раз за смену. Принятый заказ ждёт без срока.',
+    [row(card.id,title,note,buttons,lacquer.icon)]);
+}
+function forestEvents(s,r,g,access,room) {
+  const cast=(name,choice,title,reason='')=>button(title,actionFor(g,'EVENT',{id:name,choice}),access||reason);
+  const magic=k=>s.magic?.[k]>=1?'':'Сначала освой заклинание.';
+  const slot=forestSlot(s);
+  const used=slot==='spent'?'Лесной заказ в этой смене уже закрыт. Дождись смены.':
+    slot==='accepted'?'Уже принят лесной заказ. Сначала сдай или отмени его.':'';
+  const veresk=activeFamiliarId(s)==='veresk'?[cast('irrigation','veresk','Позвать Вереска')]:[];
+  const roots=row('roots','Корни под заслонкой',r.irrigation==='seen'?
+    'Размокли только тонкие корни. Пробуди их Жизнью или попроси Вереска разнять их.':'Сначала посмотри мокрые следы у канавки.',
+    r.irrigation==='seen'?[cast('irrigation','life','Жизнь · разжать корни',magic('life')),...veresk]:[],'heart');
+  const lever=row('lever','Рычаг старого шлюза',r.irrigation==='roots'?
+    'Рычаг теперь свободен. Приподними его Телекинезом.':'Корни держат заслонку. Отпусти их Жизнью.',
+    r.irrigation==='roots'?[cast('irrigation','lever','Телекинез · поднять рычаг',magic('telekinesis'))]:[],'drop');
+  let canal;
+  if(!r.irrigation)canal=row('trail','Мокрые следы','Вода есть в ручье, но не доходит к саженцам. Проверь, где земля ещё мокрая.',
+    [cast('irrigation','look','Осмотреть следы')],'drop');
+  else if(r.irrigation==='seen')canal=row('trail','Следы сходятся у корней','У старого шлюза под заслонку набились живые корни.');
+  else if(r.irrigation==='roots')canal=row('trail','Корни отпустили шлюз','Дальше нужен рычаг рядом с канавкой.');
+  else if(r.irrigation==='lifted')canal=row('choice','Два отвода',
+    'Вода пойдёт только в один отвод. К своей грядке: +1 корень при следующем ручном сборе вместо оплаты. К саженцам лесничей: заказ на лак.',
+    [cast('irrigation','private','В свою грядку',!r.owned.plot?'Сначала устрой питомник.':r.bonusWater?'У тебя ещё есть вода для ручного сбора.':used),
+     cast('irrigation','public','К саженцам лесничей')],'drop');
+  else if(r.irrigation==='private')canal=row('done','Вода идёт в твою грядку',
+    r.bonusWater?'При следующем ручном сборе получишь ещё один живой корень.':'Сбор уже получил дополнительный корень.');
+  else if(r.irrigation==='public')canal=row('done','Канавка питает саженцы','Лукерья оставила заказ на лак. Он ждёт у доски, даже если смена уже закончилась.');
+  else canal=row('done','Рассада спасена','Заказ оплачен. Проверь питомник снова в следующую смену.');
+
+  const seedNote=row('trail','Следы на опушке',!r.seeds?
+    'Три растения тянутся к свету. У одного светлячки кружат под увядшим цветком.':
+    r.seeds==='seen'?'Жёлтые огоньки ищут высокий стебель с одним поникшим бледным колокольчиком.':
+    'У бледного колокольчика мягкий свет.',!r.seeds?[cast('seeds','look','Осмотреть опушку')]:[], 'dust');
+  const found=r.seeds==='seen';
+  // False leads are observations, not paid receipts or failed attempts.
+  const fern=row('fern','Папоротник','На нём новые листья, но ни одного цветка. Светлячки пролетели мимо.',[],'moon_herb');
+  const heather=row('heather','Куст вереска','Мелкие цветы живые, а огоньки не останавливаются на ветках.',[],'frost_herb');
+  const bell=found?row('bell','Бледный колокольчик','Под чашечкой собрались огоньки. Стебель сухой только у основания.',
+    [cast('seeds','bell','Осмотреть колокольчик')],'dust'):
+    r.seeds==='identified'?row('bell','Колокольчик поник','Пробуди стебель Жизнью, чтобы цветок раскрылся.',
+      [cast('seeds','life','Жизнь · оживить',magic('life'))],'heart'):
+    r.seeds==='restored'?row('bell','Цветок раскрылся',
+      'Можно взять одну порцию пыльцы вместо лесного заказа за эту смену или оставить куст расти.',
+      [cast('seeds','take','Забрать пыльцу',used||(r.irrigation==='public'?'Лукерья уже ждёт лак. Сдай её заказ.':room<1?'Нет места для пыльцы.':'')),
+       cast('seeds','leave','Оставить цвести')],'dust'):
+    row('bell','Бледный колокольчик',r.seeds==='leave'?'Куст остался цвести. Его увидишь и в следующую смену.':
+      r.seeds==='take'?'Пыльца уже у тебя. Растение осталось на опушке.':'Сперва присмотрись к огонькам на опушке.');
+  return [
+    section('irrigation','Сухой питомник','Лесная поляна · у канавки',[canal]),
+    section('roots','Живые корни','Лесная поляна · у стока',[roots]),
+    section('lever','Рычаг заслонки','Лесная поляна · у шлюза',[lever]),
+    section('seeds','Семена на опушке','Лесная поляна · у светлячков',[seedNote]),
+    section('seed-fern','Папоротник','Лесная поляна · опушка',[fern]),
+    section('seed-heather','Куст вереска','Лесная поляна · опушка',[heather]),
+    section('seed-bell','Бледный колокольчик','Лесная поляна · опушка',[bell]),
+    section('caretaker','Лесничая Лукерья','Следит за рассадой у ручья',[
+      row('caretaker','Не только монеты','«Сок берут у старого дуба, мёд у пчёл. За живым корнем раньше ходили далеко. Теперь часть можно растить у канавки».')]),
+  ];
+}
+function buildRegionView(s,now,g) {
   if(Number.isSafeInteger(now)&&now>s.now) {
     const future=tradeAt(s,now);
-    s={...(expansion(future)?.regional?regionAt(future,now):future),now};
+    const e=expansion(future);
+    s={...(e?.regional||e?.forestRegion?regionAt(future,now):future),now};
   } else now=s.now;
-  const e=expansion(s),t=e?.trade,r=regionalState(s,now);
-  const unlocked=!!e?.late?.road?.done,atRoad=e?.scene==='road';
-  const access=!unlocked?'Восстанови тракт и открой Печать.':!atRoad?'Вернись на торговый тракт.':'';
+  const e=expansion(s),t=e?.trade,r=g.state(s,now),forest=g.id==='forest';
+  const unlocked=g.open(s),atRegion=e?.scene===g.id;
+  const access=!unlocked?g.progress:!atRegion?'Вернись '+g.go+'.':'';
   const used=sum(r.stock),limit=capacity(r),bagFree=storageStatus(s).bagFree||0,room=limit-used+bagFree;
-  const nextMs=roadCustomerMs(s,r,t),shiftMs=(t?.resetAt??marketStart(s)+(quota(s,now)+1)*shift)-now;
-  const built=Object.keys(buildings).filter(k=>r.owned[k]).length;
+  const nextMs=regionalCustomerMs(g.id,s,r,t),shiftMs=(t?.resetAt??cycleEnd(s,now,g))-now;
+  const built=Object.keys(g.buildings).filter(k=>r.owned[k]).length;
   const summary=unlocked?'Построено: '+built+'/3 · заказов выполнено: '+r.orders:'Путь к подворью пока закрыт.';
-  return {...r,unlocked,atRoad,capacity:limit,used,demand:t?.demand??demand,nextMs,shiftMs,summary,
-    offers:offers(s,r,access),
+  const local=forest?{atForest:atRegion,irrigationOpen:unlocked&&forestIrrigationOpen(r),seedsOpen:unlocked&&forestSeedsOpen(r)}:{atRoad:atRegion};
+  return {...r,...local,unlocked,atRegion,capacity:limit,used,demand:t?.demand??demand,nextMs,shiftMs,summary,
+    offers:offers(s,r,g,access),
     sections:[
-      section('house','Путевой дом',r.owned.house?'Внутри отдельный котёл и кладовая.':'Дом и свой котёл на торговом тракте.',[]),
-      brewSection(s,r,now,access,room),stockSection(s,r,now,access,bagFree),
-      plotSection(s,r,now,access,room),stallSection(s,r,t,access,room,nextMs),
-      contractSection(s,r,t,access,now), ...events(s,r,access),
+      section('house',g.title,r.owned.house?'Внутри отдельный котёл и кладовая.':g.houseText,[]),
+      brewSection(s,r,g,now,access,room),stockSection(s,r,g,now,access,bagFree),
+      plotSection(s,r,g,now,access,room),stallSection(s,r,g,t,access,room,nextMs),
+      ...(forest?[plotSection(s,r,g,now,access,room,'plot2'),forestContractSection(s,r,g,t,access,now),
+        ...forestEvents(s,r,g,access,room)]:[contractSection(s,r,t,access,now), ...events(s,r,access)]),
     ]};
 }
+export const regionView=(s,now=s.now)=>buildRegionView(s,now,regions.road);
+export const forestView=(s,now=s.now)=>buildRegionView(s,now,regions.forest);
 
 function findButton(view,a) {
-  const equal=b=>['type','id','item','choice','orderId'].every(k=>b.action[k]===a[k]);
+  const equal=b=>['type','id','item','choice','orderId','target'].every(k=>b.action[k]===a[k]);
   if(a.type==='REGION_BUY')return view.offers.find(o=>o.id===a.id)?.buttons.find(equal);
   for(const section of view.sections)for(const row of section.rows) {
     const b=row.buttons.find(equal);
@@ -277,14 +446,16 @@ function findButton(view,a) {
 }
 export function applyRegion(s,a,ok,fail) {
   const e=expansion(s),now=s.now;
-  if(!e?.late?.road?.done||e.scene!=='road')return fail('Вернись на восстановленный тракт.');
-  if(a.type==='REGION_SERVE')return serveRoad(s,a,ok,fail);
-  const view=regionView(s),btn=findButton(view,a);
+  const g=a.target===undefined?regions.road:a.target==='forest'?regions.forest:null;
+  if(!g||!g.open(s)||e.scene!==g.id)return fail(g?.id==='forest'?'Вернись на лесную поляну после оживления дуба.':
+    'Вернись на восстановленный тракт.');
+  if(a.type==='REGION_SERVE')return serveRegional(g.id,s,a,ok,fail);
+  const view=buildRegionView(s,now,g),btn=findButton(view,a);
   if(!btn||btn.disabled)return fail(btn?.hint||'Действие больше недоступно.');
-  const current=regionalState(s),t=regionalLedger(s),{type,id,item,choice}=a;
+  const forest=g.id==='forest',current=g.state(s),t=regionalLedger(s,g.id),{type,id,item,choice}=a;
   const r={...current,stock:{...current.stock},shelf:{...current.shelf},owned:{...current.owned}};
-  let coins=s.coins,sapphires=s.sapphires;
-  const inventory={...s.inventory},space=storageStatus(s).bagFree;
+  let coins=s.coins,sapphires=s.sapphires,xp=s.xp;
+  const inventory={...s.inventory},bag=storageStatus(s),space=bag.bagFree;
   function take(key,n) {
     const local=Math.min(n,count(r.stock,key));
     if(local) {
@@ -295,14 +466,14 @@ export function applyRegion(s,a,ok,fail) {
   }
   function pay(needs) {for(const [key,n] of Object.entries(needs))take(key,n);}
   function give(key,n) {
-    const bag=Math.min(space,n);
-    if(bag)add(inventory,key,bag);
-    if(n>bag)add(r.stock,key,n-bag);
-    return n>bag?' В кладовую: '+(n-bag)+'.':'';
+    const personal=Math.min(Math.max(0,bag.bagLimit-sum(inventory)),n);
+    if(personal)add(inventory,key,personal);
+    if(n>personal)add(r.stock,key,n-personal);
+    return n>personal?' В кладовую: '+(n-personal)+'.':'';
   }
   function finish(msg) {
     if(r.duty&&r.nextAt&&r.nextAt<now)r.nextAt=now;
-    return ok('free',msg,{coins,sapphires,inventory,free:{...s.free,expansion:{...e,regional:r,trade:t}}});
+    return ok('free',msg,{coins,sapphires,xp,inventory,free:{...s.free,expansion:{...e,[g.key]:r,trade:t}}});
   }
   switch(type) {
     case 'REGION_BUY':{
@@ -316,22 +487,30 @@ export function applyRegion(s,a,ok,fail) {
       return finish(u.title+' · −'+u.price+(u.currency==='coin'?' монет.':' сапфиров.'));
     }
     case 'REGION_PLANT':{
-      take('mistmint',1);
+      take(g.plant,1);
       const assisted=choice==='help';
-      r.crop={at:now+growMs(r)*(assisted?2:1),n:assisted?3:2,assisted};
-      return finish(assisted?'Дарья приняла веточку на два посева.':'Мята посажена.');
+      r[cropKey(id)]={at:now+growMs(r)*(assisted?2:1),n:assisted?3:2,assisted};
+      return finish(assisted?g.gardener+' взяла семена на два посева.':forest?'Живой корень посажен.':'Мята посажена.');
     }
     case 'REGION_HARVEST':{
-      const n=r.crop.n;r.crop=null;r.harvests++;
-      return finish('Туманная мята +'+n+'.'+give('mistmint',n));
+      const key=cropKey(id),crop=r[key];
+      const extra=!!(r.bonusWater&&!crop.assisted);
+      const n=crop.n+Number(extra);r[key]=null;r.harvests++;
+      if(extra)r.bonusWater=false;
+      return finish(name(g.plant)+' +'+n+'.'+give(g.plant,n));
     }
     case 'REGION_BREW':{
-      pay(oilNeeds(r));r.dryResin=false;r.brew={at:now+brewMs(r)};
-      return finish('Мятное масло варится. Можно уйти.');
+      pay(recipeNeeds(r,g));
+      if(!forest)r.dryResin=false;
+      r.brew={at:now+brewMs(r,g)};
+      return finish(g.recipe.title+' варится. Можно уйти.');
     }
     case 'REGION_COLLECT':
       r.brew=null;r.brewed++;
-      return finish('Мятное масло +1.'+give('mintoil',1));
+      return finish(g.recipe.title+' +1.'+give(g.recipe.product,1));
+    case 'REGION_PROCESS':
+      take('forestroot',1);
+      return finish('Порошок живого корня +'+millOutput(s)+'.'+give('rootpowder',millOutput(s)));
     case 'REGION_DEPOSIT':{
       const n=choice==='all'?Math.min(inventory[item],view.capacity-view.used):1;
       inventory[item]-=n;add(r.stock,item,n);
@@ -362,9 +541,9 @@ export function applyRegion(s,a,ok,fail) {
       return finish('Цена изменена. Спрос прежний.');
     case 'REGION_DUTY':
       r.duty=choice==='on';if(sum(r.shelf))r.nextAt=now+visitor;
-      return finish(r.duty?'Назар вышел на смену.':'Теперь торгуешь лично.');
+      return finish(r.duty?g.seller+' вышел на смену.':'Теперь торгуешь лично.');
     case 'REGION_ACCEPT':{
-      const q=contracts(s,r,now).find(q=>q.id===id);
+      const q=forest?forestOrder(s,r,now):contracts(s,r,now).find(q=>q.id===id);
       t.contracts[id]=q;
       return finish('Принят заказ «'+q.title+'». Товар спишется при сдаче.');
     }
@@ -374,11 +553,43 @@ export function applyRegion(s,a,ok,fail) {
     case 'REGION_DELIVER':{
       const q=t.contracts[id];
       take(q.item,q.n);
-      if(q.event)r.settledAt=t.resetAt;
+      if(q.event==='irrigation'){r.irrigation='paid';r.irrigationAt=t.resetAt;}
+      else if(q.event)r.settledAt=t.resetAt;
       deliverRegionalOrder(t,id,now);coins+=q.net;r.orders++;
-      return finish('+'+q.net+' монет. '+q.thanks);
+      xp+=q.xp||0;
+      return finish('+'+q.net+' монет'+(q.xp?' · +'+q.xp+' опыта':'')+'. '+q.thanks);
     }
     case 'REGION_EVENT':
+      if(forest&&id==='irrigation'){
+        const next={look:'seen',life:'roots',veresk:'roots',lever:'lifted',private:'private',public:'public'};
+        if(!Object.hasOwn(next,choice))return fail('Эта часть шлюза не меняется.');
+        r.irrigation=next[choice];
+        if(choice==='private'){
+          r.bonusWater=true;r.irrigationAt=t.resetAt;
+          t.delivered[FOREST_ORDER]=marketQuota(s,now,g.id);
+        }
+        return finish({
+          look:'Мокрая дорожка приводит к корням под заслонкой.',
+          life:'Корни разжались. Рычаг шлюза теперь можно поднять.',
+          veresk:'Вереск разнял живые корни и поднял голову. Рычаг свободен.',
+          lever:'Вода поднялась к развилке. Выбери отвод.',
+          private:'Вода ушла к твоей грядке. Следующий ручной сбор принесёт ещё один живой корень.',
+          public:'Саженцы снова получают воду. Лукерья оставила на доске заказ на лак.',
+        }[choice]);
+      }
+      if(forest&&id==='seeds'){
+        const next={look:'seen',bell:'identified',life:'restored',take:'take',leave:'leave'};
+        if(!Object.hasOwn(next,choice))return fail('Светлячки летят мимо.');
+        r.seeds=next[choice];
+        if(choice==='take'||choice==='leave')r.seedsAt=t.resetAt;
+        if(choice==='take'){
+          t.delivered[FOREST_ORDER]=marketQuota(s,now,g.id);
+          return finish('Серебряная пыльца +1 вместо лесного заказа.'+give('pollen',1));
+        }
+        if(choice==='leave')r.seedLegacy=true;
+        return finish({look:'Огоньки кружат у поникшего цветка.',bell:'Под бледной чашечкой собрались светлячки.',
+          life:'Колокольчик раскрылся.',leave:'Колокольчик продолжит цвести.'}[choice]);
+      }
       if(id==='caravan') {
         r.caravan=choice==='look'?'seen':choice;
         return finish(choice==='look'?'Корни оплели ось. Куда направить обоз?':

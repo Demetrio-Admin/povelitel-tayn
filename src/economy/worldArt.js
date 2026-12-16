@@ -8,6 +8,8 @@ import { art, bounds, props, terrain, interior, homeEntry, bubble, patient, vill
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
 import { HOME_ART, PORCH_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD, CHAMBER_CACHE } from './expansionWorld.js';
+import { FOREST_CLEARING, FOREST_WORKS, FOREST_YARD_FLOOR, FOREST_JOIN, FOREST_HOUSE_DOOR_X,
+  FOREST_SPRING_BASIN, inForestHouse } from './forestWorld.js';
 import { hasExpansionUpgrade } from './expansionEconomy.js';
 
 // A repair is not a new whole house. Keep each physical part independent
@@ -2046,6 +2048,306 @@ function drawForest(c, a, e, cfg, t, hand) {
   }
 }
 
+// Two small cached paint layers hide the straight seam at the old map edge.
+// The old plate stays untouched. Only the connecting dirt lane is painted on
+// top; the oak and all of its old encounter/harvest anchors keep their scale.
+const clearingSeams=new WeakMap(), clearingFallbacks=new WeakMap(), forestBanks=new WeakMap();
+function joinedClearing(old,a){
+  if(clearingSeams.has(old))return clearingSeams.get(old);
+  const mask=document.createElement('canvas'),lane=document.createElement('canvas');
+  mask.width=84;mask.height=SCENE_HEIGHT;
+  const m=mask.getContext('2d');
+  m.save();m.translate(mask.width,0);m.scale(-1,1);
+  m.drawImage(old,0,0,mask.width,mask.height,0,0,mask.width,mask.height);
+  m.restore();m.globalCompositeOperation='destination-in';
+  const edge=m.createLinearGradient(0,0,mask.width,0);
+  edge.addColorStop(0,'transparent');edge.addColorStop(.83,'#fff');edge.addColorStop(1,'#fff');
+  m.fillStyle=edge;m.fillRect(0,0,mask.width,mask.height);
+  lane.width=409;lane.height=253;
+  const l=lane.getContext('2d');l.translate(249,-268);
+  strokeSeries(l,FOREST_JOIN.map(([x,y])=>({x,y})),'#3f2a1785',103);
+  l.lineCap=l.lineJoin='round';
+  for(const [w,opacity] of [[99,.18],[75,.37],[54,.6],[39,.29]]) {
+    l.globalAlpha=opacity;
+    strokeSeries(l,FOREST_JOIN.map(([x,y])=>({x,y})),tile(l,a.path,270),w);
+  }
+  l.globalAlpha=1;
+  const r=mulberry32(503);
+  for(const [x,y] of FOREST_JOIN)for(let n=0;n<3;n++) {
+    const dx=(r()-.5)*53,dy=(r()-.5)*31;
+    oval(l,x+dx,y+dy,1.8+r()*4,1+r()*2,n%2?'#af895891':'#73452d68');
+  }
+  // Fade the ends into the ground plates instead of painting two blunt caps.
+  l.globalCompositeOperation='destination-in';
+  const ends=l.createLinearGradient(-230,0,156,0);
+  ends.addColorStop(0,'transparent');ends.addColorStop(.19,'#fff');ends.addColorStop(.82,'#fff');ends.addColorStop(1,'transparent');
+  l.fillStyle=ends;l.fillRect(-249,268,409,253);
+  const pages={mask,lane};
+  clearingSeams.set(old,pages);
+  return pages;
+}
+
+function clearingGround(a) {
+  if(a['forest-clearing'])return a['forest-clearing'];
+  // Optional WebPs may arrive after the player does. Use the same safe
+  // floor and branch while streaming, rather than a black walkable patch.
+  if(clearingFallbacks.has(a.meadow))return clearingFallbacks.get(a.meadow);
+  const {x,width,height}=FOREST_CLEARING, out=document.createElement('canvas');
+  out.width=width;out.height=height;
+  const c=out.getContext('2d');
+  c.fillStyle=tile(c,a.meadow,380);c.fillRect(0,0,width,height);
+  c.translate(-x,0);
+  c.beginPath();FOREST_YARD_FLOOR.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.closePath();
+  c.fillStyle=tile(c,a.path,450);c.globalAlpha=.76;c.fill();c.globalAlpha=1;
+  c.strokeStyle='#64573697';c.lineJoin='round';c.lineWidth=24;c.stroke();
+  const r=mulberry32(283);
+  for(let i=0;i<44;i++) {
+    const px=x+r()*width,py=r()*1240;
+    if(py>1120 || py<340 || px<-1035 || px>-153 && Math.abs(py-411)>75) {
+      const m=i%3, key=['gold-oak','pine','flora'][m];
+      sprite(c,a[key],px,py,m===2?124:226,m===2?74:252,i%2!==0,false);
+    }
+  }
+  clearingFallbacks.set(a.meadow,out);
+  return out;
+}
+
+function forestBank(a) {
+  if(forestBanks.has(a.water))return forestBanks.get(a.water);
+  const plate=document.createElement('canvas'), x=-374,y=794;
+  plate.width=214;plate.height=243;
+  const c=plate.getContext('2d');c.translate(-x,-y);
+  c.beginPath();
+  for(let i=0;i<FOREST_SPRING_BASIN.length;i++){
+    const [u,v]=FOREST_SPRING_BASIN[i], [nx,ny]=FOREST_SPRING_BASIN[(i+1)%FOREST_SPRING_BASIN.length];
+    if(!i){const [px,py]=FOREST_SPRING_BASIN.at(-1);c.moveTo((px+u)*.5,(py+v)*.5);}
+    c.quadraticCurveTo(u,v,(u+nx)*.5,(v+ny)*.5);
+  }
+  c.closePath();
+  c.lineWidth=23;c.strokeStyle='#2d2b2186';c.stroke();
+  c.lineWidth=15;c.strokeStyle='#746044';c.stroke();
+  c.lineWidth=5;c.strokeStyle='#a29256';c.stroke();
+  c.fillStyle=tile(c,a.water,160);c.fill();
+  c.fillStyle='#153f36a0';c.fill();
+  for(const [kx,ky,w] of [[-278,853,42],[-231,854,38],[-210,889,34],[-312,900,31],[-226,973,36],[-284,977,29],[-289,873,30]])
+    sprite(c,a['moss-rock'],kx,ky,w,w*.64,false,false);
+  const image={plate,x,y};forestBanks.set(a.water,image);return image;
+}
+
+function forestInterior(c,a,p) {
+  const img=a['forest-interior']||a.interior,w=347,h=231;
+  const x=p.x-w*.5,y=p.y-h;
+  const mid=img.width*.5,left=FOREST_HOUSE_DOOR_X-x;
+  // The cutaway and bottom trim share the very same offset doorway as the
+  // cottage art. Keep the four corners on the same ground anchor.
+  c.drawImage(img,0,0,mid,img.height,x,y,left,h);
+  c.drawImage(img,mid,0,img.width-mid,img.height,x+left,y,w-left,h);
+}
+
+function forestStakes(c,a,k,p){
+  const {x,y,w}=p, broad=k==='house',h=broad?153:k==='stall'?64:53;
+  const bw=broad?273:w*.72;
+  c.save();
+  c.beginPath();c.roundRect(x-bw*.5,y-h,bw,h,12);
+  c.fillStyle=tile(c,a.path,211);c.fill();
+  c.fillStyle='#65351745';c.fill();
+  c.lineWidth=6;c.strokeStyle='#57432e';c.stroke();
+  c.lineWidth=2;c.strokeStyle='#c69c61';c.stroke();
+  for(const sign of [-1,1]){
+    c.fillStyle='#64523a';c.fillRect(x+sign*(bw*.5-6)-4,y-h*.8-10,9,h*.8+8);
+    c.fillStyle='#ba945e';c.fillRect(x+sign*(bw*.5-6)-2,y-h*.8-10,3,h*.8+6);
+  }
+  c.globalAlpha*=.67;
+  const img=k==='house'?a['forest-cottage']||a.cottage:k==='stall'?a['forest-stall']||a.stall:a['forest-nursery']||a.bed;
+  sprite(c,img,x,y-6,broad?142:96,broad?140:85,false,false);
+  c.restore();
+}
+
+function forestSpring(c,a,r,k,p,t){
+  const {x,y,w,h}=p, stage=r.irrigation;
+  const flowing=['lifted','private','public','paid'].includes(stage);
+  if(k==='irrigation'){
+    const img=a[flowing?'forest-sluice':'forest-sluice-dry']||a['forest-sluice']||a.well;
+    sprite(c,img,x,y,w,h);
+    if(stage==='seen' || !stage) {
+      // Real damp marks, not a directional arrow.
+      oval(c,x-85,y-12,27,6,'#75929681');oval(c,x-100,y-1,12,4,'#afd4c582');
+    }
+  } else if(k==='roots'){
+    sprite(c,a.resin_log_01,x,y,w,h,false,false);
+    if(stage==='seen' || !stage){
+      for(let j=0;j<5;j++){
+        c.beginPath();c.moveTo(x-54+j*18,y-8);c.quadraticCurveTo(x+j*5,y-75,x+42-j*9,y-7);
+        c.strokeStyle='#6b4d2e';c.lineWidth=6;c.lineCap='round';c.stroke();
+      }
+    } else {
+      sprite(c,a.flora,x+11,y-4,83,60,false,false);
+      glow(c,x,y-24,47,'#c7ed8544');
+    }
+  }
+}
+
+function irrigationChannel(c,r,t) {
+  const stage=r.irrigation;
+  if(!['lifted','private','public','paid'].includes(stage))return;
+  const intoPlot=stage==='private';
+  const intoPublic=stage==='public'||stage==='paid';
+  c.save();
+  c.beginPath();c.moveTo(-291,936);
+  c.bezierCurveTo(-347,995,-418,984,-461,1007);
+  if(intoPlot)c.bezierCurveTo(-538,1046,-657,990,-698,938);
+  if(intoPublic)c.bezierCurveTo(-488,1048,-513,1068,-529,1092);
+  c.strokeStyle='#313221aa';c.lineWidth=14;c.lineCap='round';c.stroke();
+  c.strokeStyle='#528986c8';c.lineWidth=9;c.stroke();
+  c.strokeStyle='#d3ead17a';c.setLineDash([5,12]);c.lineDashOffset=-24*t;c.lineWidth=2.2;c.stroke();
+  c.restore();
+}
+
+function forestPlant(c,a,r,k,p,t) {
+  const {x,y,w,h}=p;
+  if(k==='seeds'){
+    sprite(c,a['forest-seeds']||a.city_walk_sacks,x,y,w,h);
+    if(!['take','leave'].includes(r.seeds))for(let i=0;i<5;i++){
+      const u=(t*.28+i*.39)%1;
+      oval(c,x-28+u*81,y-37-(i%3)*16+Math.sin(7*u+i)*9,2.4,2.4,'#e6f4a8ba');
+    }
+    return;
+  }
+  const picked=k==='bell'&&r.seeds==='take';
+  const bloom=k==='bell'&&(['restored','leave'].includes(r.seeds)||r.seedLegacy);
+  const img=k==='fern'?a.reeds_01:k==='heather'?a.flower_purple_01:a.flower_white_01;
+  if(img)sprite(c,img,x,y,w*(picked?.72:1),h*(picked?.71:1),false,false);
+  if(bloom) {
+    for(let i=-1;i<=1;i++)sprite(c,img||a.flora,x+i*27,y-i*i*8,w*.64,h*.88,i===-1,false);
+    glow(c,x,y-h*.62,64,'#edffd090');
+  }
+}
+
+function forestWork(c,a,r,k,p,t,now){
+  const {x,y,w,h}=p,o=r.owned||{};
+  const draw=(img,w2=w,h2=h,x2=x,y2=y)=>sprite(c,img,x2,y2,w2,h2);
+  if(k==='house') {
+    if(o.house)draw(a['forest-cottage']||a.cottage);
+    else forestStakes(c,a,k,p);
+  } else if(k==='stall'){
+    if(!o.stall){forestStakes(c,a,k,p);return;}
+    if(r.duty && a['forest-seller'])paintResident(c,a,{k:'forest-seller',x,y:y-52,w:68,h:120},t);
+    draw(a['forest-stall']||a.stall);
+    if(o.shelf || o.gemshelf)draw(a['forest-display']||a.shelf,77,82,x+65,y);
+    if(o.gemshelf){
+      glow(c,x+65,y-37,48,'#acfaff91');
+      smallRing(c,x+65,y-4,35,8,'#94d6e0d9',2.2);
+    }
+  } else if(k==='plot'||k==='plot2'){
+    if(!o.plot&&k==='plot'){forestStakes(c,a,k,p);return;}
+    const crop=r[k==='plot'?'crop':'crop2'], done=crop?.at<=now;
+    if(k==='plot2'&&o.gemplot2&&a['forest-glass'])draw(a['forest-glass'],183,144,x,y-20);
+    draw(done?a['forest-nursery']||a.bed:a['forest-nursery-empty']||a.bed);
+    if(crop && !done)for(let i=-1;i<=1;i++)
+      draw(a.herb,31,34,x+i*29,y-37-Math.abs(i)*3);
+    if(done)glow(c,x,y-62,51,'#bef08b58');
+    if(crop?.assisted)draw(a['forest-rack']||a.herb,59,45,x-61,y);
+    if(k==='plot'&&r.bonusWater)glow(c,x+44,y-48,39,'#9dddca83');
+  } else if(k==='brew'){
+    const premium=o.gemhearth, improved=premium||o.hearth;
+    draw(a['forest-workbench']||a.shelf,104,104,x-12,y);
+    if(improved)draw((premium?a['forest-moonHearth']:a['forest-hearth'])||a['hearth-lit'],79,88,x+29,y+2);
+    else draw(a['pot-good'],54,64,x+25,y+3);
+    if(r.brew){
+      const ready=r.brew.at<=now;
+      glow(c,x,y-75,53,ready?'#eddc99af':'#95f4c38e');
+      for(let i=0;i<4;i++){
+        const u=(t*.7+i*.26)%1;
+        oval(c,x+12*Math.sin(5.5*u+i),y-70-31*u,3,3,ready?'#fff3b7':'#baffcd');
+      }
+    }
+  } else if(k==='stock'){
+    if(o.rack)draw(a['forest-rack']||a.shelf,88,73,x,y-53);
+    draw(a['cache-closed']||a.shelf);
+    if(r.cargo)draw(a.city_walk_sacks,52,48,x-39,y+6);
+  } else if(k==='contracts')draw(a.board);
+  else if(k==='caretaker'){
+    paintResident(c,a,{...p,k:a['forest-caretaker']?'forest-caretaker':'npc-veda'},t);
+  } else if(['irrigation','roots','lever'].includes(k))forestSpring(c,a,r,k,p,t);
+  else forestPlant(c,a,r,k,p,t);
+}
+
+function forestSign(c,p,r,hero,t,now){
+  if(p.trail) {
+    fingerpost(c,p.x,p.y,p.label,p.id==='forest-trail'?'right':'left',false,t);
+    return;
+  }
+  if(Math.abs(p.x-hero.x)>215 || Math.abs(p.y-hero.y)>222)return;
+  const key=p.id.slice('forest-'.length), o=r.owned||{};
+  const timer=value=>value.at<=now?'Готово':Math.ceil((value.at-now)/1000)+' с';
+  const names={
+    house:o.house?'Войти':'Лесной дом',stall:o.stall?'Лавка':'Место для лавки',
+    contracts:'Заказы', caretaker:'Лукерья',
+    plot:r.crop?'Корешки · '+timer(r.crop):o.plot?'Питомник':'Поставить питомник',
+    plot2:r.crop2?'Корешки · '+timer(r.crop2):'Вторая грядка',
+    brew:r.brew?'Лак · '+timer(r.brew):'Котёл',stock:'Кладовая',exit:'Во двор',
+    irrigation:'Родник',roots:'Корни',lever:'Заслонка',seeds:'След из семян',
+    'seed-fern':'Папоротник','seed-heather':'Куст вереска','seed-bell':'Колокольчик',
+  };
+  const label=names[key], x=p.x, y=p.y+(key==='exit'?22:p.indoor||key==='lever'?-58:key==='caretaker'?-79:45);
+  if(!label || Math.abs(x-hero.x)<67&&Math.abs(y-(hero.y-85))<48)return;
+  c.save();c.textAlign='center';c.textBaseline='middle';c.font='bold 22px Philosopher, Georgia, serif';
+  const w=Math.min(242,Math.ceil(c.measureText(label).width)+32);
+  enamel(c,x,y,w,'#cfb37d','#35271be9');
+  c.fillStyle='#fff0c1';c.fillText(label,x,y,w-18);c.restore();
+}
+
+export function paintForestClearing(c,a,state,points,t,view,hero,pet,petId,old) {
+  const e=state.free.expansion,r=e.forestRegion||{},o=r.owned||{};
+  const {x,y,w,h}=view, edge=x+w;
+  const visible=(p)=>p.x+p.w*.5>=x-40 && p.x-p.w*.5<=edge+40 && p.y>=y-40 && p.y-p.h<=y+h+40;
+  const art=clearingGround(a), low=Math.max(x,FOREST_CLEARING.x), high=Math.min(edge,0);
+  if(high>low){
+    const u=low-FOREST_CLEARING.x, m=art.width/FOREST_CLEARING.width;
+    c.drawImage(art,u*m,0,(high-low)*m,art.height,low,0,high-low,SCENE_HEIGHT);
+  }
+  if(x<151&&edge>-250){
+    const {mask,lane}=joinedClearing(old,a);
+    if(x<0)c.drawImage(mask,-mask.width,0);
+    c.drawImage(lane,-249,268);
+  }
+  if(!a['forest-sluice'] && visible({x:-265,y:1016,w:219,h:228})){
+    const {plate,x:bankX,y:bankY}=forestBank(a);c.drawImage(plate,bankX,bankY);
+  }
+  if(visible({x:-493,y:1120,w:525,h:226}))irrigationChannel(c,r,t);
+  const house=FOREST_WORKS.house, inside=inForestHouse(hero,e);
+  const distanceX=Math.abs(hero.x-FOREST_HOUSE_DOOR_X), dy=hero.y-house.y;
+  const cut=inside?1:o.house&&dy>=0&&dy<42 ? (1-dy/42)*Math.max(0,Math.min(1,(71-distanceX)/30)) : 0;
+  if(cut){
+    c.save();c.globalAlpha=cut;
+    forestInterior(c,a,house);
+    c.restore();
+  }
+  const layers=[hero];
+  if(pet)layers.push(pet);
+  for(const [key,p] of Object.entries(FOREST_WORKS)){
+    const indoor=key==='brew'||key==='stock';
+    // The sluice image includes its handle; it has its own hit target but
+    // must not be drawn as a second loose object next to the spring.
+    if(key==='lever'||!visible(p)||key==='plot2'&&!o.plot2&&!o.gemplot2 || indoor&&!cut || key==='house'&&inside)continue;
+    if(inside && !indoor && key!=='house' && hero.y>p.y-76 && Math.abs(hero.x-p.x)<65)continue;
+    const behind=hero.y<p.y && p.y-hero.y<p.h && Math.abs(hero.x-p.x)<p.w*.43;
+    const opacity=(key==='house'?1-cut:indoor?cut:1)*(behind?.49:1);
+    layers.push({...p,key,opacity});
+  }
+  const now=wallTime(state);
+  for(const p of layers.sort((l,v)=>l.y-v.y)){
+    if(p===hero)paintHero(c,a,hero,state.hero,t);
+    else if(p===pet)paintSceneCompanion(c,a,pet,petId,t);
+    else {
+      c.save();c.globalAlpha*=p.opacity;
+      forestWork(c,a,r,p.key,p,t,now);
+      c.restore();
+    }
+  }
+  for(const p of points)if(p.kind==='regional' && visible(p))forestSign(c,p,r,hero,t,now);
+}
+
 const swampReflectionPairs = [['leaf', 'moon', 277, 401], ['eye', 'leaf', 395, 365], ['moon', 'eye', 516, 414]];
 // Use the source plate's actual bark, moss and reflections. Two tiny cached
 // layers share the lifetime of the scene; no per-frame clipping/readback.
@@ -2269,7 +2571,9 @@ function signFace(label, dir, locked) {
   c.fillStyle=frame; c.lineJoin='round';
   c.beginPath(); c.moveTo(-w,-20); c.lineTo(-16,-20);
   if(dir==='up') c.lineTo(0,-34);
-  c.lineTo(16,-20); c.lineTo(w,-20); c.lineTo(w,20); c.lineTo(16,20);
+  c.lineTo(16,-20); c.lineTo(w,-20);
+  if(dir==='right')c.lineTo(w+18,0);
+  c.lineTo(w,20); c.lineTo(16,20);
   if(dir==='down') c.lineTo(0,34);
   c.lineTo(-16,20); c.lineTo(-w,20);
   if(dir==='left') c.lineTo(-w-18,0);
@@ -2293,7 +2597,7 @@ function fingerpost(c,x,y,label,dir,locked,t) {
   if (!locked) {
     const k=dir==='down'?1:-1;
     c.translate(0, k*(47 + Math.sin(t*2.7)*3)); c.scale(1,k);
-    if (dir!=='left') strokeSeries(c,[shortPt(-10,-5),shortPt(0,3),shortPt(10,-5)],'#ffe1a0',4);
+    if (dir!=='left' && dir!=='right') strokeSeries(c,[shortPt(-10,-5),shortPt(0,3),shortPt(10,-5)],'#ffe1a0',4);
   }
   c.restore();
 }

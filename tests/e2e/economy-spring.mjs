@@ -411,6 +411,10 @@ async function play(browser, origin, width, height, hero) {
         await press(modal.locator('summary').filter({hasText:'Где найти'}));
       await action('item-' + item);
       await action('walk-' + next);
+      // The bag marks a location, not a gather command. In particular
+      // mushroom5 can be barely outside the camera after mushroom4.
+      // Walk all the way into range before tapping the mushroom itself.
+      await walk.approach(next);
       await walk.interact(next);
       const after = await change(s, 'GATHER');
       assert.ok(after.inventory[item] > s.inventory[item]);
@@ -424,6 +428,7 @@ async function play(browser, origin, width, height, hero) {
       await action('home-brew');
     }
     await action('walk-' + dest);
+    await walk.approach(dest);
     await walk.interact(dest);
   }
   async function prepare(who) {
@@ -451,6 +456,7 @@ async function play(browser, origin, width, height, hero) {
   async function handIn(who) {
     const [target] = customers[who];
     await action('book'); await action(card(who)); await action('visit-' + target);
+    await walk.approach(target);
     await walk.interact(target);
     await el('#eco-modal .sheet[data-kind^="client"]').waitFor();
     assert.equal(await modal.locator('[data-action^="visit-"]').count(), 0, 'Client switch without a board');

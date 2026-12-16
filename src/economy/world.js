@@ -2,7 +2,8 @@ import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
-  homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
+  homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion,
+  paintForestClearing } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
 import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox, resetAlly, clearSegment } from './springWorld.js';
@@ -12,10 +13,12 @@ import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCEN
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus, hasExpansionUpgrade } from './expansionEconomy.js';
 import { LATE_ART, LATE_LAYOUT, inRoadHouse } from './lateWorld.js';
+import { FOREST_WORK_ART, forestCameraX, forestClearingOpen, inForestHouse } from './forestWorld.js';
 import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
-export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART), owlFlightArt])];
+export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART),
+  ...Object.values(FOREST_WORK_ART), owlFlightArt])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const ease = n => { const t = clamp(n, 0, 1); return t*t*(3-2*t); };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -258,10 +261,17 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   };
   const exploration = () => trial7 && (state?.bird === 'returned' || Boolean(state?.free));
   const guided = () => guideVisible && !exploration();
+  const forestOpen = () => activeScene==='forest' && forestClearingOpen(state?.free?.expansion);
+  const inForestClearing = () => forestOpen() && hero.x<0;
   const lookupSuggestion = id => {
     if (!activeScene) return destination(id);
     if (activeScene==='road' && (id==='reg-brew' || id==='reg-stock') && !inCabin()) return sceneTarget('reg-house');
     if (id==='reg-house' && inCabin()) return sceneTarget('reg-exit');
+    if(forestOpen() && id?.startsWith('forest-') && id!=='forest-clearing'){
+      if(!inForestClearing())return sceneTarget('forest-clearing');
+      if(!inCabin() && (id==='forest-brew' || id==='forest-stock'))return sceneTarget('forest-house');
+      if(inCabin() && id==='forest-house')return sceneTarget('forest-exit');
+    }
     return sceneTarget(({ village:'scene-exit', 'bog-herbalist':'herbalist' })[id] || id);
   };
   function clearSuggestion() {
@@ -312,12 +322,17 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     return p?.plot ? 'place' : p?.id || null;
   }
-  const inCabin = () => activeScene==='road' && inRoadHouse(hero,state?.free?.expansion);
+  const inCabin = () => activeScene==='road' ? inRoadHouse(hero,state?.free?.expansion) :
+    forestOpen() && inForestHouse(hero,state?.free?.expansion);
   const sceneNear = p => (!p?.indoor || inCabin()) && sceneWithinReach(hero, p);
   const sceneTarget = id => scenePoints.find(p => p.id === id);
   function regionalReach(id) {
-    if (activeScene!=='road' || sceneLoading || !state.free?.expansion?.late?.road?.done) return false;
-    if (inCabin() && (id==='reg-house' || id==='reg-brew' || id==='reg-stock')) return true;
+    if (sceneLoading) return false;
+    const road=activeScene==='road' && state.free?.expansion?.late?.road?.done;
+    const forest=forestOpen();
+    if(!road && !forest)return false;
+    const prefix=road?'reg-':'forest-';
+    if(inCabin() && ['house','brew','stock'].some(k=>id===prefix+k))return true;
     const p=sceneTarget(id);
     return p?.kind==='regional' && sceneNear(p);
   }
@@ -359,7 +374,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       return;
     }
     if (activeScene) {
-      origin = { x: 0, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
+      const x=forestOpen()?forestCameraX(hero.x,viewW,SCENE_WIDTH):0;
+      origin = { x, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
         : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
       return;
     }
@@ -415,7 +431,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const q=e.late?.[activeScene] || {};
     const signature = [activeScene, q.roots, q.lit, q.stopped, q.kryazh, q.stall, q.cart, q.lantern,
       q.done, q.trill, e.late?.station?.done, e.late?.town?.driver, e.late?.town?.done, e.late?.niche, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
-      e.forest.trace, e.forest.veresk, e.forest.restored, activeScene==='road' && e.regional?.owned?.house].join('/');
+      e.forest.trace, e.forest.veresk, e.forest.restored, activeScene==='road' && e.regional?.owned?.house,
+      forestOpen() && e.forestRegion?.owned?.house,
+      forestOpen() && (e.forestRegion?.owned?.plot2 || e.forestRegion?.owned?.gemplot2)].join('/');
     if (signature !== navStamp) {
       localNav = sceneNav(activeScene, e); navStamp = signature;
       recoverFooting(localNav);
@@ -654,7 +672,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const sideGap=Math.abs(bird.x-hero.x);
     const clearance=PLAYER.displayHeight+62+bird.y-hero.y;
     let headroom=120+clamp(clearance-120,0,240)*ease((159-sideGap)/64);
-    if (LATE_LAYOUT[activeScene]) for (const p of scenePoints){
+    if (LATE_LAYOUT[activeScene] || forestOpen()) for (const p of scenePoints){
       if (!p.actor || Math.abs(bird.x-p.x)>98)continue;
       const dy=bird.y-p.y;
       if (dy>=0 && dy<205) headroom=Math.max(headroom,dy+132);
@@ -850,6 +868,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         loadOptional('familiar-veresk', COMPANION_ART.veresk);
       if (expansion.scenes.swamp.available && !expansion.familiar.owned.owl)
         loadOptional('familiar-owl', COMPANION_ART.owl);
+      if(expansion.scene==='forest' && forestClearingOpen(next.free.expansion))
+        for(const [k,file] of Object.entries(FOREST_WORK_ART))loadOptional('forest-'+k,file);
     } else home = null;
     movement = PLAYER.speed * clamp(expandedMovementBonus(next) || 1, 1, 1.2);
     placement = next.stage === 'place' || (placement && next.stage === 'free' && !next.bed);
@@ -978,18 +998,25 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#292a23'; c.fillRect(0, 0, width, height);
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
-    const big=LATE_LAYOUT[activeScene];
+    const big=LATE_LAYOUT[activeScene], clearing=forestOpen();
     const tip = localHintUntil > now ? localHint : null;
     const scene = expansion.scenes[activeScene];
+    const viewport={x:origin.x,y:origin.y,w:width/zoom,h:height/zoom};
     if (scenePlate && big) {
       drawLateMap(c,scenePlate,exploration()?{...scene,focus:null}:scene,state,scenePoints,t,pointer?.sceneHand,now,tip,
-        {x:origin.x,y:origin.y,w:width/zoom,h:height/zoom},hero,pet,petId);
+        viewport,hero,pet,petId);
     } else if (scenePlate) {
-      c.drawImage(scenePlate, 0, 0);
-      paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip, scenePlate);
-      if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
-      paintHero(c, images, hero, state.hero, t);
-      if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
+      if(!clearing || viewport.x + viewport.w >= 0){
+        c.drawImage(scenePlate, 0, 0);
+        paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip, scenePlate);
+      }
+      if(clearing && viewport.x < 150)
+        paintForestClearing(c,images,state,scenePoints,t,viewport,hero,pet,petId,scenePlate);
+      else {
+        if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
+        paintHero(c, images, hero, state.hero, t);
+        if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
+      }
     }
     c.restore();
     if (!sceneLoading) paintDaylight(activeScene === 'chamber' || inCabin());
@@ -1250,7 +1277,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
-    getScene: () => activeScene, regionalReach,
+    getScene: () => activeScene, regionalReach, inForestClearing,
     setLight(value) { daylight = value; },
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;

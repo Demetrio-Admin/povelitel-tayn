@@ -17,7 +17,7 @@ import {CACHE2_TARGET,WATER_TARGET,WATER_ITEM,familiarStatus} from './familiarPr
 import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
-import {createRegionalUI,regionalLabel} from './regionalUI.js';
+import {createRegionalUI,isRegionalSite,regionalLabel} from './regionalUI.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -221,7 +221,7 @@ function drawContext(goal){
       target==='passage-station'?'На станцию':target==='passage-town'?'В городок':
       target==='passage-chamber'?'В комнату':target==='passage-swamp'?'На болота':
       target==='herbalist'?'Травница':target==='treesap'&&expansion.lifeRestoreReady()?'Жизнь II':
-      target==='reg-house'&&state.free.expansion.regional?.owned.house?'Войти':regionalLabel(target);
+      regionalLabel(target,state);
     $('eco-context').hidden=!label||!!panel||palette||!playing();
     setLabel($('eco-interact-label'),label);
     setAttr($('eco-guide'),'aria-label','Подсказка Уголька');
@@ -347,7 +347,8 @@ function workTasks(){
   if(!state.free)return [];
   // The HUD only needs the latest timers, not every candidate planting
   // option, resource check and growth forecast at each plot.
-  const plots=state.free.expansion?.economy?.plots,shop=state.free.expansion?.trade,road=state.free.expansion?.regional;
+  const {economy,trade:shop,regional:road,forestRegion:forest}=state.free.expansion||{};
+  const plots=economy?.plots;
   const timer=at=>at?{readyAt:at}:null;
   return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
     ['bed2','Грядка II',plots?.bed2?.crop],['bed3','Грядка III',plots?.bed3?.crop],
@@ -355,7 +356,9 @@ function workTasks(){
     ['trade-still','Куб',timer(shop?.distill?.[0]?.at)],['trade-still','Погреб',timer(shop?.cellarAt)],
     ['late-line','Сборщик',timer(shop?.routeAt)],['late-line','Смена',timer(shop?.line?.at)],
     ['reg-brew','Масло',timer(road?.brew?.at)],['reg-plot','Мята',timer(road?.crop?.at)],
-    ['reg-stock','Возчик',timer(road?.cargo?.at)]].filter(([, ,t])=>t?.readyAt!=null);
+    ['reg-stock','Возчик',timer(road?.cargo?.at)],['forest-brew','Лак',timer(forest?.brew?.at)],
+    ['forest-plot','Корень',timer(forest?.crop?.at)],['forest-plot2','Корень II',timer(forest?.crop2?.at)],
+    ['forest-stock','Возчик',timer(forest?.cargo?.at)]].filter(([, ,t])=>t?.readyAt!=null);
 }
 function drawWork(){
   const el=$('eco-work');
@@ -855,7 +858,7 @@ const village=villageUI({read:()=>state,place:()=>position,walk:walkBase,
 // Visiting an object in another area can only approach the next doorway.
 // Crossing it is a separate, local action; guidance never changes the map.
 function walkBase(id,focus=false,description){
-  if(id?.startsWith?.('reg-'))return regional.markSite(id);
+  if(isRegionalSite(id))return regional.markSite(id);
   const scene=state.free?.expansion?.scene;
   const destination=id==='bog-herbalist'?'swamp':Object.keys(SCENES).find(k=>SCENES[k].entrance===id);
   if(destination&&scene!==destination)return expansion.guide(destination);
@@ -864,7 +867,8 @@ function walkBase(id,focus=false,description){
   return focus?world?.focus(id):world?.interact(id);
 }
 function focusBase(id){return walkBase(id,true);}
-const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast});
+const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
+  activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
 const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
@@ -1236,9 +1240,11 @@ function tick(active=true){
   if (finished.length && !document.hidden && state.now-old.now<3000) sound?.play('upgrade');
   // Persist actual timed receipts, not every frame of the sales clock.
   const traded=old.history!==state.history||old.coins!==state.coins||old.sapphires!==state.sapphires;
-  // A delivery or a new caravan changes the world without a sale.
-  const beforeRoad=old.free?.expansion?.regional,afterRoad=state.free?.expansion?.regional;
-  const regionalChanged=beforeRoad?.cargo!==afterRoad?.cargo||beforeRoad?.caravan!==afterRoad?.caravan;
+  // A delivery or a new regional encounter changes the world without a sale.
+  const before=old.free?.expansion,after=state.free?.expansion;
+  const beforeRoad=before?.regional,afterRoad=after?.regional,beforeForest=before?.forestRegion,afterForest=after?.forestRegion;
+  const regionalChanged=beforeRoad?.cargo!==afterRoad?.cargo||beforeRoad?.caravan!==afterRoad?.caravan||
+    beforeForest?.cargo!==afterForest?.cargo||beforeForest?.irrigation!==afterForest?.irrigation||beforeForest?.seeds!==afterForest?.seeds;
   if(panel==='daily'&&(traded||now>=panelData?.resetAt))dailySheet();
   if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
   if(traded||regionalChanged||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}

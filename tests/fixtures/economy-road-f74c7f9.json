@@ -1,0 +1,1300 @@
+{
+  "version": 1,
+  "now": 1797323687231,
+  "history": [
+    {
+      "type": "SELECT",
+      "now": 1797321610081,
+      "hero": "warlock"
+    },
+    {
+      "type": "INTRO",
+      "now": 1797321612764
+    },
+    {
+      "type": "CLEAN",
+      "now": 1797321614333,
+      "id": "cobweb"
+    },
+    {
+      "type": "CLEAN",
+      "now": 1797321616591,
+      "id": "rubbish"
+    },
+    {
+      "type": "CLEAN",
+      "now": 1797321618033,
+      "id": "broom"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321621008,
+      "id": "wood1"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321621568,
+      "id": "stone1"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321622641,
+      "id": "stone2"
+    },
+    {
+      "type": "REPAIR",
+      "now": 1797321625551,
+      "target": "hearth"
+    },
+    {
+      "type": "CAST",
+      "now": 1797321626076,
+      "target": "hearth",
+      "spell": "fire"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321629552,
+      "id": "wood2"
+    },
+    {
+      "type": "REPAIR",
+      "now": 1797321632965,
+      "target": "cauldron"
+    },
+    {
+      "type": "GORAN",
+      "now": 1797321635081
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321636656,
+      "id": "herb1"
+    },
+    {
+      "type": "CAST",
+      "now": 1797321637027,
+      "target": "log",
+      "spell": "telekinesis"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321637903,
+      "id": "mushroom1"
+    },
+    {
+      "type": "ADD",
+      "now": 1797321640796,
+      "item": "herb",
+      "orderId": "help"
+    },
+    {
+      "type": "ADD",
+      "now": 1797321640882,
+      "item": "mushroom",
+      "orderId": "help"
+    },
+    {
+      "type": "BREW",
+      "now": 1797321640940,
+      "orderId": "help"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797321660167,
+      "orderId": "help"
+    },
+    {
+      "type": "HEAL",
+      "now": 1797321662257
+    },
+    {
+      "type": "FREE_START",
+      "now": 1797321662257,
+      "id": "trial7"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797321674193,
+      "orderId": "job-story-agafya"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321681754,
+      "id": "herb2"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321683850,
+      "id": "herb3"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321686427,
+      "id": "mushroom2"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321689578,
+      "id": "mushroom3"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797321694191,
+      "kind": "P"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797321755433,
+      "orderId": "pot-1"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797321762480,
+      "target": "gardener",
+      "orderId": "job-story-agafya"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797321765805,
+      "orderId": "job-story-veda"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321771730,
+      "id": "herb4"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321777057,
+      "id": "herb5"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321784913,
+      "id": "mushroom4"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321787249,
+      "id": "mushroom5"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797321792480,
+      "kind": "P"
+    },
+    {
+      "type": "SPRING_START",
+      "now": 1797321803089
+    },
+    {
+      "type": "SPRING_MOVE",
+      "now": 1797321806412,
+      "id": "crescent",
+      "spell": "telekinesis",
+      "choice": "crescent"
+    },
+    {
+      "type": "SPRING_MOVE",
+      "now": 1797321806744,
+      "id": "star",
+      "spell": "telekinesis",
+      "choice": "star"
+    },
+    {
+      "type": "SPRING_MOVE",
+      "now": 1797321807095,
+      "id": "spiral",
+      "spell": "telekinesis",
+      "choice": "spiral"
+    },
+    {
+      "type": "SPRING_HEAT",
+      "now": 1797321809913,
+      "id": "right",
+      "spell": "fire",
+      "choice": "71"
+    },
+    {
+      "type": "SPRING_HEAT",
+      "now": 1797321811008,
+      "id": "left",
+      "spell": "fire",
+      "choice": "40"
+    },
+    {
+      "type": "SPRING_HEAT",
+      "now": 1797321812424,
+      "id": "center",
+      "spell": "fire",
+      "choice": "55"
+    },
+    {
+      "type": "SPRING_AWAKEN",
+      "now": 1797321813092
+    },
+    {
+      "type": "FOX_SENSE",
+      "now": 1797321814078
+    },
+    {
+      "type": "FOX_CACHE",
+      "now": 1797321815409
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797321854771,
+      "orderId": "pot-2"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797321859401,
+      "target": "veda",
+      "orderId": "job-story-veda"
+    },
+    {
+      "type": "PLACE",
+      "now": 1797321866200,
+      "valid": true,
+      "position": {
+        "x": 1185,
+        "y": 4714
+      }
+    },
+    {
+      "type": "PLANT",
+      "now": 1797321866951
+    },
+    {
+      "type": "CAST",
+      "now": 1797321882906,
+      "target": "dust1",
+      "spell": "telekinesis"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321887639,
+      "id": "herb1"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321890247,
+      "id": "herb2"
+    },
+    {
+      "type": "FOX_UPGRADE",
+      "now": 1797321890652,
+      "id": "garden"
+    },
+    {
+      "type": "FOX_BLESS",
+      "now": 1797321896068,
+      "target": "bed",
+      "step": "1797321866951"
+    },
+    {
+      "type": "HARVEST",
+      "now": 1797321946097
+    },
+    {
+      "type": "PLANT",
+      "now": 1797321946911
+    },
+    {
+      "type": "FOX_BLESS",
+      "now": 1797321947743,
+      "target": "bed",
+      "step": "1797321946911"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797321954124,
+      "orderId": "job-P-0"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321959426,
+      "id": "mushroom6"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797321967362,
+      "id": "mushroom1"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797321970824,
+      "kind": "P"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797322032369,
+      "orderId": "pot-3"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797322043035,
+      "target": "baker",
+      "orderId": "job-P-0"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322054576,
+      "id": "mushroom2"
+    },
+    {
+      "type": "FOX_UPGRADE",
+      "now": 1797322054952,
+      "id": "water"
+    },
+    {
+      "type": "FOX_WATER",
+      "now": 1797322066770,
+      "target": "water-pool",
+      "choice": "free-reeds"
+    },
+    {
+      "type": "FOX_WATER",
+      "now": 1797322079669,
+      "target": "water-pool",
+      "choice": "follow-ripple"
+    },
+    {
+      "type": "FOX_WATER_HARVEST",
+      "now": 1797322080453,
+      "target": "water-pool"
+    },
+    {
+      "type": "FREE_RAW",
+      "now": 1797322094765,
+      "item": "waterlily"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797322095617,
+      "orderId": "job-P-1"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322105838,
+      "id": "herb3"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322110126,
+      "id": "herb4"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322114206,
+      "id": "mushroom3"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322115999,
+      "id": "mushroom4"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797322119948,
+      "kind": "P"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797322181475,
+      "orderId": "pot-4"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797322184508,
+      "target": "goran",
+      "orderId": "job-P-1"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322194330,
+      "id": "herb5"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322204522,
+      "id": "herb1"
+    },
+    {
+      "type": "FOX_UPGRADE",
+      "now": 1797322204943,
+      "id": "sense"
+    },
+    {
+      "type": "FOX_SENSE2",
+      "now": 1797322206034
+    },
+    {
+      "type": "FOX_CACHE2",
+      "now": 1797322214389,
+      "target": "fox-cache2"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797322221807,
+      "orderId": "job-P-2"
+    },
+    {
+      "type": "HARVEST",
+      "now": 1797322225291
+    },
+    {
+      "type": "PLANT",
+      "now": 1797322226089
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322231466,
+      "id": "mushroom5"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322240441,
+      "id": "mushroom6"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797322248488,
+      "kind": "P"
+    },
+    {
+      "type": "EXPANSION_START",
+      "now": 1797322249328
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322259994,
+      "rules": "walk1",
+      "id": "village",
+      "target": "garden"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322268359,
+      "rules": "walk1",
+      "id": "mirror-west",
+      "target": "garden",
+      "choice": "1"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322271859,
+      "rules": "walk1",
+      "id": "mirror-east",
+      "target": "garden",
+      "choice": "3"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322277304,
+      "rules": "walk1",
+      "id": "garden",
+      "target": "village"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322289559,
+      "rules": "walk1",
+      "id": "village",
+      "target": "mill"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322295908,
+      "rules": "walk1",
+      "id": "stone-west",
+      "target": "mill",
+      "choice": "bank"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322297892,
+      "rules": "walk1",
+      "id": "stone-east",
+      "target": "mill",
+      "choice": "bank"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322299291,
+      "rules": "walk1",
+      "id": "gate-west",
+      "target": "mill",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322299458,
+      "rules": "walk1",
+      "id": "gate-center",
+      "target": "mill",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322300425,
+      "rules": "walk1",
+      "id": "gate-east",
+      "target": "mill",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322305560,
+      "rules": "walk1",
+      "id": "mill",
+      "target": "chamber"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322309725,
+      "rules": "walk1",
+      "id": "mural",
+      "target": "chamber",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322311677,
+      "rules": "walk1",
+      "id": "record",
+      "target": "chamber",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322314894,
+      "rules": "walk1",
+      "id": "ember-roots",
+      "target": "chamber",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322316774,
+      "rules": "walk1",
+      "id": "ember-tide",
+      "target": "chamber",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322318808,
+      "rules": "walk1",
+      "id": "ember-roots",
+      "target": "chamber",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322322242,
+      "rules": "walk1",
+      "id": "ember-moon",
+      "target": "chamber",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322322942,
+      "rules": "walk1",
+      "id": "ember-tide",
+      "target": "chamber",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322325339,
+      "rules": "walk1",
+      "id": "chamber",
+      "target": "mill"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322328408,
+      "rules": "walk1",
+      "id": "mill",
+      "target": "village"
+    },
+    {
+      "type": "FREE_TRIAL",
+      "now": 1797322329924,
+      "rules": "walk1",
+      "spell": "fire",
+      "choice": "ring"
+    },
+    {
+      "type": "FREE_TRIAL",
+      "now": 1797322330007,
+      "rules": "walk1",
+      "spell": "fire",
+      "choice": "dim"
+    },
+    {
+      "type": "FREE_TRIAL",
+      "now": 1797322330090,
+      "rules": "walk1",
+      "spell": "fire",
+      "choice": "stop"
+    },
+    {
+      "type": "FREE_BUY",
+      "now": 1797322330391,
+      "rules": "walk1",
+      "id": "fire"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322339189,
+      "rules": "walk1",
+      "id": "village",
+      "target": "forest",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322345622,
+      "rules": "walk1",
+      "id": "root-trace",
+      "target": "forest",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322347176,
+      "rules": "walk1",
+      "id": "fawn",
+      "target": "forest",
+      "choice": "life"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322347389,
+      "rules": "walk1",
+      "id": "forestroot",
+      "target": "forest"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322348455,
+      "rules": "walk1",
+      "id": "tree-stones",
+      "target": "forest",
+      "choice": "telekinesis"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322350191,
+      "rules": "walk1",
+      "id": "tree-bramble",
+      "target": "forest",
+      "choice": "fire"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797322351711,
+      "rules": "walk1",
+      "id": "veresk"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322351972,
+      "rules": "walk1",
+      "id": "tree-roots",
+      "target": "forest",
+      "choice": "veresk"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322356405,
+      "rules": "walk1",
+      "id": "tree-heart",
+      "target": "forest",
+      "choice": "life"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322358439,
+      "rules": "walk1",
+      "id": "pollen",
+      "target": "forest"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322361255,
+      "rules": "walk1",
+      "id": "treesap",
+      "target": "forest"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322363539,
+      "rules": "walk1",
+      "id": "swamp-trace",
+      "target": "forest",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322530491,
+      "rules": "walk1",
+      "id": "forestroot",
+      "target": "forest"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322533571,
+      "rules": "walk1",
+      "id": "forest",
+      "target": "swamp"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322533942,
+      "rules": "walk1",
+      "id": "herbalist",
+      "target": "swamp",
+      "choice": "talk"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797322535077,
+      "rules": "walk1",
+      "id": "kapel"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322535340,
+      "rules": "walk1",
+      "id": "swamp-water",
+      "target": "swamp",
+      "choice": "kapel"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797322537894,
+      "rules": "walk1",
+      "id": "veresk"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322538174,
+      "rules": "walk1",
+      "id": "swamp-roots",
+      "target": "swamp",
+      "choice": "veresk"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322543174,
+      "rules": "walk1",
+      "id": "marshreed",
+      "target": "swamp"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322545093,
+      "rules": "walk1",
+      "id": "mistflower",
+      "target": "swamp"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322546457,
+      "rules": "walk1",
+      "id": "reflect-leaf",
+      "target": "swamp",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322547374,
+      "rules": "walk1",
+      "id": "reflect-moon",
+      "target": "swamp",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322548473,
+      "rules": "walk1",
+      "id": "reflect-leaf",
+      "target": "swamp",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322548651,
+      "rules": "walk1",
+      "id": "reflect-eye",
+      "target": "swamp",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322549573,
+      "rules": "walk1",
+      "id": "reflect-moon",
+      "target": "swamp",
+      "choice": "inspect"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322554808,
+      "rules": "walk1",
+      "id": "owl",
+      "target": "swamp",
+      "choice": "rescue"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797322558691,
+      "rules": "walk1",
+      "id": "astraldust",
+      "target": "swamp"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797322559045,
+      "rules": "walk1",
+      "id": "owl"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797322563043,
+      "rules": "walk1",
+      "id": "astral-echo",
+      "target": "swamp",
+      "choice": "astral"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322566804,
+      "rules": "walk1",
+      "id": "swamp",
+      "target": "forest"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797322570356,
+      "rules": "walk1",
+      "id": "forest",
+      "target": "village"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797322578375,
+      "rules": "walk1",
+      "orderId": "pot-5"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797322585794,
+      "rules": "walk1",
+      "target": "veda",
+      "orderId": "job-P-2"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797322590577,
+      "rules": "walk1",
+      "kind": "O"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797322682186,
+      "rules": "walk1",
+      "orderId": "pot-6"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797322683021,
+      "rules": "walk1",
+      "orderId": "job-O-0"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797322695020,
+      "rules": "walk1",
+      "target": "miller",
+      "orderId": "job-O-0"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797322706852,
+      "rules": "walk1",
+      "kind": "L"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797322813456,
+      "rules": "walk1",
+      "orderId": "pot-7"
+    },
+    {
+      "type": "FREE_ACCEPT",
+      "now": 1797322814273,
+      "rules": "walk1",
+      "orderId": "job-L-0"
+    },
+    {
+      "type": "FREE_SELL",
+      "now": 1797322824306,
+      "rules": "walk1",
+      "target": "scribe",
+      "orderId": "job-L-0"
+    },
+    {
+      "type": "CAST",
+      "now": 1797322835355,
+      "rules": "walk1",
+      "target": "resin1",
+      "spell": "fire"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322836096,
+      "rules": "walk1",
+      "id": "mushroom2"
+    },
+    {
+      "type": "GATHER",
+      "now": 1797322839917,
+      "rules": "walk1",
+      "id": "mushroom3"
+    },
+    {
+      "type": "HARVEST",
+      "now": 1797322843768,
+      "rules": "walk1"
+    },
+    {
+      "type": "PLANT",
+      "now": 1797322844880,
+      "rules": "walk1"
+    },
+    {
+      "type": "HARVEST",
+      "now": 1797322936151,
+      "rules": "walk1"
+    },
+    {
+      "type": "ECON_PLANT",
+      "now": 1797322941396,
+      "rules": "walk1",
+      "target": "bed",
+      "item": "lunarflower"
+    },
+    {
+      "type": "FREE_BREW",
+      "now": 1797322945231,
+      "rules": "walk1",
+      "kind": "P"
+    },
+    {
+      "type": "COLLECT",
+      "now": 1797323006303,
+      "rules": "walk1",
+      "orderId": "pot-8"
+    },
+    {
+      "type": "ECON_HARVEST",
+      "now": 1797323065804,
+      "rules": "walk1",
+      "target": "bed"
+    },
+    {
+      "type": "TRADE_OPEN",
+      "now": 1797323069587,
+      "rules": "walk1"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797323079814,
+      "rules": "walk1",
+      "id": "village",
+      "target": "road"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323084585,
+      "rules": "walk1",
+      "id": "innkeeper",
+      "target": "road",
+      "choice": "talk"
+    },
+    {
+      "type": "EXP_GATHER",
+      "now": 1797323090752,
+      "rules": "walk1",
+      "id": "mistmint",
+      "target": "road"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797323090919,
+      "rules": "walk1",
+      "id": "veresk"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323102718,
+      "rules": "walk1",
+      "id": "bridge-roots",
+      "target": "road",
+      "choice": "life"
+    },
+    {
+      "type": "EXP_FAMILIAR",
+      "now": 1797323102871,
+      "rules": "walk1",
+      "id": "owl"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323108053,
+      "rules": "walk1",
+      "id": "wheel-track",
+      "target": "road",
+      "choice": "astral"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323112917,
+      "rules": "walk1",
+      "id": "waystone-bridge",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323117569,
+      "rules": "walk1",
+      "id": "waystone-pine",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323117630,
+      "rules": "walk1",
+      "id": "waystone-pine",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323117701,
+      "rules": "walk1",
+      "id": "waystone-pine",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323126350,
+      "rules": "walk1",
+      "id": "waystone-inn",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323126403,
+      "rules": "walk1",
+      "id": "waystone-inn",
+      "target": "road",
+      "choice": "turn"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323129751,
+      "rules": "walk1",
+      "id": "driver",
+      "target": "road",
+      "choice": "talk"
+    },
+    {
+      "type": "EXP_PUZZLE",
+      "now": 1797323141633,
+      "rules": "walk1",
+      "id": "road-seal",
+      "target": "road",
+      "choice": "astral"
+    },
+    {
+      "type": "REGION_EVENT",
+      "now": 1797323174785,
+      "rules": "walk1",
+      "id": "caravan",
+      "choice": "look"
+    },
+    {
+      "type": "REGION_EVENT",
+      "now": 1797323174966,
+      "rules": "walk1",
+      "id": "caravan",
+      "choice": "inn"
+    },
+    {
+      "type": "REGION_EVENT",
+      "now": 1797323176582,
+      "rules": "walk1",
+      "id": "rain",
+      "choice": "raise"
+    },
+    {
+      "type": "REGION_EVENT",
+      "now": 1797323176665,
+      "rules": "walk1",
+      "id": "rain",
+      "choice": "fire"
+    },
+    {
+      "type": "REGION_ACCEPT",
+      "now": 1797323179382,
+      "rules": "walk1",
+      "id": "mint-lamp",
+      "orderId": "mint-lamp:0:0:inn"
+    },
+    {
+      "type": "REGION_BUY",
+      "now": 1797323183750,
+      "rules": "walk1",
+      "id": "plot"
+    },
+    {
+      "type": "REGION_PLANT",
+      "now": 1797323184683,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_BUY",
+      "now": 1797323187249,
+      "rules": "walk1",
+      "id": "house"
+    },
+    {
+      "type": "REGION_BUY",
+      "now": 1797323190332,
+      "rules": "walk1",
+      "id": "stall"
+    },
+    {
+      "type": "REGION_HARVEST",
+      "now": 1797323335756,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_DEPOSIT",
+      "now": 1797323339508,
+      "rules": "walk1",
+      "item": "mistmint",
+      "choice": "one"
+    },
+    {
+      "type": "REGION_BREW",
+      "now": 1797323340839,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_COLLECT",
+      "now": 1797323426977,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_DELIVER",
+      "now": 1797323432824,
+      "rules": "walk1",
+      "id": "mint-lamp"
+    },
+    {
+      "type": "REGION_STOCK",
+      "now": 1797323444540,
+      "rules": "walk1",
+      "item": "potion",
+      "choice": "one"
+    },
+    {
+      "type": "REGION_SERVE",
+      "now": 1797323489831,
+      "rules": "walk1",
+      "step": "0"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797323492123,
+      "rules": "walk1",
+      "id": "road",
+      "target": "village"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797323493131,
+      "rules": "walk1",
+      "id": "village",
+      "target": "road"
+    },
+    {
+      "type": "REGION_BREW",
+      "now": 1797323501938,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_COLLECT",
+      "now": 1797323588014,
+      "rules": "walk1"
+    },
+    {
+      "type": "REGION_STOCK",
+      "now": 1797323591848,
+      "rules": "walk1",
+      "item": "mintoil",
+      "choice": "one"
+    },
+    {
+      "type": "REGION_SERVE",
+      "now": 1797323637054,
+      "rules": "walk1",
+      "step": "1"
+    },
+    {
+      "type": "REGION_STOCK",
+      "now": 1797323637378,
+      "rules": "walk1",
+      "item": "potion",
+      "choice": "one"
+    },
+    {
+      "type": "REGION_SERVE",
+      "now": 1797323682554,
+      "rules": "walk1",
+      "step": "2"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797323684852,
+      "rules": "walk1",
+      "id": "road",
+      "target": "village"
+    },
+    {
+      "type": "FREE_RAW",
+      "now": 1797323685143,
+      "rules": "walk1",
+      "item": "rare"
+    },
+    {
+      "type": "EXP_WALK",
+      "now": 1797323686164,
+      "rules": "walk1",
+      "id": "village",
+      "target": "road"
+    }
+  ]
+}

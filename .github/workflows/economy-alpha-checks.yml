@@ -43,6 +43,9 @@ on:
       - 'tests/e2e/economy-polish.mjs'
       - 'tests/e2e/economy-regions.mjs'
       - 'tests/economy-regional-*-test.mjs'
+      - 'tests/economy-forest-*-test.mjs'
+      - 'tests/e2e/economy-forest.mjs'
+      - 'tests/fixtures/economy-road-f74c7f9.json'
       - 'tests/fixtures/economy-owl-7d7a535.json'
       - 'tests/fixtures/economy-estate-6a6898e.json'
       - '.github/workflows/economy-alpha-checks.yml'
@@ -77,6 +80,7 @@ jobs:
         run: for f in tests/economy-late-*-test.mjs; do node "$f" || exit 1; done
       - run: node --test tests/economy-map-polish-test.mjs tests/economy-frontier-layout-test.mjs tests/economy-home-frontage-test.mjs
       - run: node --test tests/economy-regional-*-test.mjs
+      - run: node --test tests/economy-forest-*-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -105,6 +109,11 @@ jobs:
           ECONOMY_POLISH_MODE: regions
           ECONOMY_VIEWPORTS: '390'
           ECONOMY_SCREENSHOTS: economy-alpha-shots/road
+      - name: Walk and develop the forest outpost
+        run: node tests/e2e/economy-forest.mjs
+        env:
+          ECONOMY_VIEWPORTS: '390'
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/forest
       - run: node tests/e2e/economy-audio.mjs
       - run: node tests/e2e/economy-market.mjs
       - run: node tests/e2e/economy-sky.mjs

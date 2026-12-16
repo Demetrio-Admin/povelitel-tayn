@@ -3,6 +3,7 @@
 // overworld entrances use the same feet anchors as the existing map.
 import { buildNav } from '../world/nav.js';
 import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART, inRoadHouse } from './lateWorld.js';
+import { FOREST_CLEARING, FOREST_YARD_FLOOR, forestClearingOpen, forestTargets, forestSolidPolygons, inForestHouse } from './forestWorld.js';
 
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
@@ -186,7 +187,7 @@ const exclusions = {
 // Adjacent polygons are joined before eroding by the 34×22 footprint. This
 // makes thin channels, the low steps and both forks of the tree path safe.
 function polygon(g, pts, ink) {
-  const { cell, cols, rows, blocked } = g;
+  const { cell, cols, rows, blocked, x } = g;
   for (let j = 0; j < rows; j++) {
     const y = j * cell, cuts = [];
     for (let k = 0; k < pts.length; k++) {
@@ -194,8 +195,10 @@ function polygon(g, pts, ink) {
       if ((y0 > y) !== (y1 > y)) cuts.push(x0 + (y-y0)*(x1-x0)/(y1-y0));
     }
     cuts.sort((a,b) => a-b);
-    for (let i = 0; i + 1 < cuts.length; i += 2)
-      blocked.fill(ink, j*cols + Math.ceil(cuts[i]/cell), j*cols + Math.floor(cuts[i+1]/cell)+1);
+    for (let i = 0; i + 1 < cuts.length; i += 2) {
+      const start=Math.max(0,Math.ceil((cuts[i]-x)/cell)), end=Math.min(cols,Math.floor((cuts[i+1]-x)/cell)+1);
+      if(start < end)blocked.fill(ink, j*cols + start, j*cols + end);
+    }
   }
 }
 function bridge(g, line, radius) {
@@ -213,10 +216,16 @@ function bridge(g, line, radius) {
 
 export function sceneNav(scene, e) {
   if (LATE_LAYOUT[scene]) return lateNav(scene, e);
-  const g = buildNav({ width: SCENE_WIDTH, height: SCENE_HEIGHT, solids: [], cell: 6 });
+  const expanded=scene==='forest' && forestClearingOpen(e);
+  const x=expanded?FOREST_CLEARING.x:0;
+  const g = buildNav({ x,width: SCENE_WIDTH-x, height: SCENE_HEIGHT, solids: [], cell: 6 });
   const { cols, rows, blocked } = g;
   blocked.fill(1);
   for (const shape of floors[scene]) polygon(g, shape, 0);
+  if(expanded){
+    polygon(g,FOREST_YARD_FLOOR,0);
+    for(const shape of forestSolidPolygons(e))polygon(g,shape,1);
+  }
   for (const shape of exclusions[scene] || []) polygon(g, shape, 1);
   if (scene === 'chamber' && e.late?.niche) {
     const {x,y,footW,footH}=CHAMBER_CACHE;
@@ -278,7 +287,8 @@ export function sceneTargets(scene, state, status, hero) {
   const e = state?.free?.expansion;
   if (!e || !SCENE_LAYOUT[scene]) return [];
   const list = LATE_LAYOUT[scene] ? lateTargets(scene,e) : Object.values(SCENE_LAYOUT[scene].controls);
-  const inside = scene==='road' && inRoadHouse(hero,e);
+  if(scene==='forest')list.push(...forestTargets(e));
+  const inside = scene==='road' ? inRoadHouse(hero,e) : scene==='forest' && inForestHouse(hero,e);
   const controls = list.filter(n => (!hero || !(inside ? n.outside : n.indoor)) && canSee(scene, n, e, state) &&
     (n.kind !== 'passage' || status?.scenes[n.destination]?.available));
   const sources = status?.scenes?.[scene]?.resources;

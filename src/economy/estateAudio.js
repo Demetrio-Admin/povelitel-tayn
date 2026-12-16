@@ -26,8 +26,13 @@ export function actionSound(action, before, after) {
   if (['SELECT','INTRO','FREE_START','EXPANSION_START','TICK'].includes(type)) return null;
   if (after.coins > before.coins || after.sapphires > before.sapphires) return 'coins';
   if (type==='REGION_BUY') return 'upgrade';
+  if (type==='REGION_EVENT'&&target==='forest') {
+    if (choice==='private'||choice==='public') return 'water';
+    if (choice==='take') return 'herb';
+    if (choice==='bell'||choice==='leave') return 'tap';
+  }
   if (type==='REGION_EVENT') return choice==='look'?'tap':'cast';
-  if (type==='REGION_BREW'||type==='REGION_COLLECT') return 'potion';
+  if (type==='REGION_BREW'||type==='REGION_COLLECT'||type==='REGION_PROCESS') return 'potion';
   if (type==='REGION_HARVEST'||type==='REGION_PLANT') return 'herb';
   if (type?.startsWith('REGION_')) return 'tap';
   if (craft.has(type)||['TRADE_DISTILL','TRADE_BLEND','TRADE_CELLAR'].includes(type)) return 'potion';

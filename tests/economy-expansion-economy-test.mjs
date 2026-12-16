@@ -576,9 +576,9 @@ test('A week of earned sapphires buys a fitting normally; trial credit requires 
   let s=go(base,buy('floor'));
   no(s,gem('gemfloor'));
   for(let i=0;i<7;i++) s=go(s,A('DAILY',{now:base.now+i*86400000}));
-  assert.equal(s.sapphires,55);
+  assert.equal(s.sapphires,80);
   s=replay(go(s,gem('gemfloor')));
-  assert.equal(s.sapphires,5);
+  assert.equal(s.sapphires,30);
   assert.equal(estateTrialGrant(s).claimed,false);
   assert.equal(freeRecipes(s).find(r=>r.kind==='P').ms,54000);
   no(s,gem('gemfloor'),A('FREE_PREMIUM',{id:'gemfloor'}));

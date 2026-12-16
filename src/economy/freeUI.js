@@ -62,7 +62,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -136,7 +136,8 @@ export function createFreeUI({
   function drawInvestment(placing) {
     const s=read(), list=freeUpgrades(s);
     const dock=document.querySelector('.dock[data-action="homestead"]');
-    const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available)||catalogueSapphires(s).some(u=>u.available);
+    const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available)||catalogueSapphires(s).some(u=>u.available)||
+      !!s.free?.expansion?.swamp?.owl&&late().offers().some(u=>u.available);
     dock.classList.toggle('has-upgrade',available);
     const aria=available?'Улучшения · можно купить':'Улучшения';
     if(dock.getAttribute('aria-label')!==aria)dock.setAttribute('aria-label',aria);
@@ -357,6 +358,12 @@ export function createFreeUI({
     if (!spec?.ids?.length) {
       const r = freeRecipes(s).find(r=>r.product===item);
       if (r) formula(r.kind,false);
+      else if(s.free.expansion&&['mistmint','dewdrop','reservewine','concentrate'].includes(item)){
+        const mint=item==='mistmint';
+        sheet('item-'+item,product(item),'В сумке: '+stock+' · '+account(),
+          `<div class="item-summary">${itemImg(item)}<p>${spec?.source||expItem(item)?.source||'Для особых заказов твоей лавки.'}</p></div>`+
+          actions(btn(mint?'К месту сбора':'Перегонка',mint?'trail-road':'late-still'),btn('Контракты','late-contracts',secondary),btn('В сумку','bag',secondary)));
+      }
       return;
     }
     const list = sourceData(item);
@@ -414,7 +421,7 @@ export function createFreeUI({
       return rows.length ? sub(title)+stack(...rows.map(orderRow)) : '';
     };
     sheet('village','Доска объявлений','Чистая награда после расходов на тару',
-      section('В работе',o=>o.accepted)+section('Новое в краю',o=>!o.accepted&&o.recommended)+section('Истории жителей',o=>!o.accepted&&!o.recommended&&o.story)
+      late().shortcut()+section('В работе',o=>o.accepted)+section('Новое в краю',o=>!o.accepted&&o.recommended)+section('Истории жителей',o=>!o.accepted&&!o.recommended&&o.story)
       +section('Новые заказы',o=>!o.accepted&&!o.recommended&&!o.daily&&!o.story)
       +section('Особое дело дня',o=>!o.accepted&&!o.recommended&&o.daily)+pendingErrands(read())
       +(read().free.expansion?'':actions(pathButton('cauldron','К котлу · сварить впрок'),btn('Журнал','book',secondary))));
@@ -627,10 +634,11 @@ export function createFreeUI({
   // improvement has exactly one home. Details stay here, except intentional
   // interactions such as placement and spell lessons.
   const groups={
-    house:['Дом','floor','gemfloor','window','gemwindow','hearth','enchantedhearth','roof','gemroof','chest','bag','stocktable','facade','showcase'],
-    brew:['Варка','pot','spoon','mortar','workshop','dryer','capacity','alchemy'],
-    garden:['Сад','bed','tray','sickle','knife','growth','yield','bed2','seeds','land','greenhouse','gemglass','irrigation'],
-    magic:['Магия','fire','tk','life','lens','artifact'],
+    house:['Дом','floor','gemfloor','window','gemwindow','hearth','enchantedhearth','roof','gemroof','chest','bag','stocktable','facade','showcase',
+      'shelf','showcaseplus','portfolio','desk','stall','seller','clerk','gardener','apprentice','alchemist','collector','mechanic'],
+    brew:['Варка','pot','spoon','mortar','workshop','dryer','capacity','alchemy','still','gemstill','cellar'],
+    garden:['Сад','bed','tray','sickle','knife','growth','yield','bed2','seeds','land','greenhouse','gemglass','irrigation','log','gemlog','pollinators','annex'],
+    magic:['Магия','fire','tk','life','lens','artifact','waylamp','moonlamp','sieve','goldsieve','bowl'],
   };
   const views=new Set(['floor','window','roof','hearth','stocktable','facade','showcase','workshop','capacity','alchemy','land','greenhouse']);
   const swatches={floor:'parquet',gemfloor:'gemfloor',gemwindow:'gemwindow',gemroof:'gemroof',greenhouse:'greenhouse',gemglass:'gemglass',
@@ -727,7 +735,10 @@ export function createFreeUI({
       <summary>${shop.stageName} · Что дальше?</summary>
       ${shop.day===1?`<p><b>Глава 2 · Лес.</b> Для открытия: ${tasks}. ${lens?'':'Линза в тайной комнате мельника. '}Надень её у входа в лес.</p>`:''}
       ${shop.day<3?'<p><b>Глава 3 · Болота.</b> Оживи древний дуб и осмотри свет под правой аркой через линзу.</p>':''}
-      <p><b>В разработке · дни 4–10</b><br>Своя лавка с покупателями и контрактами, новые участки и переработка сырья. На 6–10-й день планируем постепенно передавать работу помощникам.</p>
+      <p><b>4–5 · Своя лавка.</b> После спасения совы отыщи Савву у ставни. Верни караваны на тракт и получишь первый оптовый заказ.</p>
+      <p><b>6–7 · Станция.</b> Разберись с насосом под оврагом. В мастерской ищи чертёж перегонного куба.</p>
+      <p><b>8–10 · Ярмарка.</b> В городке ищи след отвара. Дома продавец, садовник и ученик смогут вести дело вместе.</p>
+      <p class="small">Этапы открывают твои поступки, не даты. Договор с сойкой после ярмарки ещё в разработке.</p>
     </details>`;
   }
   function catalogue(category='house',{selected,message,before,confirm=false,choosePlot=false,reveal=false,reset=false}={}){
@@ -737,7 +748,7 @@ export function createFreeUI({
     const chest=expStorage(s).upgrades.find(o=>o.id==='chest');
     const expansion={...chest,icon:'bank',owned:chest.final,title:chest.final?'Домашний сундук':chest.title,
       text:chest.final?'Максимум: '+chest.limit+' предметов.':'Вместимость: '+chest.limit+' → '+(chest.limit+chest.add)+'. За достижение «'+chest.achievement+'».'};
-    const all=[...base,...shop.offers,...charms,expansion], ids=groups[category].slice(1);
+    const all=[...base,...shop.offers,...charms,expansion,...late().offers()], ids=groups[category].slice(1);
     const owned=homeInventory(s), away=!!s.free.expansion.scene;
     const goals=ids.map(id=>all.find(u=>u.id===id)).filter(Boolean);
     const pinned=settings.saving||settings.expSaving;
@@ -756,7 +767,7 @@ export function createFreeUI({
       const trial=school?.available&&!away&&!(u.day>shop.day);
       const price=projectPrice(u);
       const buy=paths[id]?'grow-'+id:trial?'exp-life-trial':(gem?'gild-':extra?'renovate-':'install-')+id;
-      const label=trial?'Испытание':school?'Изучить':id==='bed'||u.plots?.length?'Место':u.buildMs?'Начать':u.baseId?'Зачаровать':id==='bag'?'Расширить':'Купить';
+      const label=trial?'Испытание':school?'Изучить':id==='bed'||u.plots?.length?'Место':u.buildMs?'Начать':u.group==='staff'?'Нанять':u.baseId?'Зачаровать':id==='bag'?'Расширить':'Купить';
       if(trial)costs.push('После испытания: '+price);
       const available=!away&&(u.available||trial);
       const gate=({
@@ -769,27 +780,31 @@ export function createFreeUI({
       })[id];
       let reason=u.available||trial?'':extra?u.reason:needs(u);
       if(id==='chest'&&reason.startsWith('Достижение:'))reason='';
-      if(u.day>shop.day)reason='Глава '+u.day+(gate?' · '+gate:'');
+      if(u.commerce)reason=u.reason||'';
+      else if(u.day>shop.day)reason='Глава '+u.day+(gate?' · '+gate:'');
       else if(away&&/Вернись/.test(reason))reason='';
       else if(id==='greenhouse'&&s.xp<180)reason='Новый участок и опыт: '+s.xp+'/180.';
-      if(gem&&u.baseId&&reason.startsWith('Сначала нужно улучшение'))reason='Сначала «'+all.find(o=>o.id===u.baseId).title+'».';
+      if(gem&&!u.commerce&&u.baseId&&reason.startsWith('Сначала нужно улучшение'))reason='Сначала «'+all.find(o=>o.id===u.baseId).title+'».';
       const pin=`<button type="button" data-action="pin-${id}" class="home-pin" aria-label="${pinnedHere?'Убрать цель':'Копить на '+u.title}" aria-pressed="${pinnedHere}">${pinnedHere?'★':'☆'}</button>`;
-      const summary=`${img(projectIcon(u))}<span><strong>${u.title}</strong>${u.owned?'<b class="estate-done">✓ Уже есть</b>':''}
+      const status=u.upgradedTo?'Вместо этого: '+u.upgradedTo:'✓ Уже есть';
+      const summary=`${img(projectIcon(u))}<span><strong>${u.title}</strong>${u.owned?'<b class="estate-done">'+status+'</b>':''}
         <small>${effect}</small>${!ready&&costs.length?`<small>${costs.join(' · ')}</small>`:''}
+        ${!ready&&u.credit?`<small>Вернётся за обычную версию: ${money(u.credit)}.</small>`:''}
         ${!ready&&reason?`<small class="home-reason">${reason}</small>`:''}
         ${u.building?`<b data-exp-build-time="${u.finishAt}">Осталось ${clock(u.finishAt-now())}</b>`:''}
         ${viewing?`<small class="estate-link">${chosen?'Свернуть ▴':u.owned?'Посмотреть ▾':'Сравнить ▾'}</small>`:''}</span>`;
       let control='';
       if(chosen&&confirm&&gem&&available)control=`<div class="estate-check"><b>Сапфиры: ${s.sapphires} → ${s.sapphires-u.price}</b>
-        ${btn('Отмена','cancel-project',secondary)}${btn('Потратить '+u.price+' сапф.','confirm-'+id)}</div>`;
+        ${btn('Отмена','cancel-project',secondary)}${btn('Потратить '+u.price+' сапф.',u.commerce?'late-confirm':'confirm-'+id)}</div>`;
       else if(chosen&&choosePlot&&u.plots?.length&&available)control=`<div class="estate-check"><b>Место для грядки · ${price}</b>${u.plots.map(p=>
         btn(({plot1:'Слева от дома',plot2:'Перед домом',plot3:'Справа от дома'})[p.id],'exp-plot-'+p.id)).join('')}${btn('Отмена','cancel-project',secondary)}</div>`;
       else if(id==='chest')control=available?btn('К сундуку за наградой','exp-chest-walk',secondary):'';
-      else if(!ready)control=available?btn(trial?label:label+' · '+price,buy):`<span class="estate-price">${img(sprite(gem?'sapphire':'coin'))}${price}</span>`;
+      else if(!ready)control=available?btn(trial?label:label+' · '+price,buy,{event:u.commerce?u.action:null}):`<span class="estate-price">${img(sprite(gem?'sapphire':'coin'))}${price}</span>`;
+      else if(u.commerce)control=late().afterPurchase(u);
       const focus=u.baseId||id;
       const destination=focus==='greenhouse'?'Подойти к теплице':focus==='land'?'К третьей грядке':
         ['roof','facade','showcase'].includes(focus)?null:'Зайти в дом';
-      return `<article class="home-row estate-row${pinnedHere?' is-pinned':''}${u.owned?' is-owned':''}${chosen?' is-selected':''}${gem?' is-sapphire':''}" data-project="${id}">
+      return `<article class="home-row estate-row${pinnedHere?' is-pinned':''}${u.owned?' is-owned':''}${chosen?' is-selected':''}${gem?' is-sapphire':''}" data-project="${id}"${u.commerce?' data-trade-id="'+id+'"':''}>
         ${viewing?`<button type="button" class="estate-item" data-action="preview-${id}" aria-expanded="${chosen}">${summary}</button>`:`<div class="estate-item">${summary}</div>`}
         ${ready||id==='chest'?'':pin}
         ${chosen&&viewing?compareMarkup(u,before):''}
@@ -804,9 +819,10 @@ export function createFreeUI({
       category==='garden'?gardenWalks(s,away):'';
     const wallet=account()+' · '+s.sapphires+' сапф.'+(category==='magic'?' · '+(owned.dust||0)+' пыли':'')+
       (trial7?`<button type="button" data-action="bank" class="estate-bank">${img(sprite('sapphire'))}Банк +</button>`:'');
+    const sections={shelf:'Торговля',seller:'Помощники',log:'Новые участки',still:'Перегонка',waylamp:'Артефакты'};
     sheet('homestead','Улучшения',wallet,
-      tabs+intro+link+(away?note('Цены можно посмотреть здесь. Для покупки вернись в деревню.'):'')+
-      goals.map(render).join(''),
+      tabs+intro+late().projectLinks(category)+link+(away?note('Цены можно посмотреть здесь. Для покупки вернись в деревню.'):'')+
+      goals.map(u=>(u.commerce&&sections[u.id]?sub(sections[u.id]):'')+render(u)).join(''),
       {data:{category,selected:active?.id||selected,confirm,choosePlot,step:active?.step}});
     const root=document.querySelector('#eco-modal .sheet-body');
     if(reset)root.scrollTop=0;
@@ -913,7 +929,7 @@ export function createFreeUI({
       (!s.free?note('Спаси малиновку, чтобы открыть испытания и изучать новые ступени.'):'')+sub('Следующие главы')+
       `<div class="folio-preview">${img(sprite('heart'))}<div><b>Жизнь ${s.magic.life?(s.magic.life===2?'II':'I'):'· в лесу'}</b><br>Вернуть силу живым корням.</div></div>
       ${s.magic.life?btn('Развить Жизнь','exp-repair-life',secondary):''}
-      <div class="folio-preview">${img(sprite('astral_lens'))}<div><b>Астрал ${s.magic.astral?'I':'· в болотных руинах'}</b><br>Увидеть след, которого прежде не было.</div></div>
+      <div class="folio-preview">${img(sprite('astral_lens'))}<div><b>Астрал ${s.magic.astral>=2?'II':s.magic.astral?'I':'· в болотных руинах'}</b><br>${s.magic.astral>=2?'Проявляет скрытые проходы. Загляни и в тайную комнату мельника.':s.magic.astral?'Вместе с совой найди колею на тракте. Вторая ступень откроет потайные проходы.':'Увидеть след, которого прежде не было.'}</div></div>
       ${s.free?.expansion?.lens?.owned?btn('Лунная линза · снаряжение','exp-gear',secondary):''}
       <p class="small">Опыт дают за помощь жителям. Новая ступень требует уровня, испытания и ресурсов. Опыт не тратится.</p>`);
   }
@@ -962,7 +978,7 @@ export function createFreeUI({
       const tabs=[['bank','Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','Улучшения',sprite('bank')]];
       const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
         `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
-      const upgrades=()=>stack(...catalogueSapphires(s).map(u=>{
+      const upgrades=()=>stack(...[...catalogueSapphires(s),...late().offers().filter(u=>u.currency==='sapphire')].map(u=>{
         const category=groups[categoryFor(u.id)][0];
         return scrollRow('project-'+u.id,projectIcon(u),u.title,
           category+' · '+(u.owned?'Уже есть':projectPrice(u)),u.owned?'':u.reason,u.owned?'is-owned':'');
@@ -1062,13 +1078,13 @@ export function createFreeUI({
       catalogue(key.slice(5),{reset:true});
     }else if(panel==='homestead'&&s.free.expansion&&key==='cancel-project'){
       catalogue(data.category,{selected:data.selected,reveal:true});
-    }else if(panel==='homestead'&&s.free.expansion&&/^(install|renovate|pin|preview|gild|confirm|exp-plot)-/.test(key)){
+    }else if(panel==='homestead'&&s.free.expansion&&(key==='late-confirm'||/^(install|renovate|pin|preview|gild|confirm|exp-plot)-/.test(key))){
       const {category,selected}=data;
       const placing=key.startsWith('exp-plot-');
-      const [method,id]=placing?['place',selected]:key.split('-');
+      const [method,id]=placing?['place',selected]:key==='late-confirm'?['confirm',selected]:key.split('-');
       if(!groups[category]?.includes(id))return true;
-      const extra=expHouse(s).offers.find(o=>o.id===id);
-      const gem=catalogueSapphires(s).find(o=>o.id===id),u=extra||gem||known(id);
+      const extra=expHouse(s).offers.find(o=>o.id===id)||late().offer(id);
+      const gem=extra?.currency==='sapphire'?extra:catalogueSapphires(s).find(o=>o.id===id),u=extra||gem||known(id);
       if(!u)return true;
       if(method==='preview'){
         catalogue(category,{selected:selected===id?'none':id,reveal:true});
@@ -1090,12 +1106,12 @@ export function createFreeUI({
         if(id==='bed'){startPlacement();return true;}
         if(u.plots?.length&&!placing){catalogue(category,{selected:id,choosePlot:true,reveal:true});return true;}
         const type=gem?u.receipt:extra?'ECON_BUY':'FREE_BUY';
-        transact({type,id,...(placing?{target}:{}),...(type==='STORE_EXPAND'?{step:String(u.step)}:{})},()=>{
+        transact(u.commerce?u.action:{type,id,...(placing?{target}:{}),...(type==='STORE_EXPAND'?{step:String(u.step)}:{})},()=>{
           finishGoal(id);
-          if(settings.expSaving===id){settings.expSaving=null;saveSettings();}
+          if(settings.expSaving===id||u.commerce&&u.baseId&&settings.expSaving===u.baseId){settings.expSaving=null;saveSettings();}
           const secondsSaved=['brewing','crop'].reduce((t,k)=>t+Math.max(0,(s[k]?.readyAt||0)-(read()[k]?.readyAt||0)),0);
           const effect=secondsSaved?' · −'+seconds(secondsSaved):'';
-          const message=(u.buildMs?'В работе: ':'Готово: ')+u.title+effect+' · −'+projectPrice(u);
+          const message=(u.buildMs?'В работе: ':'Готово: ')+u.title+effect+' · −'+projectPrice(u)+(u.credit?' · +'+money(u.credit):'');
           catalogue(category,{selected:id,message,before:u.buildMs?null:s,reveal:true});
         });
       }

@@ -1,7 +1,8 @@
-// Fixed 720×1280 visual space and the real control points the painted scenery
+// The first five scenes retain the 720×1280 visual space the painted scenery
 // is built around. Scene positions point to the centre of the touch target;
 // overworld entrances use the same feet anchors as the existing map.
 import { buildNav } from '../world/nav.js';
+import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART } from './lateWorld.js';
 
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
@@ -9,9 +10,9 @@ export const SCENE_HEIGHT = 1280;
 export const SCENE_ART = Object.freeze(Object.fromEntries(
   ['garden', 'mill', 'chamber', 'forest', 'swamp'].map(id => [id, assets + id + '.webp'])
 ));
-export const COMPANION_ART = Object.freeze(Object.fromEntries(
+export const COMPANION_ART = Object.freeze({ kryazh:LATE_ART.kryazh, trill:LATE_ART.trel, ...Object.fromEntries(
   ['veresk', 'owl', 'salamander', 'griffin', 'dragon'].map(id => [id, assets + id + '.webp'])
-));
+) });
 export const HOME_ART = Object.freeze([0, 1, 2].map(n => assets + 'house-' + n + '.webp'));
 export const EXPANSION_PROPS = Object.freeze(Object.fromEntries(
   ['mirror', 'mirror-edge', 'sluice-closed', 'sluice-open', 'moonflower-wilt', 'moonflower-bloom']
@@ -31,6 +32,7 @@ const portal = (id, name, sign, x, y, landing, signOffset = [0, -155]) =>
 export const EXPANSION_PORTALS = Object.freeze({
   garden: portal('veda-garden', 'Зачарованный сад Веды', 'Сад Веды', 208, 4540, point(345, 4550), [-102, -107]),
   mill: portal('mill', 'Затихшая мельница', 'Мельница', 2612, 3700, point(2616, 3820)),
+  road: portal('trade-road', 'Торговый тракт', 'На тракт', 2332, 3696, point(2396, 3824), [-16, -106]),
   forest: portal('forest-gate', 'Лес, который забыл весну', 'Старый лес', 1496, 3908, point(1496, 4052), [24, -155]),
 });
 
@@ -45,6 +47,7 @@ const area = (title, spawn, exit, controls) => ({
 // The glowing knots follow the actual meanders of the root on the plate.
 const rootPath = [p(252, 853), p(340, 785), p(387, 721), p(317, 649), p(404, 540), p(325, 464)];
 export const SCENE_LAYOUT = Object.freeze({
+  ...LATE_LAYOUT,
   garden: area('Зачарованный сад Веды', p(365, 945), exit(360, 1076), [
     c('mirror-west', 170, 447, 'Западное зеркало', [65, 123], { kind: 'mirror', choice: 'turn' }),
     c('mirror-east', 523, 576, 'Восточное зеркало', [-80, 110], { kind: 'mirror', choice: 'turn' }),
@@ -60,6 +63,7 @@ export const SCENE_LAYOUT = Object.freeze({
     passage('chamber', 'В комнату', 144, 351, [0, 64], p(75, 535)),
   ]),
   chamber: area('Тайная комната мельника', p(356, 971), exit(355, 1076, 'На мельницу', 'mill'), [
+    c('astral-niche', 352, 411, 'Тайник в стене', [0, 157], { kind: 'hold', choice: 'astral' }),
     c('mural', 155, 282, 'Старая фреска', [-34, 249], { choice: 'inspect', w: 165, h: 139, reach: 280 }),
     c('ember-roots', 167, 778, 'Чаша Корня', [71, 133], { kind: 'hold', choice: 'fire' }),
     c('ember-moon', 361, 733, 'Чаша Луны', [75, 112], { kind: 'hold', choice: 'fire' }),
@@ -74,7 +78,9 @@ export const SCENE_LAYOUT = Object.freeze({
     c('tree-roots', 414, 590, 'Придавленные корни', [20, 109], { choice: 'veresk' }),
     c('tree-heart', 324, 388, 'Сердце дуба', [-39, 170], { kind: 'hold', choice: 'life', reach: 207 }),
     c('swamp-trace', 572, 355, 'След под аркой', [-28, 87], { choice: 'inspect' }),
-    passage('swamp', 'На болота', 589, 268, [6, 36], p(555, 442)),
+    // The sign replaces the shimmer below the arch. Its previous position
+    // high in the branches was underneath the quest banner on 360px phones.
+    passage('swamp', 'На болота', 576, 358, [-8, 24], p(529, 477)),
   ]),
   swamp: area('Болота шепчущих огней', p(300, 970), exit(354, 1076, 'В лес', 'forest'), [
     c('swamp-water', 176, 846, 'Вода у косы', [49, 88], { choice: 'kapel', w: 148 }),
@@ -93,7 +99,8 @@ export const SCENE_RESOURCES = Object.freeze({
   forest: [resource('forestroot', 149, 782, 'Живой корешок', [119, 49]), resource('pollen', 508, 890, 'Серебряная пыльца', [-126, 62]),
     resource('treesap', 219, 353, 'Живица', [-116, 74])],
   swamp: [resource('marshreed', 306, 782, 'Болотный камыш', [-102, 3]), resource('mistflower', 606, 497, 'Туманница', [-91, 56]),
-    resource('astraldust', 342, 270, 'Астральная пыль', [-109, 8])],
+    resource('astraldust', 285, 345, 'Астральная пыль', [-111, 15])],
+  ...LATE_RESOURCES,
 });
 
 // This upper bound is only for range checks in tools. In game the hero has
@@ -108,7 +115,7 @@ export function sceneWithinReach(hero, p) {
   const at = sceneApproach(p);
   // A road is wider than a door. The whole bottom edge can be crossed by
   // joystick, even when approaching a little to the side of the fingerpost.
-  if (p.kind === 'exit' && hero.y >= at.y - 15 && Math.abs(hero.x - at.x) <= 116) return true;
+  if (p.kind === 'exit' && !p.trail && hero.y >= at.y - 15 && Math.abs(hero.x - at.x) <= 116) return true;
   return sceneDistance(hero, p) <= (p.reach || 178) && sceneDistance(hero, at) <= (isThreshold(p) ? 38 : 108);
 }
 
@@ -201,6 +208,7 @@ function bridge(g, line, radius) {
 }
 
 export function sceneNav(scene, e) {
+  if (LATE_LAYOUT[scene]) return lateNav(scene, e);
   const g = buildNav({ width: SCENE_WIDTH, height: SCENE_HEIGHT, solids: [], cell: 6 });
   const { cols, rows, blocked } = g;
   blocked.fill(1);
@@ -234,8 +242,9 @@ export function sceneNav(scene, e) {
   return g;
 }
 
-function canSee(scene, n, e) {
+function canSee(scene, n, e, state) {
   const { id } = n;
+  if (id === 'astral-niche') return state.magic?.astral >= 2 && !e.late?.niche;
   if (scene === 'mill' && id.startsWith('stone-')) return e.mill.stones[id.slice(6)] === 'channel';
   if (scene === 'forest') {
     if (id === 'tree-bramble') return !e.forest.bramble;
@@ -256,7 +265,8 @@ function canSee(scene, n, e) {
 export function sceneTargets(scene, state, status) {
   const e = state?.free?.expansion;
   if (!e || !SCENE_LAYOUT[scene]) return [];
-  const controls = Object.values(SCENE_LAYOUT[scene].controls).filter(n => canSee(scene, n, e) &&
+  const list = LATE_LAYOUT[scene] ? lateTargets(scene,e) : Object.values(SCENE_LAYOUT[scene].controls);
+  const controls = list.filter(n => canSee(scene, n, e, state) &&
     (n.kind !== 'passage' || status?.scenes[n.destination]?.available));
   const sources = status?.scenes?.[scene]?.resources;
   // Resource list comes from the ledger (no map-side payout/ready override).

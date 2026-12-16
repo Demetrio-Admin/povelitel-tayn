@@ -7,6 +7,7 @@ import { applyFree, beginFree, depleted, freeGoal, freeOrder, freeUpgrades } fro
 import { newExpansion, isExpansionAction, applyExpansion } from './expansionProgress.js';
 import { newExpansionEconomy, applyExpansionEconomy, expansionAfterAction, expandedGrowMs, expandedHeatWindow } from './expansionEconomy.js';
 import { settleExpansionInventory } from './expansionInventory.js';
+import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herbPerks } from './lateEconomy.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 const VERSION = 1;
@@ -128,7 +129,7 @@ export function growthStatus(s, now = s.now) {
     const herb = !s.crop?.item || s.crop.item==='herb';
     return { level, growMs, nextLevel: level ? null : 1, nextMs, requiredXP: 0, price: offer.price,
       available: offer.available, reason: offer.reason, remainingMs, nextRemainingMs: herb ? Math.ceil(remainingMs * nextMs / growMs) : remainingMs,
-      yield: TERMS.harvest + Number(!!s.free.upgrades.yield) + Number(!!s.free.premium.tray) };
+      yield: TERMS.harvest + Number(!!s.free.upgrades.yield) + Number(!!s.free.premium.tray) + herbPerks(s) };
   }
   const next = TERMS.garden[level];
   const reserve = s.lanternLit ? 0 : TERMS.lampFee;
@@ -246,12 +247,12 @@ export function initialState(now = Date.now()) {
   };
 }
 
-export function dailyStatus(s, now = s.now) {
+export function dailyStatus(s, now = s.now, rewards = s.free?.expansion ? TRADE_DAILY : daily) {
   const day = dayAt(validTime(now) ? Math.max(now, s.now) : s.now);
   const { lastDay } = s.daily;
   const streak = lastDay !== null && day - lastDay <= 1 ? s.daily.streak : 0;
   const next = streak % daily.length + 1;
-  return { streak, next, reward: daily[next - 1], resetAt: (day + 1) * dayMs - offset,
+  return { streak, next, rewards, reward: rewards[next - 1], resetAt: (day + 1) * dayMs - offset,
     claimable: !['select', 'expulsion'].includes(s.stage) && lastDay !== day };
 }
 
@@ -264,6 +265,7 @@ function unavailable(nodes, now) {
 
 function atTime(s, now) {
   if (s.now === now) return s;
+  if (s.free?.expansion?.trade) s=tradeAt(s,now);
   const streak = dailyStatus(s, now).streak;
   return { ...s, now, gathered: s.free ? depleted(s, now) : unavailable(s.nodes, now), daily: { ...s.daily, streak } };
 }
@@ -308,7 +310,7 @@ function apply(s, a) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansion(s, a, ok, fail);
   }
-  if (/^(ECON_|STORE_|PET_)/.test(type)) {
+  if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansionEconomy(s, a, ok, fail);
   }
@@ -328,7 +330,8 @@ function apply(s, a) {
   const request = getOrder(s);
   if (a.orderId !== undefined && request?.id !== a.orderId) return fail('Этот заказ уже закрыт.');
   if (type === 'DAILY') {
-    const bonus = dailyStatus(s);
+    // No v14 receipt contains the new calendar marker. Never reprice a past grant.
+    const bonus = dailyStatus(s,now,a.step==='trade75' && s.free?.expansion ? TRADE_DAILY : daily);
     if (!bonus.claimable) return fail('Сегодняшняя награда уже получена.');
     const unit = bonus.reward <= 4 ? 'сапфира' : 'сапфиров';
     return ok(stage, `+${bonus.reward} ${unit} за вход`, { sapphires: s.sapphires + bonus.reward,
@@ -431,6 +434,7 @@ function apply(s, a) {
     return ok(stage, `Тёплая земля ${g.nextLevel === 1 ? 'I' : 'II'}: ${sec(g.growMs)} → ${sec(g.nextMs)} с`,
       { gardenLevel: g.nextLevel, coins: s.coins - g.price, crop });
   }
+  if (type === 'PLANT' && s.free?.expansion?.trade?.line?.growMs) return fail('На первой грядке работает садовница.');
   if (type === 'PLANT' && s.bed && !s.crop) {
     return ok(stage === 'plant' ? 'contract' : stage, 'Лунная трава посажена.', {
       crop: { plantedAt: now, readyAt: now + growthStatus(s).growMs }, planted: true });
@@ -691,7 +695,7 @@ function applyLedger(s, event) {
   if (!result.ok || !s.free?.expansion) return result;
   result = expansionAfterAction(s, result, event);
   if (!result.ok) return result;
-  return settleExpansionInventory(s, result, event);
+  return settleExpansionInventory(s, tradeAfterAction(s,result,event), event);
 }
 
 export function reduce(s, action) {
@@ -699,9 +703,13 @@ export function reduce(s, action) {
   const fail = message => ({ ok: false, state: s, message });
   if (!validTime(now) || now < s.now) return fail('Проверь время на устройстве.');
   const current = atTime(s, now);
-  if (action?.type === 'TICK') return current === s ? fail('Время не изменилось.')
-    : { ok: true, state: current, message: '' };
-  const event = eventFor(action, now);
+  const ticking=action?.type==='TICK';
+  if (ticking && current===s) return fail('Время не изменилось.');
+  // A personal sale is a receipt, not a clickable command. Only visible
+  // play creates it; the journal otherwise stays independent of frame rate.
+  if (action?.type==='TRADE_SERVE') return fail('Дождись покупателя.');
+  const event=ticking?tickTrade(s,current,action.active===true):eventFor(action,now);
+  if (ticking && !event) return { ok:true, state:current, message:'' };
   if (!event) return fail('Действие недоступно.');
   // Keep the rules on each new transaction, even if an old save was
   // reopened in a remote location and no walk has occurred yet. The two
@@ -710,16 +718,19 @@ export function reduce(s, action) {
   // Old hearth receipts rescaled the active batch with every newer fitting
   // included. Mark only new mid-brew purchases to preserve their old ledgers.
   if (s.free?.expansion && s.brewing && event.type==='FREE_BUY' && event.id==='hearth') event.step='hearth-only';
+  if (s.free?.expansion && event.type==='DAILY') event.step='trade75';
   const result = applyLedger(current, event);
   if (!result.ok) return fail(result.message);
   result.state.history = [...s.history, event];
+  carryTradeTime(s,result.state);
   return result;
 }
 
 function restore(data) {
   if (data?.version !== VERSION || !validTime(data.now) || !Array.isArray(data.history)) return null;
   let state = initialState(0);
-  const history = [];
+  // TRADE_OPEN recognises completed manual recipes in the original journal.
+  const history = state.history;
   for (const action of data.history) {
     const event = eventFor(action, action?.now);
     if (!event || !validTime(event.now) || event.now < state.now || event.now > data.now) return null;

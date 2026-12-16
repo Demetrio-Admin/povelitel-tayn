@@ -248,7 +248,7 @@ test('A completed free ledger crafts using home inventory; the optional local de
 test('Every gesture target and regional resource has a finite reachable approach in its unlocked scene',()=>{
   const finished=third(second(first(play(old(fixture.routes.witch[key]),begin)),'tk'));
   for (const [id,map] of Object.entries(SCENE_LAYOUT)) {
-    const nav=sceneNav(id,exp(finished));
+    const nav=sceneNav(id,{...exp(finished),late:{road:{roots:true}}});
     for (const p of [...Object.values(map.controls),...SCENE_RESOURCES[id]||[]]) {
       const target=sceneApproach(p);
       assert.ok(Number.isFinite(target.x)&&Number.isFinite(target.y),

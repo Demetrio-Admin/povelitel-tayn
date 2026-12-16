@@ -9,7 +9,8 @@ export function audioCue(s, p, last, replay = false) {
   if (s.stage === 'select') return null;
   if (!s.free || replay) return 'cozy';
   const scene = s.free.expansion?.scene;
-  if (scene) return scene === 'mill' || scene === 'garden' ? 'shop' : 'forest';
+  if (scene) return scene === 'mill' || scene === 'garden' || scene === 'town' ? 'shop' : 'forest';
+  if (p?.near === 'late-shop') return 'shop';
   if (!p) return 'cozy';
   // Hysteresis on the village road. Keep the homestead and its glade together.
   if (p.atShrine || (p.x > 2200 && p.y > (last === 'forest' ? 4875 : 4925))) return 'forest';
@@ -24,20 +25,22 @@ export function actionSound(action, before, after) {
   const {type, id = '', choice, target} = action;
   if (['SELECT','INTRO','FREE_START','EXPANSION_START','TICK'].includes(type)) return null;
   if (after.coins > before.coins || after.sapphires > before.sapphires) return 'coins';
-  if (craft.has(type)) return 'potion';
-  if (upgrade.has(type)) return 'upgrade';
+  if (craft.has(type)||['TRADE_DISTILL','TRADE_BLEND','TRADE_CELLAR'].includes(type)) return 'potion';
+  if (upgrade.has(type)||type==='TRADE_BUY') return 'upgrade';
+  if (type==='TRADE_LOG') return 'mushroom';
+  if (type?.startsWith('TRADE_')) return 'tap';
   if (type === 'ECON_WATER' || type === 'FOX_WATER' || type === 'FOX_WATER_HARVEST' ||
       (type === 'PET_ABILITY' && (id === 'dew' || id === 'water'))) return 'water';
   if (type==='CAST'&&/^resin/.test(target||'')&&(after.inventory.resin||0)>(before.inventory.resin||0)) return 'resin';
   if (casting.has(type)) return 'cast';
   if (type === 'EXP_WALK') return null;
-  if (type === 'EXP_PUZZLE') return ['herbalist','mural','record'].includes(id) ? null : 'cast';
+  if (type === 'EXP_PUZZLE') return choice==='talk'||['herbalist','mural','record'].includes(id) ? null : 'cast';
   if (type === 'PET_ABILITY') return 'cast';
   if (type === 'GATHER' || type === 'EXP_GATHER') {
     const item = id || target || '';
     if (/^(resin|treesap)/.test(item)) return 'resin';
     if (/^(mushroom|rare|astralmoss)/.test(item)) return 'mushroom';
-    if (/^(herb|frost|pollen|forestroot|mistflower|lunarflower|seed|marshreed)/.test(item)) return 'herb';
+    if (/^(herb|frost|pollen|forestroot|mistflower|mistmint|lunarflower|seed|marshreed)/.test(item)) return 'herb';
     if (/^(water|lily|moonwater)/.test(item)) return 'water';
     return 'tap';
   }

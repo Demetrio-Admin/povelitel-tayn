@@ -8,7 +8,7 @@ export const PET_PRICES = Object.freeze([0,50,250,850,2500]);
 const ROMAN = ['','I','II','III','IV','V'];
 export const petDemoPrices = Object.freeze({ salamander:500, griffin:1500, dragon:3000 });
 const items = { rare:'светящийся гриб', frost:'морозник', waterlily:'кувшинка',
-  forestroot:'живой корень', pollen:'серебряная пыльца', treesap:'сок древнего дерева',
+  forestroot:'живой корень', pollen:'серебряная пыльца', treesap:'сок древнего дерева', mistmint:'туманная мята',
   lunarflower:'лунный цветок', mistflower:'туманный цветок', astraldust:'астральная пыль',
   herb:'лунная трава', resin:'смола', mushroom:'лесной гриб', dust:'руническая пыль' };
 const branch = (id,title,materials,first,second,action=false) => ({ id,title,materials,first,second,action });
@@ -29,6 +29,14 @@ const branches = {
       'Открывает дополнительное воспоминание о магистре.',true),
     branch('stars','Звёздное чутьё',{ astraldust:1 },'Различает россыпь астральной пыли.',
       'Дополнительная астральная пыль на каждом третьем подходящем сборе.'),
+  ],
+  kryazh: [
+    branch('strength','Каменное плечо',{ forestroot:1 },'Может удержать тормоз тележки в пекарском переулке.',
+      'На тракте приподнимает плиту у переправы. Под ней два живых корня, один раз.',true),
+    branch('patience','Выдержка',{ mistmint:1 },'Держит противовес, пока ты у рычага.',
+      'На тракте держит шлюз полива. Сокращает остаток роста туманной мяты на 40% один раз за сбор.',true),
+    branch('cache','Каменные тайники',{ dust:1 },'Может открыть тайник на станции с одной рунической пылью.',
+      'Открывает второй тайник в нише за фреской у мельника: одна астральная пыль.',true),
   ],
   salamander: [
     branch('heat','Жар сердца',{ resin:2 },'Один раз за варку вручную убирает 15% оставшегося времени.',
@@ -102,6 +110,23 @@ function abilityStatus(s,id,key,level,legacy) {
     reason ||= e?.scene!=='forest' || !e.forest?.restored ? 'Сначала подойди к ожившему древнему дубу.'
       : p[key] ? 'Уже использовано.' : '';
   }
+  if (id==='kryazh') {
+    if (key==='cache') {
+      reason ||= !p.cache ? (e.scene==='station' ? '' : 'Первый тайник на станции.')
+        : level<2 ? 'Для второго тайника нужна вторая ступень.' : p.niche ? 'Оба тайника уже открыты.'
+        : e.scene!=='chamber'||!e.late?.niche ? 'Открой Астралом II нишу в комнате мельника.' : '';
+      step = p.cache ? 'niche' : 'cache';
+    } else {
+      reason ||= level<2 ? 'Нужна вторая ступень.' : e.scene!=='road' ? 'Иди на торговый тракт.' : '';
+      if (key==='patience') {
+        const remaining = Math.max(0,(e?.nodes?.mistmint || 0)-s.now);
+        step = String(e.nodes.mistmint || 0);
+        reason ||= !remaining ? 'Мяту уже можно собрать.' : p.patience===step ? 'На этот сбор Кряж уже помог.' : '';
+        return { available:!reason,reason,step,orderId,savedMs:Math.ceil(.4*remaining) };
+      }
+      if (p.strength) reason ||= 'Плиту уже подняли.';
+    }
+  }
   if (id==='owl' || id==='dragon') {
     if (id==='owl' && level<2) reason ||= 'Нужно изучить вторую ступень.';
     if (!s.magic.astral || !e?.swamp?.done) reason ||= 'Сначала освободи сову и освой Астрал I.';
@@ -150,7 +175,7 @@ export function expansionPetStatus(s,id,now=s.now,legacy=false) {
   const present=sel.owned[id];
   const row = { id,title:sel.names[id],name:sel.names[id],owned:present,present,
     active:sel.active===id,demo:Object.hasOwn(petDemoPrices,id),currency:Object.hasOwn(petDemoPrices,id)?'ruble':null,
-    price:petDemoPrices[id]??0,day:Object.hasOwn(petDemoPrices,id)?unlockDay(id):id==='owl'?3:id==='veresk'?2:1 };
+    price:petDemoPrices[id]??0,day:Object.hasOwn(petDemoPrices,id)?unlockDay(id):id==='trill'?11:id==='kryazh'?7:id==='owl'?3:id==='veresk'?2:1 };
   return { ...row, canTest: !!petsOf(s)&&row.demo&&!present&&currentDay(s)>=row.day,
     ...bondStatus(s,id,present,legacy),
     sightings:id==='griffin'&&row.active?griffinSightings(s):[] };
@@ -163,10 +188,10 @@ function griffinSightings(s) {
     remainingMs:Math.max(0,(s.nodes.rare?.readyAt||0)-s.now),target:'rare' });
   if (s.springOpen) rows.push({ item:'frost',title:'Морозник',scene:'Тёплый источник',
     remainingMs:Math.max(0,(s.nodes.frost?.readyAt||0)-s.now),target:'frost' });
-  for (const id of ['pollen','treesap','mistflower','astraldust']) {
+  for (const id of ['pollen','treesap','mistflower','astraldust','mistmint']) {
     const r=expansionSource(s,id);
-    if (r?.visible) rows.push({ item:id,title:r.title,scene:r.scene==='forest'?'Лес':'Болота',remainingMs:r.remainingMs,
-      target:r.scene==='forest'?'forest-gate':'swamp-gate' });
+    if (r?.visible) rows.push({ item:id,title:r.title,scene:r.scene==='road'?'Тракт':r.scene==='forest'?'Лес':'Болота',remainingMs:r.remainingMs,
+      target:r.scene==='road'?'trade-road':r.scene==='forest'?'forest-gate':'swamp-gate' });
   }
   return rows.map(({remainingMs,...row})=>({...row,ready:actualTimes?!remainingMs:null,
     remainingMs:actualTimes?remainingMs:null}));
@@ -222,22 +247,30 @@ export function applyExpansionPet(s,a,ok,fail) {
   if (ability.step!==null && a.step!==ability.step) return fail('Проверь текущее состояние объекта.');
   if (ability.orderId!==null && a.orderId!==ability.orderId) return fail('Эта варка уже закончилась.');
   const key=a.id;
-  const usage=id==='dragon' ? 'call'+b.level : key;
-  let next={ ...p,progress:{ ...p.progress,[usage]:key==='cover'?String((e.nodes?.treesap || 0)-ability.savedMs):true } };
+  const usage=id==='dragon' ? 'call'+b.level : id==='kryazh' && key==='cache' ? ability.step : key;
+  const accelerated = key==='cover' ? 'treesap' : key==='patience' ? 'mistmint' : null;
+  let next={ ...p,progress:{ ...p.progress,[usage]:accelerated?String(e.nodes[accelerated]-ability.savedMs):true } };
   const [earned,xp]=award(next,'ability-'+usage,5);
   next=earned;
   const suffix=xp?' · Связь +'+xp+' опыта.':'';
   const inv = (k,n)=>({ ...s.inventory,[k]:(s.inventory[k]||0)+n });
   if (id==='salamander') return commit(next,'Жар сердца: −'+Math.ceil(ability.savedMs/1000)+' с.'+suffix,
     { brewing:{ ...s.brewing, readyAt:s.brewing.readyAt-ability.savedMs,salamander:true } });
+  if (accelerated) {
+    const free=patchEntry(s,id,next), exp=free.expansion;
+    const text=accelerated==='treesap'?'Лесной покров: сок дуба восстановится раньше.':'Кряж придержал шлюз: туманная мята вырастет раньше.';
+    return commit(next,text+suffix,{
+      free:{ ...free,expansion:{ ...exp,nodes:{ ...exp.nodes,[accelerated]:exp.nodes[accelerated]-ability.savedMs } } },
+    });
+  }
   if (id==='veresk') {
     if (key==='roots') return commit(next,'Под корой найдены два живых корня.'+suffix,{ inventory:inv('forestroot',2) });
-    if (key==='seeds') return commit(next,'Вереск показал, как выращивать живой корень. +1 живой корень.'+suffix,
-      { inventory:inv('forestroot',1) });
-    const free=patchEntry(s,id,next), exp=free.expansion;
-    return commit(next,'Лесной покров: сок дуба восстановится раньше.'+suffix,{
-      free:{ ...free,expansion:{ ...exp,nodes:{ ...exp.nodes,treesap:exp.nodes.treesap-ability.savedMs } } },
-    });
+    return commit(next,'Вереск показал, как выращивать живой корень. +1 живой корень.'+suffix, { inventory:inv('forestroot',1) });
+  }
+  if (id==='kryazh') {
+    if (key==='strength') return commit(next,'Под плитой два живых корня.'+suffix,{ inventory:inv('forestroot',2) });
+    return usage==='niche' ? commit(next,'Кряж приподнял дно ниши. Астральная пыль +1.'+suffix,{ inventory:inv('astraldust',1) })
+      : commit(next,'В кладке станции нашлась руническая пыль +1.'+suffix,{ inventory:inv('dust',1) });
   }
   if (id==='owl') return key==='gaze' ? commit(next,'В свете совы проявилась ниша в стене. Астральная пыль +1.'+suffix,
     { inventory:inv('astraldust',1) }) : commit(next,'Эхо: к чаше у руин подходит человек в вывернутом плаще Гильдии.'+suffix);
@@ -246,7 +279,7 @@ export function applyExpansionPet(s,a,ok,fail) {
     { inventory:inv('astraldust',1) });
 }
 
-const rareIDs = new Set(['rare','frost','waterlily','pollen','treesap','mistflower','astraldust']);
+const rareIDs = new Set(['rare','frost','waterlily','pollen','treesap','mistflower','astraldust','mistmint']);
 export function petHeatWindow(s) {
   return isActive(s,'salamander') ? familiarSkill(s,'salamander','temper')>=2?.05:.02 : 0;
 }
@@ -281,13 +314,19 @@ export function expansionAfterPets(before,result,a) {
   }
   if (!b.forest?.veresk && e.forest?.veresk) { id='veresk'; mark='rescue'; }
   else if (!b.swamp?.owl && e.swamp?.owl) { id='owl'; mark='rescue'; }
+  else if (!b.late?.station.kryazh && e.late?.station.kryazh) { id='kryazh'; mark='contract'; }
+  else if (id==='kryazh' && a.type==='EXP_WALK' && ['forest','road','town'].includes(a.target)) mark='explore-'+a.target;
+  else if (id==='kryazh' && a.type==='EXP_PUZZLE' && a.id==='balance-lock') mark='task-brake';
+  else if (id==='veresk' && a.type==='EXP_PUZZLE' && a.id==='bridge-roots') mark='task-bridge';
+  else if (id==='owl' && a.type==='EXP_PUZZLE' && ['wheel-track','road-seal','vial','astral-niche'].includes(a.id)) mark='task-'+a.id;
   else if (id==='kapel' && a.type==='FOX_CACHE' && !before.free.adventure?.claimed && next.free.adventure?.claimed) {
     mark='cache-legacy'; amount=10; boostOnly=true;
   } else if (id==='kapel' && (next.free.adventure?.familiar?.marks?.length||0)>(before.free.adventure?.familiar?.marks?.length||0)) {
     mark='lesson-legacy-'+a.target; boostOnly=true;
   } else if (id && gathered) {
     const likes=id==='griffin'?rareIDs.has(gathered) : id==='veresk'?['forestroot','pollen','treesap'].includes(gathered)
-      : id==='owl'||id==='dragon'?['astraldust','mistflower'].includes(gathered) : false;
+      : id==='owl'||id==='dragon'?['astraldust','mistflower'].includes(gathered)
+      : id==='kryazh'?['mistmint','forestroot'].includes(gathered) : false;
     if (likes) mark='gather-'+gathered;
   } else if (id==='veresk' && (!b.forest?.roots && e.forest?.roots || !b.forest?.restored && e.forest?.restored ||
     !b.swamp?.roots && e.swamp?.roots)) {

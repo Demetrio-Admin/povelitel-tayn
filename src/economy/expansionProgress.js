@@ -1,5 +1,7 @@
-// Три главы одной пробной игры. Все деньги, находки и открытия начисляются
+// Все главы одной пробной игры. Деньги, находки и открытия начисляются
 // только при законном действии в журнале. Перемещение между картами бесплатно.
+import { LATE_SCENES, isLateScene, lateState, lateDay, lateAccess, lateLead, lateScene, lateControls,
+  lateMemories, applyLate } from './lateProgress.js';
 const ADVENTURE_ACTIONS = new Set(['EXP_PUZZLE', 'EXP_WALK', 'EXP_ENTER', 'EXP_EXIT', 'EXP_FAMILIAR', 'EXP_EQUIP', 'EXP_GATHER']);
 export const isExpansionAction = type => ADVENTURE_ACTIONS.has(type);
 
@@ -9,9 +11,11 @@ export const EXPANSION_SCENES = Object.freeze({
   chamber: 'Тайная комната мельника',
   forest: 'Лес, который забыл весну',
   swamp: 'Болота шепчущих огней',
+  ...LATE_SCENES,
 });
 const PETS = {
   kapel: 'Капель', veresk: 'Вереск', owl: 'Лунная сова',
+  kryazh: 'Кряж', trill: 'Трель',
   salamander: 'Огненная саламандра', griffin: 'Серебряный грифон', dragon: 'Астральный дракон',
 };
 const BRAZIERS = ['ember-roots', 'ember-moon', 'ember-tide'];
@@ -30,6 +34,7 @@ const SOURCE_META = {
   marshreed: { scene: 'swamp', title: 'Болотный камыш', amount: 2, interval: 180000 },
   mistflower: { scene: 'swamp', title: 'Туманный цветок', amount: 1, interval: 240000 },
   astraldust: { scene: 'swamp', title: 'Астральная пыль', amount: 1, interval: 480000 },
+  mistmint: { scene: 'road', title: 'Туманная мята', amount: 1, interval: 300000 },
 };
 
 export function newExpansion(s) {
@@ -48,6 +53,7 @@ export function newExpansion(s) {
 
 function access(s, e, id) {
   if (!Object.hasOwn(EXPANSION_SCENES, id) || !e) return 'Эта тропа ещё не открылась.';
+  if (isLateScene(id)) return lateAccess(s, id);
   if (id === 'garden') return s.orders ? '' : 'Сдай один заказ с доски. Тогда Веда доверит тебе свой сад.';
   if (id === 'mill') return e.garden.done ? '' : 'Веда знает путь к мельнице. Сначала помоги ей в саду.';
   if (id === 'chamber') return e.mill.done ? '' : 'Направь воду на колесо. Оно сдвинет засов двери слева.';
@@ -68,7 +74,8 @@ function discoveryLock(s, e, target) {
 // Each door joins two actual maps. The source is part of the receipt: a
 // delayed second tap cannot turn one step into two or a stale teleport.
 const paths = {
-  village: ['garden', 'mill', 'forest'],
+  village: ['garden', 'mill', 'forest', 'road'],
+  road: ['village', 'station', 'town'], station: ['road'], town: ['road'],
   garden: ['village'], mill: ['village', 'chamber'], chamber: ['mill'],
   forest: ['village', 'swamp'], swamp: ['forest'],
 };
@@ -78,6 +85,8 @@ export function walkReason(s, target, choice) {
   const from = e.scene || 'village';
   if (from === target) return 'Ты уже здесь.';
   if (!paths[from]?.includes(target)) {
+    if (from === 'station' || from === 'town') return 'Сначала выйди на торговый тракт.';
+    if (target === 'station' || target === 'town') return 'Вход на эту карту с торгового тракта за мельницей.';
     if (target === 'chamber') return 'Иди к мельнице. Вход в тайную комнату слева от колеса.';
     if (target === 'swamp') return 'К болотам ведёт правая арка у древнего дуба в лесу.';
     if (from === 'chamber') return 'Сначала поднимись к мельнице.';
@@ -87,7 +96,7 @@ export function walkReason(s, target, choice) {
   if (target === 'village') return '';
   // A return trip never requires re-equipping an artifact or finding a
   // companion, including for a save left behind the old menu-only entrance.
-  if (from === 'swamp' || from === 'chamber') return '';
+  if (from === 'swamp' || from === 'chamber' || from === 'station' || from === 'town') return '';
   const lock = discoveryLock(s, e, target);
   if (lock) return lock;
   if (target === 'forest' && !e.forest.route) {
@@ -102,6 +111,7 @@ export function walkReason(s, target, choice) {
 export function expansionFamiliars(s, e = s.free?.expansion) {
   const owned = {
     kapel: !!s.free?.adventure?.fox, veresk: !!e?.forest.veresk, owl: !!e?.swamp.owl,
+    kryazh: !!e?.late?.station.kryazh, trill: false,
     salamander: !!e?.pets?.licensed?.salamander, griffin: !!e?.pets?.licensed?.griffin, dragon: !!e?.pets?.licensed?.dragon,
   };
   const defaultId = owned.kapel ? 'kapel' : owned.veresk ? 'veresk' : owned.owl ? 'owl' : null;
@@ -151,6 +161,7 @@ function forestRoutes(s) {
 }
 function controls(s, e, scene, familiar) {
   if (!e) return [];
+  if (isLateScene(scene)) return lateControls(s, scene, familiar);
   if (scene === 'garden') {
     const q = e.garden;
     return ['west', 'east'].map((side, i) => control('mirror-' + side, i ? 'Правое зеркало' : 'Левое зеркало',
@@ -172,6 +183,8 @@ function controls(s, e, scene, familiar) {
     return [
       control('mural', 'Роспись на стене', 'inspect', bit(q.mural), [inspect], q.mural, unless(q.mural)),
       control('record', 'Запись мельника', 'inspect', bit(q.record), [inspect], q.record, unless(q.record)),
+      ...(s.magic.astral >= 2 && e.late?.road.done && !e.late.niche ?
+        [control('astral-niche', 'Ниша за фреской', 'cast', 'off', [choice('astral', 'Открыть Астралом II')], false)] : []),
       ...BRAZIERS.map((id, i) => control(id, ['Чаша Корня', 'Чаша Луны', 'Чаша Воды'][i], 'cast',
         bit(q.braziers.includes(id)), [choice('fire', 'Зажечь Огнём')], q.braziers.includes(id),
         unless(q.braziers.includes(id), clue))),
@@ -267,7 +280,7 @@ function chamberStep(e) {
 function forestStep(e, f) {
   const q = e.forest;
   if (q.done) {
-    if (e.swamp.echo) return exit('Через деревню домой.', 'Эхо выдало приказ Гильдии. Дома можно разобрать находки.');
+    if (e.swamp.owl) return exit('Вернись в деревню к мельнице.', 'За мельницей начинается торговый тракт. У дома ждёт Савва.');
     if (!f.owned.kapel)
       return exit('Вернись к Спящему роднику за Капелем.', 'У воды понадобится лисёнок. Родник к юго-востоку от доски.');
     return step('passage-swamp', 'Пройди под правой аркой на болота.',
@@ -344,8 +357,7 @@ function villageLead(s, e, f) {
   }
   if (!f.owned.kapel) return lead('shrine', 'Водяной лисёнок', 'Освободи Капеля у Спящего родника.', 'shrine');
   if (!e.swamp.owl) return lead('swamp', 'Болотные огни', 'Пройди через арку справа от дуба.', 'forest-gate');
-  if (!e.swamp.echo) return lead('swamp', 'Эхо Печати', 'На болотах осталась улика. Примени Астрал I.', 'forest-gate');
-  return lead('north', 'След на север', 'Приказ найден. Пока можно брать заказы.', 'board');
+  return lateLead(s);
 }
 
 export function expansionStatus(s, now = s.now) {
@@ -353,18 +365,20 @@ export function expansionStatus(s, now = s.now) {
   const familiar = expansionFamiliars(s, e);
   const scenes = Object.fromEntries(Object.entries(EXPANSION_SCENES).map(([id, title]) => {
     const reason = discoveryLock(s, e, id);
+    const resources = Object.keys(SOURCE_META).filter(key => SOURCE_META[key].scene === id)
+      .map(key => expansionSource(s, key, now));
+    if (isLateScene(id)) return [id, { ...lateScene(s, id, familiar, reason), resources }];
     return [id, {
       id, title, reason, available: !reason, done: !!e?.[id]?.done, entered: !!e?.[id]?.entered,
       intro: e ? sceneIntro(e, id) : reason,
       ...(reason ? step(null, reason, reason) : guides[id](e, familiar)),
       controls: controls(s, e, id, familiar),
-      resources: Object.keys(SOURCE_META).filter(key => SOURCE_META[key].scene === id)
-        .map(key => expansionSource(s, key, now)),
+      resources,
       ...(id === 'forest' ? { route: e?.forest.route ?? null, routes: forestRoutes(s) } : {}),
     }];
   }));
   // Taking off a lens must not change the economic chapter of an old save.
-  const day = !e ? 0 : scenes.swamp.available ? 3 : !access(s, e, 'forest') ? 2 : 1;
+  const day = lateDay(s, !e ? 0 : scenes.swamp.available ? 3 : !access(s, e, 'forest') ? 2 : 1);
   const next = Object.keys(scenes).find(id => !scenes[id].done) || null;
   const lens = { owned: !!e?.lens.owned, equipped: !!e?.lens.equipped };
   const memories = [
@@ -375,8 +389,11 @@ export function expansionStatus(s, now = s.now) {
     ...(e?.forest.done ? [{ scene: 'forest', id: 'forest-flow', text: FOREST_SIGN }] : []),
     ...(e?.swamp.herbalist ? [{ scene: 'swamp', id: 'herbalist', text: HERBALIST }] : []),
     ...(e?.swamp.echo ? [{ scene: 'swamp', id: 'astral-echo', text: ECHO }] : []),
+    ...(e?.late ? lateMemories(s) : []),
   ];
+  // "complete" is also consumed by old day-three checkpoints.
   return { enabled: !!e, scene: e?.scene ?? null, day, complete: !!e?.swamp.done, next, scenes, lens, familiar,
+    late: lateState(s), lateComplete: !!e?.late?.town.done,
     lead: e ? villageLead(s, e, familiar) : null,
     magic: { life: s.magic.life ?? 0, astral: s.magic.astral ?? 0 }, memories,
     items: { ...SOURCE_META },
@@ -390,6 +407,8 @@ export function applyExpansion(s, a, ok, fail) {
   const update = (patch, message = '', reward = {}) => {
     const changes = { free: { ...s.free, expansion: { ...e, ...patch } } };
     if (reward.coins) changes.coins = s.coins + reward.coins;
+    if (reward.sapphires) changes.sapphires = s.sapphires + reward.sapphires;
+    if (reward.inventory) changes.inventory = reward.inventory;
     if (reward.xp) changes.xp = s.xp + reward.xp;
     if (reward.magic) changes.magic = { ...s.magic, ...reward.magic };
     if (reward.item) {
@@ -400,6 +419,7 @@ export function applyExpansion(s, a, ok, fail) {
   // Keep the original menu receipts readable. Once this journey has used a
   // physical doorway, neither legacy command is a valid shortcut anymore.
   const walking = type === 'EXP_WALK';
+  if (type === 'EXP_ENTER' && isLateScene(target)) return fail('Подойди к проходу на карте.');
   if ((e.walked || a.rules === 'walk1') && (type === 'EXP_ENTER' || type === 'EXP_EXIT'))
     return fail('Подойди к проходу на карте.');
   if (walking || type === 'EXP_ENTER') {
@@ -410,6 +430,10 @@ export function applyExpansion(s, a, ok, fail) {
       return fail('Этот проход уже открыт. Просто иди по тропе.');
     if (walking && target === 'village') return update({ scene: null, walked: true });
     if (e.scene === target) return fail('Ты уже здесь.');
+    if (isLateScene(target)) {
+      const late = lateState(s);
+      return update({ scene: target, walked: true, late: { ...late, [target]: { ...late[target], entered: true } } });
+    }
     let visited = walking || target === 'forest' || target === 'swamp' ? { [target]: { ...e[target], entered: true } } : {};
     if (target === 'forest') {
       const selected = picked ?? e.forest.route;
@@ -490,6 +514,7 @@ export function applyExpansion(s, a, ok, fail) {
   }
 
   if (!button.choices.some(c => c.id === picked)) return fail('Выбери действие у отмеченного объекта.');
+  if (isLateScene(target) || id === 'astral-niche') return applyLate(s, a, update, fail);
   if (target === 'chamber') {
     if (id === 'mural') return update({ chamber: { ...q, mural: true } }, MURAL);
     if (id === 'record') return update({ chamber: { ...q, record: true } }, MILL_RECORD);

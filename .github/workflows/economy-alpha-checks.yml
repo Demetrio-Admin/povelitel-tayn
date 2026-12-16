@@ -32,6 +32,10 @@ on:
       - 'tests/e2e/economy-sky.mjs'
       - 'tests/economy-audio-test.mjs'
       - 'tests/economy-sky-test.mjs'
+      - 'tests/economy-late-*-test.mjs'
+      - 'tests/e2e/economy-late-days.mjs'
+      - 'tests/e2e/economy-late-ui.mjs'
+      - 'tests/fixtures/economy-owl-7d7a535.json'
       - 'tests/fixtures/economy-estate-6a6898e.json'
       - '.github/workflows/economy-alpha-checks.yml'
   workflow_dispatch:
@@ -40,7 +44,7 @@ permissions:
 jobs:
   alpha:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,6 +65,8 @@ jobs:
       - run: node tests/economy-days-compat-test.mjs
       - run: node tests/economy-audio-test.mjs
       - run: node tests/economy-sky-test.mjs
+      - name: Days 4–10 ledger and world checks
+        run: for f in tests/economy-late-*-test.mjs; do node "$f" || exit 1; done
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -85,6 +91,10 @@ jobs:
       - run: node tests/e2e/economy-estate.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/estate
+      - run: node tests/e2e/economy-late-ui.mjs
+      - run: node tests/e2e/economy-late-days.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/late-days
       - if: always()
         uses: actions/upload-artifact@v4
         with:

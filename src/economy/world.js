@@ -1,6 +1,6 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
-import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk } from './worldData.js';
+import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
   homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
@@ -11,9 +11,11 @@ import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCEN
   sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus } from './expansionEconomy.js';
+import { LATE_ART, LATE_LAYOUT } from './lateWorld.js';
+import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
-export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, owlFlightArt])];
+export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART), owlFlightArt])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aliases = { doctor: 'cart', grove: 'trail', place: plots[1].id };
@@ -86,11 +88,38 @@ function drawStick(c, pointer, zoom) {
 
 // The solver tests grid centres. Keep the two end cells on the path too:
 // joining fractional endpoints directly can otherwise shave a solid corner.
+// A smoothed diagonal can exactly graze one blocked cell corner. Integer
+// supercover tests avoid the floating-point tie between two equally close
+// grid cells. Route through the neighbouring cell, never across that corner.
+function guardCorners(g, first, points) {
+  const result=[];
+  const open=(i,j)=>!g.blocked[j*g.cols+i];
+  const append=(i,j)=>result.push({x:g.x+i*g.cell,y:g.y+j*g.cell});
+  let i=Math.round((first.x-g.x)/g.cell), j=Math.round((first.y-g.y)/g.cell);
+  for(const p of points){
+    const dx=Math.round((p.x-g.x)/g.cell)-i, dy=Math.round((p.y-g.y)/g.cell)-j;
+    const w=Math.abs(dx),h=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
+    for(let x=0,y=0;x<w||y<h;){
+      const gap=(2*x+1)*h-(2*y+1)*w;
+      if(!gap && (!open(i+sx,j) || !open(i,j+sy))){
+        if(x||y)append(i,j);
+        if(open(i+sx,j))append(i+sx,j);
+        else append(i,j+sy);
+        if(x+1<w || y+1<h)append(i+sx,j+sy);
+      }
+      if(gap<=0){i+=sx;x++;}
+      if(gap>=0){j+=sy;y++;}
+    }
+    result.push(p);
+  }
+  return result;
+}
 export function walkPath(g, from, to) {
   const centre = pt => ({ x: g.x + Math.round((pt.x-g.x)/g.cell)*g.cell,
     y: g.y + Math.round((pt.y-g.y)/g.cell)*g.cell });
   const a = centre(from), b = centre(to), path = findPath(g, a, b);
   if (!path) return null;
+  if(g.cell>=12) path.points=guardCorners(g,a,path.points);
   if (distance(a, from) > .01) path.points.unshift(a);
   if (path.complete && distance(b, to) > .01) path.points.push(to);
   return path;
@@ -261,6 +290,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function camera() {
     const viewW = width / zoom, viewH = height / zoom;
+    const map=LATE_LAYOUT[activeScene];
+    if (map) {
+      origin = { x:clamp(hero.x - viewW/2, 0, map.width-viewW),
+        y:clamp(hero.y - viewH*CAMERA.heroScreenY, 0, map.height-viewH) };
+      return;
+    }
     if (activeScene) {
       origin = { x: 0, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
         : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
@@ -318,7 +353,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!activeScene) { scenePoints = []; localNav = null; navStamp = ''; return; }
     const e = state?.free?.expansion;
     if (!e) return;
-    const signature = [activeScene, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
+    const q=e.late?.[activeScene] || {};
+    const signature = [activeScene, q.roots, q.lit, q.stopped, q.kryazh, q.stall, q.cart, q.lantern,
+      q.done, q.trill, e.late?.station?.done, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
       e.forest.trace, e.forest.veresk, e.forest.restored].join('/');
     if (signature !== navStamp) {
       localNav = sceneNav(activeScene, e); navStamp = signature;
@@ -349,7 +386,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (id === 'garden' || id === 'mill') for (const [k, file] of Object.entries(EXPANSION_PROPS)) {
         if (id === 'garden' ? !k.startsWith('sluice') : k.startsWith('sluice')) loadOptional('exp-' + k, file);
       }
-      loadScenePlate(id).then(plate => {
+      const request=LATE_LAYOUT[id] ? loaded.then(()=>loadLateMap(id,images)) : loadScenePlate(id);
+      request.catch(error=>{console.error('Не удалось открыть карту',id,error);return null;}).then(plate => {
         if (signal.aborted || serial !== sceneSerial) return;
         scenePlate = plate; sceneLoading = false; stickDirty = true;
         if (!plate) {
@@ -410,8 +448,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       cancel(); return sceneAction(p);
     }
     if (activate && sceneNear(p)) {
-      markScene(p, { drag: 'Перетащи камень в светлое кольцо.', hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
-        trace: 'Проведи по живому корню от первой светлой точки.' }[p.kind]);
+      markScene(p, { drag: p.key ? 'Перетащи предмет на его светящийся силуэт.' : 'Перетащи камень в светлое кольцо.',
+        hold: 'Придержи палец на знаке, пока не сомкнётся кольцо.',
+        trace: p.id==='wheel-track' ? 'Проведи по следу колеса от первой светлой точки.' : 'Проведи по живому корню от первой светлой точки.' }[p.kind]);
       return true;
     }
     cancel();
@@ -528,9 +567,16 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   // Keep the shadow on the same safe path as other companions. Only the
   // bird rises, including when it crosses above the mage on a tight turn.
   function flyOwl(bird, dt) {
-    if (noMotion) { bird.flightHeight = 120; return; }
+    // Let her arc up over a conversation rather than hovering on a face.
+    let headroom=120;
+    if (LATE_LAYOUT[activeScene]) for (const p of scenePoints){
+      if (!p.actor || Math.abs(bird.x-p.x)>98)continue;
+      const dy=bird.y-p.y;
+      if (dy>=0 && dy<205) headroom=Math.max(headroom,dy+132);
+    }
+    if (noMotion) { bird.flightHeight = headroom; return; }
     const crossing = Math.max(0, 1 - Math.abs(bird.x - hero.x) / 92);
-    const height = 120 + 18 * bird.pace + crossing * clamp(bird.y - hero.y + 48, 0, 114);
+    const height = Math.max(headroom,120 + 18 * bird.pace + crossing * clamp(bird.y - hero.y + 48, 0, 114));
     const from = bird.altitude ?? height;
     bird.altitude = from + (height - from) * (1 - Math.exp(-9 * dt));
     // Alternate powered strokes and gliding. Neither is tied to footfalls.
@@ -671,7 +717,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       }
     }
     const bed = next.bed && (validBed(next.bed) || plots[1]);
-    const newerPlots = Object.values(next.free?.expansion?.economy?.plots || {}).map(p => [p.x, p.y].join('/')).join('-');
+    const newerPlots = [...Object.values(next.free?.expansion?.economy?.plots || {}),...tradeSites(next)].map(p => [p.x, p.y].join('/')).join('-');
     if (trial7) {
       const current = next.free?.adventure ? springStatus(next) : null;
       if (current?.stage !== ritual?.stage) {
@@ -714,7 +760,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       for (const [k, file] of estateAssets(home)) loadOptional(k, file);
       if (next.free.expansion.garden.done) loadOptional('exp-moonflower-bloom', EXPANSION_PROPS['moonflower-bloom']);
       for (const [k, file] of Object.entries(EXTRA_ACTOR_ART)) loadOptional(k, file);
+      if(next.free.expansion.swamp.owl) for(const key of ['shop','shop-shelf','mushroom-log','annex','still','hive','guest'])
+        loadOptional('late-'+key,LATE_ART[key]);
       loadOptional('familiar-' + companion, COMPANION_ART[companion]);
+      if (companion === 'kryazh') loadOptional('kryazh-step', LATE_ART['kryazh-step']);
       if (companion === 'owl') loadOptional('owl-flight', owlFlightArt);
       if (expansion.scenes.forest.available && !expansion.familiar.owned.veresk)
         loadOptional('familiar-veresk', COMPANION_ART.veresk);
@@ -812,7 +861,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       const cover = (p.id === 'cart' || p.id === 'board' || p.id === 'well')
         && hero.y <= p.y && Math.abs(hero.x - p.x) < p.w * .49 && p.y - hero.y < p.h - 40;
       if (cover) { c.save(); c.globalAlpha *= .61; }
-      if (p === hero) paintHero(c, images, hero, state.hero, t);
+      if (p === hero) {
+        paintHero(c, images, hero, state.hero, t);
+        if (!inside(hero)) paintTrailLight(c,state.free?.expansion?.trade,hero,t);
+      }
       else if (p === fox) paintFox(c, images, fox, t, ritual.stage, clue && (fox.waypoint || clue));
       else if (p === pet) paintSceneCompanion(c, images, pet, petId, t);
       else if (p.id === 'shrine') paintShrine(c, images, ritual, t, awakenedAt === null ? 1 : clamp((now - awakenedAt) / 1050, 0, 1));
@@ -843,9 +895,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#292a23'; c.fillRect(0, 0, width, height);
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
-    if (scenePlate) c.drawImage(scenePlate, 0, 0);
-    if (!sceneLoading) {
-      const tip = localHintUntil > now ? localHint : null;
+    const big=LATE_LAYOUT[activeScene];
+    const tip = localHintUntil > now ? localHint : null;
+    if (scenePlate && big) {
+      drawLateMap(c,scenePlate,expansion.scenes[activeScene],state,scenePoints,t,pointer?.sceneHand,now,tip,
+        {x:origin.x,y:origin.y,w:width/zoom,h:height/zoom},hero,pet,petId);
+    } else if (scenePlate) {
+      c.drawImage(scenePlate, 0, 0);
       paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip, scenePlate);
       if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
       paintHero(c, images, hero, state.hero, t);
@@ -853,6 +909,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     c.restore();
     if (!sceneLoading) paintDaylight(activeScene === 'chamber');
+    badge=null;
+    if (big && !sceneLoading && !pointer?.sceneHand) {
+      const p=sceneTarget(tip?.p?.id || expansion.scenes[activeScene].focus);
+      const pos=p && target(p.id);
+      if(p && !sceneNear(p) && (!pos.visible || pos.y < height*.24 || pos.y > height*.73)){
+        badge=drawGuide(c,{...p,name:p.label},pos,width,height,zoom,t,false);
+        badge.focusOnly=true;
+      }
+    }
     if (sceneLoading) {
       c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
       c.fillText('Открывается тропа…', width / 2, height * .53);
@@ -905,9 +970,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function pick(x, y) {
-    if (activeScene) return sceneHit(scenePoints, unproject({ x, y }), zoom);
     const badgeHit = badge && Math.abs(x - badge.x) < Math.max(22, badge.w / 2) && Math.abs(y - badge.y) <= Math.max(22, zoom * 24);
     if (badgeHit) return badge;
+    if (activeScene) return sceneHit(scenePoints, unproject({ x, y }), zoom);
     const hits = [];
     // Doors lead to their own resident. The lamp, its keeper and his daughter
     // are three distinct targets: no actor changes identity with the quest.
@@ -1030,8 +1095,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (!activeScene || paused || x < 0 || x > width || y < 0 || y > height) return;
       const choice = finishSceneHand(hand, unproject({ x, y }), performance.now());
       if (choice !== null) sceneAction(hand.control, choice);
-      else markScene(hand.control, { drag: 'Перетащи камень точно в светлое кольцо.',
-        trace: 'Палец сошёл с живого корня. Проведи по всем светлым узлам по порядку.',
+      else markScene(hand.control, { drag: hand.control.key ? 'Совмести предмет с его светлым силуэтом.' : 'Перетащи камень точно в светлое кольцо.',
+        trace: hand.control.id==='wheel-track' ? 'Продолжи след колеса по светлым точкам по порядку.'
+          : 'Палец сошёл с живого корня. Проведи по всем светлым узлам по порядку.',
         hold: 'Не отпускай, пока кольцо не замкнётся.' }[hand.control.kind]);
       return;
     }

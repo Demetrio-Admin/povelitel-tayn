@@ -4,7 +4,7 @@ import { findPath } from '../src/world/nav.js';
 import { SCENE_LAYOUT, SCENE_RESOURCES, sceneApproach, sceneNav, sceneRange, sceneDistance } from '../src/economy/expansionWorld.js';
 
 test('Every regional resource has a finite reachable approach in its unlocked scene', () => {
-  const unlocked = { forest: { restored: true }, swamp: { water: true, roots: true } };
+  const unlocked = { forest: { restored: true }, swamp: { water: true, roots: true }, late:{road:{roots:true}} };
   for (const [scene, resources] of Object.entries(SCENE_RESOURCES)) {
     const nav = sceneNav(scene, unlocked);
     for (const resource of resources) {
@@ -22,7 +22,7 @@ import { approach, navigation, start } from '../src/economy/worldData.js';
 import { walkPath, clearSegment, slideFeet } from '../src/economy/world.js';
 import { followFox, resetAlly } from '../src/economy/springWorld.js';
 
-const open = { forest: { restored: true }, swamp: { water: true, roots: true } };
+const open = { forest: { restored: true }, swamp: { water: true, roots: true }, late:{road:{roots:true}} };
 const feet = g => (x,y) => {
   const i = Math.round((x-g.x)/g.cell), j = Math.round((y-g.y)/g.cell);
   return i>=0 && i<g.cols && j>=0 && j<g.rows && !g.blocked[j*g.cols + i];

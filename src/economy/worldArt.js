@@ -804,8 +804,43 @@ function paintGreenhouse(c, a, p, state) {
   c.restore();
 }
 
+let buyerShadow;
+function counterShadow(img) {
+  if (buyerShadow) return buyerShadow;
+  buyerShadow=document.createElement('canvas');
+  buyerShadow.width=90;buyerShadow.height=132;
+  const c=buyerShadow.getContext('2d');
+  sprite(c,img,45,132,90,132,false,false);
+  c.globalCompositeOperation='source-in';c.fillStyle='#160f22';c.fillRect(0,0,90,132);
+  return buyerShadow;
+}
+
 export function paintEntity(c, a, p, state, t) {
   const { x, y, w, h, id } = p;
+  if(p.trade){
+    const img=a['late-'+p.k] || a.stall;
+    if(id==='late-shop' && !p.built){
+      sprite(c,a.city_walk_woodpile,x,y,w*.8,h*.53);
+      sprite(c,a.signpost_01,x-39,y-4,69,93);
+      fingerpost(c,x,y-128,'Лавка','down',false,t);
+      return;
+    }
+    if(p.gem) glow(c,x,y-h*.35,w*.85,'#6cf1ffc2');
+    sprite(c,img,x,y,w,h);
+    if(p.gem){
+      smallRing(c,x,y-3,w*.49,16,'#a4f5ffb3');
+      glints(c,p,t,45,5);
+    }
+    if(p.shelf && a['late-shop-shelf'])sprite(c,a['late-shop-shelf'],x+57,y,77,85);
+    if(p.seller && a['late-guest'])sprite(c,a['late-guest'],x-54,y,80,121+1.5*Math.sin(2*t));
+    if(id==='late-shop' && state.free.expansion.trade?.opened && !state.free.expansion.late?.road?.inn){
+      // The buyer has walked away. Her shadow still faces the counter.
+      c.save(); c.translate(x+13,y+20); c.transform(.57,-.11,.16+.09*Math.sin(t*1.1),-.42,0,0);
+      c.globalAlpha=.5+.09*Math.sin(t*1.4);c.drawImage(counterShadow(a['npc-marfa'] || a.npc_ilaria),-45,-132);c.restore();
+      sprite(c,a.rune_sigil_01,x+30,y+39,47,45,false,false);
+    }
+    return;
+  }
   if (id === 'greenhouse') return paintGreenhouse(c, a, p, state);
   if (p.source && p.readyAt > wallTime(state)) {
     // Retain a recognisable rock/stump. Herbs and fungi leave small shoots
@@ -1439,9 +1474,9 @@ export async function loadScenePlate(id) {
   return canvas;
 }
 
-const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111] };
+const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111], kryazh:[109,87],trill:[89,85] };
 const petColors = { veresk: '#aaffa059', salamander: '#ffac418a',
-  griffin: '#ffe7b358', dragon: '#bf9df983' };
+  griffin: '#ffe7b358', dragon: '#bf9df983', kryazh:'#f9c57a4c', trill:'#84d9f350' };
 
 // The four legs are separated below their knees in the approved 192px
 // fawn painting. Pivot those strips at their actual joints instead of
@@ -1503,7 +1538,7 @@ export function paintSceneCompanion(c, a, p, id, t) {
   const pace = t ? p.pace || 0 : 0;
   const phase = (p.walked || 0) * tau / (id === 'salamander' ? 76 : 124);
   const step = Math.sin(phase), breath = t ? Math.sin(t * 2.35) * (1 - pace) : 0;
-  const winged = id === 'griffin' || id === 'dragon';
+  const winged = id === 'griffin' || id === 'dragon' || id === 'trill';
   const overhead = winged ? pace * (13 + Math.sin(t * 4.5) * 2)
     : (id === 'veresk' ? 2.3 : 1.2) * pace * step * step;
   oval(c, p.x, p.y - 4, w * .28 - overhead * .13, 8, '#17251a72');
@@ -1515,7 +1550,7 @@ export function paintSceneCompanion(c, a, p, id, t) {
   else if (id === 'salamander') c.transform(1, 0, .066 * pace * step, 1, 0, 0);
   if (id === 'veresk' && pace > .03 && img.width === 192 && img.height === 192)
     trot(c, img, Math.min(w, h), phase, pace);
-  else sprite(c, img, 0, 0, w, h, false, false);
+  else sprite(c, id==='kryazh' && step>0 && pace>.1 && a['kryazh-step'] || img, 0, 0, w, h, false, false);
   c.restore();
 }
 
@@ -1868,6 +1903,7 @@ function drawSwamp(c, a, q, cfg, t, plate) {
 }
 
 const sourceLook = {
+  mistmint: ['frost', 93, 92],
   forestroot: ['resin_log_01', 72, 41], pollen: ['life_leaf', 72, 62], treesap: ['herb', 64, 78],
   marshreed: ['reeds_01', 69, 90], mistflower: ['flora', 74, 65], astraldust: ['rune_sigil_01', 70, 65]
 };
@@ -1896,7 +1932,7 @@ function drawSceneHand(c, a, hand, now) {
   const p = hand.control;
   if (p.kind === 'hold') {
     const u = Math.min(1, (now - hand.started) / HOLD_MS);
-    const color = { fire:'#ffe18b', life:'#d5ffc0', astral:'#e2ccff' }[p.choice];
+    const color = { fire:'#ffe18b', life:'#d5ffc0', astral:'#e2ccff', ritual:'#ffe4a3' }[p.choice];
     glow(c, p.x, p.y, 55 + 55 * u, color + '80');
     smallRing(c, p.x, p.y, 51, 51, '#31251ad0', 8);
     c.beginPath(); c.arc(p.x, p.y, 51, -Math.PI / 2, -Math.PI / 2 + tau * u);
@@ -1906,7 +1942,7 @@ function drawSceneHand(c, a, hand, now) {
     smallRing(c, p.drop.x, p.drop.y, 56, 32, valid ? '#fff9b2' : '#a9eec7');
     strokeSeries(c, [p, hand.at], '#88fff297', 3.3);
     glow(c, hand.at.x, hand.at.y, 78, '#80eada7a');
-    sprite(c, a['moss-rock'], hand.at.x, hand.at.y + 25, 100, 94);
+    sprite(c, p.key && a[p.key] || a['moss-rock'], hand.at.x, hand.at.y + (p.key?p.h*.5:25), p.key?p.w:100, p.key?p.h:94);
   } else if (p.kind === 'trace') {
     for (let i = 1; i < hand.traced; i++) beam(c, p.trace[i - 1], p.trace[i], '#ddfff1');
     const k = p.trace[Math.min(hand.traced, p.trace.length - 1)];
@@ -1925,6 +1961,15 @@ export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint,
   else if (id === 'chamber') drawChamber(c, a, e.chamber, config.controls, t);
   else if (id === 'forest') drawForest(c, a, e, config.controls, t, hand);
   else drawSwamp(c, a, e.swamp, config.controls, t, plate);
+  if(id==='chamber' && state.magic?.astral>=2) {
+    const p=config.controls['astral-niche'], looted=e.late?.niche;
+    glow(c,p.x,p.y,looted?61:84,'#bd88ffad');
+    if(looted) sprite(c,a['cache-open'],p.x,p.y+37,111,86);
+    else {
+      magicGlyph(c,'moon',p.x,p.y,32,'#f2dbff');
+      smallRing(c,p.x,p.y,47,47,'#d7c6fe');
+    }
+  }
   drawSceneSources(c, a, points, state, t);
   if (hint?.p) {
     const { x, y, w } = hint.p;
@@ -1998,3 +2043,5 @@ export function paintExpansionPortal(c, a, p, t) {
   fingerpost(c,x+p.signOffset[0],y+p.signOffset[1],p.sign,kind==='garden'?'left':'up',p.locked,t);
   if(!p.locked) smallRing(c,x,y+2,38+Math.sin(t*2.3)*3,10,'#fdde9dbc');
 }
+// Shared by the larger scrolling maps; art remains in its original scale.
+export { tile, seamless, glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident };

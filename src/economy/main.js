@@ -13,6 +13,7 @@ import {springGuide} from './springUI.js';
 import {CACHE2_TARGET,WATER_TARGET,WATER_ITEM,familiarStatus} from './familiarProgress.js';
 import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
+import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -134,7 +135,7 @@ function enterFree(){
 enterFree();
 persist();
 
-const btn=(label,action,opts={})=>`<button type="button" class="${opts.secondary?'secondary':'primary'}" data-action="${action}" ${opts.disabled?'disabled':''}>${label}</button>`;
+const btn=(label,action,opts={})=>`<button type="button" class="${opts.secondary?'secondary':'primary'}" data-action="${action}" ${opts.event?eventAttrs(opts.event):''} ${opts.disabled?'disabled':''}>${label}</button>`;
 const actions=(...buttons)=>`<div class="actions">${buttons.join('')}</div>`;
 const img=(file,alt='')=>`<img src="${file}" alt="${alt}" draggable="false">`;
 const itemIcon=key=>key===WATER_ITEM?WATER_LILY_ART:
@@ -160,7 +161,7 @@ const order=()=>getOrder(state);
 const playing=()=>!['select','expulsion'].includes(state.stage);
 const art=(key)=>ART+key+'.webp';
 const oldPot=()=>art('pot-old'),goodPot=()=>art(state.potLevel===2?'pot-upgrade':'pot-good');
-function toast(message,warn=false){
+function toast(message,warn=false,portrait=''){
   if(!message)return;
   if(warn&&panel){
     const sheet=modal.querySelector('.sheet');if(sheet){let e=sheet.querySelector('.modal-notice');
@@ -168,7 +169,11 @@ function toast(message,warn=false){
       e.textContent=message;e.scrollIntoView({block:'nearest'});return;}
   }
   const el=$('eco-toast');el.textContent=message;el.classList.toggle('warn',warn);el.hidden=false;clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>{el.hidden=true;},trial7?Math.max(1650,Math.min(5200,message.length*48)):3600);
+  if(portrait){
+    const face=document.createElement('img');face.src=portrait;face.alt='';el.prepend(face);
+  }
+  toastTimer=setTimeout(()=>{el.hidden=true;},portrait?Math.max(4000,Math.min(10000,message.length*62)):
+    trial7?Math.max(1650,Math.min(5200,message.length*48)):3600);
 }
 function requiredSpell(id){
   if(state.free){
@@ -209,7 +214,8 @@ function drawContext(goal){
   const local=state.free?.expansion?.scene;
   if(local){
     const target=position?.scene===local&&!position.sceneLoading&&position.sceneTarget;
-    const label=target==='scene-exit'?({swamp:'В лес',chamber:'К мельнице'}[local]||'В деревню'):
+    const label=target==='scene-exit'?({swamp:'В лес',chamber:'К мельнице',station:'На тракт',town:'На тракт'}[local]||'В деревню'):
+      target==='passage-station'?'На станцию':target==='passage-town'?'В городок':
       target==='passage-chamber'?'В комнату':target==='passage-swamp'?'На болота':
       target==='herbalist'?'Травница':target==='treesap'&&expansion.lifeRestoreReady()?'Жизнь II':'';
     $('eco-context').hidden=!label||!!panel||palette||!playing();
@@ -221,7 +227,7 @@ function drawContext(goal){
   const id=near;
   const contextual=$('eco-context');contextual.hidden=palette||(id==='shrine' && position?.atShrine && state.free?.adventure?.started)||!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({'trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     setLabel($('eco-interact-label'),label);
   }
   setAttr($('eco-guide'),'aria-label',near===goal.target?'Взаимодействовать с целью':'К цели');
@@ -323,10 +329,13 @@ function workTasks(){
   if(!state.free)return [];
   // The HUD only needs the latest timers, not every candidate planting
   // option, resource check and growth forecast at each plot.
-  const plots=state.free.expansion?.economy?.plots;
+  const plots=state.free.expansion?.economy?.plots,shop=state.free.expansion?.trade;
+  const timer=at=>at?{readyAt:at}:null;
   return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
     ['bed2','Грядка II',plots?.bed2?.crop],['bed3','Грядка III',plots?.bed3?.crop],
-    ['greenhouse','Теплица',plots?.greenhouse?.crop]].filter(([, ,t])=>t?.readyAt!=null);
+    ['greenhouse','Теплица',plots?.greenhouse?.crop],['trade-log','Грибница',timer(shop?.logAt)],
+    ['trade-still','Куб',timer(shop?.distill?.[0]?.at)],['trade-still','Погреб',timer(shop?.cellarAt)],
+    ['late-line','Сборщик',timer(shop?.routeAt)],['late-line','Смена',timer(shop?.line?.at)]].filter(([, ,t])=>t?.readyAt!=null);
 }
 function drawWork(){
   const el=$('eco-work');
@@ -337,12 +346,12 @@ function drawWork(){
   const queue=workTasks().sort((a,b)=>a[2].readyAt-b[2].readyAt);
   const control=springControl();
   const tasks=trial7?(control?[]:queue.slice(0,1)):queue;
-  const stamp=placing?'placing':tasks.map(([id])=>id+'-'+queue.length).join(':')+control;
+  const stamp=placing?'placing':tasks.map(([id,title])=>id+'-'+title+'-'+queue.length).join(':')+control;
   el.hidden=!stamp||palette;
   if(el.dataset.tasks!==stamp){
     el.dataset.tasks=stamp;
     el.innerHTML=placing?'<button type="button" data-action="cancel-place">Выбери участок · Отмена ×</button>':
-      tasks.map(([id,title])=>`<button type="button" data-action="walk-${id}">${title} <b></b>${trial7&&queue.length>1?'<small>+'+(queue.length-1)+'</small>':''}</button>`).join('')+control;
+      tasks.map(([id,title])=>`<button type="button" data-action="${id==='late-line'?id:'walk-'+id}">${title} <b></b>${trial7&&queue.length>1?'<small>+'+(queue.length-1)+'</small>':''}</button>`).join('')+control;
   }
   if(!placing)tasks.forEach(([, ,t],i)=>{
     const left=t.readyAt-validNow(), b=el.children[i].firstElementChild;
@@ -357,7 +366,7 @@ function renderWorld(){
   world?.render(state,goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
 function render(){drawHUD();renderWorld();if(sound)playMusic();}
-function dispatch(action,{keep=false,silent=false}={}){
+function dispatch(action,{keep=false,silent=false,receipt}={}){
   const before=state;const result=reduce(state,{...action,now:validNow()});
   if(!result.ok){toast(result.message,true);return false;}
   state=result.state;
@@ -372,10 +381,11 @@ function dispatch(action,{keep=false,silent=false}={}){
   }
   if(!keep)closeSheet(false);
   render();
-  if(action.type==='EXP_WALK'&&action.target!=='village'&&!before.free.expansion[action.target]?.entered){
+  if(action.type==='EXP_WALK'&&action.target!=='village'&&!before.free.expansion[action.target]?.entered&&!before.free.expansion.late?.[action.target]?.entered){
     const q=expView(state,validNow())?.scenes?.[action.target];
     if(q?.intro&&q.intro!==q.detail)toast(q.intro);
-  }else if(!silent)toast(result.message);
+  }else if(!silent)toast(result.message,false,portraitFor(action));
+  receipt?.(result.message);
   return true;
 }
 function closeSheet(renderAgain=true){
@@ -762,10 +772,11 @@ function homesteadSheet(){
 }
 function dailySheet(){
   const d=dailyStatus(state,validNow());
+  const claimed=d.claimable&&d.next===1?0:d.streak;
   sheet('daily','Лунный календарь','Награда за вход',`<p>Каждый новый день приносит больше сапфиров. Пропущенный день начинает серию заново; уже полученные сапфиры остаются у тебя.</p>
-    <div class="week">${TERMS.daily.map((n,i)=>`<div class="day ${i<d.streak?'claimed':''} ${d.claimable&&i+1===d.next?'next':''}"><span>${i+1}</span>${img(SPRITE+'icon_sapphire.webp')}<b>${n}</b></div>`).join('')}</div>
+    <div class="week">${(d.rewards||TERMS.daily).map((n,i)=>`<div class="day ${i<claimed?'claimed':''} ${d.claimable&&i+1===d.next?'next':''}"><span>${i+1}</span>${img(SPRITE+'icon_sapphire.webp')}<b>${n}</b></div>`).join('')}</div>
     ${d.claimable?reward(gems(d.reward)):note('Награда сегодня уже получена. Новый игровой день в 00:00 (UTC+5).')}
-    ${actions(btn(d.claimable?'Получить награду':'Сегодня получено','daily-claim',{disabled:!d.claimable}),btn('Назад','menu',{secondary:true}))}`);
+    ${actions(btn(d.claimable?'Получить награду':'Сегодня получено','daily-claim',{disabled:!d.claimable}))}${late.weekMarkup()}${actions(btn('Назад','menu',{secondary:true}))}`,{data:{resetAt:d.resetAt}});
 }
 function menuSheet(){
   const d=dailyStatus(state,validNow());
@@ -781,7 +792,7 @@ function menuSheet(){
   }
   sheet('menu','Меню','Своя печать',
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
-    audioOptions()+
+    late.shortcut()+audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       btn('Старое сохранение','trial-profile',{secondary:true}),
       btn('Начать заново','reset',{secondary:true})));
@@ -822,7 +833,7 @@ function walkBase(id,focus=false){
 }
 function focusBase(id){return walkBase(id,true);}
 const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
-  walk:walkBase,focus:focusBase,expansion:()=>expansion,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
+  walk:walkBase,focus:focusBase,expansion:()=>expansion,late:()=>late,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:itemIcon,
   clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(ritualSpell()||id);drawSpells();drawContext();},
@@ -830,8 +841,10 @@ const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,c
 const familiar=createFamiliarUI({read:()=>state,now:validNow,clock,sheet,btn,actions,close:closeSheet,dispatch,
   walk:walkBase,focus:focusBase,toast,itemImg,showGarden:bedSheet,findRare:foxFindRare,
   collection:()=>expansion.collection(), getActive:()=>expansion.active()});
-const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions,img,note,sheet,close:closeSheet,dispatch,
+const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions,img,note,sheet,close:closeSheet,dispatch,late:()=>late,
   walk:walkBase,world:()=>world,toast,itemImg,name,settings,workTasks,openProject:free.openProject,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
+const late=createLateUI({read:()=>state,clock,btn,actions,img,sheet,dispatch,modal,
+  openCalendar:dailySheet,openGear:expansion.equipment,openProject:free.openProject});
 function springHint(highlight=true){
   const a=springGuide(state);
   if(!a || panel || !position?.atShrine)return;
@@ -897,7 +910,7 @@ function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
   if(palette){palette=false;drawSpells();drawWork();}
   if(id==='bog-herbalist'&&free.encounter(id))return;
-  if(expansion.encounter(id))return;
+  if(late.encounter(id)||expansion.encounter(id))return;
   if(state.free?.adventure){
     if(id==='shrine'){touchSpring();return;}
     if(id==='kapel'){if(state.free.adventure.claimed)familiar.open();else foxSense();return;}
@@ -1015,7 +1028,7 @@ function action(actionName){
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
   if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
-  if(playing()&&!cutsceneReplay&&expansion.action(actionName,panel,data))return;
+  if(playing()&&!cutsceneReplay&&(late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
     if(actionName==='spring-hint'){springHint();return;}
@@ -1112,10 +1125,13 @@ function action(actionName){
     return;
   }
 }
-function tick(){
+function tick(active=true){
   const now=validNow();
   if(!playing())return;
-  const old=state,newer=reduce(state,{type:'TICK',now});
+  // A suspended device may never fire visibilitychange. A pause is not a
+  // personal sale. Hired sellers still use the full elapsed wall time.
+  const present=active&&!document.hidden&&now-state.now<=2500;
+  const old=state,newer=reduce(state,{type:'TICK',now,active:present});
   if(newer.ok)state=newer.state;
   // Timed upgrades need to affect the map immediately, even when the
   // player hasn't interacted since ordering the work. Refresh only once.
@@ -1130,10 +1146,13 @@ function tick(){
   if (!document.hidden && state.now-old.now<3000 && old.brewing && state.brewing &&
       old.brewing.readyAt>old.now && state.brewing.readyAt<=state.now) sound?.play('potion');
   if (finished.length && !document.hidden && state.now-old.now<3000) sound?.play('upgrade');
-  // No timer grants a reward. Collection/sale still require explicit actions.
-  if(finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
+  // Persist actual timed receipts, not every frame of the sales clock.
+  const traded=old.history!==state.history||old.coins!==state.coins||old.sapphires!==state.sapphires;
+  if(panel==='daily'&&(traded||now>=panelData?.resetAt))dailySheet();
+  if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
+  if(traded||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
-  if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);}
+  if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);}
   if(panel==='brew-rush'||(panel==='recipe'&&!heatFrame))refreshBrewUI();
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
@@ -1165,7 +1184,7 @@ window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pau
 window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){sound?.visible(false);persist();bgm?.pause();}
-  else{tick();playMusic();sound?.visible(true);}
+  else{tick(false);playMusic();sound?.visible(true);}
 });
 if(sound){
   const gesture=e=>{if(e.isTrusted)sound.unlock();};

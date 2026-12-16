@@ -211,7 +211,7 @@ async function play(browser,origin,[width,height]){
     await close();
   }
   async function earn(){
-    const days=[3,4,5,6,8,10,14];
+    const days=[4,6,8,10,12,15,20];
     for(const [i,n] of days.entries()){
       if(i)await page.clock.setSystemTime(previous.now+i*86400000);
       const before=await read();
@@ -221,7 +221,7 @@ async function play(browser,origin,[width,height]){
       assert.ok(await control('daily-claim').isDisabled());
       await close();
     }
-    assert.equal((await read()).sapphires,previous.sapphires+50);
+    assert.equal((await read()).sapphires,previous.sapphires+75);
   }
   async function brew(kind,time){
     await catalogue('brew');await action('walk-cauldron');
@@ -264,8 +264,9 @@ async function play(browser,origin,[width,height]){
     await catalogue();
     await action('project-gemfloor');
     await preview('gemfloor');
+    const balanceBeforeCancel=(await read()).sapphires;
     await action('gild-gemfloor');await action('cancel-project');
-    assert.equal((await read()).sapphires,width===390?55:555);
+    assert.equal((await read()).sapphires,balanceBeforeCancel);
     await charm('gemfloor',50);
     await close();
     await shot('05-inlaid');

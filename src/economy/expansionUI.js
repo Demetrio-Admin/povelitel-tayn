@@ -12,6 +12,9 @@ export const SCENES = Object.freeze({
   mill: { title:'Мельница Гордея', entrance:'mill', place:'Мельница', way:'На северо-восток от доски объявлений' },
   chamber: { title:'Тайная комната мельника', parent:'mill', entrance:'passage-chamber', place:'Тайная комната', way:'Дверь слева от колеса' },
   forest: { title:'Лес, который забыл весну', entrance:'forest-gate', place:'Лес', way:'Тропа на север от доски объявлений' },
+  road: { title:'Торговый тракт', entrance:'trade-road', place:'Торговый тракт', way:'Через указатель у мельницы', picture:'inn' },
+  station: { title:'Станция Гильдии', parent:'road', entrance:'passage-station', place:'Станция', way:'Под грузовой платформой на тракте', picture:'pump' },
+  town: { title:'Торговый городок', parent:'road', entrance:'passage-town', place:'Городок', way:'По дороге караванов', picture:'fair-stall' },
   swamp: { title:'Болота шепчущих огней', parent:'forest', entrance:'passage-swamp', place:'Болота', way:'Через лес, под аркой у дуба' },
 });
 const village = { place:'Деревня' };
@@ -29,6 +32,10 @@ export const FAMILIARS=Object.freeze({
   kapel: { title:'Капель', role:'Водяной лисёнок', art:'./assets/economy/world/spring/fox-sit.webp', unlock:'Пробуди Спящий родник.', ability:'Чутьё, водные проходы и садовая роса.' },
   veresk: { title:'Вереск', role:'Лесной оленёнок', unlock:'Освободи Вереска в лесу.', ability:'Корневые тропы и восстановление леса.' },
   owl: { title:'Лунная сова', role:'Хранительница отражений', unlock:'Освободи сову в болотных руинах.', ability:'Астральные следы и скрытые знаки.' },
+  kryazh: { title:'Кряж', role:'Каменный барсучок', art:'./assets/economy/late/kryazh.webp',
+    unlock:'После спасения станции пройди испытание. Договор: 220 монет, туманная мята и живой корень.', ability:'Удерживает механизмы, пока ты работаешь в другом месте.' },
+  trill: { title:'Трель', role:'Ярмарочная сойка', art:'./assets/economy/late/trel.webp',
+    unlock:'Встреть её на ярмарке. Договор станет доступен после 10-го этапа.', ability:'Запоминает звуки и повторяет их в другом месте.' },
   salamander: { title:'Огненная саламандра', role:'Тестовый премиум', unlock:'Тестовая лавка.', ability:'Ручная помощь у котла.' },
   griffin: { title:'Серебряный грифон', role:'Тестовый премиум', unlock:'Тестовая лавка.', ability:'Чутьё на редкое сырьё и усиление сбора.' },
   dragon: { title:'Астральный дракон', role:'Тестовый премиум', unlock:'Тестовая лавка.', ability:'Находки среди астральных следов.' },
@@ -67,7 +74,7 @@ export function expItem(id) {
 }
 
 function readChest(obj){return Object.entries(obj||{}).filter(([,n])=>Number(n)>0)}
-export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,workTasks,openBag,openKapel,openMainGarden,openRecipe,openProject}) {
+export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,close,dispatch,walk,world,toast,itemImg,name,settings,workTasks,openBag,openKapel,openMainGarden,openRecipe,openProject,late}) {
   const a=()=>expView(read(),now());
   const sto=()=>expStorage(read())||emptySto;
   const shop=()=>expHouse(read(),now());
@@ -88,7 +95,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const tasks=workTasks().filter(([id])=>sceneNow()||goal?.target!==id);
     if(!tasks.length)return '';
     return heading('В работе')+'<div class="exp-work-list">'+tasks.map(([id,title,entry])=>
-      `<button type="button" class="secondary" data-action="walk-${id}"><span>${title}</span> <b data-exp-task-time="${entry.readyAt}">${taskLabel(entry.readyAt)}</b></button>`).join('')+'</div>';
+      `<button type="button" class="secondary" data-action="${id==='late-line'?id:'walk-'+id}"><span>${title}</span> <b data-exp-task-time="${entry.readyAt}">${taskLabel(entry.readyAt)}</b></button>`).join('')+'</div>';
   }
 
   function displaySceneGoal(view=a()) {
@@ -102,22 +109,24 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     const parts=[];
     if(id) {
       const via=SCENES[id].parent;
-      parts.push(line('К выходу',via?'Обратный путь через '+(via==='mill'?'мельницу':'лес'):'Тропа в деревню',
+      parts.push(line('К выходу',via?'Сначала: '+placeName(via):'Тропа в деревню',
         'Подойти к выходу','trail-village',iconFile('map')));
     }
     for(const [key,d] of Object.entries(SCENES)){
       const q=data.scenes[key];
-      if(key===id||(!q.available&&!q.done&&next?.id!==key))continue;
+      if(!q||key===id||(!q.available&&!q.done&&next?.id!==key))continue;
       const path=waypoint(id,key);
       const enabled=q.available&&!!path;
       const progress=!enabled?q.reason:q.done?'Знакомое место':next?.id===key&&!id&&goal?.id!==key?next.detail:q.detail||q.objective;
       const direction=(id||d.parent)&&enabled?'Сначала: '+path.place:d.way;
-      parts.push(line(d.place,progress,direction,'trail-'+key,art(key),!enabled));
+      const pic=d.picture?'./assets/economy/late/'+d.picture+'.webp':art(key);
+      const row=line(d.place,progress,direction,'trail-'+key,pic,!enabled);
+      if(d.picture&&!q.done)parts.splice(id?1:0,0,row);else parts.push(row);
     }
     const notes=(data.memories||[]).map(n=>note(escape(n.text))).join('');
     return (current?.intro?`<p class="small">${escape(current.intro)}</p>`:'')+
-      (data.lens?.owned?line('Лунная линза',data.lens.equipped?'Надета':'В сумке','Снаряжение','exp-gear',iconFile('astral_lens')):'')+
-      (parts.length?heading('Тропы')+section(parts):'')+
+      (data.lens?.owned?line(data.familiar.owned.owl?'Артефакты':'Лунная линза',data.lens.equipped?'Линза надета':'Линза в коллекции','Снаряжение','exp-gear',iconFile('astral_lens')):'')+
+      late().shortcut()+(parts.length?heading('Тропы')+section(parts):'')+
       workMarkup(goal)+(notes?`<details class="journal-fold"><summary>Улики · ${data.memories.length}</summary>${notes}</details>`:'');
   }
 
@@ -169,6 +178,13 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
       return false;
     }
     if(!event||!['EXP_PUZZLE','EXP_GATHER'].includes(event.type)||!canAct(event.target))return false;
+    if(event.id==='kryazh'&&event.target==='station'&&a()?.late?.station?.trial==='ready'){
+      sheet('exp-contract','Договор с Кряжем','Каменный барсучок',
+        `<div class="exp-preview">${img(petImage('kryazh'))}<p>Кряж удержит тяжёлый механизм, пока ты занят${read().hero==='witch'?'а':''} на другом конце зала.</p></div>`+
+        note('На договор уйдут 220 монет, 1 туманная мята и 1 живой корень.')+
+        actions(btn('Заключить договор','late-sign-kryazh'),btn('Не сейчас','close',secondary)),{data:{event}});
+      return false;
+    }
     const firstTalk=event.target==='swamp'&&event.id==='herbalist';
     const ok=dispatch(event,{silent:firstTalk});
     if(ok&&firstTalk)herbalist();
@@ -255,29 +271,32 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function pinned() {
     const id=settings.expSaving;
     if(!id)return null;
-    const u=shop()?.offers.find(u=>u.id===id)||catalogueSapphires(read()).find(u=>u.id===id);
+    const u=shop()?.offers.find(u=>u.id===id)||catalogueSapphires(read()).find(u=>u.id===id)||late().offer(id);
     return u&&!u.owned&&!u.building?u:null;
   }
   function equipment() {
     const lens=economy.artifactStatus?.(read())||a()?.lens;if(!lens)return;
     const tuning=shop()?.offers.find(o=>o.building&&['lens','artifact'].includes(o.id));
-    sheet('exp-gear','Артефакты','1 слот · смена бесплатна',
+    sheet('exp-gear','Артефакты','Исследование и ремесло · смена бесплатна',
       `<div class="exp-preview">${img('./assets/sprites/icon_astral_lens.webp')}
         <div><h3>Лунная линза ${roman(lens.tier)}</h3><p>${escape(lens.effect||'Показывает следы, скрытые магией.')} Её нельзя продать или потерять.</p></div></div>`+
       note(lens.owned?(lens.equipped?'Линза в активном слоте.':'Линза в коллекции. Перед поиском следов надень её.'):'Найди линзу за дверью в тайной комнате мельника.')+
       (tuning?`<p><b>${escape(tuning.title)}</b> · <span data-exp-build-time="${tuning.finishAt}">${clock(tuning.finishAt-now())}</span></p>`:'')+
-      actions(lens.owned?btn(lens.equipped?'Убрать из слота':'Надеть линзу','exp-equip'):'',lens.owned?btn('Улучшения линзы',lens.tier>=2?'exp-repair-artifact':'exp-repair-lens',secondary):'',btn('В гримуар','grimoire',secondary)));
+      actions(lens.owned?btn(lens.equipped?'Убрать из слота':'Надеть линзу','exp-equip'):'',lens.owned?btn('Улучшения линзы',lens.tier>=2?'exp-repair-artifact':'exp-repair-lens',secondary):'')+
+      late().gearMarkup()+actions(btn('В гримуар','grimoire',secondary)));
   }
   function collection() {
     const f=a()?.familiar;if(!f)return;
-    const keys=Object.keys(FAMILIARS);
+    const keys=Object.keys(FAMILIARS).filter(id=>f.owned.owl||!['kryazh','trill'].includes(id));
     const visual=keys.filter(id=>!['salamander','griffin','dragon'].includes(id)||f.owned[id]).map(id=>{
       const t=FAMILIARS[id],owned=f.owned[id],selected=f.active===id;
+      const place={kryazh:'station',trill:'town'}[id], met=id==='trill'&&a()?.late?.town?.trill;
+      const trail=place&&status(place)?.available&&!met?btn(id==='kryazh'?'Найти Кряжа':'К сойке',place===sceneNow()?'exp-hint-source-'+id:'trail-'+place,secondary):'';
       return `<div class="exp-pet-line${selected?' is-active':''}">
-        ${img(petImage(id))}<div><strong>${t.title}</strong><small>${t.role} · ${selected?'Рядом':owned?'В коллекции':'Ещё не найден'}</small>
+        ${img(petImage(id))}<div><strong>${t.title}</strong><small>${t.role} · ${selected?'Рядом':owned?'В коллекции':met?'Знакомы':'Ещё не найден'}</small>
         <p>${owned?t.ability:t.unlock}</p></div>
         ${owned?actions(btn('Подробнее','exp-pet-'+id,secondary),
-          !selected?btn('Позвать','exp-familiar-'+id):''):''}
+          !selected?btn('Позвать','exp-familiar-'+id):''):trail?actions(trail):''}
         </div>`;
     }).join('');
     sheet('exp-familiars','Фамильяры','1 активный спутник · смена бесплатна',
@@ -435,7 +454,9 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function action(key,panel,data){
     if(!hasExpansion(read()))return false;
     if(handleSceneAction(key,panel,data))return true;
-    if(key==='exp-storage'&&sto().chestReady){close();walk('house-chest');}
+    if(key==='late-sign-kryazh'&&panel==='exp-contract'&&canAct('station')&&data?.event?.id==='kryazh'){
+      dispatch(data.event);
+    }else if(key==='exp-storage'&&sto().chestReady){close();walk('house-chest');}
     else if(key==='exp-brew-heat'&&panel==='recipe'){
       const ability=petSettings('salamander')?.branches?.heat?.ability;
       if(ability?.available)transaction({type:'PET_ABILITY',target:'salamander',id:'heat',orderId:ability.orderId},openRecipe);

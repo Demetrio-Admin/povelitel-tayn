@@ -1,6 +1,7 @@
 // Economy v0.6 opt-in data. Do not apply these tables retroactively to the
 // unmarked part of a Trial 7 ledger (or to any other local profile).
 import { creditTestPack } from './bank.js';
+import { applyTrade, herbPerks, sieveRecipe } from './lateEconomy.js';
 import { expansionSource } from './expansionProgress.js';
 import { newExpansionStorage, storageStatus, homeInventory, consumeHome, applyExpansionStorage } from './expansionInventory.js';
 import { newExpansionPets, petCollection, expansionPetStatus, applyExpansionPet, expansionAfterPets,
@@ -22,12 +23,17 @@ export const expansionItemDefinitions = Object.freeze({
   marshreed: raw('Болотный камыш',8,30,'Болота · водные мостки Капеля','bundle'),
   mistflower: raw('Туманный цветок',16,55,'Болота · за переправой Вереска','frost_herb'),
   astraldust: raw('Астральная пыль',24,84,'Затопленные руины · Астрал I','dust'),
+  mistmint: raw('Туманная мята',15,58,'Торговый тракт · за восстановленной переправой','frost_herb'),
+  dewdrop: { ...product('Эссенция росы','potion_mana'),source:'Перегонный куб: туманная мята и лунная трава.' },
+  reservewine: { ...product('Выдержанный эликсир','potion_stable'),source:'Погреб выдержки: эссенция росы.' },
+  concentrate: { ...product('Концентрат','potion_warm'),source:'Чаша концентрации: два целебных настоя.' },
   restorative: product('Восстанавливающая настойка','potion_stable'),
   soothingbalm: product('Смягчающий бальзам','potion_brittle'),
   marshdraught: product('Настой туманного цветка','potion_warm'),
   starlight: product('Лунный эликсир','potion_mana'),
 });
 export function expandedSourceTarget(item) {
+  if (item==='mistmint') return 'trade-road';
   if (['forestroot','pollen','treesap'].includes(item)) return 'forest-gate';
   if (['marshreed','mistflower','astraldust'].includes(item)) return 'swamp-gate';
   if (item==='rootpowder') return 'mill';
@@ -280,6 +286,7 @@ export const expandedMovementBonus = petWalkMultiplier;
 export function premBrewModifiers(s,kind,input,ms,legacy=false) {
   const needs={ ...input };
   if (!econ(s)) return { needs,ms };
+  sieveRecipe(s,kind,needs);
   const common=['P','A','B','PP','PPP'].includes(kind), regional=['R','O','M','L'].includes(kind);
   const stock=homeInventory(s);
   if (kind==='O' && stock.rootpowder>0 && hasExpansionUpgrade(s,'workshop')) {
@@ -328,11 +335,11 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
       const crop=row.crop??null;
       const item=crop?.item || (crop?'herb':null);
       const left=crop?Math.max(0,crop.readyAt-current):0;
-      const yields=which=>plantDefs[which].amount+Number(!!s.free.upgrades?.yield)+Number(!!s.free.premium?.tray);
+      const yields=which=>plantDefs[which].amount+Number(!!s.free.upgrades?.yield)+Number(!!s.free.premium?.tray)+(which==='herb'?herbPerks(s):0);
       const plants=Object.entries(plantDefs).map(([item,def])=>{
         const duration=item==='herb'&&s.gardenLevel>=1?(!legacy&&s.gardenLevel===2?40000:60000):def.ms;
         const ms=expandedGrowMs(s,duration,id);
-        const reason=!available?'Вернись к усадьбе.':crop?'На этой грядке уже есть посадка.'
+        const reason=!available?'Вернись к усадьбе.':id==='bed'&&e.trade?.line?.growMs?'Грядку заняла садовница.':crop?'На этой грядке уже есть посадка.'
           :item==='lunarflower'&&!e.garden?.done?'Сначала помоги Веде.'
           :item==='forestroot'&&!hasExpansionUpgrade(s,'seeds')&&!e.pets?.entries?.veresk?.progress?.seeds
             ?'Нужна лесная селекция или «Семена леса II» Вереска.'
@@ -421,11 +428,12 @@ export function expansionPremium(s) {
 
 const ECON = new Set([ 'ECON_BUY','ECON_LIFE_TRIAL','ECON_LIFE_RESTORE','ECON_PLANT','ECON_HARVEST',
   'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT','ECON_BANK' ]);
-export function isExpansionEconomyAction(type) { return ECON.has(type)||type.startsWith('STORE_')||type.startsWith('PET_'); }
+export function isExpansionEconomyAction(type) { return ECON.has(type)||type.startsWith('TRADE_')||type.startsWith('STORE_')||type.startsWith('PET_'); }
 export function applyExpansionEconomy(s,a,ok,fail) {
   const e=exp(s), q=econ(s);
   if (!q) return fail('Расширенное хозяйство недоступно.');
   const { type,id }=a;
+  if (type.startsWith('TRADE_')) return applyTrade(s,a,ok,fail);
   if (type.startsWith('STORE_')) return applyExpansionStorage(s,a,ok,fail);
   if (type.startsWith('PET_')) return applyExpansionPet(s,a,ok,fail);
   const commit = (economy,message,patch={},back=s.free)=>

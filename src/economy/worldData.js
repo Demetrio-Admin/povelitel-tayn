@@ -43,6 +43,7 @@ export const terrain = buildTerrain({
     lane('veda-path', 84, [[501, 4565], [379, 4553], [264, 4543], [145, 4538]]),
     lane('forest-path', 78, [[1295, 4221], [1470, 4168], [1491, 4072], [1496, 3988], [1496, 3864]]),
     lane('mill-steps', 76, [[2542, 3804], [2616, 3785], [2612, 3673]]),
+    lane('trade-steps', 86, [[2418, 3841],[2354,3779],[2332,3696],[2308,3555]]),
   ],
   WATERS: [
     // A single outline avoids a second shoreline under the boat.
@@ -217,6 +218,7 @@ export function navigation(bed, state = {}) {
     solids: [
       ...original, ...(free?.adventure ? [...obstacles.filter(p => p !== south), ...cove] : obstacles),
       ...terrain.waterRects, ...desks,
+      ...tradeSites(state).map(p=>solidAt(p.x,p.y,p.w*.85,p.h*.49)),
       ...(free ? [
         solidAt(748, 4539, 87, 67), solidAt(242, 4412, 69, 84), solidAt(1566, 4746, 71, 88),
         solidAt(238, 4738, 84, 81), solidAt(1956, 4712, 89, 84),
@@ -252,6 +254,28 @@ export function approach(p) {
   };
   const [dx, dy] = p.plot ? [0, 100] : p.approach || offsets[p.id] || [80, 27];
   return { x: p.x + dx, y: p.y + dy };
+}
+
+// The kiosk opens on the north side of the stall, beside Savva's landing.
+// The cart remains usable for older errands. A different plot contains each
+// upgrade, including premium alternatives that occupy the same foundation.
+export function tradeSites(state) {
+  const e=state?.free?.expansion;
+  if(!e?.swamp?.owl) return [];
+  const t=e.trade || {}, o=t.owned || {};
+  const sites=[{ id:'late-shop', name:'Своя лавка', k:'shop', x:1136,y:4310,
+    w:168,h:176, approach:[68,79], built:!!t.opened, shelf:!!o.shelf, seller:!!o.seller }];
+  if(t.opened){
+    if (o.log || o.gemlog) sites.push({id:'trade-log',name:'Грибное бревно',k:'mushroom-log',
+      x:436,y:4328,w:156,h:112,approach:[0,85], gem:!!o.gemlog});
+    if (o.still || o.gemstill) sites.push({id:'trade-still',name:'Перегонный куб',k:'still',
+      x:1345,y:4284,w:126,h:141,approach:[-74,76],gem:!!o.gemstill});
+    if(o.annex) sites.push({id:'trade-annex',name:'Пристройка',k:'annex',
+      x:2704,y:3970,w:210,h:202,approach:[-70,89]});
+    if(o.pollinators) sites.push({id:'trade-hive',name:'Опылители',k:'hive',
+      x:626,y:4287,w:78,h:92,approach:[0,73]});
+  }
+  return sites.map(p=>({...p,trade:true}));
 }
 
 export function entities(state, placing = false, expansion = state.free?.expansion ? expansionStatus(state) : null) {
@@ -307,7 +331,9 @@ export function entities(state, placing = false, expansion = state.free?.expansi
           k: ['moss-rock', 'rock_medium_01', 'rune_sigil_01'][rune], spell: sealSpell(state) });
       }
       if (expansion?.enabled) {
+        nodes.push(...tradeSites(state));
         for (const [id, p] of Object.entries(EXPANSION_PORTALS)) {
+          if (id==='road' && !state.free.expansion.swamp.owl) continue;
           nodes.push({ ...p, kind: id, locked: !expansion.scenes[id]?.available });
         }
         nodes.push({ id: 'marfa', name: 'Марфа', k: 'npc-marfa', x: 1507, y: 4322, w: 97, h: 137,

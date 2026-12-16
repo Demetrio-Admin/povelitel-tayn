@@ -74,7 +74,7 @@ const patchTrade=(s,t)=>({...s,free:{...s.free,expansion:{...exp(s),trade:t}}});
 // Road orders can precede Savva's optional tutorial. Use one book from the
 // very first reservation; opening the shutters never resets its quotas.
 export function marketStart(s,region='road') {
-  const marker=region==='forest'?'tree-heart':'road-seal';
+  const marker=region==='swamp'?'owl':region==='forest'?'tree-heart':'road-seal';
   return shop(s)?.openedAt ?? s.history?.find(a=>a.type==='EXP_PUZZLE'&&a.id===marker)?.now ?? s.now;
 }
 export function regionalLedger(s,region='road') {
@@ -91,20 +91,24 @@ export function deliverRegionalOrder(t,id,at) {
   progress(t,'orders',at);
 }
 export const FOREST_ORDER='forest-lacquer';
+export const SWAMP_ORDER='swamp-wax';
 export const marketQuota=(s,now=s.now,region='road')=>Math.floor((now-marketStart(s,region))/shift);
 const lacquerJob=id=>typeof id==='string'&&/^job-ROOTLACQUER-\d+$/.test(id);
-export function forestSlot(s,now=s.now) {
-  const t=shop(s),quota=marketQuota(s,now,'forest');
-  if(t?.contracts[FOREST_ORDER]||s.free?.accepted?.some(lacquerJob))return 'accepted';
-  if(t?.delivered[FOREST_ORDER]===quota)return 'spent';
-  const since=marketStart(s,'forest')+quota*shift;
+const waxJob=id=>typeof id==='string'&&/^job-REEDWAX-\d+$/.test(id);
+function specialtySlot(s,now,region,slot,oldJob) {
+  const t=shop(s),quota=marketQuota(s,now,region);
+  if(t?.contracts[slot]||s.free?.accepted?.some(oldJob))return 'accepted';
+  if(t?.delivered[slot]===quota)return 'spent';
+  const since=marketStart(s,region)+quota*shift;
   for(let i=(s.history?.length||0)-1;i>=0;i--){
     const a=s.history[i];
     if(a.now<since)break;
-    if(a.type==='FREE_SELL'&&lacquerJob(a.orderId))return 'spent';
+    if(a.type==='FREE_SELL'&&oldJob(a.orderId))return 'spent';
   }
   return '';
 }
+export const forestSlot=(s,now=s.now)=>specialtySlot(s,now,'forest',FOREST_ORDER,lacquerJob);
+export const swampSlot=(s,now=s.now)=>specialtySlot(s,now,'swamp',SWAMP_ORDER,waxJob);
 function rate(t) {
   if(!(t.duty&&t.owned.clerk&&t.adaptive))return t.price;
   const n=total(t);
@@ -142,13 +146,14 @@ const sellerDue=t=>!t.duty||!t.nextAt||!total(t)?Infinity:
 const regionalMarkets={
   road:{key:'regional',products:['potion','tonic','mintoil'],place:'На тракте'},
   forest:{key:'forestRegion',products:['potion','tonic','rootlacquer'],place:'В лесу'},
+  swamp:{key:'swampRegion',products:['potion','tonic','reedwax'],place:'На болотах'},
 };
 const marketIds=Object.keys(regionalMarkets);
 const outlet=(s,id)=>exp(s)?.[regionalMarkets[id].key];
 export const regionalProducts=id=>regionalMarkets[id].products;
 const regionalItem=(id,r)=>regionalProducts(id).find(k=>r.shelf[k]);
 export function regionalQuote(id,r,item=regionalItem(id,r),price=r.price) {
-  const q=rates[price],factor=item==='mintoil'||item==='rootlacquer'?2:1;
+  const q=rates[price],factor=['mintoil','rootlacquer','reedwax'].includes(item)?2:1;
   const gross=q.gross*factor,fee=r.duty?Math.ceil(gross/10):0;
   return {item,price,label:q.label,gross,fee,net:gross-tare-fee,units:q.units*factor};
 }
@@ -271,7 +276,7 @@ export function tickTrade(before,next,active){
     regionalLive.set(next,elapsed);
     const r=outlet(next,id);
     if(elapsed>=visitor&&next.now>=r.nextAt)
-      return {type:'REGION_SERVE',now:next.now,step:String(r.sold),rules:'walk1',...(id==='forest'?{target:id}:{})};
+      return {type:'REGION_SERVE',now:next.now,step:String(r.sold),rules:'walk1',...(id==='road'?{}:{target:id})};
   }
   if(!active||!personal(a)||!personal(t))return null;
   const elapsed=(live.get(next)||0)+(next.now-before.now);

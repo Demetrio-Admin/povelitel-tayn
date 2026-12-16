@@ -1,7 +1,7 @@
 // Economy v0.6 opt-in data. Do not apply these tables retroactively to the
 // unmarked part of a Trial 7 ledger (or to any other local profile).
 import { creditTestPack } from './bank.js';
-import { applyTrade, forestSlot, herbPerks, sieveRecipe } from './lateEconomy.js';
+import { applyTrade, forestSlot, swampSlot, herbPerks, sieveRecipe } from './lateEconomy.js';
 import { artisanItems, artisanBatches, artisanFormula, artisanLock } from './recipeGrowth.js';
 import { recipeResidents } from './lateRecipeOrders.js';
 import { expansionSource } from './expansionProgress.js';
@@ -259,6 +259,7 @@ export function expandedJobs(s,recipeFor) {
     // The woodland board offers another hand-off of this commission, not
     // another reward. Actual old and already accepted rows remain readable.
     if(kind==='ROOTLACQUER'&&e.forestRegion&&!f.accepted.includes(id)&&forestSlot(s))return null;
+    if(kind==='REEDWAX'&&e.swampRegion&&!f.accepted.includes(id)&&swampSlot(s))return null;
     return job(recipeFor(kind),kind,id,list[n%list.length],{ regional:true });
   });
   if (s.orders>=2 && !q.marfa) {

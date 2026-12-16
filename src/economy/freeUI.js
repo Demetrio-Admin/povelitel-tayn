@@ -433,7 +433,7 @@ export function createFreeUI({
       return rows.length ? sub(title)+stack(...rows.map(orderRow)) : '';
     };
     sheet('village','Доска объявлений','Чистая награда после расходов на тару',
-      late().shortcut()+section('В работе',o=>o.accepted)+section('Новое в краю',o=>!o.accepted&&o.recommended)+section('Истории жителей',o=>!o.accepted&&!o.recommended&&o.story)
+      late().shortcut()+regional.localOrders()+section('В работе',o=>o.accepted)+section('Новое в краю',o=>!o.accepted&&o.recommended)+section('Истории жителей',o=>!o.accepted&&!o.recommended&&o.story)
       +section('Новые заказы',o=>!o.accepted&&!o.recommended&&!o.daily&&!o.story)
       +section('Особое дело дня',o=>!o.accepted&&!o.recommended&&o.daily)+pendingErrands(read())
       +(read().free.expansion?'':actions(pathButton('cauldron','К котлу · сварить впрок'),btn('Журнал','book',secondary))));
@@ -450,13 +450,14 @@ export function createFreeUI({
   function encounterClient(id) {
     const [title,role,,line] = people[id];
     const clue = read().free.expansion&&storyGreeting(read(),id);
+    const bay=id==='bog-herbalist'?regional.herbalist():null;
     const jobs = freeBoard(read()).filter(o=>o.target===id);
     const pending=read().village?.[id]?.accepted;
     const first = jobs.find(o=>o.ready&&o.accepted)||jobs.find(o=>o.accepted)||jobs[0];
-    if (jobs.length===1&&!pending&&!clue) { job(first.id,id); return; }
-    const greeting = clue || jobs.find(o=>o.story)?.text || line;
+    if (jobs.length===1&&!pending&&!clue&&!bay) { job(first.id,id); return; }
+    const greeting = clue || bay?.greeting || jobs.find(o=>o.story)?.text || line;
     sheet('client',title,role,
-      `<p>«${greeting}»</p>${stack(...jobs.map(orderRow))}${actions(story(id),btn('До встречи','close',secondary))}`,
+      `<p>«${greeting}»</p>${stack(...jobs.map(orderRow))}${actions(story(id),bay?.link||'',btn('До встречи','close',secondary))}`,
       {portrait:personPic(id),data:{target:id}});
   }
 

@@ -6,9 +6,10 @@ import { hasExpansionUpgrade } from './expansionEconomy.js';
 import { activeFamiliarId } from './expansionFamiliars.js';
 import { freeItems } from './freeEconomy.js';
 import { artisanFormula, artisanLock } from './recipeGrowth.js';
-import { FOREST_ORDER, TRADE_TERMS, marketStart, marketQuota, forestSlot, regionalLedger, deliverRegionalOrder,
+import { FOREST_ORDER, SWAMP_ORDER, TRADE_TERMS, marketStart, marketQuota, forestSlot, swampSlot, regionalLedger, deliverRegionalOrder,
   regionalProducts, regionalQuote, regionalCustomerMs, serveRegional, tradeAt } from './lateEconomy.js';
 import { recipeResidents } from './lateRecipeOrders.js';
+import { skyAt } from './sky.js';
 
 const { shift, visitor, demand } = TRADE_TERMS;
 const expansion = s => s.free?.expansion;
@@ -23,10 +24,10 @@ const count = (stock,id) => Object.hasOwn(stock,id) ? stock[id] : 0;
 const add = (stock,id,n) => { stock[id]=count(stock,id)+n; };
 const capacity = r => r.owned.house ? (r.owned.rack ? 16 : 12) : 0;
 const shelfCapacity = r => r.owned.stall ? (r.owned.shelf ? 6 : 4) : 0;
-const growMs = r => r.owned.glass ? 127500 : 150000;
-const oil = artisanFormula('MINTOIL'), lacquer=artisanFormula('ROOTLACQUER');
+const growMs = (r,g) => Math.round((g.growth||150000)*(r.owned.glass?.85:1));
+const oil = artisanFormula('MINTOIL'), lacquer=artisanFormula('ROOTLACQUER'), wax=artisanFormula('REEDWAX');
 const recipeNeeds = (r,g) => g.id==='road'&&r.dryResin ? {...g.recipe.needs,resin:0} : g.recipe.needs;
-const brewMs = (r,g) => Math.round(g.recipe.seconds*1000*(r.owned.hearth?0.9:1));
+const brewMs = (r,g) => Math.round(g.recipe.seconds*1000*(r.owned.hearth?(g.hearthFactor||.9):1));
 const millOutput = s => hasExpansionUpgrade(s,'dryer')?2:1;
 const both = (s,r,item) => count(s.inventory,item)+count(r.stock,item);
 const lack = (s,r,needs) => {
@@ -56,12 +57,21 @@ export function forestRegionState(s,now=s.now) {
   if(!resetIrrigation&&!resetSeeds)return r;
   return {...r,...(resetIrrigation?{irrigation:null,irrigationAt:0}:{}),...(resetSeeds?{seeds:null,seedsAt:0}:{})};
 }
+const newLights=()=>({views:[],revealed:false,lanterns:[],route:null,paid:false,finishAt:0});
+export function swampRegionState(s,now=s.now) {
+  const r=expansion(s)?.swampRegion;
+  if(!r)return {...empty(),lights:newLights(),basket:null,basketAt:0,boards:false,plantQueue:false};
+  const resetLights=r.lights.finishAt&&now>=r.lights.finishAt;
+  const resetBasket=r.basketAt&&now>=r.basketAt;
+  if(!resetLights&&!resetBasket)return r;
+  return {...r,...(resetLights?{lights:newLights()}:{}),...(resetBasket?{basket:null,basketAt:0}:{})};
+}
 
 // One paid-for trip, not a farm. Goods in transit are outside both stock
 // counts and wait on the wagon if the owner fills the main chest meanwhile.
 export function regionAt(s,now) {
   const e=expansion(s),patch={};
-  for(const [key,read] of [['regional',regionalState],['forestRegion',forestRegionState]]) {
+  for(const [key,read] of [['regional',regionalState],['forestRegion',forestRegionState],['swampRegion',swampRegionState]]) {
     if(!e[key])continue;
     let r=read(s,now);
     if(r.cargo&&r.cargo.at<=now) {
@@ -111,6 +121,18 @@ const forestProjects=[
   ['seller','Продавец Ефим',150,'stall','bank','Продаёт выставленные флаконы даже без тебя. Комиссия 10%, спрос общий.'],
   ['gardener','Лесничая Лукерья',190,'plot','moon_herb','Два посева за поручение. Из одного живого корня вырастут три, сбор у грядки.'],
 ];
+const swampProjects=[
+  ['house','Дом на сваях',140,'house','alchemy','Котёл для камышового воска и отдельная кладовая на 12 предметов.'],
+  ['stall','Лавка у причала',95,'stall','bank','4 места для настоев, тоников и воска. Торговля после открытия ставни Саввы.'],
+  ['plot','Камышовый садок',75,'plot','drop','Один стебель даёт три через 180 с. Туманный цветок ищи в дикой заводи.'],
+  ['rack','Сухие полки',105,'house','bundle','Кладовая: 12 → 16 мест.'],
+  ['glass','Защищённые короба',110,'plot','drop','Борта укрывают ростки. Новый камыш вырастет за 153 вместо 180 с.',{mintoil:1}],
+  ['gemglass','Рунные короба',150,'plot','drop','Те же 153 с. Вместо защищённых коробов, без мятного масла.',{},'glass'],
+  ['hearth','Глиняная плавильня',125,'house','ember','В новой плавильне воск готовится за 68 вместо 80 с.',{rootlacquer:1}],
+  ['gemhearth','Сапфировая плавильня',190,'house','ember','Те же 68 с. Вместо глиняной плавильни, без лесного лака.',{},'hearth'],
+  ['seller','Продавец Мирон',150,'stall','bank','Торгует только выставленным товаром, даже когда ты не здесь. 10% за продажу, спрос общий.'],
+  ['gardener','Помощница Устинья',190,'plot','drop','Один посев в запас. Отдай ей стебель заранее, после ручного сбора Устинья засадит садок.'],
+];
 const regions={
   road:{
     id:'road',key:'regional',open:s=>!!expansion(s)?.late?.road?.done,progress:'Восстанови тракт и открой Печать.',
@@ -129,6 +151,16 @@ const regions={
     place:'в лесу',go:'на лесную поляну',seller:'Ефим',call:'Ефима',gardener:'Лукерья',
     seedClue:'Найди живой корень у древнего дуба.',
     buildings:{house:'лесной дом',plot:'лесной питомник',stall:'лесную лавку'},
+  },
+  swamp:{
+    id:'swamp',key:'swampRegion',open:s=>!!expansion(s)?.swamp?.owl&&s.magic?.astral>=1,progress:'Освободи лунную сову и освой Астрал I.',
+    projects:swampProjects,state:swampRegionState,recipe:wax,plant:'marshreed',title:'Дом на сваях',brew:'Болотный котёл',
+    houseText:'Дом и свой котёл на сухом островке у болотной травницы.',recipeText:'Камышовый воск держит воду снаружи, а тепло внутри.',
+    plotTitle:'Камышовый садок',plotText:'В коробах растёт камыш. Туманный цветок и астральную пыль ищи в болотах.',
+    place:'на болотах',go:'к болотной пристани',seller:'Мирон',call:'Мирона',gardener:'Устинья',
+    seedClue:'Возьми стебель болотного камыша у водных мостков.',
+    buildings:{house:'дом на сваях',plot:'камышовый садок',stall:'лавку у причала'},
+    growth:180000,yield:3,hearthFactor:.85,
   },
 };
 const staff=['seller','gardener','courier'];
@@ -149,7 +181,7 @@ function offers(s,r,g,access) {
       id==='courier'&&!r.orders?'Сдай первый заказ у постоялого двора.':
       access||(funds<price?'Не хватает '+(baseId?'сапфиров: ':'монет: ')+(price-funds)+'.':'')||lack(s,r,materials);
     const action=actionFor(g,'BUY',{id});
-    return {id,title,price,group,icon,effect,day:g.id==='forest'?2:id==='courier'?7:5,materials,baseId:baseId||null,
+    return {id,title,price,group,icon,effect,day:g.id==='forest'?2:g.id==='swamp'?3:id==='courier'?7:5,materials,baseId:baseId||null,
       credit:0,currency,owned,replacedBy,exclusive,available:!reason,reason,action,
       text:effect+(supply?' Материал: '+supply+'.':''),
       buttons:[button(owned?'Уже куплено':staff.includes(id)?'Нанять':id===group?'Построить':'Купить',action,reason)]};
@@ -157,7 +189,7 @@ function offers(s,r,g,access) {
 }
 function brewSection(s,r,g,now,access,room) {
   const {kind,needs,product,title,icon}=g.recipe;
-  const batch=r.brew,wait=batch?batch.at-now:0,batchName=g.id==='forest'?'лак':'масло';
+  const batch=r.brew,wait=batch?batch.at-now:0,batchName=g.id==='forest'?'лак':g.id==='swamp'?'воск':'масло';
   const lock=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':batch?
     wait>0?'Котёл ещё занят.':room<1?'Нет места в сумке и кладовой.':'':artisanLock(s,kind)||lack(s,r,recipeNeeds(r,g)));
   const recipe=Object.keys(needs).map(k=>k==='resin'&&r.dryResin?'Смолу дал возница':name(k)+' '+both(s,r,k)+'/'+needs[k]).join(' · ');
@@ -185,20 +217,25 @@ function plotSection(s,r,g,now,access,room,id='plot') {
     wait>0?'Урожай ещё растёт.':room<n?'Освободи места для всего урожая: '+n+'.':'':
     learn||(!both(s,r,g.plant)?g.seedClue:''));
   const cycle=(type,props={})=>actionFor(g,type,{...(forest?{id}:{}),...props});
-  const buttons=[button(crop?'Собрать × '+n:'Посадить · '+clock(growMs(r)),cycle(crop?'HARVEST':'PLANT'),lock)];
-  if(!crop&&r.owned.gardener)buttons.push(button(g.gardener+' · два посева',cycle('PLANT',{choice:'help'}),lock||
+  const swamp=g.id==='swamp';
+  const buttons=[button(crop?'Собрать × '+n:'Посадить · '+clock(growMs(r,g)),cycle(crop?'HARVEST':'PLANT'),lock)];
+  if(!swamp&&!crop&&r.owned.gardener)buttons.push(button(g.gardener+' · два посева',cycle('PLANT',{choice:'help'}),lock||
     (forest&&[r.crop,r.crop2].some(q=>q?.assisted)?'Лукерья уже занята на соседней грядке.':'')));
-  const intro=forest?'Один живой корень → два.':'Одна веточка → две. Поливать не нужно.';
+  if(swamp&&crop&&r.owned.gardener)buttons.push(button(r.plantQueue?'Стебель уже отложен':'Оставить стебель Устинье',
+    actionFor(g,'ASSIGN'),access||(r.plantQueue?'Следующий посев подготовлен.':lack(s,r,{marshreed:1}))));
+  const intro=forest?'Один живой корень → два.':swamp?'Один стебель → три.':'Одна веточка → две. Поливать не нужно.';
   return section(id,id==='plot2'?'Вторая грядка':g.plotTitle,g.plotText,[
     row(g.plant,crop?(crop.assisted?g.gardener+' · ':'')+clock(wait):name(g.plant)+' · '+both(s,r,g.plant),
       (crop?'Урожай: '+n+'. Собери вручную.':intro+
-        (r.owned.gardener?' Садовница пересадит один: получишь три за '+clock(growMs(r)*2)+'.':''))+
-        (r.bonusWater&&!crop?.assisted?' +1 корень при следующем ручном сборе.':''),
+        (r.owned.gardener&&!swamp?' Садовница пересадит один: получишь три за '+clock(growMs(r,g)*2)+'.':''))+
+        (r.bonusWater&&!crop?.assisted?' +1 корень при следующем ручном сборе.':'')+
+        (r.plantQueue?' Устинья посеет один раз после сбора.':''),
       buttons,icon(g.plant))]);
 }
+const networkCargo=e=>e?.regional?.cargo||e?.forestRegion?.cargo||e?.swampRegion?.cargo;
 function stockSection(s,r,g,now,access,bagFree) {
   const e=expansion(s),courier=!!e?.regional?.owned.courier;
-  const cargo=e?.regional?.cargo||e?.forestRegion?.cargo;
+  const cargo=networkCargo(e);
   const free=capacity(r)-sum(r.stock),rows=[];
   const lock=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':'');
   if(r.cargo)rows.push(row('cargo','Федот · '+name(r.cargo.item)+' × '+r.cargo.n,
@@ -221,7 +258,7 @@ function stockSection(s,r,g,now,access,bagFree) {
   }
   return section('stock','Кладовая · '+sum(r.stock)+'/'+capacity(r),
     'Запасы остаются '+g.place+'. Сундук усадьбы отдельно.'+
-    (courier?' Посылка до 4 вещей, в пути 120 с.':g.id==='forest'?' Позже Федот с тракта сможет забрать груз.':''),rows);
+    (courier?' Посылка до 4 вещей, в пути 120 с.':g.id!=='road'?' Позже Федот с тракта сможет забрать груз.':''),rows);
 }
 function stallSection(s,r,g,t,access,room,nextMs) {
   const n=sum(r.shelf),limit=shelfCapacity(r),rows=[];
@@ -330,27 +367,50 @@ function forestOrder(s,r,now) {
     thanks:publicJob?'Лукерья проверила сток. «Теперь корни не пересохнут, а доски переживут сырую весну».':thanks};
 }
 function forestContractSection(s,r,g,t,access,now) {
-  const card=t?.contracts[FOREST_ORDER]||forestOrder(s,r,now),active=!!t?.contracts[FOREST_ORDER];
+  return specialtyContractSection(s,r,g,t,access,now,{
+    card:forestOrder(s,r,now),status:forestSlot(s,now),formula:lacquer,title:'Заказы лесной поляны',
+    same:'Тот же заказ на лак, что в деревне.',reserved:'Заказ на лак уже приняли в деревне. Сдай или отмени его там.',
+    spent:'Место для лесного заказа в этой смене использовано.',
+  });
+}
+function swampOrder(s,r,now) {
+  const index=marketQuota(s,now,'swamp'),safe=r.lights.route==='safe'&&!r.lights.paid;
+  const [,client,title,text,thanks]=recipeResidents.REEDWAX[index%2];
+  return {regional:'swamp',id:SWAMP_ORDER,orderId:'swamp:'+index+':'+(safe?'channel':'trade'),
+    item:wax.product,n:1,net:wax.gross-wax.fee,xp:wax.xp,event:safe?'channel':null,
+    title:safe?'Метки безопасного канала':title,client:safe?'Болотная травница':client,
+    text:safe?'Новый створ держится. Обмажем метки камышовым воском, чтобы их не размыло после дождя.':
+      text+' Оставь воск у причала, его заберут с ближайшей лодкой.',
+    thanks:safe?'Травница покрыла зарубки воском. Лодка прошла по створу и не задела ни одной сваи.':thanks};
+}
+function swampContractSection(s,r,g,t,access,now) {
+  return specialtyContractSection(s,r,g,t,access,now,{
+    card:swampOrder(s,r,now),status:swampSlot(s,now),formula:wax,title:'Заказы болотной пристани',
+    same:'Тот же заказ на воск, что на общей доске.',reserved:'Заказ на воск уже принят. Сдай или отмени его у прежнего заказчика.',
+    spent:'Место для болотного заказа в этой смене уже использовано.',
+  });
+}
+function specialtyContractSection(s,r,g,t,access,now,opts) {
+  const active=!!t?.contracts[opts.card.id],card=t?.contracts[opts.card.id]||opts.card;
   const title=card.title+(active?' · принят':''),have=both(s,r,card.item);
   const label=name(card.item)+' × '+card.n+' · +'+card.net+' монет, +'+card.xp+' опыта';
-  const status=forestSlot(s,now);
+  const {status,formula}=opts;
   let buttons=[],note=card.client+': «'+card.text+'» '+label+'. В наличии '+have+'.';
   if(active) {
     buttons=[button('Сдать · +'+card.net,actionFor(g,'DELIVER',{id:card.id}),access||
       (have<card.n?'Не хватает: '+(card.n-have)+'.':'')),
       button('Отказаться',actionFor(g,'CANCEL',{id:card.id}),access)];
   } else if(status==='accepted'){
-    note='Заказ на лак уже приняли в деревне. Сдай или отмени его там.';
+    note=opts.reserved;
   } else if(status==='spent'){
-    note='Место для лесного заказа в этой смене использовано. Следующее через '+clock(cycleEnd(s,now,g)-now)+'.';
+    note=opts.spent+' Следующее через '+clock(cycleEnd(s,now,g)-now)+'.';
   } else {
     const lock=access||(Object.keys(t?.contracts||{}).length>=(t?.owned.desk?2:1)?'Освободи место в общих контрактах.':'')||
-      artisanLock(s,'ROOTLACQUER');
+      artisanLock(s,formula.kind);
     buttons=[button('Принять',actionFor(g,'ACCEPT',{id:card.id,orderId:card.orderId}),lock)];
   }
-  return section('contracts','Заказы лесной поляны',
-    'Тот же заказ на лак, что в деревне. Сдаётся один раз за смену. Принятый заказ ждёт без срока.',
-    [row(card.id,title,note,buttons,lacquer.icon)]);
+  return section('contracts',opts.title,opts.same+' Сдаётся один раз за смену. Принятый заказ ждёт без срока.',
+    [row(card.id,title,note,buttons,formula.icon)]);
 }
 function forestEvents(s,r,g,access,room) {
   const cast=(name,choice,title,reason='')=>button(title,actionFor(g,'EVENT',{id:name,choice}),access||reason);
@@ -409,20 +469,105 @@ function forestEvents(s,r,g,access,room) {
       row('caretaker','Не только монеты','«Сок берут у старого дуба, мёд у пчёл. За живым корнем раньше ходили далеко. Теперь часть можно растить у канавки».')]),
   ];
 }
+// Align with the existing sky clock, not the device's timezone. Once a
+// player has inspected a light/read the current, there is no more clock gate.
+export function swampEventWindows(s,r=swampRegionState(s),now=s.now) {
+  const epoch=s.history?.find(a=>a.type==='EXPANSION_START')?.now ?? s.now;
+  const elapsed=Math.max(0,now-epoch),phase=skyAt(elapsed).phase;
+  const period=24*60000,dusk=14*60000,inside=elapsed%period;
+  const evening=phase==='evening',daylight=phase==='morning'||phase==='day';
+  const startedLights=r.lights.views.length>0,startedBasket=!!r.basket;
+  const lightsOpen=!r.lights.route&&(startedLights||evening);
+  const basketOpen=!['returned','sown'].includes(r.basket)&&(startedBasket||daylight);
+  const lightsWhen=r.lights.route?(r.lights.paid||r.lights.route==='niche'?'Новый створ после смены.':'Заказ ждёт у причала.'):
+    startedLights?'Огни можно проверять без спешки.':evening?'Огни видны в сумерках.':
+      'До сумерек '+clock((dusk-inside+period)%period)+'.';
+  const basketWhen=['returned','sown'].includes(r.basket)?'Корзина спасена до новой смены.':
+    startedBasket?'Корзину не унесёт, можно вернуться позже.':daylight?'Днём течение хорошо видно.':'До рассвета '+clock(period-inside)+'.';
+  return {lightsOpen,basketOpen,lightsWhen,basketWhen};
+}
+function swampEvents(s,r,g,access,room,windows) {
+  const cast=(name,choice,title,reason='')=>button(title,actionFor(g,'EVENT',{id:name,choice}),access||reason);
+  const magic=k=>s.magic?.[k]>=1?'':'Сначала освой заклинание.';
+  const {lightsOpen,basketOpen,lightsWhen,basketWhen}=windows,l=r.lights,active=activeFamiliarId(s);
+  const used=swampSlot(s);
+  const slot=used==='spent'?'Болотный заказ в этой смене уже закрыт. Дождись смены.':
+    used==='accepted'?'Уже принят заказ на воск. Сначала сдай или отмени его.':'';
+  const lowerSeen=l.views.includes('lower'),upperSeen=l.views.includes('upper');
+  const lower=row('view-lower','Нижний настил',
+    lowerSeen?'Ложный огонёк перепрыгивает с воды на воду. Настоящий держится на месте возле сваи с петлёй.':
+      'Отсюда видны две сваи и три огня. Проверь, сидит ли каждый огонёк на своём месте.',
+    lowerSeen||l.route?[]:[cast('lights','look-lower','Посмотреть с настила',lightsOpen?'':lightsWhen)],'map');
+  const upperButtons=!upperSeen&&!l.route?[cast('lights','look-upper','Сравнить с другого берега',lightsOpen?'':lightsWhen)]:
+    upperSeen&&lowerSeen&&!l.revealed?[cast('lights','astral','Астрал · проявить крепления',magic('astral')),
+      ...(active==='owl'?[cast('lights','owl','Попросить сову проявить крепления')]:[])]:[];
+  const upper=row('view-upper','Верхний берег',
+    l.revealed?'У двух настоящих фонарей есть крепления: кольцо у петли, зарубка у плоской сваи. Третий отражается там, где сваи нет.':
+      upperSeen?'Теперь видно: огонёк без сваи меняет место вместе с наблюдателем. Сравни оба берега и прояви крепления Астралом.':
+        'С другого берега видно, какой огонёк держится на опоре. Сравни с нижним настилом.',
+    upperButtons,'astral_lens');
+  const lantern=(k,title,mark)=>row('lantern-'+k,title,l.lanterns.includes(k)?'Фонарь держит створ.':
+    !l.revealed?'Сначала прояви опоры с верхнего берега.':'На опоре видна метка. Направь луч к '+mark+'.',
+    l.revealed&&!l.lanterns.includes(k)&&!l.route?[
+      cast('lights','align-'+k,'Телекинез · к '+mark,magic('telekinesis')),
+      cast('lights','miss-'+k,'К блику на воде',magic('telekinesis')),
+    ]:[],'ember');
+  const ready=l.lanterns.length===2;
+  const channel=row('channel','Безопасный створ',l.route==='safe'?
+    l.paid?'Воск уже держит метки на сваях. Лодки идут мимо отмели.':'Травница оставила на доске заказ на воск.':
+    l.route==='niche'?'Ты уже взял астральную пыль из ниши вместо оплаты.':ready?
+      'Отсюда видно весь проход. Если отметишь безопасный канал, травница закажет воск. Альтернатива — заглянуть в боковую нишу.':
+      'Пройти по мосткам можно после выравнивания двух фонарей.',
+    ready&&!l.route?[cast('lights','safe','Показать травнице створ')]:[],'drop');
+  const niche=row('niche','Сухая ниша',l.route==='niche'?'Астральная пыль уже у тебя.':l.route==='safe'?'Ты выбрал помочь травнице.':
+    ready?'В камне за мостками осела астральная пыль. Можно забрать одну порцию вместо платы за болотный заказ.':
+    'Боковая ниша откроется после выравнивания фонарей.',
+    ready&&!l.route?[cast('lights','niche','Собрать астральную пыль',slot||(room<1?'Нет места для пыли.':''))]:[],'dust');
+  const traced=r.basket==='traced',pulled=r.basket==='retrieved';
+  const current=row('basket-current','След течения',pulled?
+    'Среди сухих завязок остался пригодный для посева стебель. Верни корзину целиком или посади стебель вместо платы за болотный заказ.':
+    traced?'Капель увидел, что корзину держит обратное течение. Обойди протоку к причальному кольцу.':
+      r.basket?'Корзина снова у травницы.':'На воде покачивается оборванная перевязь. Капель может показать, куда унесло корзину.',
+    pulled?[cast('basket','return','Вернуть корзину'),
+      cast('basket','sow','Посадить стебель из корзины',slot||(l.route==='safe'&&!l.paid?'Травница уже ждёт воск.':
+        !r.owned.plot?'Для стебля нужен камышовый садок.':r.crop?'В садке уже есть посадка.':''))]:
+      r.basket?[]:[cast('basket','trace','Капель · проследить течение',!basketOpen?basketWhen:active!=='kapel'?'Выбери Капель активным.':'')],'drop');
+  const ring=row('basket-ring','Причальное кольцо',traced?
+    'Корзина цепляется за камыш. Подтяни её к кольцу, не тащи через заросли.':
+    pulled?'Корзина у настила. Вернись к травнице у зарубок.':'Сначала найди обратное течение вместе с Капелем.',
+    traced?[cast('basket','pull','Телекинез · подтянуть корзину',magic('telekinesis'))]:[],'bundle');
+  return [
+    section('view-lower','Ложный створ','Болотная пристань · нижний настил',[lower]),
+    section('view-upper','Ложный створ','Болотная пристань · верхний берег',[upper]),
+    section('lantern-ring','Фонарь с кольцом','Болотная пристань · первая опора',[lantern('ring','Кольцо','свае с петлёй')]),
+    section('lantern-notch','Фонарь с зарубкой','Болотная пристань · вторая опора',[lantern('notch','Зарубка','плоской свае')]),
+    section('channel','Безопасный канал','Болотная пристань · за мостками',[channel]),
+    section('niche','Сухая ниша','Болотная пристань · за мостками',[niche]),
+    section('false-light','Огонёк без опоры','Болотная пристань · над водой',[
+      row('glow','На воде нет крепления','С этого берега видишь огонёк, а с другого он уже над другой кувшинкой.')]),
+    section('basket-current','Унесённая корзина','Болотная пристань · у зарубок',[current]),
+    section('basket-ring','Унесённая корзина','Болотная пристань · причальное кольцо',[ring]),
+    section('keeper','Помощница Устинья','Болотная пристань',[
+      row('keeper','Камыш на зиму','«Молодой камыш не любит резкого течения. Старые короба укрывают его, пока он не пустит корни».')]),
+  ];
+}
+
 function buildRegionView(s,now,g) {
   if(Number.isSafeInteger(now)&&now>s.now) {
     const future=tradeAt(s,now);
     const e=expansion(future);
-    s={...(e?.regional||e?.forestRegion?regionAt(future,now):future),now};
+    s={...(e?.regional||e?.forestRegion||e?.swampRegion?regionAt(future,now):future),now};
   } else now=s.now;
-  const e=expansion(s),t=e?.trade,r=g.state(s,now),forest=g.id==='forest';
+  const e=expansion(s),t=e?.trade,r=g.state(s,now),forest=g.id==='forest',swamp=g.id==='swamp';
   const unlocked=g.open(s),atRegion=e?.scene===g.id;
   const access=!unlocked?g.progress:!atRegion?'Вернись '+g.go+'.':'';
   const used=sum(r.stock),limit=capacity(r),bagFree=storageStatus(s).bagFree||0,room=limit-used+bagFree;
   const nextMs=regionalCustomerMs(g.id,s,r,t),shiftMs=(t?.resetAt??cycleEnd(s,now,g))-now;
   const built=Object.keys(g.buildings).filter(k=>r.owned[k]).length;
   const summary=unlocked?'Построено: '+built+'/3 · заказов выполнено: '+r.orders:'Путь к подворью пока закрыт.';
-  const local=forest?{atForest:atRegion,irrigationOpen:unlocked&&forestIrrigationOpen(r),seedsOpen:unlocked&&forestSeedsOpen(r)}:{atRoad:atRegion};
+  const windows=swamp?swampEventWindows(s,r,now):null;
+  const local=forest?{atForest:atRegion,irrigationOpen:unlocked&&forestIrrigationOpen(r),seedsOpen:unlocked&&forestSeedsOpen(r)}:
+    swamp?{atSwamp:atRegion,...windows,lightsOpen:unlocked&&windows.lightsOpen,basketOpen:unlocked&&windows.basketOpen}:{atRoad:atRegion};
   return {...r,...local,unlocked,atRegion,capacity:limit,used,demand:t?.demand??demand,nextMs,shiftMs,summary,
     offers:offers(s,r,g,access),
     sections:[
@@ -430,11 +575,13 @@ function buildRegionView(s,now,g) {
       brewSection(s,r,g,now,access,room),stockSection(s,r,g,now,access,bagFree),
       plotSection(s,r,g,now,access,room),stallSection(s,r,g,t,access,room,nextMs),
       ...(forest?[plotSection(s,r,g,now,access,room,'plot2'),forestContractSection(s,r,g,t,access,now),
-        ...forestEvents(s,r,g,access,room)]:[contractSection(s,r,t,access,now), ...events(s,r,access)]),
+        ...forestEvents(s,r,g,access,room)]:swamp?[swampContractSection(s,r,g,t,access,now),
+        ...swampEvents(s,r,g,access,room,windows)]:[contractSection(s,r,t,access,now), ...events(s,r,access)]),
     ]};
 }
 export const regionView=(s,now=s.now)=>buildRegionView(s,now,regions.road);
 export const forestView=(s,now=s.now)=>buildRegionView(s,now,regions.forest);
+export const swampView=(s,now=s.now)=>buildRegionView(s,now,regions.swamp);
 
 function findButton(view,a) {
   const equal=b=>['type','id','item','choice','orderId','target'].every(k=>b.action[k]===a[k]);
@@ -446,13 +593,13 @@ function findButton(view,a) {
 }
 export function applyRegion(s,a,ok,fail) {
   const e=expansion(s),now=s.now;
-  const g=a.target===undefined?regions.road:a.target==='forest'?regions.forest:null;
+  const g=a.target===undefined?regions.road:a.target==='forest'?regions.forest:a.target==='swamp'?regions.swamp:null;
   if(!g||!g.open(s)||e.scene!==g.id)return fail(g?.id==='forest'?'Вернись на лесную поляну после оживления дуба.':
-    'Вернись на восстановленный тракт.');
+    g?.id==='swamp'?'Пристань откроется после спасения лунной совы. Нужно подойти на болотах.':'Вернись на восстановленный тракт.');
   if(a.type==='REGION_SERVE')return serveRegional(g.id,s,a,ok,fail);
   const view=buildRegionView(s,now,g),btn=findButton(view,a);
   if(!btn||btn.disabled)return fail(btn?.hint||'Действие больше недоступно.');
-  const forest=g.id==='forest',current=g.state(s),t=regionalLedger(s,g.id),{type,id,item,choice}=a;
+  const forest=g.id==='forest',swamp=g.id==='swamp',current=g.state(s),t=regionalLedger(s,g.id),{type,id,item,choice}=a;
   const r={...current,stock:{...current.stock},shelf:{...current.shelf},owned:{...current.owned}};
   let coins=s.coins,sapphires=s.sapphires,xp=s.xp;
   const inventory={...s.inventory},bag=storageStatus(s),space=bag.bagFree;
@@ -489,19 +636,26 @@ export function applyRegion(s,a,ok,fail) {
     case 'REGION_PLANT':{
       take(g.plant,1);
       const assisted=choice==='help';
-      r[cropKey(id)]={at:now+growMs(r)*(assisted?2:1),n:assisted?3:2,assisted};
-      return finish(assisted?g.gardener+' взяла семена на два посева.':forest?'Живой корень посажен.':'Мята посажена.');
+      r[cropKey(id)]={at:now+growMs(r,g)*(assisted?2:1),n:assisted?3:g.yield||2,assisted};
+      return finish(assisted?g.gardener+' взяла семена на два посева.':
+        forest?'Живой корень посажен.':swamp?'Камыш посажен.':'Мята посажена.');
+    }
+    case 'REGION_ASSIGN':{
+      take(g.plant,1);r.plantQueue=true;
+      return finish('Устинья отложила стебель. После ручного сбора она посеет его сама.');
     }
     case 'REGION_HARVEST':{
       const key=cropKey(id),crop=r[key];
       const extra=!!(r.bonusWater&&!crop.assisted);
       const n=crop.n+Number(extra);r[key]=null;r.harvests++;
       if(extra)r.bonusWater=false;
-      return finish(name(g.plant)+' +'+n+'.'+give(g.plant,n));
+      const sow=swamp&&r.plantQueue;
+      if(sow){r.crop={at:now+growMs(r,g),n:g.yield,assisted:true}; r.plantQueue=false;}
+      return finish(name(g.plant)+' +'+n+'.'+give(g.plant,n)+(sow?' Устинья засадила освободившийся ряд.':''));
     }
     case 'REGION_BREW':{
       pay(recipeNeeds(r,g));
-      if(!forest)r.dryResin=false;
+      if(g.id==='road')r.dryResin=false;
       r.brew={at:now+brewMs(r,g)};
       return finish(g.recipe.title+' варится. Можно уйти.');
     }
@@ -543,7 +697,7 @@ export function applyRegion(s,a,ok,fail) {
       r.duty=choice==='on';if(sum(r.shelf))r.nextAt=now+visitor;
       return finish(r.duty?g.seller+' вышел на смену.':'Теперь торгуешь лично.');
     case 'REGION_ACCEPT':{
-      const q=forest?forestOrder(s,r,now):contracts(s,r,now).find(q=>q.id===id);
+      const q=forest?forestOrder(s,r,now):swamp?swampOrder(s,r,now):contracts(s,r,now).find(q=>q.id===id);
       t.contracts[id]=q;
       return finish('Принят заказ «'+q.title+'». Товар спишется при сдаче.');
     }
@@ -554,12 +708,54 @@ export function applyRegion(s,a,ok,fail) {
       const q=t.contracts[id];
       take(q.item,q.n);
       if(q.event==='irrigation'){r.irrigation='paid';r.irrigationAt=t.resetAt;}
+      else if(q.event==='channel')r.lights={...r.lights,paid:true,finishAt:t.resetAt};
       else if(q.event)r.settledAt=t.resetAt;
       deliverRegionalOrder(t,id,now);coins+=q.net;r.orders++;
       xp+=q.xp||0;
       return finish('+'+q.net+' монет'+(q.xp?' · +'+q.xp+' опыта':'')+'. '+q.thanks);
     }
     case 'REGION_EVENT':
+      if(swamp&&id==='lights'){
+        const l={...r.lights};
+        if(choice==='look-lower'||choice==='look-upper'){
+          l.views=[...l.views,choice.slice(5)];r.lights=l;
+          return finish(choice==='look-lower'?'У одной сваи есть петля. Третий огонёк не держится на месте.':
+            'С другого берега видно: ложный огонёк перескочил, а оба настоящих остались над сваями.');
+        }
+        if(choice==='astral'||choice==='owl'){
+          l.revealed=true;r.lights=l;
+          return finish('В тумане проступили две настоящие опоры: у кольца петля, у зарубки плоская свая.');
+        }
+        if(choice==='miss-ring'||choice==='miss-notch')return fail('Луч ушёл в воду, а опора по-прежнему в тени. Попробуй направить к метке.');
+        if(choice==='align-ring'||choice==='align-notch'){
+          l.lanterns=[...l.lanterns,choice.slice(6)];r.lights=l;
+          if(l.lanterns.length===2){
+            r.boards=true; return finish('Оба луча встретились. Виден сухой настил за фонарями.');
+          }
+          return finish('Луч держится на метке. Теперь видно второй фонарь.');
+        }
+        if(choice==='safe'){
+          l.route='safe';r.lights=l;
+          return finish('Травница запомнила безопасный створ и оставила заказ на воск.');
+        }
+        if(choice==='niche'){
+          l.route='niche';l.finishAt=t.resetAt;r.lights=l;
+          t.delivered[SWAMP_ORDER]=marketQuota(s,now,g.id);
+          return finish('Астральная пыль +1 вместо платы за болотный заказ.'+give('astraldust',1));
+        }
+        return fail('Выбери другое действие у фонаря.');
+      }
+      if(swamp&&id==='basket'){
+        if(choice==='trace'){r.basket='traced';return finish('Капель заметил обратную струю. Через настил пройди к причальному кольцу.');}
+        if(choice==='pull'){r.basket='retrieved';return finish('Корзина у настила. Возвращайся к зарубкам.');}
+        r.basket=choice==='sow'?'sown':'returned';r.basketAt=t.resetAt;
+        if(choice==='sow'){
+          t.delivered[SWAMP_ORDER]=marketQuota(s,now,g.id);
+          r.crop={at:now+growMs(r,g),n:g.yield,assisted:true};
+          return finish('Стебель из корзины посажен. Урожай будет через '+clock(growMs(r,g))+'.');
+        }
+        return finish('Травница затянула новую перевязь. «Спасибо. В следующий раз привяжу потуже».');
+      }
       if(forest&&id==='irrigation'){
         const next={look:'seen',life:'roots',veresk:'roots',lever:'lifted',private:'private',public:'public'};
         if(!Object.hasOwn(next,choice))return fail('Эта часть шлюза не меняется.');

@@ -31,9 +31,14 @@ export function actionSound(action, before, after) {
     if (choice==='take') return 'herb';
     if (choice==='bell'||choice==='leave') return 'tap';
   }
+  if (type==='REGION_EVENT'&&target==='swamp') {
+    if (choice==='look-lower'||choice==='look-upper'||choice==='return') return 'tap';
+    if (choice==='trace'||choice==='safe') return 'water';
+    if (choice==='sow'||choice==='niche') return 'herb';
+  }
   if (type==='REGION_EVENT') return choice==='look'?'tap':'cast';
   if (type==='REGION_BREW'||type==='REGION_COLLECT'||type==='REGION_PROCESS') return 'potion';
-  if (type==='REGION_HARVEST'||type==='REGION_PLANT') return 'herb';
+  if (type==='REGION_HARVEST'||type==='REGION_PLANT'||type==='REGION_ASSIGN') return 'herb';
   if (type?.startsWith('REGION_')) return 'tap';
   if (craft.has(type)||['TRADE_DISTILL','TRADE_BLEND','TRADE_CELLAR'].includes(type)) return 'potion';
   if (upgrade.has(type)||type==='TRADE_BUY') return 'upgrade';

@@ -84,7 +84,7 @@
 .atlas-work small{display:block;margin-top:3px}
 .atlas-work em{margin-left:auto;background:#ffeabc;border:1px solid #b88e55;color:#704221;padding:5px;border-radius:6px;font:700 clamp(13px,3.8cqw,16px)/1 var(--title)}
 .sheet[data-kind="atlas"] .sheet-body>.secondary:last-child{margin-top:7px}
-.atlas-estates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:5px;margin:6px 0}
+.atlas-estates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:5px;margin:6px 0}
 .atlas-estates button,.atlas-trail button{min-height:44px}
 .atlas-trail{margin:4px 0 7px}
 .sheet .atlas-trail p{margin:0 0 3px}
@@ -106,6 +106,9 @@
 [data-region="forest"] .late-welcome img{height:clamp(70px,26cqw,120px)}
 [data-region="forest"] .region-offer:not(.is-sapphire){background:linear-gradient(112deg,#eef0c99c,#b3bd7260);border-color:#9f9e63}
 [data-region="forest"] .region-offer.is-sapphire img[src*="forest-"]{filter:hue-rotate(25deg) drop-shadow(0 1px 3px #7785a7b0)}
+[data-region="swamp"] .late-welcome img{height:clamp(72px,27cqw,123px)}
+[data-region="swamp"] .region-offer:not(.is-sapphire){background:linear-gradient(110deg,#f9e7bc9c,#c5d0a063);border-color:#9a8f53}
+[data-region="swamp"] .is-sapphire[data-region-project="gemglass"] img[src*="reinforced-bed"]{filter:drop-shadow(0 0 5px #8acfe2b0)}
 .region-projects{scroll-margin:4px}
 .region-projects h3{margin-top:7px}
 .sheet [data-action="region-projects"]{margin:3px 0}

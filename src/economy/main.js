@@ -347,7 +347,7 @@ function workTasks(){
   if(!state.free)return [];
   // The HUD only needs the latest timers, not every candidate planting
   // option, resource check and growth forecast at each plot.
-  const {economy,trade:shop,regional:road,forestRegion:forest}=state.free.expansion||{};
+  const {economy,trade:shop,regional:road,forestRegion:forest,swampRegion:swamp}=state.free.expansion||{};
   const plots=economy?.plots;
   const timer=at=>at?{readyAt:at}:null;
   return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
@@ -358,7 +358,8 @@ function workTasks(){
     ['reg-brew','Масло',timer(road?.brew?.at)],['reg-plot','Мята',timer(road?.crop?.at)],
     ['reg-stock','Возчик',timer(road?.cargo?.at)],['forest-brew','Лак',timer(forest?.brew?.at)],
     ['forest-plot','Корень',timer(forest?.crop?.at)],['forest-plot2','Корень II',timer(forest?.crop2?.at)],
-    ['forest-stock','Возчик',timer(forest?.cargo?.at)]].filter(([, ,t])=>t?.readyAt!=null);
+    ['forest-stock','Возчик',timer(forest?.cargo?.at)],['swamp-brew','Воск',timer(swamp?.brew?.at)],
+    ['swamp-plot','Камыш',timer(swamp?.crop?.at)],['swamp-stock','Возчик',timer(swamp?.cargo?.at)]].filter(([, ,t])=>t?.readyAt!=null);
 }
 function drawWork(){
   const el=$('eco-work');
@@ -1243,8 +1244,10 @@ function tick(active=true){
   // A delivery or a new regional encounter changes the world without a sale.
   const before=old.free?.expansion,after=state.free?.expansion;
   const beforeRoad=before?.regional,afterRoad=after?.regional,beforeForest=before?.forestRegion,afterForest=after?.forestRegion;
+  const beforeSwamp=before?.swampRegion,afterSwamp=after?.swampRegion;
   const regionalChanged=beforeRoad?.cargo!==afterRoad?.cargo||beforeRoad?.caravan!==afterRoad?.caravan||
-    beforeForest?.cargo!==afterForest?.cargo||beforeForest?.irrigation!==afterForest?.irrigation||beforeForest?.seeds!==afterForest?.seeds;
+    beforeForest?.cargo!==afterForest?.cargo||beforeForest?.irrigation!==afterForest?.irrigation||beforeForest?.seeds!==afterForest?.seeds||
+    beforeSwamp?.cargo!==afterSwamp?.cargo||beforeSwamp?.lights!==afterSwamp?.lights||beforeSwamp?.basket!==afterSwamp?.basket;
   if(panel==='daily'&&(traded||now>=panelData?.resetAt))dailySheet();
   if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
   if(traded||regionalChanged||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}

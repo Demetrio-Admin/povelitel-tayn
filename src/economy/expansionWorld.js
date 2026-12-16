@@ -4,6 +4,8 @@
 import { buildNav } from '../world/nav.js';
 import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART, inRoadHouse } from './lateWorld.js';
 import { FOREST_CLEARING, FOREST_YARD_FLOOR, forestClearingOpen, forestTargets, forestSolidPolygons, inForestHouse } from './forestWorld.js';
+import { SWAMP_EXTENSION, SWAMP_DRY_FLOORS, SWAMP_NICHE_FLOOR, swampBoards, swampBoardsOpen, swampTargets,
+  swampSolidPolygons, swampOutpostOpen, inSwampHouse } from './swampWorld.js';
 
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
@@ -204,9 +206,9 @@ function polygon(g, pts, ink) {
 function bridge(g, line, radius) {
   for (let k = 1; k < line.length; k++) {
     const [x0,y0] = line[k-1], [x1,y1] = line[k], dx = x1-x0, dy = y1-y0;
-    for (let j = Math.floor((Math.min(y0,y1)-radius)/g.cell); j <= Math.ceil((Math.max(y0,y1)+radius)/g.cell); j++) {
-      for (let i = Math.floor((Math.min(x0,x1)-radius)/g.cell); i <= Math.ceil((Math.max(x0,x1)+radius)/g.cell); i++) {
-        const x=i*g.cell-x0, y=j*g.cell-y0;
+    for (let j = Math.max(0,Math.floor((Math.min(y0,y1)-radius-g.y)/g.cell)); j <= Math.min(g.rows-1,Math.ceil((Math.max(y0,y1)+radius-g.y)/g.cell)); j++) {
+      for (let i = Math.max(0,Math.floor((Math.min(x0,x1)-radius-g.x)/g.cell)); i <= Math.min(g.cols-1,Math.ceil((Math.max(x0,x1)+radius-g.x)/g.cell)); i++) {
+        const x=i*g.cell+g.x-x0, y=j*g.cell+g.y-y0;
         const u=Math.max(0,Math.min(1,(dx*x+dy*y)/(dx*dx+dy*dy)));
         if ((x-u*dx)**2 + (y-u*dy)**2 <= radius**2) g.blocked[j*g.cols+i]=0;
       }
@@ -217,8 +219,9 @@ function bridge(g, line, radius) {
 export function sceneNav(scene, e) {
   if (LATE_LAYOUT[scene]) return lateNav(scene, e);
   const expanded=scene==='forest' && forestClearingOpen(e);
+  const outpost=scene==='swamp' && swampOutpostOpen(e);
   const x=expanded?FOREST_CLEARING.x:0;
-  const g = buildNav({ x,width: SCENE_WIDTH-x, height: SCENE_HEIGHT, solids: [], cell: 6 });
+  const g = buildNav({ x,width: SCENE_WIDTH-x+(outpost?SWAMP_EXTENSION.width:0), height: SCENE_HEIGHT, solids: [], cell: 6 });
   const { cols, rows, blocked } = g;
   blocked.fill(1);
   for (const shape of floors[scene]) polygon(g, shape, 0);
@@ -237,6 +240,12 @@ export function sceneNav(scene, e) {
     polygon(g, [[60,815],[216,816],[266,841],[258,863],[65,873]], 1);
     if (e.swamp.water) bridge(g, FORD, 37);
     if (e.swamp.water && e.swamp.roots) bridge(g, ROOT_BRIDGE, 38);
+    if(outpost){
+      for(const {pts,radius} of swampBoards(e))bridge(g,pts,radius);
+      for(const shape of SWAMP_DRY_FLOORS)polygon(g,shape,0);
+      if(swampBoardsOpen(e))polygon(g,SWAMP_NICHE_FLOOR,0);
+      for(const shape of swampSolidPolygons(e))polygon(g,shape,1);
+    }
   }
   if (scene === 'forest') {
     if (!e.forest.stones && !e.forest.restored) polygon(g, [[138,476],[233,469],[241,541],[123,561]], 1);
@@ -288,7 +297,9 @@ export function sceneTargets(scene, state, status, hero) {
   if (!e || !SCENE_LAYOUT[scene]) return [];
   const list = LATE_LAYOUT[scene] ? lateTargets(scene,e) : Object.values(SCENE_LAYOUT[scene].controls);
   if(scene==='forest')list.push(...forestTargets(e));
-  const inside = scene==='road' ? inRoadHouse(hero,e) : scene==='forest' && inForestHouse(hero,e);
+  if(scene==='swamp')list.push(...swampTargets(e));
+  const inside = scene==='road' ? inRoadHouse(hero,e) : scene==='forest' ? inForestHouse(hero,e) :
+    scene==='swamp' && inSwampHouse(hero,e);
   const controls = list.filter(n => (!hero || !(inside ? n.outside : n.indoor)) && canSee(scene, n, e, state) &&
     (n.kind !== 'passage' || status?.scenes[n.destination]?.available));
   const sources = status?.scenes?.[scene]?.resources;

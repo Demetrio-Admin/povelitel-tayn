@@ -44,6 +44,9 @@ on:
       - 'tests/e2e/economy-regions.mjs'
       - 'tests/economy-regional-*-test.mjs'
       - 'tests/economy-forest-*-test.mjs'
+      - 'tests/economy-swamp-*-test.mjs'
+      - 'tests/e2e/economy-swamp.mjs'
+      - 'tests/fixtures/economy-forest-bb89b61.json'
       - 'tests/e2e/economy-forest.mjs'
       - 'tests/fixtures/economy-road-f74c7f9.json'
       - 'tests/fixtures/economy-owl-7d7a535.json'
@@ -81,6 +84,7 @@ jobs:
       - run: node --test tests/economy-map-polish-test.mjs tests/economy-frontier-layout-test.mjs tests/economy-home-frontage-test.mjs
       - run: node --test tests/economy-regional-*-test.mjs
       - run: node --test tests/economy-forest-*-test.mjs
+      - run: node --test tests/economy-swamp-*-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -114,6 +118,11 @@ jobs:
         env:
           ECONOMY_VIEWPORTS: '390'
           ECONOMY_SCREENSHOTS: economy-alpha-shots/forest
+      - name: Walk and develop the swamp outpost
+        run: node tests/e2e/economy-swamp.mjs
+        env:
+          ECONOMY_VIEWPORTS: '390'
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/swamp
       - run: node tests/e2e/economy-audio.mjs
       - run: node tests/e2e/economy-market.mjs
       - run: node tests/e2e/economy-sky.mjs

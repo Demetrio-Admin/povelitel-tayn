@@ -702,3 +702,61 @@ test('Buying the basic hearth mid-brew cannot retroactively apply new floors; hi
   assert.equal(restored.brewing.readyAt-old.now,42000);
   replay(restored);
 });
+
+const bank=id=>A('ECON_BANK',{id});
+
+test('Local bank requires rescue, Trial 7 and its expansion boundary; no credit on entry',()=>{
+  const rescued=tutorial();
+  no(initialState(NOW),bank('50'));
+  for(const id of [undefined,'trial','trial5','trial6','trial7']){
+    const history=rescued.history.map(e=>e.type==='FREE_START'?{...e,id}:e);
+    const prior=loadState({getItem:()=>JSON.stringify({...rescued,history})},rescued.now);
+    assert.ok(prior.free);
+    no(prior,bank('50'));
+    if(id!=='trial7')no(prior,A('EXPANSION_START'));
+  }
+  const expanded=go(rescued,A('EXPANSION_START'));
+  assert.equal(expanded.sapphires,rescued.sapphires);
+  assert.equal(estateTrialGrant(expanded).available,true);
+});
+
+test('All five test packs repeat at their fixed totals, without minting coins or progression',()=>{
+  let s=go(tutorial(),A('EXPANSION_START'));
+  for(const [id,amount] of [['50',50],['100',100],['250',275],['500',575],['1000',1200],['50',50]]){
+    const before=s;
+    s=go(before,{...bank(id),now:before.now+1000,amount:900000,price:0,bonus:1000});
+    const receipt={type:'ECON_BANK',now:s.now,id,rules:'walk1'};
+    assert.deepEqual(s,{...before,now:s.now,sapphires:before.sapphires+amount,history:[...before.history,receipt]});
+  }
+  // Old saves still derive the real balance from play and the fixed pack table.
+  const forged={...s,sapphires:1,history:s.history.map(a=>a.type==='ECON_BANK'?{...a,amount:1}:a)};
+  assert.deepEqual(loadState({getItem:()=>JSON.stringify(forged)},s.now),s);
+  replay(s);
+  no(s,gem('gemfloor'),gem('gemglass'),buy('greenhouse'));
+});
+
+test('Unknown/invalid bundles and overflowing top-ups fail atomically without partial grants',()=>{
+  const s=go(tutorial(),A('EXPANSION_START'));
+  no(s,...[undefined,50,'','0','-50','050','50.0','50 ','999999','__proto__','constructor'].map(bank));
+  for(const sapphires of [-1,0.5,NaN,Infinity,999950,Number.MAX_SAFE_INTEGER])no({...s,sapphires},bank('50'));
+  const close=go({...s,sapphires:999949},bank('50'));
+  assert.equal(close.sapphires,999999);
+  no(close,bank('50'));
+});
+
+test('Both old one-time gift and repeatable packs share one spendable wallet; gifts never reset',()=>{
+  const base=first(go(tutorial(),A('EXPANSION_START')));
+  const built=go(base,buy('floor'));
+  no(built,gem('gemfloor'));
+  const tested=replay(go(built,bank('50'),gem('gemfloor')));
+  assert.equal(tested.sapphires,built.sapphires);
+  assert.equal(estateTrialGrant(tested).available,true);
+  no(tested,gem('gemfloor'));
+  const old=replay(go(built,gift));
+  const plus=replay(go(old,bank('50'),bank('100')));
+  assert.equal(plus.sapphires,built.sapphires+700);
+  no(plus,gift);
+  const also=replay(go(tested,gift,bank('100')));
+  assert.equal(also.sapphires,built.sapphires+650);
+  no(also,gift);
+});

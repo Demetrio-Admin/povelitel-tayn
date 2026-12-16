@@ -185,15 +185,45 @@
 }
 /* One shared catalogue. Tap the description to compare the actual
    change in place. The star never doubles as a buy or preview control. */
-.estate-heading,.estate-path,.estate-heading button,.estate-price{
+.estate-path,.estate-price{
   display:flex;align-items:center;gap:5px;
 }
-.estate-heading{justify-content:space-between;margin:0 2px;color:#664527;font:700 clamp(15px,4.35cqw,20px)/1.1 var(--title)}
-.estate-heading button,.estate-path,.estate-item{
+.estate-path,.estate-item{
   background:none;border:0;text-align:left;min-width:0;padding:0;
 }
-.estate-heading button{font:700 clamp(14px,4cqw,18px)/1.1 var(--title);color:#284b69;min-height:44px;white-space:nowrap;gap:2px}
-.estate-heading img,.estate-price img{width:20px;height:20px}
+.estate-price img{width:20px;height:20px}
+.sheet[data-kind="homestead"]:has(.estate-bank) .sheet-head{position:relative;padding-right:122px;min-height:62px}
+.estate-bank{
+  position:absolute;right:41px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:3px;
+  min-height:44px;padding:4px 7px;border-radius:12px;border:1px solid #d6bd82;
+  font:700 clamp(14px,3.8cqw,16px)/1 var(--title);color:#f9edce;
+  background:linear-gradient(150deg,#427191,#1a3b55);box-shadow:inset 0 0 0 2px #1b3853;
+}
+.estate-bank img{width:19px;height:19px}
+.estate-milestones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.estate-milestones button{
+  min-width:0;display:grid;gap:1px;justify-items:center;align-content:start;padding:4px 1px;
+  border:1px solid #b78a54;border-radius:9px;color:#583717;background:linear-gradient(#e9c08377,#ffeac1b5);
+  font:700 clamp(13px,3.75cqw,17px)/1.1 var(--title);overflow-wrap:anywhere;
+}
+.estate-milestones button.is-sapphire{border-color:#86979f;background:linear-gradient(#b3c9d387,#fff1daba);color:#234368}
+.estate-milestones button>img{width:80%;height:clamp(35px,10.5cqw,56px);filter:drop-shadow(0 1px 2px #69422455)}
+.estate-milestones .is-sapphire>img{object-fit:cover;border:1px solid #795b44;border-radius:6px}
+.estate-milestones small{font:600 clamp(12px,3.4cqw,15px)/1.15 var(--body)}
+.estate-milestones small img{width:14px;height:14px;vertical-align:-2px;margin-right:2px}
+.estate-roadmap{color:#5d3c21;margin:0 4px}
+.estate-roadmap summary{min-height:44px;padding:12px 0 8px;cursor:pointer;font:700 clamp(15px,4.2cqw,19px)/1.14 var(--title)}
+.estate-roadmap:not([open])+.estate-row{margin-top:0}
+.estate-roadmap p{font-size:clamp(14px,3.9cqw,17px);margin-top:0}
+.estate-done{display:inline-block;margin-left:6px;color:#3f6136;font:700 clamp(13px,3.6cqw,16px)/1.1 var(--body)}
+.estate-row.is-sapphire .estate-done{color:#295879}
+@container (max-width:350px){
+  .estate-milestones{gap:3px}
+  .estate-milestones small{font-size:11px}
+  .estate-milestones small img{width:12px;height:12px}
+  .estate-bank{right:39px;padding:3px}
+  .sheet[data-kind="homestead"]:has(.estate-bank) .sheet-head{padding-right:110px}
+}
 .estate-path{width:100%;margin:3px 0;padding:5px 8px;gap:9px;color:#324d39;background:#ffedc476;border:1px solid #bc9c64;border-radius:10px}
 .estate-path img{width:54px;height:42px}
 .estate-path span{flex:1}

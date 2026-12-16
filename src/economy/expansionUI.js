@@ -3,6 +3,7 @@ import { expansionStatus, walkReason } from './expansionProgress.js';
 import * as economy from './expansionEconomy.js';
 import * as inventory from './expansionInventory.js';
 import * as pets from './expansionFamiliars.js';
+import { freePremium } from './freeEconomy.js';
 
 // The journal describes geography, never a list of teleport destinations.
 // All links point at the first *physical* landmark on the way.
@@ -47,6 +48,19 @@ export const iconFile=id=>!id?'./assets/sprites/icon_bundle.webp':id.includes('/
   './assets/sprites/'+(id.startsWith('icon_')?'':'icon_')+id+(id.endsWith('.webp')?'':'.webp');
 export const expHouse=(s,now)=>hasExpansion(s)?economy.expansionShop(s,now):null;
 export const estateCharms=s=>hasExpansion(s)?[...economy.estateGemOffers(s),economy.hearthCharm(s)].filter(Boolean):[];
+// Different receipts, one wallet. Both the catalogue and pinned goals must
+// quote the current step (not yesterday's price for expanding the bag).
+export function catalogueSapphires(s) {
+  if(!hasExpansion(s))return [];
+  const bag=expStorage(s).upgrades.find(o=>o.id==='bag');
+  return [
+    ...estateCharms(s).map(o=>({...o,receipt:'ECON_PREMIUM'})),
+    ...freePremium(s).map(o=>({...o,currency:'sapphire',receipt:'FREE_PREMIUM',day:o.id==='tray'?2:1})),
+    ...(bag?[{...bag,day:1,receipt:'STORE_EXPAND',icon:'assets/ui/craft-bag.webp',owned:bag.final,
+      title:bag.final?'Сумка':bag.title,text:bag.final?'Максимум: '+bag.limit+' предметов.':
+        'Вместимость: '+bag.limit+' → '+(bag.limit+bag.add)+' предметов.'}]:[]),
+  ];
+}
 export function expItem(id) {
   const x = economy.expansionItemDefinitions?.[id];
   return x ? (typeof x==='string'?{title:x}:x) : null;
@@ -241,7 +255,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function pinned() {
     const id=settings.expSaving;
     if(!id)return null;
-    const u=shop()?.offers.find(u=>u.id===id)||estateCharms(read()).find(u=>u.id===id);
+    const u=shop()?.offers.find(u=>u.id===id)||catalogueSapphires(read()).find(u=>u.id===id);
     return u&&!u.owned&&!u.building?u:null;
   }
   function equipment() {
@@ -334,9 +348,9 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   }
   function premiumMarkup() {
     if(!a())return '';
-    // Estate charms have exactly one purchase control: in the catalogue.
-    const offers=economy.expansionPremium(read(),now()).filter(o=>!o.baseId);
-    return heading('Дополнения для теста')+
+    // The bag and fittings are already listed with the other upgrades.
+    const offers=economy.expansionPremium(read(),now()).filter(o=>o.currency==='ruble');
+    return heading('Фамильяры')+
       `<p class="small">Все покупки локальные. Настоящих платежей, списаний с карты и покупок за ₽ здесь нет.</p>`+
       section(offers.map(o=>line(o.title,o.text||o.effect,
         o.owned?'Получено':o.available?(o.currency==='ruble'?cash(o.price)+' ₽ в плане · бесплатно в тесте':cash(o.price)+' сапф.') :o.reason,'exp-offer-'+o.id,

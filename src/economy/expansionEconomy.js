@@ -1,5 +1,6 @@
 // Economy v0.6 opt-in data. Do not apply these tables retroactively to the
 // unmarked part of a Trial 7 ledger (or to any other local profile).
+import { creditTestPack } from './bank.js';
 import { expansionSource } from './expansionProgress.js';
 import { newExpansionStorage, storageStatus, homeInventory, consumeHome, applyExpansionStorage } from './expansionInventory.js';
 import { newExpansionPets, petCollection, expansionPetStatus, applyExpansionPet, expansionAfterPets,
@@ -419,7 +420,7 @@ export function expansionPremium(s) {
 }
 
 const ECON = new Set([ 'ECON_BUY','ECON_LIFE_TRIAL','ECON_LIFE_RESTORE','ECON_PLANT','ECON_HARVEST',
-  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT' ]);
+  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT','ECON_BANK' ]);
 export function isExpansionEconomyAction(type) { return ECON.has(type)||type.startsWith('STORE_')||type.startsWith('PET_'); }
 export function applyExpansionEconomy(s,a,ok,fail) {
   const e=exp(s), q=econ(s);
@@ -467,6 +468,7 @@ export function applyExpansionEconomy(s,a,ok,fail) {
     return commit({ ...q,lastRestore:s.now },'Жизнь II пробудила сок дуба.',{},
       { ...s.free,expansion:{ ...e,nodes:{ ...e.nodes, treesap:s.now } } });
   }
+  if (type==='ECON_BANK') return creditTestPack(s,id,ok,fail);
   if (type==='ECON_TRIAL_GIFT') {
     const grant=estateTrialGrant(s);
     if (!grant || grant.id!==id) return fail('Такой награды нет.');

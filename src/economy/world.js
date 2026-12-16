@@ -12,7 +12,8 @@ import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCEN
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus } from './expansionEconomy.js';
 
-export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS])];
+const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
+export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, owlFlightArt])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aliases = { doctor: 'cart', grove: 'trail', place: plots[1].id };
@@ -192,7 +193,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   function reactCat() { if (!noMotion) catReaction = 1; }
   const project = p => {
     if (!p || !origin) return null;
-    const x = (p.x - origin.x) * zoom, y = (p.y - p.h / 2 - origin.y) * zoom;
+    const x = (p.x - origin.x) * zoom, y = (p.y - (p.flightHeight ?? p.h / 2) - origin.y) * zoom;
     return { x, y, visible: x >= 0 && x <= width && y >= 0 && y <= height && !(inside(p) && roofAlpha() > .5) };
   };
   const target = id => {
@@ -524,6 +525,20 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   function follow(ally, dt, cache = null) {
     followFox(ally, hero, cache, dt, noMotion, walkable, ally.waypoint, footprints);
   }
+  // Keep the shadow on the same safe path as other companions. Only the
+  // bird rises, including when it crosses above the mage on a tight turn.
+  function flyOwl(bird, dt) {
+    if (noMotion) { bird.flightHeight = 120; return; }
+    const crossing = Math.max(0, 1 - Math.abs(bird.x - hero.x) / 92);
+    const height = 120 + 18 * bird.pace + crossing * clamp(bird.y - hero.y + 48, 0, 114);
+    const from = bird.altitude ?? height;
+    bird.altitude = from + (height - from) * (1 - Math.exp(-9 * dt));
+    // Alternate powered strokes and gliding. Neither is tied to footfalls.
+    const phase = bird.phase = (bird.phase || 0) + dt * (10.3 + 2.2 * bird.pace);
+    const glide = bird.pace * clamp(Math.sin(phase / 4) * 1.5, 0, 1);
+    bird.beat = Math.sin(phase) * (1 - glide);
+    bird.flightHeight = bird.altitude + 6 * Math.sin(phase / 4) + 3 * bird.beat;
+  }
   const guidedCache = () => ritual?.stage === 'cache' ? foxCache : node(foxCache2.id) ? foxCache2 : null;
   function foxWaypoint(cache, now) {
     if (cache !== foxCache2 || nearby(cache)) return cache;
@@ -588,6 +603,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (petId) {
         if (!pet) pet = resetAlly({ w: 108, h: 90 }, hero, walkable);
         follow(pet, dt);
+        if (petId === 'owl') flyOwl(pet, dt);
       }
     } else if (fox) {
       const cache = guidedCache();
@@ -699,6 +715,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (next.free.expansion.garden.done) loadOptional('exp-moonflower-bloom', EXPANSION_PROPS['moonflower-bloom']);
       for (const [k, file] of Object.entries(EXTRA_ACTOR_ART)) loadOptional(k, file);
       loadOptional('familiar-' + companion, COMPANION_ART[companion]);
+      if (companion === 'owl') loadOptional('owl-flight', owlFlightArt);
       if (expansion.scenes.forest.available && !expansion.familiar.owned.veresk)
         loadOptional('familiar-veresk', COMPANION_ART.veresk);
       if (expansion.scenes.swamp.available && !expansion.familiar.owned.owl)

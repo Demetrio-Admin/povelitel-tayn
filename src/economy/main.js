@@ -1,5 +1,7 @@
 import './ui.css';
 import './sheets.css';
+import './bank.css';
+import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
 import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
 import {createWorld} from './world.js';
@@ -280,8 +282,10 @@ function drawHUD(){
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
   setLabel($('eco-level'),'Ур. '+level);setLabel($('eco-xp'),state.xp+'/'+nextXP);
-  $('eco-gems').disabled=!state.free;
-  setAttr($('eco-gems'),'aria-label',(state.free?'Лавка · ':'')+state.sapphires+' сапф.');
+  const bank=trial7&&bankReady(state);
+  $('eco-gems').disabled=trial7?!bank:!state.free;
+  setAttr($('eco-gems'),'aria-label',(bank?'Банк сапфиров · ':state.free?'Лавка · ':'')+state.sapphires+' сапф.');
+  if(trial7)setAttr($('eco-gems'),'title',bank?'Банк сапфиров · без оплаты':'Банк откроется после спасения малиновки');
   setAttr($('eco-xp-bar').parentElement,'aria-valuemax',String(nextXP));
   const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';setAttr($('eco-xp-bar').parentElement,'aria-valuenow',String(prog));
   setLabel($('eco-goal-title'),g.title);setLabel($('eco-goal-detail'),g.detail);
@@ -812,7 +816,7 @@ function walkBase(id,focus=false){
   return focus?world?.focus(id):world?.interact(id);
 }
 function focusBase(id){return walkBase(id,true);}
-const free=createFreeUI({read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
+const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,
   walk:walkBase,focus:focusBase,expansion:()=>expansion,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:itemIcon,
@@ -952,6 +956,41 @@ function goToGoal(){
   if(goal.scene&&state.free?.expansion?.scene!==goal.scene){expansion.guide(goal.scene);return;}
   if(!walkBase(goal.target)){world?.focus(goal.target);toast(goal.detail);}
 }
+// The input latch is deliberately independent of the world clock. A tester
+// may have advanced the game's time; reloading the ledger never replays UI.
+let bankUnlockAt=0;
+function bankAction(key,data){
+  if(!trial7||!bankReady(state)||!playing()||cutsceneReplay)return;
+  if(key==='bank'){
+    free.premium(panel==='homestead'?data:null);
+    modal.querySelector('.sheet-body').scrollTop=0;
+    return;
+  }
+  if(panel!=='premium')return;
+  if(key==='bank-back'){
+    if(data?.category)free.catalogue(data.category,{selected:data.selected,reveal:true});
+    return;
+  }
+  if(performance.now()<bankUnlockAt)return;
+  const before=state.sapphires;
+  if(!dispatch({type:'ECON_BANK',id:key.slice(5)},{keep:true,silent:true}))return;
+  bankUnlockAt=performance.now()+650;
+  const warning=modal.querySelector('.modal-notice')?.textContent;
+  // Refresh all displayed prices and the old one-time gift balance without
+  // stacking a confirmation or losing the chosen project/scroll position.
+  free.premium(data);
+  const status=modal.querySelector('[data-bank-status]');
+  status.textContent='Зачислено +'+(state.sapphires-before)+' сапфиров. Списано 0 ₽.';
+  status.classList.add('is-credited');
+  const buttons=modal.querySelectorAll('.bank-pack:enabled');
+  const focus=document.activeElement;
+  for(const button of buttons){button.dataset.wait='';button.disabled=true;}
+  setTimeout(()=>{
+    for(const button of buttons){delete button.dataset.wait;button.disabled=false;}
+    if(focus?.isConnected && document.activeElement===document.body)focus.focus({preventScroll:true});
+  },650);
+  if(warning)toast(warning,true);
+}
 function action(actionName){
   const data=panelData;
   if(actionName==='trial-profile'||actionName==='trial7-profile'){
@@ -970,6 +1009,7 @@ function action(actionName){
   if(actionName==='palette'){if(placing){placing=false;render();}palette=!palette;drawHUD();return;}
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
+  if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
   if(playing()&&!cutsceneReplay&&expansion.action(actionName,panel,data))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
@@ -1104,7 +1144,7 @@ $('eco-app').addEventListener('click',e=>{
   const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
   e.preventDefault();if(e.isTrusted)sound?.unlock();
   const before=state;action(el.dataset.action);
-  if(before===state && /^(menu|close|book|bag|village|homestead|daily|premium|palette|home-(house|brew|garden|magic)|project-.+|preview-.+|cancel-project|choose-(witch|warlock))$/.test(el.dataset.action))sound?.play('tap');
+  if(before===state && /^(menu|close|book|bag|village|homestead|daily|premium|bank|bank-back|palette|home-(house|brew|garden|magic)|project-.+|preview-.+|cancel-project|choose-(witch|warlock))$/.test(el.dataset.action))sound?.play('tap');
 });
 $('eco-app').addEventListener('input',e=>{
   const el=e.target.closest('input[data-audio-volume]');if(!el||!sound)return;

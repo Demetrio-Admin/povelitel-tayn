@@ -28,6 +28,7 @@ on:
       - 'tests/e2e/economy-days.mjs'
       - 'tests/e2e/economy-estate.mjs'
       - 'tests/e2e/economy-audio.mjs'
+      - 'tests/e2e/economy-market.mjs'
       - 'tests/economy-audio-test.mjs'
       - 'tests/fixtures/economy-estate-6a6898e.json'
       - '.github/workflows/economy-alpha-checks.yml'
@@ -70,6 +71,7 @@ jobs:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/spring
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-audio.mjs
+      - run: node tests/e2e/economy-market.mjs
       - run: node tests/e2e/economy-familiar.mjs
         env:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/familiar

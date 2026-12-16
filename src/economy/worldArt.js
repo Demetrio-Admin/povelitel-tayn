@@ -1406,8 +1406,8 @@ export async function loadScenePlate(id) {
   return canvas;
 }
 
-const petSizes = { veresk: [127, 125], owl: [91, 94], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111] };
-const petColors = { veresk: '#aaffa059', owl: '#acdbff77', salamander: '#ffac418a',
+const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111] };
+const petColors = { veresk: '#aaffa059', salamander: '#ffac418a',
   griffin: '#ffe7b358', dragon: '#bf9df983' };
 
 // The four legs are separated below their knees in the approved 192px
@@ -1433,17 +1433,45 @@ function trot(c, img, size, phase, pace) {
   hoof(c, img, 113, 192, 146, reach, fore);
 }
 
+// A 384 × 128 atlas: the hovering body, then one outstretched wing.
+// Mirror it about the two shoulders; leave the face and body unscaled.
+function paintOwl(c, a, p) {
+  const img = a['owl-flight'], fallback = a['familiar-owl'];
+  if (!img && !fallback) return;
+  const beat = p.beat || 0, height = p.flightHeight ?? 120;
+  const spread = 1 - .16 * beat * beat;
+  const shadow = (37 - (height - 110) * .084) * spread;
+  oval(c, p.x, p.y - 4, shadow, 8, '#20192c38');
+  oval(c, p.x, p.y - 4, shadow * .58, 5, '#20192c26');
+  c.save();
+  c.translate(p.x, p.y - height);
+  if (!p.left) c.scale(-1, 1);
+  if (img) {
+    c.rotate(-.16 * p.pace);
+    for (let side = -1; side <= 1; side += 2) {
+      c.save();
+      c.translate(side * 13, -4);
+      c.scale(side, 1);
+      c.rotate(-.28 + .66 * beat + side * .06 * p.pace);
+      c.drawImage(img, 128, 0, 256, 128, -10, -22, 94 * spread, 56);
+      c.restore();
+    }
+    c.drawImage(img, 0, 0, 128, 128, -31, -36, 82, 82);
+  } else sprite(c, fallback, 0, 39, 78, 78, true, false);
+  c.restore();
+}
+
 export function paintSceneCompanion(c, a, p, id, t) {
   if (id === 'kapel') return paintFox(c, a, p, t, 'done', null);
+  if (id === 'owl') return paintOwl(c, a, p);
   const img = a['familiar-' + id];
   if (!img || !petSizes[id]) return;
   const [w, h] = petSizes[id];
   const pace = t ? p.pace || 0 : 0;
   const phase = (p.walked || 0) * tau / (id === 'salamander' ? 76 : 124);
   const step = Math.sin(phase), breath = t ? Math.sin(t * 2.35) * (1 - pace) : 0;
-  const winged = id === 'owl' || id === 'griffin' || id === 'dragon';
-  const overhead = id === 'owl' ? 13 + 9 * pace + Math.sin(t * 2.9) * 3
-    : winged ? pace * (13 + Math.sin(t * 4.5) * 2)
+  const winged = id === 'griffin' || id === 'dragon';
+  const overhead = winged ? pace * (13 + Math.sin(t * 4.5) * 2)
     : (id === 'veresk' ? 2.3 : 1.2) * pace * step * step;
   oval(c, p.x, p.y - 4, w * .28 - overhead * .13, 8, '#17251a72');
   glow(c, p.x, p.y - h * .38 - overhead, w * .58, petColors[id]);

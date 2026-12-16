@@ -77,7 +77,7 @@ function watchWorld() {
     if (!world(this)) return;
     if (image.src && /\/(hero|warlock)_(side|up|down)\./.test(image.src)) view.idle = true;
     if (image.src?.includes('/world/spring/')) view.springArt[image.src.split('/').pop()] = view.frame;
-    if (!(image instanceof HTMLCanvasElement) || args.length !== 2) return;
+    if (!(image instanceof HTMLCanvasElement) || image.width < 720 || args.length !== 2) return;
     const m = this.getTransform();
     Object.assign(view, { x: -m.e / m.a, y: -m.f / m.d, frame: view.frame + 1, arrows: 0, idle: false });
   };

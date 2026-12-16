@@ -10,7 +10,7 @@ import { buildNav } from '../world/nav.js';
 import { neighbours } from './village.js';
 import { sealSpell } from './firstOrders.js';
 import { shrine, foxCache, foxCache2, waterPool } from './springWorld.js';
-import { EXPANSION_PORTALS } from './expansionWorld.js';
+import { EXPANSION_PORTALS, PORCH_ART } from './expansionWorld.js';
 import { expansionStatus } from './expansionProgress.js';
 import { greenhousePoint, hasExpansionUpgrade } from './expansionEconomy.js';
 
@@ -22,6 +22,11 @@ const at = id => points.find(p => p.id === id);
 const coords = ({ x, y }) => ({ x, y });
 export const start = coords(WORLD.playerStart);
 export const floor = map.grounds.find(r => r.x === house.x && r.y === house.y);
+// The playable entrance opens to the lane on the north side. The painted
+// south frontage lies beyond the fenced-off back of the playable clearing.
+// Share the threshold between art, hit testing and the doorstep framing.
+export const homeEntry = Object.freeze({ x: start.x, sill: floor.y, step: floor.y - 78,
+  apron: floor.y - 134, halfDoor: 40, south: 5336 });
 // The painted margin is outside the walkable grid. It allows tall phones to
 // show the same scale without stretching the image or exposing the edge.
 export const bounds = { x: glade.x, y: 2310, w: 3184, h: 3750 };
@@ -117,7 +122,7 @@ export const villageDressing = [
     .map(([x,y])=>['city_walk_lamp',x,y,42,139,28,44]),
 ];
 export const estateSites = Object.freeze({
-  'late-shop': { name:'Своя лавка',k:'shop',x:1100,y:4317,w:168,h:176,approach:[106,49] },
+  'late-shop': { name:'Своя лавка',k:'shop',x:862,y:4450,w:168,h:176,approach:[15,84] },
   'trade-log': { name:'Грибное бревно',k:'mushroom-log',x:588,y:4350,w:156,h:112,approach:[-10,81] },
   'trade-hive': { name:'Опылители',k:'hive',x:617,y:4264,w:78,h:92,approach:[78,74] },
   'trade-still': { name:'Перегонный куб',k:'still',x:1448,y:4708,w:126,h:141,approach:[-8,86] },
@@ -151,7 +156,8 @@ const mushrooms = map.props.filter(p => p.k === 'mushroom_red_01' && p.y > glade
 const mushroom = (p, i) => ({ ...coords(p), id: 'mushroom' + (i + 1), name: 'Лесной гриб', k: 'mushroom_red_01', w: 78, h: 65 });
 export const resources = [
   ...[0, 1, 2].map(herb),
-  ...[blockers.log, ...[400, 800, 1008, 616].map(x => mushrooms.find(p => p.x === x))].map(mushroom),
+  ...[blockers.log, mushrooms.find(p => p.x === 400), mushrooms.find(p => p.x === 800),
+    {x: 1052, y: 4681}, mushrooms.find(p => p.x === 616)].map(mushroom),
   { ...herb(0), id: 'herb4', x: 1579, y: 4473 }, { ...herb(0), id: 'herb5', x: 2488, y: 3997, approach: [36,85] },
   mushroom({ x: 2329, y: 4602 }, 5),
 ];
@@ -199,6 +205,7 @@ const obstacles = [
   solidAt(hearth.x, hearth.y, 111, 58), solidAt(cauldron.x, cauldron.y, 78, 42),
   solidAt(cart.x, cart.y, 151, 68), solidAt(goran.x, goran.y, 40, 35),
   solidAt(cart.x+cart.wagon[0],cart.y+cart.wagon[1],70,44),
+  ...[-1,1].map(side=>solidAt(homeEntry.x+side*58,homeEntry.sill-8,20,62)),
   // Full footprint of the painted bed including its pillow, the bookcase,
   // and the back of the cauldron. A 74px threshold remains at x=900.
   solidAt(730, 5229, 117, 131), solidAt(987, 4970, 80, 72),
@@ -223,7 +230,7 @@ export function greenhouseNode(s, built = hasExpansionUpgrade(s, 'greenhouse'), 
   return { ...greenhousePoint, id: 'greenhouse', approach: [0,76],
     name: built ? 'Теплица' : building ? 'Строим теплицу' : 'Место для теплицы',
     w: built || building ? 240 : 164, h: built ? 194 : building ? 166 : 103,
-    built, building, finish, k: glass ? 'gemglass' : 'greenhouse',
+    built, building, finish, k: glass ? 'gemglass' : 'greenhouse', trays: hasExpansionUpgrade(s, 'glassseedbed'),
     crop: built ? q?.plots?.greenhouse?.crop : null };
 }
 
@@ -238,6 +245,7 @@ export function navigation(bed, state = {}) {
   // Seal the one-cell slit behind the pot when its west exit is occupied.
   // The remaining aisle is within the 14-cell recovery radius on both sides.
   if (brewDesk(state)) desks.push(solidAt(cauldron.x, 5056, 98, 8));
+  if (hasExpansionUpgrade(state,'runeburner')) desks.push(solidAt(cauldron.x-55,cauldron.y-2,45,33));
   return buildNav({
     ...grid,
     solids: [
@@ -265,10 +273,10 @@ export function approach(p) {
   const offsets = {
     hearth: [99, 44], cauldron: [-99, 28], cat: p.left ? [-90, 0] : [91, 39], bellows: [107, 10],
     goran: [-88, 10], cart: [111, 49],
-    veda: [66, 47], bird: [78, 16], herb2: [-76, 36], mushroom1: [-83, 27],
+    veda: [66, 47], bird: [78, 16], herb2: [-76, 36], herb3: [22, 86], mushroom1: [-83, 27],
     // A step inside the trail mouth keeps the ordinary mushrooms by the
     // landing out of hand reach as the passage opens to the luminous one.
-    mushroom4: [-80, 27], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [73, 47] : [-87, -4],
+    mushroom4: [-89, 10], mushroom5: [-80, 48], log: [-97, 50], trail: p.to ? [73, 47] : [-87, -4],
     cobweb: [-50, 78], rubbish: [-100, 8], broom: [95, -3],
     wood1: [-91, 28], wood2: [-80, 8], stone1: [-88, 22], stone2: [86, 32],
     lantern: [84, 36], resin1: [89, 39], resin2: [-94, 40], dust1: [-89, 28],
@@ -281,18 +289,20 @@ export function approach(p) {
   return { x: p.x + dx, y: p.y + dy };
 }
 
-// The kiosk opens on the north side of the stall, beside Savva's landing.
-// The cart remains usable for older errands. A different plot contains each
+// Our kiosk uses a separate clearing to the west of the doctor's stall.
+// The doctor's counter stays open for older errands. A different plot contains each
 // upgrade, including premium alternatives that occupy the same foundation.
 export function tradeSites(state) {
   const e=state?.free?.expansion;
   if(!e?.swamp?.owl) return [];
   const t=e.trade || {}, o=t.owned || {};
   const place=(id,extra)=>({id,...estateSites[id],...extra,trade:true});
-  const sites=[place('late-shop',{built:!!t.opened,shelf:!!o.shelf,seller:!!o.seller})];
+  const sites=[place('late-shop',{built:!!t.opened,shelf:!!o.shelf,seller:o.clerk?'clerk':o.seller?'seller':null,
+    sorting:!!o.sortingtray})];
   if(t.opened){
     if (o.log || o.gemlog) sites.push(place('trade-log',{gem:!!o.gemlog}));
-    if (o.still || o.gemstill) sites.push(place('trade-still',{gem:!!o.gemstill}));
+    if (o.still || o.gemstill) sites.push(place('trade-still',{gem:!!o.gemstill,
+      herbarium:!!o.herbarium, cellar:!!o.insulatedcellar}));
     if(o.annex) sites.push(place('trade-annex'));
     if(o.pollinators) sites.push(place('trade-hive'));
   }
@@ -308,10 +318,11 @@ export function entities(state, placing = false, expansion = state.free?.expansi
       k: state.hearthLit ? 'hearth-lit' : state.hearthRepaired ? 'hearth-repaired' : 'hearth-broken',
       w: 156, h: 172, spell: state.hearthRepaired && !state.hearthLit ? 'fire' : null },
     { ...cauldron, id: 'cauldron', name: 'Котёл', capacity: hasExpansionUpgrade(state,'capacity'),
+      burner: hasExpansionUpgrade(state,'runeburner'),
       k: state.potLevel > 1 || upgrades?.pot ? 'pot-upgrade' : state.potLevel ? 'pot-good' : 'pot-old', w: 109, h: 113 },
     { ...(state.potLevel ? catByPot : catByHearth), id: 'cat', name: state.cat?.talked ? 'Уголёк' : 'Кот', k: 'cat', w: 97, h: 78,
       chat: !state.cat?.talked || (state.hearthLit && !state.cat?.heat) },
-    { ...cart, id: 'cart', name: 'Тележка', k: 'stall', w: 177, h: 166 },
+    { ...cart, id: 'cart', name: 'Лавка лекаря', k: 'stall', w: 177, h: 166 },
     { ...veda, id: 'veda', name: 'Веда', k: 'npc-veda', w: 84, h: 126 },
     { ...lantern, id: 'lantern', name: 'Фонарь', k: state.lanternLit ? 'light' : 'dark', w: 78, h: 156, spell: stage === 'deliver' && !state.lanternLit ? 'fire' : null },
     board, well, ...residents,
@@ -383,7 +394,8 @@ export function entities(state, placing = false, expansion = state.free?.expansi
   }
   if (state.bed) {
     const position = validBed(state.bed) || plots[1];
-    nodes.push({ ...coords(position), id: 'bed', name: 'Грядка', k: 'bed', w: 160, h: 110 });
+    nodes.push({ ...coords(position), id: 'bed', name: 'Грядка', k: 'bed', w: 160, h: 110,
+      seedRack: hasExpansionUpgrade(state,'seedrack') });
   }
   // The robin perches by the eaves after rescue. Showing her in free play
   // does not replay the former “bird returned” quest or its one-time gift.
@@ -424,6 +436,7 @@ const originalKeys = [
 export const art = {
   ...Object.fromEntries([...new Set(originalKeys)].map(k => [k, ASSET_FILES[k].split('?')[0]])),
   ...WALK_SHEET_FILES,
+  'porch-normal': PORCH_ART.normal,
   'rune-stone': 'assets/v2/props/node_rune_dust.webp',
   'resin-stump': 'assets/v2/props/node_amber_resin.webp',
   'moss-rock': 'assets/v2/props/prop_boulder_moss.webp',

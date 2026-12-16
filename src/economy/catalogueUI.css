@@ -1,0 +1,25 @@
+.catalog-owned{
+  min-width:0;margin:6px 0 9px;border:1px solid #aa8755;border-radius:10px;
+  background:linear-gradient(112deg,#f7e6be,#e9cf9f);color:#345043;
+}
+.catalog-owned>summary{
+  display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 10px;
+  cursor:pointer;list-style:none;font:700 clamp(15px,4.35cqw,20px)/1.15 var(--title);
+}
+.catalog-owned>summary::-webkit-details-marker{display:none}
+.catalog-owned>summary:focus-visible{outline:2px solid #41604d;outline-offset:1px}
+.catalog-owned>summary::before{content:'✓';font-size:.92em;color:#52795a}
+.catalog-owned>summary::after{content:'▾';margin-left:auto;color:#84562e}
+.catalog-owned[open]>summary::after{transform:rotate(180deg)}
+.catalog-owned>summary b{
+  min-width:21px;padding:2px 6px;border-radius:8px;
+  background:#d2b37a;color:#56391e;text-align:center;
+  font:700 clamp(11px,3.3cqw,14px)/1.1 var(--body);
+}
+.catalog-owned-list{border-top:1px solid #ab885044;padding:3px 4px;display:grid;min-width:0}
+.catalog-owned-list .estate-row:first-child{margin-top:0}
+.catalog-owned-list .shop-pet{margin:2px 0}
+.catalog-owned-list>p.small{margin:4px 5px}
+.recipe-destination{border-left:3px solid #9a773e;padding:5px 8px;background:#a77b4315;color:#583b24}
+.recipe-destination b{display:block;color:#304e3e}
+.sheet p.recipe-destination{font-size:clamp(13px,3.7cqw,16px);line-height:1.24}

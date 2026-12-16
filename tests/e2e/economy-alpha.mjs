@@ -276,7 +276,7 @@ function observeCanvas() {
   CanvasRenderingContext2D.prototype.drawImage = function(image,...args) {
     draw.call(this,image,...args);
     if (this.canvas.parentElement?.id!=='eco-world') return;
-    if (image instanceof HTMLCanvasElement && args.length === 2) {
+    if (image instanceof HTMLCanvasElement && image.width >= 720 && args.length === 2) {
       for (const k in frame) delete frame[k];
       for (const k in timer) delete timer[k];
       const m = this.getTransform(), x = -m.e/m.a, y = -m.f/m.d;

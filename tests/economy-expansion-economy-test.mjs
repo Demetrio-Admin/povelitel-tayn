@@ -113,7 +113,8 @@ test('Nominal optional investment rows match 620/730/1140 with the greenhouse; l
   let s=go(tutorial(),A('EXPANSION_START'));
   for (const day of [1,2,3]) {
     const budget=expansionBudget[day];
-    assert.equal(expansionShop(s).offers.filter(o=>o.day===day).reduce((sum,o)=>sum+o.price,0)+
+    const original=expansionShop(s).offers.filter(o=>o.day===day&&!['seedrack','runeburner'].includes(o.id));
+    assert.equal(original.reduce((sum,o)=>sum+o.price,0)+
       Object.values(budget.existing).reduce((a,b)=>a+b,0),budget.spending);
   }
   // Existing purchases are legacy records, not another SKU after migration.
@@ -636,7 +637,7 @@ test('A free path unlocks land and a fourth manual planting after 180 XP; seed, 
 test('All four sapphire fittings are permanent, priced once, require finished projects and leave running timers alone',()=>{
   const afterForest=go(deep(early()),toVillage);
   let s=sellPotions(afterForest,9);
-  const terms=estateGemOffers(s);
+  const terms=estateGemOffers(s).filter(q=>q.id!=='glassseedbed');
   assert.deepEqual(terms.map(q=>[q.id,q.baseId,q.price]),[
     ['gemfloor','floor',50],['gemwindow','window',100],['gemroof','roof',150],['gemglass','greenhouse',250],
   ]);
@@ -676,7 +677,7 @@ test('The legacy hearth charm is listed exactly once, with its old gate, cost an
   assert.equal(hearthCharm(tutorial()),null);
   const start=go(early(),gift);
   const charms=[...estateGemOffers(start),hearthCharm(start)];
-  assert.equal(charms.length,5);
+  assert.equal(charms.filter(q=>q.id==='enchantedhearth').length,1);
   assert.deepEqual(expansionPremium(start).filter(q=>q.baseId),charms);
   no(start,gem('enchantedhearth'));
   const ready=magic2(start);

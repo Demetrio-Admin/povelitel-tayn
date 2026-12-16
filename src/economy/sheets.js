@@ -13,7 +13,8 @@ export function createSheets(root, background) {
   const setBackground = inert => {
     for (const element of background) element.inert = inert;
   };
-  const controls = () => [...root.querySelectorAll('button:not(:disabled)')].filter(el => el.getClientRects().length);
+  const controls = () => [...root.querySelectorAll('button:not(:disabled),summary,input:not(:disabled)')]
+    .filter(el => el.getClientRects().length);
 
   root.addEventListener('keydown', e => {
     if (e.key !== 'Tab' || root.inert) return;

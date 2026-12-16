@@ -7,7 +7,7 @@ const paintings={
   log:'mushroom-log',gemlog:'mushroom-log',seller:'worker-seller',clerk:'worker-seller-premium',
   gardener:'worker-gardener',apprentice:'worker-apprentice',alchemist:'worker-alchemist',mechanic:'portrait-mechanic',
   collector:'worker-collector',shelf:'shop-shelf',showcaseplus:'shop',pollinators:'hive',still:'still',
-  gemstill:'still',annex:'annex',stall:'fair-stall',
+  gemstill:'still',annex:'annex',stall:'fair-stall',herbarium:'herbarium',insulatedcellar:'insulatedcellar',sortingtray:'sortingtray',
 };
 const portraits={
   innkeeper:'innkeeper',driver:'daughter','fair-driver':'daughter',keeper:'mechanic',workshop:'mechanic',apothecary:'apothecary',
@@ -70,7 +70,8 @@ export function createLateUI({read,clock,btn,actions,img,sheet,dispatch,modal,op
     const id=u.id;
     if(u.upgradedTo)return '';
     if(id==='log'||id==='gemlog')return btn(walks['trade-log'],'walk-trade-log',secondary);
-    if(id==='still'||id==='gemstill'||id==='cellar')return btn(walks['trade-still'],'walk-trade-still',secondary);
+    if(['still','gemstill','cellar','herbarium','insulatedcellar'].includes(id))return btn(walks['trade-still'],'walk-trade-still',secondary);
+    if(id==='sortingtray')return btn('Ящики мастерской','late-line',secondary);
     if(u.group==='artifacts')return btn('Снаряжение','exp-gear',secondary);
     if(id==='seller'||id==='clerk')return btn('К прилавку','late-counter',secondary);
     if(u.group==='staff')return btn('Работа помощников','late-line',secondary);
@@ -101,6 +102,8 @@ export function createLateUI({read,clock,btn,actions,img,sheet,dispatch,modal,op
     const prices=buttons.some(b=>b.action.type==='TRADE_PRICE');
     return `<article class="late-row${prices?' late-prices':''}" data-trade-row="${escape(r.id)}">
       <div class="late-intro">${pic?img(pic):''}<div><b>${escape(r.title)}</b>${r.text?'<small>'+escape(r.text)+'</small>':''}</div></div>
+      ${r.story?`<p class="late-quote">${escape(r.story)}</p>`:''}
+      ${r.recipeKind?btn('Рецепт','formula-'+r.recipeKind,secondary):''}
       ${controls.length?'<div class="late-controls">'+controls.join('')+'</div>':''}
       ${[...hints].map(h=>'<small class="late-hint">'+escape(h)+'</small>').join('')}</article>`;
   }
@@ -224,5 +227,9 @@ export function createLateUI({read,clock,btn,actions,img,sheet,dispatch,modal,op
       for(const node of modal.querySelectorAll('[data-late-clock]'))update(node,clock(v[node.dataset.lateClock]));
     }
   }
-  return {offers,offer,shortcut,projectLinks,afterPurchase,gearMarkup,weekMarkup,encounter,action,tick};
+  function workshopPreview(){
+    return view()?.owned.still?'Роса, выдержка и концентрат · отдельные заказы':
+      'Эссенция росы, выдержанный эликсир и концентрат · когда откроется куб';
+  }
+  return {offers,offer,shortcut,projectLinks,afterPurchase,gearMarkup,weekMarkup,encounter,action,tick,workshopPreview};
 }

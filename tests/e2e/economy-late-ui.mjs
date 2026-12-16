@@ -116,6 +116,8 @@ try {
   const purchased=await read();
   assert.equal(purchased.sapphires,initial.sapphires-150);
   assert.ok(purchased.free.expansion.trade.owned.gemlog);
+  assert.equal(await sheet.locator('.catalog-stock [data-trade-id="gemlog"]').count(),0);
+  assert.ok(await sheet.locator('[data-owned-scope="home-garden"] [data-trade-id="gemlog"]').isVisible());
   await tap('walk-trade-log');await walk.interact('trade-log');await event('LOG').tap();
   assert.ok(await event('LOG').isDisabled());
   const planted=await read();
@@ -124,6 +126,19 @@ try {
   await check();await event('LOG').tap();
   const harvested=await read();
   assert.equal(harvested.free.expansion.trade.logCount,1);
+  await tap('close');
+  await tap('homestead');await tap('home-brew');await tap('recipe-book');
+  for(const kind of ['LILYTEA','ROOTLACQUER','REEDWAX','MINTOIL','STARCORDIAL'])
+    assert.equal(await sheet.locator('[data-action="formula-'+kind+'"]').count(),1);
+  await tap('formula-LILYTEA');await tap('item-waterlily');
+  assert.match(await sheet.innerText(),/Кувшинка/i);
+  await tap('recipe-back');
+  assert.equal(await sheet.getAttribute('data-kind'),'formula-LILYTEA');
+  assert.equal(await sheet.locator('[data-action="cook-LILYTEA"]').count(),0);
+  await tap('recipe-book');
+  await tap('formula-STARCORDIAL');await check();
+  assert.match(await sheet.locator('[data-recipe-use]').innerText(),/105 монет/);
+  assert.equal(await sheet.locator('[data-action="cook-STARCORDIAL"]').count(),0,'The recipe book may not remotely brew');
   await tap('close');await checkCalendar();
   await page.reload();await tap('village');await tap('late-counter');
   await check();

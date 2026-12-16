@@ -7,6 +7,7 @@ import { applyFamiliar, isFamiliarAction, recordFamiliarLesson, waterStatus,
 import * as EE from './expansionEconomy.js';
 import { homeInventory, consumeHome } from './expansionInventory.js';
 import { expansionStatus, expansionSource } from './expansionProgress.js';
+import { recipeDirections } from './recipeGrowth.js';
 
 const day = now => Math.floor((now + 5 * 3600000) / 86400000);
 const ids = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
@@ -129,7 +130,7 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legac
     'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (stock[k] ?? 0))).join(', ') : '');
   const title = kind === 'PPP' ? 'Три партии настоев' : kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
   return { kind, title, product, count, needs, ms, baseMs, gross, fee, pay: gross - fee, xp, common,
-    saving, reason, available: !reason, unlocked: !lock, lock, missing, steps: [] };
+    saving, reason, available: !reason, unlocked: !lock, lock, missing, steps: [],...recipeDirections(kind) };
 }
 export function freeRecipes(s,legacy=false) {
   if (!s.free) return [];
@@ -602,12 +603,13 @@ export function applyFree(s, a, ok, fail) {
     if (!sourced) return fail('Не хватает ингредиентов в сумке и сундуке.');
     const brewSeq = f.brewSeq + 1;
     const counters=a.rules==='walk1' && f.expansion ? {commonBrews:(f.commonBrews??f.brewSeq)+Number(r.common)} : {};
+    const {useNote,expandedChapter,contract,...recipeSnapshot}=r;
     // Тара предоставляется заказчиком. Её стоимость удерживается из
     // выручки только в момент передачи, в том числе при нулевом балансе.
-    return ok('free', 'Варка началась. Тару оплатит заказчик из выручки.', {
+    return ok('free', r.fee?'Варка началась. Тару оплатит заказчик из выручки.':'Варка началась.', {
       inventory: sourced.inventory, brew: [], free: { ...sourced.free, cut: false, brewSeq,...counters,
         spoonUses: f.spoonUses + Number(r.common && !!f.premium.spoon) },
-      brewing: { recipe: r, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
+      brewing: { recipe: recipeSnapshot, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
     });
   }
   if (type === 'COLLECT') {

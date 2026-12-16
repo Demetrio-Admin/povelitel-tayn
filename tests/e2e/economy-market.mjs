@@ -187,7 +187,12 @@ async function play(browser,origin,[width,height,seed]) {
       }
       await press('premium');
       assert.equal(await tab.getAttribute('aria-pressed'),'true','Offer return lost shop section');
-      if(!early)assert.match(await card.innerText(),/В коллекции/);
+      if(!early){
+        const catalog=sheet.locator('.catalog-stock [data-action="exp-offer-'+id+'"]');
+        const acquired=sheet.locator('.catalog-owned [data-action="exp-offer-'+id+'"]');
+        assert.equal(await catalog.count(),0,'Purchased familiar still for sale');
+        assert.match(await acquired.textContent(),/В коллекции/);
+      }
     }
     const after=await read();
     assert.deepEqual(after.history.slice(before.history.length).map(e=>[e.type,e.id]),
@@ -291,11 +296,20 @@ async function play(browser,origin,[width,height,seed]) {
     assert.deepEqual(end.history.filter(e=>e.type==='ECON_BANK').map(e=>e.id),['50','50','250']);
     await press('exp-familiars');await press('premium');
     assert.equal(await control('shop-familiars').getAttribute('aria-pressed'),'true');
+    if(!early){
+      const summary=sheet.locator('[data-owned-scope="shop-pets"] summary');
+      if(mobile)await summary.tap();else await summary.click();
+    }
     for(const id of ['salamander','griffin','dragon']){
       const card=control('exp-offer-'+id);
       assert.match(await card.innerText(),early?/Откроется в главе/:/В коллекции/);
     }
-    await press('shop-upgrades');await press('project-gemfloor');
+    await press('shop-upgrades');
+    if(await sheet.locator('.catalog-owned [data-action="project-gemfloor"]').count()){
+      const summary=sheet.locator('[data-owned-scope="shop-upgrades"] summary');
+      if(mobile)await summary.tap();else await summary.click();
+    }
+    await press('project-gemfloor');
     assert.equal(await project('gemfloor').evaluate(b=>b.classList.contains('is-selected')),true);
     await close();
     if(!early)await flight();

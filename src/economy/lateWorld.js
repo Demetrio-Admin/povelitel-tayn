@@ -6,7 +6,7 @@ import { buildTerrain, distToRoad, distToWater } from '../world/terrain.js';
 import { mulberry32 } from '../world/geometry.js';
 
 const path = 'assets/economy/late/';
-const names = 'inn stable wagon waystone bridge-broken root-bridge pump valve conservatory warehouse arch apothecary bakery council fair-stall house npc-innkeeper npc-daughter npc-mechanic npc-apothecary kryazh trel shop mushroom-log still cliff rocks plant-bed pedestal lamp wheel fountain town-gate annex hive shop-shelf kryazh-step trel-step'.split(' ');
+const names = 'inn stable wagon waystone bridge-broken root-bridge pump valve conservatory warehouse arch apothecary bakery council fair-stall house npc-innkeeper npc-daughter npc-mechanic npc-apothecary kryazh trel shop mushroom-log still cliff rocks plant-bed pedestal lamp wheel fountain town-gate annex hive shop-shelf kryazh-step trel-step npc-seller npc-clerk seedrack runeburner glassseedbed herbarium insulatedcellar sortingtray'.split(' ');
 export const LATE_ART = Object.freeze({
   ...Object.fromEntries(names.map(k => [k, path + k + '.webp'])),
   paving:'assets/sprites/stone_path_01.webp', shrineDesk:'assets/city-interiors/archive_desk.webp',

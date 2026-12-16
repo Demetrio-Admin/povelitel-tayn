@@ -37,8 +37,10 @@ on:
       - 'tests/e2e/economy-late-ui.mjs'
       - 'tests/economy-map-polish-test.mjs'
       - 'tests/economy-frontier-layout-test.mjs'
+      - 'tests/economy-home-frontage-test.mjs'
       - 'tests/e2e/economy-exploration.mjs'
       - 'tests/e2e/economy-walk.mjs'
+      - 'tests/e2e/economy-polish.mjs'
       - 'tests/fixtures/economy-owl-7d7a535.json'
       - 'tests/fixtures/economy-estate-6a6898e.json'
       - '.github/workflows/economy-alpha-checks.yml'
@@ -71,7 +73,7 @@ jobs:
       - run: node tests/economy-sky-test.mjs
       - name: Days 4–10 ledger and world checks
         run: for f in tests/economy-late-*-test.mjs; do node "$f" || exit 1; done
-      - run: node --test tests/economy-map-polish-test.mjs tests/economy-frontier-layout-test.mjs
+      - run: node --test tests/economy-map-polish-test.mjs tests/economy-frontier-layout-test.mjs tests/economy-home-frontage-test.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: npx playwright install --with-deps chromium
       - run: node tests/e2e/economy-alpha.mjs
@@ -85,6 +87,9 @@ jobs:
           ECONOMY_SCREENSHOTS: economy-alpha-shots/spring
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-exploration.mjs
+      - run: node tests/e2e/economy-polish.mjs
+        env:
+          ECONOMY_SCREENSHOTS: economy-alpha-shots/polish
       - run: node tests/e2e/economy-audio.mjs
       - run: node tests/e2e/economy-market.mjs
       - run: node tests/e2e/economy-sky.mjs

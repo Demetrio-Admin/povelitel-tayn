@@ -1,6 +1,8 @@
 // Days 4–10: the ledger is the sole clock. A sold bottle, an order and a
 // display shelf never share stock. Jobs have a finite, pre-paid assignment.
 import { consumeHome, homeInventory } from './expansionInventory.js';
+import { artisanItems, artisanKindFor, artisanLock } from './recipeGrowth.js';
+import { recipeContracts } from './lateRecipeOrders.js';
 
 const MINUTE=60000, DAY=1440*MINUTE;
 const localDay=now=>Math.floor((now+5*60*MINUTE)/DAY);
@@ -21,12 +23,13 @@ const rates={
   high:   {label:'Высокая',gross:32,units:6},
 };
 const productTitles={potion:'Целебный настой',tonic:'Хвойный тоник',restorative:'Восстанавливающая настойка',
-  dewdrop:'Эссенция росы',reservewine:'Выдержанный эликсир',concentrate:'Концентрат'};
+  dewdrop:'Эссенция росы',reservewine:'Выдержанный эликсир',concentrate:'Концентрат',
+  ...Object.fromEntries(Object.entries(artisanItems).map(([id,item])=>[id,item.title]))};
 const products=['potion','tonic'];
 const total=t=>t.stock.potion+t.stock.tonic;
 const cap=t=>stockCapacity+(t.owned.showcaseplus?4:0)+(t.owned.shelf?4:0);
 const rawLimit=t=>rawCapacity+(t.owned.gemlog?2:0)+(t.owned.annex?4:0)+(t.owned.pollinators?4:0);
-const outputLimit=t=>outputCapacity+(t.owned.annex?4:0);
+const outputLimit=t=>outputCapacity+(t.owned.annex?4:0)+(t.owned.sortingtray?4:0);
 const slotMs=t=>t.owned.showcaseplus?36000:visitor;
 const weekOf=(t,at)=>Math.floor((localDay(at)-t.firstDay)/7);
 const week=(no=0)=>({no,sales:0,orders:0,crops:0,claimed:[]});
@@ -99,6 +102,8 @@ const sellerDue=t=>!t.duty||!t.nextAt||!total(t)?Infinity:
   t.demand<terms(t).units?Math.max(t.resetAt+slotMs(t),t.nextAt):t.nextAt;
 const brewTime=t=>(t.owned.alchemist?45000:brew)-(t.owned.mechanic?10000:0);
 const growthTime=t=>gardener-(t.owned.mechanic?15000:0);
+const distillTime=t=>60000-(t.owned.mechanic?10000:0)-(t.owned.herbarium?12000:0);
+const cellarTime=t=>t.owned.insulatedcellar?90000:120000;
 function put(t,item,n,at){
   if(!total(t))t.nextAt=at+slotMs(t);
   t.stock[item]+=n;
@@ -227,7 +232,15 @@ const catalog=[
   ['sieve','Серебряное сито',7,145,'artifacts','dust','Сохраняет редкий компонент каждой третьей ручной варки.'],
   ['goldsieve','Золотое сито',7,250,'artifacts','dust','После освоения куба дополнительно даёт эссенцию росы.',true],
   ['bowl','Чаша концентрации',8,500,'artifacts','alchemy','Соедини два готовых настоя в особый концентрат.',true],
+  ['herbarium','Шкаф сухих трав',7,135,'estate','alchemy','Каждая новая перегонка на 12 с короче. Очередь прежняя.'],
+  ['insulatedcellar','Тёплый погреб',9,125,'estate','drop','Новая выдержка: 120 → 90 с. Открытые банки не меняются.'],
+  ['sortingtray','Зачарованные ящики',8,190,'estate','bundle','Ещё 4 места для настоев в ящике. Размер смены и спрос не меняются.',true],
 ];
+const offerMaterials=Object.freeze({
+  herbarium:Object.freeze({ mintoil:1 }),
+  insulatedcellar:Object.freeze({ reedwax:1 }),
+  sortingtray:Object.freeze({ rootlacquer:1 }),
+});
 const gates={4:'Нужен свой прилавок.',5:'Снова открыт торговый тракт.',6:'После восстановления оранжереи.',
   7:'После расследования на станции.',8:'После знакомства с тайной городского отвара.',
   9:'Когда Ульяна вспомнит семью.',10:'Когда торговый совет откроет городские контракты.'};
@@ -239,6 +252,8 @@ function practice(s,t,id){
   if(['apprentice','alchemist','bowl'].includes(id)&&!t.manual)return manualLock;
   if(id==='goldsieve'&&!t.distilled)return 'Проведи одну перегонку вручную.';
   if(['bowl','cellar'].includes(id)&&!t.owned.still)return 'Сначала установи перегонный куб.';
+  if(id==='herbarium'&&!t.owned.still)return 'Сначала установи перегонный куб.';
+  if(id==='insulatedcellar'&&!t.owned.cellar)return 'Сначала устрой погреб выдержки.';
   if(id==='collector'&&!(s.nodes.herb1&&s.nodes.mushroom1))return 'Собери траву и гриб на поляне у дома.';
   if(id==='gardener'){
     if(!s.bed||!t.herb)return 'Выращивай лунную траву и забери урожай с грядки.';
@@ -246,17 +261,22 @@ function practice(s,t,id){
   }
   return '';
 }
-function offerRows(s,t,day,home){
+function offerRows(s,t,day,home,stock=homeInventory(s)){
   return catalog.map(([id,title,level,price,group,icon,effect,premium])=>{
     const owned=!!t?.owned[id], baseId=typeof premium==='string'?premium:null;
     const credit=!owned&&baseId&&t?.owned[baseId]?catalog.find(row=>row[0]===baseId)[3]:0;
     const currency=premium?'sapphire':'coin', money=premium?s.sapphires:s.coins;
+    const materials=offerMaterials[id]||{};
+    const needed=Object.entries(materials).find(([k,n])=>(stock[k]||0)<n);
+    const supply=Object.entries(materials).map(([k,n])=>productTitles[k]+' × '+n).join(', ');
     const reason=owned?'Уже есть.':day<4?'Сначала спаси лунную сову.':!t?.opened?gates[4]:
       day<level?gates[level]:practice(s,t,id)||home||(money<price?
-        'Не хватает '+(premium?'сапфиров: ':'монет: ')+(price-money)+'.':'');
+        'Не хватает '+(premium?'сапфиров: ':'монет: ')+(price-money)+'.':'')||
+        (needed?'Не хватает: '+productTitles[needed[0]]+' × '+(needed[1]-(stock[needed[0]]||0))+'.':'');
     const action={type:'TRADE_BUY',id};
-    return {id,title,price,group,day:level,currency,icon,effect,baseId,credit,owned,
-      text:effect+(credit?' Возврат: '+credit+' монет.':''),reason,available:!reason,action,
+    const timing=id==='herbarium'?' Новая партия: '+(t?.owned?.mechanic?'50 → 38':'60 → 48')+' с.':'';
+    return {id,title,price,group,day:level,currency,icon,effect:effect+timing,baseId,credit,owned,materials,
+      text:effect+timing+(!owned&&supply?' Материал: '+supply+'.':'')+(credit?' Возврат: '+credit+' монет.':''),reason,available:!reason,action,
       buttons:[{label:owned?'Уже есть':group==='staff'?'Нанять':'Купить',disabled:!!reason,hint:reason,action}]};
   });
 }
@@ -270,6 +290,7 @@ const contracts=[
   ['mature','Эликсир знатока','reservewine',1,68,9],
   ['town','Торговый городок','potion',6,23,10],
   ['fair','Собственное место на ярмарке','potion',4,24,10],
+  ...recipeContracts.map(spec=>[spec.id,spec.title,spec.item,spec.count,spec.unitPrice,spec.stage,spec]),
 ];
 const merits=[['sales','Продай 4 флакона в розницу',4],['orders','Выполни контракт лавки',1],['crops','Собери 3 урожая травы или грибов',3]];
 const away='Вернись в усадьбу.';
@@ -315,25 +336,28 @@ function contractRows(s,t,day,home,stock){
   const rows=[];
   const quota=Math.floor((s.now-t.openedAt)/shift);
   const daily=quota%2?'voice':'small';
-  for(const [id,title,item,n,price,level] of contracts){
+  for(const [id,title,item,n,price,level,spec] of contracts){
     const pinned=t.pin===id,active=t.contracts[id],short=['small','voice'].includes(id);
     if(!active&&short&&id!==daily&&!pinned)continue;
     if(!active&&((id==='fair'&&!t.owned.stall)||(id==='mist'&&!t.owned.still)||
       (id==='mature'&&!t.owned.cellar)||(id==='focus'&&!t.owned.bowl)))continue;
-    const label=productTitles[item]+' × '+n+' · +'+(n*price)+' монет';
+    const kind=spec&&artisanKindFor(item);
+    const story=spec?{ client:spec.client, story:day>=level?spec.text:'', recipeKind:kind }:{};
+    const label=(spec?spec.client+' · ':'')+productTitles[item]+' × '+n+' · +'+(n*price)+' монет';
+    const icon=artisanItems[item]?.icon||'bundle';
     if(active){
-      rows.push(row(id,title+' · собрано',label+'. Партия отложена отдельно.',
-        [button('Отправить · +'+n*price,command('DELIVER',{id}),home),button('Вернуть в сумку',command('CANCEL',{id}),home)],'bundle'));
+      rows.push({...row(id,title+' · собрано',label+'. Партия отложена отдельно.',
+        [button('Отправить · +'+n*price,command('DELIVER',{id}),home),button('Вернуть в сумку',command('CANCEL',{id}),home)],icon),...story});
       continue;
     }
     const have=(stock[item]||0)+(item==='potion'?t.bin.potion:0);
     const already=t.delivered[id]===quota||id==='special'&&t.delivered[id]!==undefined;
-    const lock=day<level?gates[level]:already?id==='special'?'Разовый заказ выполнен.':'Следующий через '+time(t.resetAt-s.now)+'.':
+    const lock=(kind&&artisanLock(s,kind))||(day<level?gates[level]:already?id==='special'?'Разовый заказ выполнен.':'Следующий через '+time(t.resetAt-s.now)+'.':
       Object.keys(t.contracts).length>=(t.owned.desk?2:1)?'Сначала отправь отложенную партию.':
-      have<n?'Не хватает: '+(n-have)+'.':'';
+      have<n?'Не хватает: '+(n-have)+'.':'');
     const buttons=[button('Отложить × '+n,command('CONTRACT',{id}),home||lock)];
     if(t.owned.portfolio&&short&&!already)buttons.push(button(pinned?'Отпустить':'Сохранить',command('PIN',{id}),home,pinned));
-    rows.push(row(id,title+(pinned?' · в портфеле':''),label+'. В наличии '+have+'.'+(lock?' '+lock:''),buttons,'bundle'));
+    rows.push({...row(id,title+(pinned?' · в портфеле':''),label+'. В наличии '+have+'.'+(lock?' '+lock:''),buttons,icon),...story});
   }
   return rows;
 }
@@ -382,14 +406,21 @@ function workshopRows(s,t,home,stock){
     const buttons=[button('Перегнать',command('DISTILL',{choice:'start'}),why)];
     if(q.length)buttons.push(button('Снять эссенцию',command('DISTILL',{choice:'take'}),home||(q[0].at>s.now?'Ещё не готово.':'')));
     rows.push(row('still','Перегонный куб · '+q.length+'/'+capacity,
-      '1 туманная мята + 1 лунная трава → эссенция росы. '+(q.length?'Первая: '+time(q[0].at-s.now)+'.':'Время: '+(o.mechanic?50:60)+' с.'),
+      'Мята с тракта + лунная трава → эссенция росы. Прохор берёт по 45 монет. Нужна и для звёздного кордиала. '+
+      (q.length?'Первая: '+time(q[0].at-s.now)+'.':'Новая партия: '+distillTime(t)/1000+' с.'),
       buttons,'alchemy'));
-  }else rows.push(row('still','Чертёж перегонного куба','После станции установи куб, чтобы создавать эссенцию росы для новых контрактов.',[],'alchemy'));
-  if(o.cellar)rows.push(row('cellar','Погреб выдержки','1 эссенция росы → 1 выдержанный эликсир. '+(t.cellarAt?time(t.cellarAt-s.now):'Две минуты.'),
+  }else rows.push(row('still','Эссенция росы','Мята с тракта + лунная трава. Нужен перегонный куб по чертежу станции. Прохор берёт по 45 монет.',
+    [button('Посмотреть куб',command('BUY',{id:'still'}))],'alchemy'));
+  if(o.cellar)rows.push(row('cellar','Погреб выдержки','Эссенция росы → выдержанный эликсир · контракт 68 монет. '+
+    (t.cellarAt?'Готовность: '+time(t.cellarAt-s.now)+'.':'Новая партия: '+cellarTime(t)/1000+' с.'),
     [button(t.cellarAt?'Забрать эликсир':'Начать выдержку',command('CELLAR',{choice:t.cellarAt?'take':'start'}),
       home||(t.cellarAt?t.cellarAt>s.now?'Выдержка не закончена.':'':!stock.dewdrop?'Нужна эссенция росы.':''))],'drop'));
-  if(o.bowl)rows.push(row('bowl','Чаша концентрации','Из двух готовых настоев получится концентрат.',
+  else rows.push(row('cellar','Выдержанный эликсир','Эссенция росы → эликсир · контракт 68 монет. Нужен погреб после возвращения памяти Ульяне.',
+    [button('Посмотреть погреб',command('BUY',{id:'cellar'}))],'drop'));
+  if(o.bowl)rows.push(row('bowl','Чаша концентрации','Два готовых настоя → концентрат · контракт для портного, 55 монет.',
     [button('Соединить',command('BLEND'),home||(t.slots.craft!=='bowl'?'Надень чашу.':(stock.potion||0)<2?'Нужны два настоя.':''))],'alchemy'));
+  else rows.push(row('bowl','Концентрат','Два готовых настоя → концентрат · контракт для портного, 55 монет. Нужна чаша концентрации.',
+    [button('Посмотреть чашу',command('BUY',{id:'bowl'}))],'alchemy'));
   return rows;
 }
 function artifactRows(s,t,home,stock){
@@ -417,7 +448,7 @@ function artifactRows(s,t,home,stock){
 function tradeBoard(s){
   const t=shop(s),day=sceneDay(s),unlocked=day>=4,opened=!!t?.opened;
   const home=exp(s)?.scene?away:'',stock=homeInventory(s);
-  const offers=offerRows(s,t,day,home);
+  const offers=offerRows(s,t,day,home,stock);
   const base={day,opened,unlocked,atHome:!home,title:'Ведьмина лавка',owned:t?.owned||{},offers,
     demand:t?.demand??demand,stock:t?.stock||{potion:0,tonic:0},price:t?rate(t):'normal',sold:t?.sold||0,
     net:t?.net||0,nextMs:t?nextCustomer(s,t):0,shiftMs:t?t.resetAt-s.now:shift};
@@ -499,6 +530,7 @@ export function applyTrade(s,a,ok,fail){
     }
     case 'TRADE_BUY':{
       const u=offerRows(s,t,sceneDay(s),'').find(item=>item.id===id);
+      if(Object.keys(u.materials).length&&!spend(u.materials))return fail('Не хватает материалов.');
       if(u.currency==='sapphire'){sapphires-=u.price;coins+=u.credit;}
       else coins-=u.price;
       t.owned[id]=true;
@@ -550,7 +582,8 @@ export function applyTrade(s,a,ok,fail){
       const q=t.contracts[id];coins+=q.net;t.contractsNet+=q.net;
       t.delivered[id]=Math.floor((now-t.openedAt)/shift);delete t.contracts[id];
       progress(t,'orders',now);
-      return finish('Заказ отправлен. +'+q.net+' монет.');
+      const story=recipeContracts.find(c=>c.id===id)?.thanks;
+      return finish('Заказ отправлен. +'+q.net+' монет.'+(story?' '+story:''));
     }
     case 'TRADE_LOG':
       if(choice==='plant'){
@@ -593,7 +626,7 @@ export function applyTrade(s,a,ok,fail){
         const start=Math.max(now,t.distill.at(-1)?.at||0);
         const extra=t.distilled&&t.slots.craft==='goldsieve'?
           1+Number(t.tiers.goldsieve===2&&(t.distilled+t.distill.length)%2===1):0;
-        t.distill.push({at:start+(t.owned.mechanic?50000:60000),n:1+extra});
+        t.distill.push({at:start+distillTime(t),n:1+extra});
         return finish('Куб нагревается.');
       }else{
         const batch=t.distill.shift();t.distilled++;give('dewdrop',batch.n);
@@ -602,7 +635,7 @@ export function applyTrade(s,a,ok,fail){
     case 'TRADE_CELLAR':
       if(choice==='start'){
         if(!spend({dewdrop:1}))return fail('Нужна эссенция росы.');
-        t.cellarAt=now+120000;
+        t.cellarAt=now+cellarTime(t);
         return finish('Эликсир отправлен в погреб.');
       }
       t.cellarAt=0;give('reservewine',1);

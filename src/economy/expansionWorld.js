@@ -7,6 +7,9 @@ import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART } from './l
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
 export const SCENE_HEIGHT = 1280;
+// The wall seal is examined at the door; the opened chest is set down on
+// the same floor as the mage, clear of the book, bowls and all approaches.
+export const CHAMBER_CACHE = Object.freeze({x:465,y:621,w:102,h:87,footW:96,footH:41});
 export const SCENE_ART = Object.freeze(Object.fromEntries(
   ['garden', 'mill', 'chamber', 'forest', 'swamp'].map(id => [id, assets + id + '.webp'])
 ));
@@ -14,13 +17,14 @@ export const COMPANION_ART = Object.freeze({ kryazh:LATE_ART.kryazh, trill:LATE_
   ['veresk', 'owl', 'salamander', 'griffin', 'dragon'].map(id => [id, assets + id + '.webp'])
 ) });
 export const HOME_ART = Object.freeze([0, 1, 2].map(n => assets + 'house-' + n + '.webp'));
+export const PORCH_ART = Object.freeze({normal: assets + 'porch-normal.webp', premium: assets + 'porch-premium.webp'});
 export const EXPANSION_PROPS = Object.freeze(Object.fromEntries(
   ['mirror', 'mirror-edge', 'sluice-closed', 'sluice-open', 'moonflower-wilt', 'moonflower-bloom']
     .map(id => [id, assets + id + '.webp'])
 ));
 export const EXTRA_ACTOR_ART = Object.freeze({ 'npc-marfa': 'assets/chapter2/resident_woman.webp',
   'npc-herbalist': 'assets/chapter3/iva_old.webp' });
-export const EXPANSION_ASSETS = [...Object.values(SCENE_ART), ...Object.values(COMPANION_ART), ...HOME_ART,
+export const EXPANSION_ASSETS = [...Object.values(SCENE_ART), ...Object.values(COMPANION_ART), ...HOME_ART, ...Object.values(PORCH_ART),
   ...Object.values(EXTRA_ACTOR_ART), ...Object.values(EXPANSION_PROPS)];
 
 const point = (x, y) => ({ x, y });
@@ -214,6 +218,10 @@ export function sceneNav(scene, e) {
   blocked.fill(1);
   for (const shape of floors[scene]) polygon(g, shape, 0);
   for (const shape of exclusions[scene] || []) polygon(g, shape, 1);
+  if (scene === 'chamber' && e.late?.niche) {
+    const {x,y,footW,footH}=CHAMBER_CACHE;
+    polygon(g,[[x-footW/2,y-footH],[x+footW/2,y-footH],[x+footW/2,y],[x-footW/2,y]],1);
+  }
   if (scene === 'swamp') {
     // The water is across the dirt track, not a fake horizontal boundary.
     // Once restored, only the stones cross it. The willow is a side branch.

@@ -1,6 +1,6 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
-import { art, start, bounds, floor, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
+import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
   homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
@@ -10,13 +10,14 @@ import { expansionStatus } from './expansionProgress.js';
 import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
   sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
-import { expandedMovementBonus } from './expansionEconomy.js';
+import { expandedMovementBonus, hasExpansionUpgrade } from './expansionEconomy.js';
 import { LATE_ART, LATE_LAYOUT } from './lateWorld.js';
 import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
 export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART), owlFlightArt])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const ease = n => { const t = clamp(n, 0, 1); return t*t*(3-2*t); };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aliases = { doctor: 'cart', grove: 'trail', place: plots[1].id };
 const keys = {
@@ -27,6 +28,19 @@ const inactive = stage => stage === 'select' || stage === 'expulsion' || !stage;
 const hasSources = stage => stage === 'free' || stage === 'first' || stage === 'heal';
 const inside = p => p?.x < 1795 && p.y >= floor.y + 16;
 const reach = 125;
+
+export function homeCameraFocus(hero, viewHeight) {
+  const indoor = hero.x < 1795 ? ease((hero.y - homeEntry.sill + 12) / 118) : 0;
+  const byEntry = ease((370 - Math.abs(hero.x - homeEntry.x)) / 250)
+    * ease((hero.y - homeEntry.apron + 302) / 221);
+  // Hold the entire cottage above the nav/toast area while on its apron.
+  // This is a fixed spatial blend, not a pan that continues after stopping.
+  const exteriorY = Math.max(hero.y, homeEntry.south - viewHeight * (.8 - CAMERA.heroScreenY));
+  return {
+    x: hero.x + (homeEntry.x - hero.x) * Math.max(indoor, byEntry),
+    y: hero.y + (start.y - hero.y) * indoor + (exteriorY - hero.y) * byEntry * (1 - indoor),
+  };
+}
 
 // A small floating jewel on the object, or a labelled direction at the safe
 // edge. A single main quest banner sits separately in the app HUD.
@@ -132,11 +146,9 @@ export function walkPath(g, from, to) {
     y: g.y + Math.round((pt.y-g.y)/g.cell)*g.cell });
   const a = centre(from), b = centre(to), path = findPath(g, a, b);
   if (!path) return null;
-  if(g.cell>=12) {
-    const guarded=guardCorners(g,a,path.points);
-    if(!guarded) return null;
-    path.points=guarded;
-  }
+  const guarded=guardCorners(g,a,path.points);
+  if(!guarded) return null;
+  path.points=guarded;
   if (distance(a, from) > .01) path.points.unshift(a);
   if (path.complete && distance(b, to) > .01) path.points.push(to);
   return path;
@@ -347,16 +359,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
       return;
     }
-    // Keep the entire floor visible inside. Blend back to the original .62
-    // horizon through the doorway without a camera jump between zones.
-    const r = hero.x < 1795 ? clamp((hero.y - floor.y + 12) / 118, 0, 1) : 0;
-    const blend = r * r * (3 - 2 * r);
     // Ease into a centred view of all three stones as the player approaches
     // the spring by hand. Leave the scale and the rest of the camera intact.
     const aim = ritual && approach(shrine);
     const focus = aim ? clamp((245 - distance(hero, aim)) / 135, 0, 1) : 0;
-    const x = hero.x + (start.x - hero.x) * blend + (focus ? (aim.x - hero.x) * focus : 0);
-    const y = hero.y + (start.y - hero.y) * blend + (focus ? (aim.y - hero.y) * focus : 0);
+    const framing = homeCameraFocus(hero, viewH);
+    const x = framing.x + (focus ? (aim.x - framing.x) * focus : 0);
+    const y = framing.y + (focus ? (aim.y - framing.y) * focus : 0);
     origin = {
       x: clamp(x - viewW / 2, bounds.x, bounds.x + bounds.w - viewW),
       y: clamp(y - viewH * CAMERA.heroScreenY, bounds.y, bounds.y + bounds.h - viewH),
@@ -364,8 +373,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function roofAlpha() {
     if (hero.x >= 1795) return 1;
-    if (!images?.cottage || inside(goalNode) || (tutorialVisible && inside(tutorialNode))) return 0;
-    return clamp((floor.y - hero.y - 35) / 145, 0, 1);
+    if (!images?.cottage || (guided() && inside(goalNode)) || (tutorialVisible && inside(tutorialNode))) return 0;
+    return ease((homeEntry.sill + 16 - hero.y) / (homeEntry.sill + 16 - homeEntry.step));
   }
   function resize() {
     if (pointer) resetPointer();
@@ -401,7 +410,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (!e) return;
     const q=e.late?.[activeScene] || {};
     const signature = [activeScene, q.roots, q.lit, q.stopped, q.kryazh, q.stall, q.cart, q.lantern,
-      q.done, q.trill, e.late?.station?.done, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
+      q.done, q.trill, e.late?.station?.done, e.late?.niche, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
       e.forest.trace, e.forest.veresk, e.forest.restored].join('/');
     if (signature !== navStamp) {
       localNav = sceneNav(activeScene, e); navStamp = signature;
@@ -777,6 +786,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         state?.trailOpen !== next.trailOpen || !!state?.free !== !!next.free ||
         !!state?.free?.expansion !== !!next.free?.expansion ||
         stockDesk(state) !== stockDesk(next) || brewDesk(state) !== brewDesk(next) ||
+        (!!state && hasExpansionUpgrade(state,'runeburner')) !== hasExpansionUpgrade(next,'runeburner') ||
         !!state?.free?.expansion?.lens?.owned !== !!next.free?.expansion?.lens?.owned || plotsStamp !== newerPlots) {
       nav = navigation(bed, next);
       if (!activeScene) recoverFooting(nav);
@@ -799,8 +809,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       for (const [k, file] of estateAssets(home)) loadOptional(k, file);
       if (next.free.expansion.garden.done) loadOptional('exp-moonflower-bloom', EXPANSION_PROPS['moonflower-bloom']);
       for (const [k, file] of Object.entries(EXTRA_ACTOR_ART)) loadOptional(k, file);
-      if(next.free.expansion.swamp.owl) for(const key of ['shop','shop-shelf','mushroom-log','annex','still','hive','guest'])
+      if(next.free.expansion.swamp.owl) for(const key of ['shop','shop-shelf','mushroom-log','annex','still','hive','npc-seller','npc-clerk'])
         loadOptional('late-'+key,LATE_ART[key]);
+      for (const id of ['seedrack','runeburner','glassseedbed']) if (hasExpansionUpgrade(next,id))
+        loadOptional('late-'+id,LATE_ART[id]);
+      for (const id of ['herbarium','insulatedcellar','sortingtray']) if (next.free.expansion.trade?.owned?.[id])
+        loadOptional('late-'+id,LATE_ART[id]);
       loadOptional('familiar-' + companion, COMPANION_ART[companion]);
       if (companion === 'kryazh') loadOptional('kryazh-step', LATE_ART['kryazh-step']);
       if (companion === 'owl') loadOptional('owl-flight', owlFlightArt);
@@ -898,7 +912,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if (roof && inside(p)) { c.save(); c.globalAlpha = 1 - roof; }
       // Avoid losing the hero behind a stall or a sign on the way through
       // the village. Never dim residents or replace them with a marker.
-      const cover = (p.id === 'cart' || p.id === 'board' || p.id === 'well')
+      const cover = (p.id === 'cart' || p.id === 'late-shop' || p.id === 'board' || p.id === 'well')
         && hero.y <= p.y && Math.abs(hero.x - p.x) < p.w * .49 && p.y - hero.y < p.h - 40;
       if (cover) { c.save(); c.globalAlpha *= .61; }
       if (p === hero) {
@@ -1169,7 +1183,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       cancel();
       pin = null; goalNode = node(goal.target); updateGuide();
       const dest = { x: origin.x + x / zoom, y: origin.y + y / zoom };
-      const enter = roofAlpha() > .5 && Math.abs(dest.x - interior.x) < interior.w / 2 && dest.y >= floor.y;
+      const enter = roofAlpha() > .5 && Math.abs(dest.x - interior.x) < interior.w / 2 &&
+        dest.y >= (Math.abs(dest.x - homeEntry.x) <= homeEntry.halfDoor ? homeEntry.step : homeEntry.sill);
       route = walkPath(nav, hero, enter ? start : dest)?.points || [];
     }
   }, { signal });

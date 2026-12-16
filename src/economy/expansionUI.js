@@ -1,4 +1,5 @@
 import './expansionUI.css';
+import {purchasedSection,purchasedIsOpen} from './catalogueUI.js';
 import { expansionStatus, walkReason } from './expansionProgress.js';
 import * as economy from './expansionEconomy.js';
 import * as inventory from './expansionInventory.js';
@@ -374,24 +375,26 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     if(!a())return '';
     // The bag and fittings are already listed with the other upgrades.
     const offers=economy.expansionPremium(read(),now()).filter(o=>o.currency==='ruble');
-    return `<section class="shop-pets" aria-label="Премиум-фамильяры">${offers.map(o=>{
+    const line=o=>{
       const status=o.owned?'В коллекции':o.available?'Доступно':'Откроется в главе '+o.day;
       return `<button type="button" class="shop-pet" data-action="exp-offer-${o.id}">
         ${img(petImage(o.id))}
         <span><strong>${escape(o.title)}</strong><span>${escape(o.text||o.effect)}</span>
-          <span class="shop-price">${cash(o.price)} ₽ · в тесте 0 ₽</span>
+          ${o.owned?'':`<span class="shop-price">${cash(o.price)} ₽ · в тесте 0 ₽</span>`}
           <b class="${o.owned||o.available?'is-ready':''}">${status}</b></span>
         <i aria-hidden="true">›</i>
       </button>`;
-    }).join('')}</section>`;
+    };
+    return purchasedSection('shop-pets',offers.filter(o=>o.owned).map(line),{open:purchasedIsOpen('shop-pets')})+
+      `<section class="shop-pets catalog-stock" aria-label="Премиум-фамильяры">${offers.filter(o=>!o.owned).map(line).join('')}</section>`;
   }
   function premiumOffer(id,shop=null) {
     const o=economy.expansionPremium(read(),now()).find(x=>x.id===id);if(!o)return;
     if(o.baseId){openProject(id);return;}
     const isDemo=o.currency==='ruble';
-    sheet('exp-offer',o.title,isDemo?cash(o.price)+' ₽ · в тесте 0 ₽':'Цена: '+cash(o.price)+' сапф.',
+    sheet('exp-offer',o.title,o.owned?'В коллекции':isDemo?cash(o.price)+' ₽ · в тесте 0 ₽':'Цена: '+cash(o.price)+' сапф.',
       (FAMILIARS[id]?`<div class="item-showcase">${img(petImage(id))}</div>`:'')+`<p>${escape(o.text||o.effect)}</p>`+
-      note(isDemo?'Это пробный доступ на этом устройстве. Платёж не создаётся и денег не спишут.':'Используются только заработанные в тесте сапфиры.')+
+      (o.owned?'':note(isDemo?'Это пробный доступ на этом устройстве. Платёж не создаётся и денег не спишут.':'Используются только заработанные в тесте сапфиры.'))+
       (!o.available&&!o.owned?note(o.reason):'')+
       actions(o.owned?(FAMILIARS[id]?btn('Смотреть фамильяров','exp-familiars',secondary):''):btn(isDemo?'Попробовать · 0 ₽':'Получить · '+cash(o.price)+' сапф.','exp-offer-buy',{disabled:!o.available}),
         btn('К витрине','premium',secondary)),{data:{id,shop}});

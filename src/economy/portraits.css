@@ -1,0 +1,23 @@
+.portrait-frame{
+  position:relative;display:block;flex:none;overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse at 42% 28%,#aa8159,#745238 78%);
+}
+#eco-modal .sheet .portrait-frame>img,
+#eco-toast .portrait-frame>img{
+  display:block;width:100%;height:100%;border:0;border-radius:0;
+  object-fit:contain;object-position:center bottom;transform:none;
+}
+#eco-modal .sheet .portrait-frame[data-frame="portrait"]>img,
+#eco-toast .portrait-frame[data-frame="portrait"]>img{padding:3px 3px 0}
+#eco-modal .sheet .portrait-frame[data-frame="item"]>img{object-position:center;padding:4px}
+/* Марфа has no painted bust. Keep her cap and eyes inside the rim and
+   crop the coat, not the top of her head. This doesn't affect item art. */
+#eco-modal .sheet .portrait-frame[data-frame="face"]>img,
+#eco-toast .portrait-frame[data-frame="face"]>img{
+  position:absolute;top:2%;left:50%;width:155%;height:auto;max-width:none;
+  object-position:center top;transform:translateX(-53%);
+}
+#eco-toast .portrait-frame{
+  width:clamp(44px,14cqw,72px);height:clamp(48px,15cqw,80px);
+  border:1px solid #ad8d58;border-radius:8px;
+}

@@ -3,11 +3,11 @@ import { PLAYER } from '../config/game.config.js';
 import { heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { mulberry32 } from '../world/geometry.js';
-import { art, bounds, props, terrain, interior, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk,
+import { art, bounds, props, terrain, interior, homeEntry, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk,
   keptClear, estateSites, salesCart, villageDressing, millWheel } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
-import { HOME_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD } from './expansionWorld.js';
+import { HOME_ART, PORCH_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD, CHAMBER_CACHE } from './expansionWorld.js';
 import { hasExpansionUpgrade } from './expansionEconomy.js';
 
 // A repair is not a new whole house. Keep each physical part independent
@@ -32,6 +32,7 @@ export function estateAssets(h) {
   const files = [['exp-house-1', HOME_ART[0]]];
   if (h.window || h.roof) files.push(['exp-house-2', HOME_ART[1]]);
   if (h.facade || h.showcase) files.push(['exp-house-3', HOME_ART[2]]);
+  if (h.gemroof) files.push(['porch-premium', PORCH_ART.premium]);
   if (h.floor && !h.gemfloor) files.push(['parquet', estatePath('parquet')]);
   for (const key of ['gemfloor','gemwindow','gemroof','gemglass']) if (h[key]) files.push([key, estatePath(key)]);
   if (h.land && !h.gemglass) files.push(['greenhouse', estatePath('greenhouse')]);
@@ -346,20 +347,8 @@ function paintForecourts(c,a) {
     dressedGround(c,a,p.x,p.y+13,p.w*(plot?.76:.72),plot?44:54,plot?-.12:.11,!plot);
   }
   dressedGround(c,a,salesCart.x-57,salesCart.y-6,184,76,-.06,true);
-  dressedGround(c,a,895,4831,115,127,.02,true);
-  // A pair of wide, level boards across the threshold, not a loose plank
-  // hanging over the hillside. Flat dressings don't add colliders.
-  oval(c,900,4842,61,23,'#2c221caf');
-  const boards=tile(c,a.floor,112);
-  for(let i=0;i<4;i++){
-    const w=104-i*7,y=4803+i*13;
-    c.fillStyle='#492f21';c.beginPath();c.roundRect(900-w/2-2,y,w+4,17,3);c.fill();
-    c.fillStyle=boards;c.globalAlpha=.91;c.beginPath();c.roundRect(900-w/2,y-2,w,12,2);c.fill();
-    c.globalAlpha=1;
-    c.strokeStyle='#d5a77c9c';c.lineWidth=1.6;
-    c.beginPath();c.moveTo(902-w/2,y-1);c.lineTo(897+w/2,y-1);c.stroke();
-    for(const x of [903-w/2,897+w/2])oval(c,x,y+3,1.7,1.6,'#312116');
-  }
+  dressedGround(c,a,homeEntry.x,homeEntry.apron+55,94,119,.02,true);
+  paintDoorstep(c,a);
   // Edge stones mark the shady mushroom nursery without blocking the
   // garden side track. Same position whether the log is built or not.
   const log=estateSites['trade-log'], r=mulberry32(422);
@@ -506,44 +495,59 @@ function paintDesk(c, a, p, alchemy = false) {
   }
 }
 
-function mat(c,x,y,width,height,colors) {
-  // Woven runner sits flat on the boards, not a blocking furnishing.
-  c.save();c.translate(x,y);
-  const left=-width/2;
-  oval(c,0,height*.74,width*.57,height*.56,'#1e120c62');
-  const pleats=new Path2D();
-  pleats.moveTo(left+7,0);pleats.lineTo(-left-7,0);pleats.lineTo(-left,height);
-  pleats.lineTo(left,height);pleats.closePath();
-  c.fillStyle=colors[0];c.fill(pleats);c.clip(pleats);
-  for(let dy=0;dy<height;dy+=2.8){
-    c.fillStyle=dy%5.6===0?'#200f263a':'#d6a86a29';
-    c.fillRect(left,dy,width,1);
+function paintDoorstep(c,a) {
+  // One continuous construction: the flagstone foot meets a larch landing,
+  // which extends past the sill under the roof, not a prop out in the road.
+  const {x,sill,step}=homeEntry;
+  c.save();c.translate(x,step);
+  oval(c,7,30,73,55,'#1e180e86');
+  for (const side of [-1,1]) {
+    sprite(c,a.rock_medium_01,side*52,24,33,26,side===1,false);
+    sprite(c,a.rock_medium_01,side*62,47,37,29,side===1,false);
   }
-  c.strokeStyle=colors[1];c.lineWidth=2;
-  for (const [pad,dim] of [[6,3],[12,7]]) c.strokeRect(left+pad,dim,width-pad*2,height-dim*2);
-  c.fillStyle=colors[1];c.globalAlpha=.77;
-  for(let dx=left+22;dx<-left-17;dx+=17){
-    c.beginPath();c.moveTo(dx,height*.33);c.lineTo(dx+5,height*.50);c.lineTo(dx,height*.66);
-    c.lineTo(dx-5,height*.50);c.closePath();c.fill();
+  const timber=tile(c,a.floor,148);
+  const tread=(y,half,back)=>{
+    const stone=new Path2D(`M${-half+7} ${y-3} L${half-8} ${y-2} L${half} ${y+4} L${half-3} ${back} L${-half} ${back} L${-half} ${y+2} Z`);
+    c.fillStyle='#382b24';c.fill(stone);
+    c.save();c.clip(stone);
+    const g=c.createLinearGradient(0,y-3,0,y+11);
+    g.addColorStop(0,'#d7b48a');g.addColorStop(.35,'#9b795a');g.addColorStop(.7,'#675144');g.addColorStop(1,'#44352c');
+    c.fillStyle=g;c.fillRect(-half,y-4,2*half,15);
+    const rand=mulberry32(73+y);
+    for(let i=0;i<36;i++) {
+      c.fillStyle=i%3?'#d296673d':'#3e2d2768';
+      c.fillRect((rand()-.5)*half*2,y+rand()*11,2+rand()*6,1+rand()*1.7);
+    }
+    c.fillStyle='#46362d'; c.fillRect(-13 + (y%7),y-3,1.4,11);
+    c.restore();
+  };
+  tread(-12,53,22);
+  tread(2,56,31);
+  const deck=new Path2D(`M-53 16 L53 16 L62 39 L60 ${sill-step+22} L-62 ${sill-step+22} L-60 39 Z`);
+  c.strokeStyle='#352419';c.lineWidth=5;c.stroke(deck);
+  c.fillStyle=timber;c.fill(deck);
+  c.save();c.clip(deck);
+  const sun=c.createLinearGradient(-34,16,14,sill-step+10);
+  sun.addColorStop(0,'#f1bb8246');sun.addColorStop(.62,'#3f2a293d');sun.addColorStop(1,'#211819d9');
+  c.fillStyle=sun;c.fillRect(-65,16,130,sill-step+18);
+  c.fillStyle='#f0bd8470';c.fillRect(-53,16,106,2);
+  for(let d=20;d<98;d+=14) {
+    c.fillStyle='#2e1d1b71';c.fillRect(-62,d,124,1.7);
+    for(const side of [-1,1])oval(c,side*47,d+5,1.7,1.4,'#352219');
   }
+  c.restore();
   c.restore();
 }
 
-function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer, tidy } = {}) {
-  // The actual north doorway is walkable. Lay a timber threshold between
-  // the existing road and cutaway, with the sunlit window to the east.
-  c.fillStyle = tile(c, a.floor, 216); c.fillRect(863, 4827, 74, 175);
-  const shade = c.createLinearGradient(0, 4827, 0, 4998);
-  shade.addColorStop(0, '#ffb06022'); shade.addColorStop(.55, '#130a0bb3'); shade.addColorStop(1, '#1c101147');
-  c.fillStyle = shade; c.fillRect(863, 4827, 74, 175);
+function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}) {
+  const {x,sill,halfDoor}=homeEntry;
+  const threshold=sill-26, boards=halfDoor*2;
+  c.fillStyle=tile(c,a.floor,183);c.fillRect(x-halfDoor,threshold,boards,151);
+  const shade=c.createLinearGradient(0,threshold,0,sill+125);
+  shade.addColorStop(0,'#31180f40');shade.addColorStop(.43,'#361b0f87');shade.addColorStop(1,'#170e1230');
+  c.fillStyle=shade;c.fillRect(x-halfDoor,threshold,boards,151);
   sprite(c, a.interior, interior.x, interior.y, interior.w, interior.h, true, false);
   if (finish) parquet(c, finish);
-  // A saucer at the candle and a clean runner are small changes the room
-  // earns, leaving the central aisle and every furniture footprint clear.
-  if (tidy) {
-    mat(c,903,5027,116,34,['#5a3a43','#c2a579']);
-    mat(c,741,5238,115,31,['#583949','#c1996d']);
-  }
   if (pane) {
     // Both sides use the same arch. Set it in front of the old shutters
     // but behind the shelf and accessories on the sill.
@@ -637,13 +641,12 @@ export function paintHome(c, a, state, time, roof, home) {
   const desk = brewDesk(state, home), bench = desk && a[desk.k] ? desk : null;
   const alchemy = !!(bench && home?.alchemy && a['flask-blue'] && a['flask-gold']);
   const dryer = !!(state.free?.expansion && state.dryer);
-  const tidy = !!state.cleaned?.includes('broom');
   let room = a.room;
-  if (finish || pane || stock || bench || dryer || tidy) {
+  if (finish || pane || stock || bench || dryer) {
     const prev = a.furnished;
     if (!prev || prev.finish !== finish || prev.pane !== pane || prev.stock !== stock ||
-        prev.bench !== bench || prev.alchemy !== alchemy || prev.dryer !== dryer || prev.tidy !== tidy) {
-      const parts = { finish, pane, stock, bench, alchemy, dryer, tidy };
+        prev.bench !== bench || prev.alchemy !== alchemy || prev.dryer !== dryer) {
+      const parts = { finish, pane, stock, bench, alchemy, dryer };
       a.furnished = { ...parts, plate: roomPlate(a, parts) };
     }
     room = a.furnished.plate;
@@ -712,8 +715,27 @@ function cottagePlate(a, h) {
   return plate;
 }
 
+const porchArt = new WeakMap();
+function porch(c,a,home) {
+  const awning = (home?.gemroof && a['porch-premium']) || a['porch-normal'];
+  let variants = porchArt.get(a);
+  if (!variants) { variants = new Map(); porchArt.set(a,variants); }
+  let plate = variants.get(awning);
+  if (!plate) {
+    plate=document.createElement('canvas'); plate.width=150; plate.height=125;
+    const p=plate.getContext('2d');
+    // Keep the new canopy's join behind the existing rear roof, and its
+    // two feet above the deck instead of in the grass.
+    oval(p,75,97,68,17,'#271a1e5c');
+    sprite(p,awning,75,111,138,99,false,false);
+    variants.set(awning,plate);
+  }
+  c.drawImage(plate,homeEntry.x-75,homeEntry.sill-70);
+}
+
 export function paintRoof(c, a, amount, home) {
   c.save(); c.globalAlpha = amount;
+  porch(c,a,home);
   if (home && a['exp-house-1']) {
     oval(c, 900, 5316, 242, 25, '#21170f76');
     c.drawImage(cottagePlate(a, home), 643, 4881, 514, 455);
@@ -904,6 +926,10 @@ function paintGreenhouse(c, a, p, state) {
   if (p.built && building) {
     oval(c, x, y - 10, 116, 22, '#17142a5e');
     sprite(c, building, x, y, w, h, false, false);
+    if(p.trays) {
+      if(a['late-glassseedbed'])sprite(c,a['late-glassseedbed'],x-61,y-8,83,60,false,false);
+      else nursery(c,x-68,y-14,true);
+    }
     if (crop) {
       const progress = timedObject(c, p, crop.plantedAt, crop.readyAt, state.now);
       const item = crop.item === 'lunarflower' ? a['exp-moonflower-bloom'] || a.herb
@@ -941,6 +967,44 @@ function paintGreenhouse(c, a, p, state) {
   c.restore();
 }
 
+// Low, grounded details attach to structures we already have. No separate
+// hotspot, extra collision grid or ongoing animation for these upgrades.
+function nursery(c,x,y,glass=false) {
+  c.save();c.translate(x,y);
+  oval(c,0,2,23,6,'#261e193c');
+  const tray=new Path2D('M-29 -14 L23 -14 L29 -1 L-24 0 Z');
+  c.fillStyle=glass?'#385e60':'#534230';c.fill(tray);
+  c.lineWidth=2.3;c.strokeStyle=glass?'#ade3d0c0':'#b99058';c.stroke(tray);
+  for(let i=0;i<4;i++) {
+    const dx=i*12-18;
+    oval(c,dx,-8,4.2,3.8,'#34281f');
+    strokeSeries(c,[shortPt(dx,-7),shortPt(dx,-13),shortPt(dx+2,-17)],'#abc176',1.8);
+    oval(c,dx-2,-14,2.4,1.9,'#689c65');
+    oval(c,dx+3,-16,3.4,1.5,'#c7c781');
+  }
+  c.restore();
+}
+
+function runeStand(c,x,y) {
+  oval(c,x,y-1,58,14,'#291c251c');
+  oval(c,x,y-5,53,13,'#553c33');
+  oval(c,x,y-9,48,9,'#aa7853');
+  oval(c,x,y-10,45,7,'#433139');
+  smallRing(c,x,y-6,46,9,'#ffaa64ac',2);
+  for(const dx of [-41,38])glow(c,x+dx,y-12,13,'#f596578e');
+}
+
+function linedHatch(c,a,x,y) {
+  c.save();c.translate(x,y);
+  const hatch=new Path2D('M-27 -9 L22 -9 L28 9 L-23 10 Z');
+  c.fillStyle=tile(c,a.floor,70);c.fill(hatch);
+  c.strokeStyle='#5e5653';c.lineWidth=4;c.stroke(hatch);
+  c.strokeStyle='#a2a19d';c.lineWidth=1.1;c.stroke(hatch);
+  strokeSeries(c,[shortPt(-15,0),shortPt(16,0)],'#201818b8',1.3);
+  smallRing(c,11,4,4,2,'#d7ad6d',1.6);
+  c.restore();
+}
+
 let buyerShadow;
 function counterShadow(img) {
   if (buyerShadow) return buyerShadow;
@@ -963,13 +1027,25 @@ export function paintEntity(c, a, p, state, t) {
       return;
     }
     if(p.gem) glow(c,x,y-h*.35,w*.85,'#6cf1ffc2');
+    if(p.herbarium)sprite(c,a['late-herbarium'] || a.shelf,x+39,y-4,56,86);
+    if(p.cellar && !a['late-insulatedcellar'])linedHatch(c,a,x-35,y+7);
     sprite(c,img,x,y,w,h);
     if(p.gem){
       smallRing(c,x,y-3,w*.49,16,'#a4f5ffb3');
       glints(c,p,t,45,5);
     }
     if(p.shelf && a['late-shop-shelf'])sprite(c,a['late-shop-shelf'],x+57,y,77,85);
-    if(p.seller && a['late-guest'])sprite(c,a['late-guest'],x-54,y,80,121+1.5*Math.sin(2*t));
+    if(p.cellar && a['late-insulatedcellar'])sprite(c,a['late-insulatedcellar'],x-38,y+2,58,63);
+    if(p.sorting && a['late-sortingtray'])sprite(c,a['late-sortingtray'],x+42,y+3,58,57);
+    else if(p.sorting) {
+      sprite(c,a.city_walk_sacks,x+48,y+4,52,37,false,false);
+      smallRing(c,x+48,y-9,19,7,'#a4aaffba',2.2);
+    }
+    if(p.seller) {
+      const seller = p.seller==='clerk' ? a['late-npc-clerk'] || a['npc-marfa'] || a.npc_ilaria
+        : a['late-npc-seller'] || a.savva;
+      sprite(c,seller,x-70,y+8,68,132+1.2*Math.sin(2*t));
+    }
     if(id==='late-shop' && state.free.expansion.trade?.opened && !state.free.expansion.late?.road?.inn){
       // The buyer has walked away. Her shadow still faces the counter.
       c.save(); c.translate(x+13,y+20); c.transform(.57,-.11,.16+.09*Math.sin(t*1.1),-.42,0,0);
@@ -1072,17 +1148,8 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.mushroom_blue_01, x + 24, y + 14, 61, 58);
     glow(c, x, y - 26, 95 + Math.sin(t * 3) * 9, '#90ffd582');
   }
-  if (id === 'cart') {
+  if (id === 'cart')
     sprite(c,a.city_walk_cart,x+salesCart.wagon[0],y+salesCart.wagon[1],89,73);
-    if(state.free?.expansion?.trade?.opened){
-      // The first stall becomes the delivery stand beside the new shop.
-      // Its original target and receipt remain, but it no longer looks like
-      // a second potion counter stacked behind Savva's actual one.
-      sprite(c,a.city_walk_sacks,x+15,y,113,84);
-      sprite(c,a.city_walk_woodpile,x+62,y-5,83,56);
-      return;
-    }
-  }
   if (id === 'lantern') {
     sprite(c, a[p.k], x, y, w, h);
     if (state.lanternLit) {
@@ -1097,6 +1164,10 @@ export function paintEntity(c, a, p, state, t) {
     return;
   }
   const hop = id === 'bird' ? Math.sin(t * 4) * 2.5 : 0;
+  if(p.burner && id==='cauldron'){
+    if(a['late-runeburner'])sprite(c,a['late-runeburner'],x-55,y-2,56,58);
+    else runeStand(c,x,y);
+  }
   if (alive) paintResident(c, a, p, t);
   else if (p.capacity && id === 'cauldron') {
     sprite(c, a['pot-upgrade'], x, y, w + 19, h + 8);
@@ -1166,6 +1237,10 @@ export function paintEntity(c, a, p, state, t) {
       oval(c, px, py, r * .55, r * 1.65, '#fff3a9');
       oval(c, px, py, r * 1.35, r * .5, '#fff5c3');
     }
+  }
+  if(p.seedRack){
+    if(a['late-seedrack'])sprite(c,a['late-seedrack'],x-48,y-9,58,49,false,false);
+    else nursery(c,x-42,y-10);
   }
   const crop = p.extraBed ? p.crop : state.crop;
   if ((id === 'bed' || p.extraBed) && crop) {
@@ -2151,9 +2226,13 @@ export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint,
   else drawSwamp(c, a, e.swamp, config.controls, t, plate);
   if(id==='chamber' && state.magic?.astral>=2) {
     const p=config.controls['astral-niche'], looted=e.late?.niche;
-    glow(c,p.x,p.y,looted?61:84,'#bd88ffad');
-    if(looted) sprite(c,a['cache-open'],p.x,p.y+37,111,86);
+    if(looted) {
+      const {x,y,w,h}=CHAMBER_CACHE;
+      glow(c,x,y-46,57,'#bd88ff57');
+      sprite(c,a['cache-open'],x,y,w,h);
+    }
     else {
+      glow(c,p.x,p.y,84,'#bd88ffad');
       magicGlyph(c,'moon',p.x,p.y,32,'#f2dbff');
       smallRing(c,p.x,p.y,47,47,'#d7c6fe');
     }

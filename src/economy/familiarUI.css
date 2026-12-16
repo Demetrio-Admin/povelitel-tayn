@@ -132,7 +132,7 @@
    transformed hit box. Buttons and focus outlines keep their real width. */
 #eco-app[data-journey="trial7"] .portrait-button img{
   position:absolute;inset:0;width:100%;height:100%;
-  object-fit:cover;object-position:center 61%;transform:none;
+  object-fit:cover;object-position:center top;transform:none;
 }
 /* Keep the contextual caption within the right-hand touch rail. */
 #eco-app[data-journey="trial7"] .context-button span{right:0}

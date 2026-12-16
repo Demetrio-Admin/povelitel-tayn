@@ -2,6 +2,8 @@ import './ui.css';
 import './sheets.css';
 import './bank.css';
 import './sky.css';
+import './portraits.css';
+import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
@@ -171,9 +173,7 @@ function toast(message,warn=false,portrait=''){
       e.textContent=message;e.scrollIntoView({block:'nearest'});return;}
   }
   const el=$('eco-toast');el.textContent=message;el.classList.toggle('warn',warn);el.hidden=false;clearTimeout(toastTimer);
-  if(portrait){
-    const face=document.createElement('img');face.src=portrait;face.alt='';el.prepend(face);
-  }
+  if(portrait)el.insertAdjacentHTML('afterbegin',portraitMarkup(portrait,'portrait-toast'));
   toastTimer=setTimeout(()=>{el.hidden=true;},portrait?Math.max(4000,Math.min(10000,message.length*62)):
     trial7?Math.max(1650,Math.min(5200,message.length*48)):3600);
 }
@@ -420,7 +420,7 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
   panel=kind;panelData=data;
   sheets.show(kind,`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
       <button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>
-      <header class="sheet-head">${portrait?`<img class="portrait" src="${portrait}" alt="">`:''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div></header>
+      <header class="sheet-head">${portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div></header>
       <div class="sheet-body">${content}</div></section>`,focus);
   if(tutorial()&&settings.questVisible){
     // Only the next action. No prompts on optional bonuses, no highlighted
@@ -635,10 +635,10 @@ function recipeSheet(){
   if(state.brewing){
     const b=brewStatus(state,validNow()),ready=b.ready;
     sheet('recipe','Котёл · '+name(o.product),state.free?'Варка · '+o.count+' шт.':o.title,
-      `<div class="hero-art brew-heat-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'} · магический настой</span></div>
+      `<div class="hero-art brew-heat-art">${img(goodPot())}<span>${o.count} ${o.count===1?'порция':'порции'} · ${state.free?name(o.product):'магический настой'}</span></div>
       ${timerMarkup(state.brewing,'brew')}${heatMarkup(b)}
       ${state.free?free.potLinks():speedSummary()}
-      ${actions(state.free?.expansion?expansion.brewHelper():'',btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):!state.free?btn('Улучшения','open-workshop',{secondary:true}):'',btn('Выйти в мир','close',{secondary:true}))}`);
+      ${actions(state.free?.expansion?expansion.brewHelper():'',btn('Забрать готовое','collect',{disabled:!ready}),btn(ready?'Настой уже готов':'Завершить сейчас · '+b.price+' сапф.','brew-accelerate',{secondary:true,disabled:!b.canAccelerate}),state.hearthLit&&!state.cat.heat?btn('Уголёк: урок жара','open-cat',{secondary:true}):!state.free?btn('Улучшения','open-workshop',{secondary:true}):'',state.free?.expansion?btn('Книга рецептов','recipe-book',{secondary:true}):'',btn('Выйти в мир','close',{secondary:true}))}`);
     refreshBrewUI();return;
   }
   const next=o.steps[state.brew.length],canStart=enough(o.needs)&&(o.id!=='p2'||state.harvested)&&state.coins>=o.fee;

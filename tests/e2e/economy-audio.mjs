@@ -74,7 +74,7 @@ try {
    ctx.drawImage=function(image,...args){
      draw.call(this,image,...args);
      if(this.canvas.parentElement?.id!=='eco-world')return;
-     if(image instanceof HTMLCanvasElement&&args.length===2){
+     if(image instanceof HTMLCanvasElement&&image.width>=720&&args.length===2){
        const m=this.getTransform();
        if(!document.querySelector('#eco-app').dataset.scene||image.width===720&&image.height===1280&&args[0]===0&&args[1]===0)probe.matrix=[m.a,m.b,m.c,m.d,m.e,m.f];
      }

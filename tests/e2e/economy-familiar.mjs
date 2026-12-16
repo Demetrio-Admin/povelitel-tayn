@@ -402,7 +402,7 @@ function watchWorld() {
   ctx.drawImage = function (image, ...args) {
     draw.call(this, image, ...args);
     if (this.canvas.parentElement?.id !== 'eco-world') return;
-    if (image instanceof HTMLCanvasElement && args.length === 2) {
+    if (image instanceof HTMLCanvasElement && image.width >= 720 && args.length === 2) {
       const m = this.getTransform();
       Object.assign(view, { x: -m.e / m.a, y: -m.f / m.d, frame: view.frame + 1 });
     }

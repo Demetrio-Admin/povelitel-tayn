@@ -70,3 +70,28 @@ test('storage detects competing histories and does not replace the remote save',
   assert.equal(written,0);
   sync.stop();
 });
+
+test('social requests reuse the account session and never expose the account email in mutation bodies',async()=>{
+  const id=randomUUID(), calls=[];
+  const storage={getItem:()=>null,setItem(){},removeItem(){}};
+  const env={VITE_ECONOMY_ONLINE_PROJECT_REF:'12345678901234567890',VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY:'sb_publishable_fake'};
+  const fetch=async(url,o)=>{
+    calls.push({url,headers:o.headers,body:JSON.parse(o.body)});
+    if(url.includes('grant_type=password'))return Response.json({user:{id},access_token:'access',refresh_token:'refresh'});
+    if(url.endsWith('chat_send'))return Response.json({code:'PT429',message:'chat_rate_limit'},{status:429});
+    if(url.endsWith('economy_social_rank'))return Response.json({code:'PGRST202',message:'remote internal details'},{status:404});
+    return Response.json(null);
+  };
+  const a=createStoryAccount({env,session:storage,fetch});
+  assert.equal(calls.length,0);
+  await a.signIn('test@example.com','a-password');
+  await a.social.saveProfile({nickname:'Вереск',visible:true,accept_mail:false});
+  await a.social.mailSend('Ива','Приглашение','Привет');
+  await a.social.mailRead(id);
+  await assert.rejects(a.social.chatSend('Привет'),{status:429,reason:'chat_rate_limit'});
+  await assert.rejects(a.social.rank(),{status:404,code:'PGRST202',message:'Социальные функции ещё не подключены к базе.'});
+  assert.deepEqual(calls[1].body,{nickname:'Вереск',visible:true,accept_mail:false});
+  assert.deepEqual(calls[2].body,{recipient:'Ива',subject:'Приглашение',body:'Привет'});
+  assert.deepEqual(calls[3].body,{message_id:id});
+  assert.ok(calls.slice(1).every(c=>c.headers.Authorization==='Bearer access'));
+});

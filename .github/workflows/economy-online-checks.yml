@@ -11,6 +11,7 @@ on:
       - 'vite.economy-online.config.js'
       - 'tests/online-economy-*.mjs'
       - 'tests/e2e/economy-online.mjs'
+      - 'tests/e2e/economy-social-tabs.mjs'
       - 'tests/e2e/economy-boot.mjs'
       - 'economy.html'
       - 'src/economy/**'
@@ -31,7 +32,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/online-economy-*.mjs
+      - run: node --test tests/online-economy-*.mjs tests/economy-story-account.mjs
       - run: npx vite build --mode economy-online --config vite.economy-online.config.js
       - run: npx playwright install --with-deps chromium
       - run: npx vite build --mode economy-online --config vite.economy-online.config.js
@@ -39,6 +40,7 @@ jobs:
           VITE_ECONOMY_ONLINE_PROJECT_REF: abcdefghijklmnopqrst
           VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
       - run: node tests/e2e/economy-online.mjs
+      - run: node tests/e2e/economy-social-tabs.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-boot.mjs

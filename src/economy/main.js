@@ -24,6 +24,7 @@ import {playExpulsion} from './expulsion.js';
 import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudio.js';
 import {createStoryAccount,createStorySync} from './storyAccount.js';
 import './storyAccount.css';
+import './socialHall.css';
 
 const $=id=>document.getElementById(id);
 function setLabel(node,text){if(node.textContent!==text)node.textContent=text;}
@@ -69,6 +70,8 @@ if(trial7&&import.meta.env.VITE_ECONOMY_ONLINE_PROJECT_REF){
 const storyOwner=storyAccount?.owner();
 const ledgerSuffix=slot+(storyOwner?'.account.'+storyOwner:'');
 let storySync, storyStatus='', storyBusy=false;
+let socialHall, socialLoad, socialSelection=0;
+const socialNames={profile:'Профиль',chat:'Чат',mail:'Почта',rank:'Рейтинг',contract:'Контракт'};
 if(storyAccount&&/(?:^|[&#])(?:access_token|error_description)=/.test(location.hash)){
   const failed=new URLSearchParams(location.hash.slice(1)).has('error_description');
   history.replaceState(null,'',location.pathname+location.search);
@@ -456,6 +459,7 @@ function dispatch(action,{keep=false,silent=false,receipt}={}){
 }
 function closeSheet(renderAgain=true){
   if(!panel)return;
+  if(panel==='social'){socialHall?.destroy();socialSelection++;}
   if(hintSubject?.withinJournal)dismissHint();
   panel=null;panelData=null;world?.setPaused(!playing());
   world?.setPlacement(placing||state.stage==='place');drawContext();
@@ -463,6 +467,7 @@ function closeSheet(renderAgain=true){
   sheets.hide();
 }
 function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
+  if(panel==='social'&&kind!=='social'){socialHall?.destroy();socialSelection++;}
   if(hintSubject)dismissHint();
   if(palette){palette=false;drawSpells();drawWork();}
   panel=kind;panelData=data;
@@ -863,12 +868,40 @@ function menuSheet(){
     return;
   }
   sheet('menu','Меню','Своя печать',
+    (storyAccount?actions(btn('Общество · профиль, чат и почта','social-profile')):'')+
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
     (bankReady(state)?actions(btn('Ведьмина лавка','shop-store-open',{secondary:true})):'')+
     regional.link()+late.shortcut()+audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
-      storyAccount?btn(storyOwner?'Профиль':'Сохранить прогресс в аккаунте','story-profile',{secondary:true}):btn('Старое сохранение','trial-profile',{secondary:true}),
+      storyAccount?'':btn('Старое сохранение','trial-profile',{secondary:true}),
       storyOwner?'':btn('Начать заново','reset',{secondary:true})));
+}
+async function openSocial(kind='profile'){
+  if(!storyAccount||!Object.hasOwn(socialNames,kind))return;
+  socialHall?.destroy();
+  const version=++socialSelection;
+  sheet('social','Общество','Колдовство · Своя печать',
+    '<nav class="social-nav" aria-label="Общество">'+Object.entries(socialNames).map(([id,title])=>
+      '<button class="secondary" type="button" data-action="social-'+id+'"'+(id===kind?' aria-current="page"':'')+'>'+title+'</button>').join('')+
+    '</nav><div data-social-pane aria-label="'+socialNames[kind]+'"><p role="status">Открываю…</p></div>');
+  const container=modal.querySelector('[data-social-pane]');
+  try{
+    socialLoad??=import('./socialHall.js');
+    const {createSocialHall,storyMilestones}=await socialLoad;
+    if(panel!=='social'||version!==socialSelection)return;
+    socialHall??=createSocialHall({
+      api:storyOwner?storyAccount.social:null,
+      getStory:()=>({hero:actor(),portrait:heroFile(state.hero||chosen),level:freeLevel(state).level,xp:state.xp,orders:state.orders,achievements:storyMilestones(state)}),
+      cloudStatus:()=>storyStatus,
+      go:target=>target==='login'?storyProfileSheet():openSocial(target),
+      accountTools:action,
+    });
+    container.replaceChildren();
+    socialHall.mount(container,kind);
+  }catch{
+    socialLoad=null;
+    if(container.isConnected)container.textContent='Не удалось открыть раздел. Игру можно продолжить.';
+  }
 }
 function setStoryStatus(message){
   storyStatus=message;
@@ -878,9 +911,7 @@ function setStoryStatus(message){
 function storyProfileSheet(mode='login'){
   if(!storyAccount)return;
   if(storyOwner){
-    sheet('story-profile','Профиль','Онлайн-сохранение истории',
-      '<p>Здесь хранится прохождение этой тестовой истории. Монеты, сапфиры и покупки из неё не переносятся в будущую общую экономику.</p><p data-story-status role="status"></p>'+
-      actions(btn('Загрузить из облака','story-download',{secondary:true}),btn('Выйти из аккаунта','story-logout',{secondary:true})));
+    openSocial('profile');return;
   }else{
     const registration=mode==='signup';
     sheet('story-profile',registration?'Создать аккаунт':'Войти в аккаунт','Можно продолжить без регистрации',
@@ -1234,6 +1265,7 @@ function bankAction(key,data){
 }
 function action(actionName){
   const data=panelData;
+  if(actionName.startsWith('social-')&&Object.hasOwn(socialNames,actionName.slice(7))){openSocial(actionName.slice(7));return;}
   if(actionName==='show-goal-marker'&&exploring()){markGoal();return;}
   if(actionName==='close-goal-hint'){dismissHint(true);return;}
   if(actionName==='trial-profile'||actionName==='trial7-profile'){
@@ -1432,8 +1464,7 @@ if(sound){
   const gesture=e=>{if(e.isTrusted)sound.unlock();};
   $('eco-app').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')gesture(e);},true);
   $('eco-app').addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')gesture(e);},true);
-  $('eco-app').addEventListener('submit',e=>{if(e.target.matches('form[data-story-form]')){e.preventDefault();storyLogin(e.target);}});
-$('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
+  $('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
   window.addEventListener('keydown',gesture,true);
 }else $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 const worldHost=$('eco-world'), loadingPanel=worldHost.firstElementChild;

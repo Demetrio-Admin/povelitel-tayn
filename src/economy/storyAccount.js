@@ -24,12 +24,37 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
     }catch{throw new Error('Нет связи. Игра остаётся сохранённой в этом браузере.');}
     const data=await r.json().catch(()=>null);
     if(!r.ok){
-      const error=new Error(r.status===429?'Слишком много попыток. Попробуй чуть позже.':
+      const social=path.includes('/rpc/economy_social_');
+      const socialCode=String(data?.message||'').trim();
+      const socialMessages={
+        profile_required:'Сначала выбери имя в профиле.',
+        rate_limited:'Подожди немного перед следующим сообщением.',
+        chat_rate_limit:'Подожди несколько секунд перед следующим сообщением.',
+        mail_rate_limit:'Подожди перед следующим письмом.',
+        recipient_unavailable:'Игрок не найден или отключил почту.',
+        nickname_taken:'Это имя уже занято.',
+        invalid_nickname:'Имя: от 3 до 24 букв, цифр или пробелов.',
+        message_not_found:'Письмо недоступно.',
+        invalid_message:'Проверь длину и текст сообщения.',
+        invalid_body:'Проверь длину и текст сообщения.',
+        invalid_subject:'Проверь длину темы письма.',
+        invalid_query:'Проверь имя игрока для поиска.',
+        invalid_profile_options:'Почта доступна, когда профиль виден другим игрокам.',
+      };
+      const own=Object.prototype.hasOwnProperty.call(socialMessages,socialCode);
+      const error=new Error(social&&own?socialMessages[socialCode]:
+        social&&(r.status===404||data?.code==='PGRST202')?'Социальные функции ещё не подключены к базе.':
+        social&&data?.code==='23505'?'Это имя уже занято.':
+        social&&data?.code==='22023'?'Проверь имя и поля формы.':
+        social&&r.status===403?'Войди снова, чтобы открыть этот раздел.':
+        r.status===429?'Слишком много попыток. Попробуй чуть позже.':
         r.status===409?'Облачный прогресс изменился на другом устройстве. Текущая игра сохранена в браузере.':
         data?.error_code==='email_not_confirmed'?'Сначала подтверди почту по письму.':
         r.status===401||r.status===400?'Не удалось войти или выполнить запрос. Проверь почту и пароль.':
         'Облачное сохранение пока недоступно. Игра остаётся в этом браузере.');
       error.status=r.status;
+      error.code=data?.code||'';
+      if(social&&own)error.reason=socialCode;
       throw error;
     }
     return data;
@@ -59,6 +84,18 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
   }
   return {
     owner:()=>auth?.id||null,
+    social:{
+      profile:()=>rpc('economy_social_profile',{}),
+      saveProfile:({nickname,visible,accept_mail})=>rpc('economy_social_profile_save',{nickname,visible,accept_mail}),
+      directory:query=>rpc('economy_social_directory',{query}),
+      chat:()=>rpc('economy_social_chat',{}),
+      chatSend:body=>rpc('economy_social_chat_send',{body}),
+      mail:()=>rpc('economy_social_mail',{}),
+      mailSend:(recipient,subject,body)=>rpc('economy_social_mail_send',{recipient,subject,body}),
+      mailRead:message_id=>rpc('economy_social_mail_read',{message_id}),
+      rank:()=>rpc('economy_social_rank',{}),
+      contract:{read:()=>rpc('economy_get_state',{}),act:payload=>rpc('economy_action',payload)},
+    },
     async signIn(email,password){accept(await req('/auth/v1/token?grant_type=password',{email,password}));},
     async register(email,password,returnUrl){
       const data=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(returnUrl),{email,password,code_challenge:null});

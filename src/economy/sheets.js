@@ -13,7 +13,7 @@ export function createSheets(root, background) {
   const setBackground = inert => {
     for (const element of background) element.inert = inert;
   };
-  const controls = () => [...root.querySelectorAll('button:not(:disabled),summary,input:not(:disabled)')]
+  const controls = () => [...root.querySelectorAll('button:not(:disabled),summary,input:not(:disabled),textarea:not(:disabled),[tabindex="0"]')]
     .filter(el => el.getClientRects().length);
 
   root.addEventListener('keydown', e => {
@@ -58,7 +58,7 @@ export function createSheets(root, background) {
     if (!previous) {
       animate(sheet, [{ transform: 'translateY(10px) scale(.99)' }, { transform: 'none' }], 190);
     } else {
-      if (Math.abs(height - previousHeight) > 1) {
+      if (!sheet.classList.contains('online-section') && Math.abs(height - previousHeight) > 1) {
         animate(sheet, [{ height: previousHeight + 'px' }, { height: height + 'px' }], 165);
       }
       if (previousKind !== kind) animate(body, [{ opacity: .3 }, { opacity: 1 }], 155);

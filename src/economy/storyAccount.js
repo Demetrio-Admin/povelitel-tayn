@@ -24,7 +24,7 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
     }catch{throw new Error('Нет связи. Игра остаётся сохранённой в этом браузере.');}
     const data=await r.json().catch(()=>null);
     if(!r.ok){
-      const social=path.includes('/rpc/economy_social_');
+      const social=/\/rpc\/economy_(?:social|coven)_/.test(path);
       const socialCode=String(data?.message||'').trim();
       const socialMessages={
         profile_required:'Сначала выбери имя в профиле.',
@@ -54,7 +54,7 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
         'Облачное сохранение пока недоступно. Игра остаётся в этом браузере.');
       error.status=r.status;
       error.code=data?.code||'';
-      if(social&&own)error.reason=socialCode;
+      if(social)error.reason=socialCode;
       throw error;
     }
     return data;
@@ -85,6 +85,17 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
   return {
     owner:()=>auth?.id||null,
     social:{
+      // Keep new public entry points explicitly enumerated. Features never
+      // accept arbitrary RPC names from a remote record or DOM attribute.
+      community:(method,body={})=>{
+        if(!['economy_coven_list','economy_coven_detail','economy_coven_join','economy_coven_leave','economy_social_features'].includes(method))
+          return Promise.reject(new Error('Неизвестный раздел.'));
+        return rpc(method,body);
+      },
+      mailUnread:()=>rpc('economy_social_mail_unread',{}),
+      mailReply:(message_id,subject,body)=>rpc('economy_social_mail_reply',{message_id,subject,body}),
+      mailV2:()=>rpc('economy_social_mail_v2',{}),
+      rankV2:()=>rpc('economy_social_rank_v2',{}),
       profile:()=>rpc('economy_social_profile',{}),
       saveProfile:({nickname,visible,accept_mail})=>rpc('economy_social_profile_save',{nickname,visible,accept_mail}),
       directory:query=>rpc('economy_social_directory',{query}),

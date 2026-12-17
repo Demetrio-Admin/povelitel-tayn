@@ -195,3 +195,61 @@
   .social-ranks .social-rank { grid-template-columns:auto minmax(0,1fr); gap:.22rem .45rem; }
   .social-xp { grid-column:2; }
 }
+
+#eco-app .online-section .social-pane .social-fetch-status{margin:0;font-size:13px}
+#eco-app .online-section .social-pane .social-heading{margin:0}
+#eco-app .online-section .social-pane{gap:7px}
+.social-pane[data-section="mail"][data-mail-view="list"] .social-thread-feed,
+#eco-app .online-section .social-pane[data-section="rank"] .social-feed{
+  max-height:none;overflow:visible;scrollbar-gutter:auto;
+}
+#eco-app .online-section .social-pane[data-section="rank"] .social-feed{
+  border:none;box-shadow:none;background:transparent;
+}
+.social-thread-button{
+  display:grid;grid-template-columns:37px minmax(0,1fr) auto;align-items:center;
+  gap:7px;width:100%;text-align:left;color:#472e20;background:none;border:0;
+  padding:8px 1px;min-height:62px;border-bottom:1px solid #b2845277;
+}
+.social-thread:last-child .social-thread-button{border-bottom:0}
+.social-thread-emblem{
+  width:36px;height:40px;display:grid;place-items:center;
+  border:1px solid #a47748;border-radius:8px;color:#ffe7af;
+  background:linear-gradient(150deg,#6b6246,#424d38);
+  font:700 20px/1 var(--title);
+}
+.social-thread-copy{display:grid;min-width:0;gap:3px}
+.social-thread-copy strong{font:700 clamp(16px,4.7cqw,20px)/1.12 var(--title);overflow-wrap:anywhere}
+.social-thread-subject{font-size:.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.13}
+.social-thread-meta{display:grid;grid-template-columns:auto auto;gap:3px;align-items:center;justify-items:end}
+.social-thread-chevron{font:700 25px/1 var(--title);color:#745230}
+.social-conversation-feed{display:grid;align-content:start;gap:8px}
+.social-conversation-title{overflow-wrap:anywhere}
+.social-letter-bubble{
+  width:91%;border:1px solid #b48854;border-radius:12px;padding:8px 9px;
+  background:#fff0d0;min-width:0;
+}
+.social-letter-bubble.sent{justify-self:end;background:#e6e5bb;border-color:#a6a878}
+.social-letter-bubble .social-letter-subject{display:block;font:700 15px/1.2 var(--title);padding-top:4px;}
+.social-mail-tools.is-thread .social-mail-back{width:auto;flex:0 1 auto;padding-inline:12px}
+#eco-app .online-section .social-composer{
+  padding:.25rem 0 0;background:#efd19f;position:sticky;bottom:0;
+}
+#eco-app .online-section .social-mail-form{padding:7px}
+#eco-app .online-section .social-mail-form .primary{margin:0}
+#eco-app .online-section .social-composer textarea{min-height:3rem}
+#eco-app .online-section .social-conversation{min-height:10dvh}
+#eco-app .online-section .social-chat-author{
+  background:none;border:0;text-align:left;min-height:44px;padding:1px 5px 1px 1px;
+  font:700 15px/1.15 var(--title);color:#4b3326;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px;
+}
+.social-my-rank{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:8px 9px;border:1px solid #ccab62;
+  border-radius:9px;color:#fff4d0;background:linear-gradient(#455741,#2e402f);
+  position:sticky;bottom:0;z-index:1;min-height:44px;font-size:14px;
+}
+.social-my-rank:empty{display:none}
+.social-my-rank .secondary{width:auto;padding:5px 9px}
+.social-my-rank strong{font-family:var(--title);font-size:16px}
+.social-my-rank>span{line-height:1.2}
+#eco-app .online-section .social-rank{min-height:46px}

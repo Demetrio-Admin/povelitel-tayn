@@ -16,6 +16,7 @@ const files=new Set([...assets.filter(e=>e.isFile()).map(e=>'assets/'+e.name),..
   ...['sleep','awake','moon','star','spiral','socket','cold','lit','fox','fox-walk','fox-step','fox-sit'].map(k=>'assets/economy/world/spring/'+k+'.webp'),
   'favicon.ico','assets/ui/craft-bag.webp','assets/chapter3/icon_companion_robin.webp','next/audio/home.mp3',
   'assets/v2/icons/icon_res_night_bloom.webp','assets/v2/ui/ui_tab_hero.webp','assets/v2/ui/ui_tab_tasks.webp','assets/v2/ui/ui_tab_settings.webp','assets/v2/ui/ui_icon_grimoire.webp',
+  'assets/v2/ui/ui_icon_map.webp','assets/v2/ui/ui_icon_crown.webp','assets/v2/ui/ui_icon_squad.webp','assets/sprites/icon_chat.webp',
   ...uiArt.filter(e=>e.isFile()&&e.name.endsWith('.webp')).map(e=>'assets/economy/ui/'+e.name),
   ...['hearth-broken','hearth-repaired','hearth-lit','pot-old','pot-good','pot-upgrade','cobweb','rubbish','broom','bed','mortar','dryer','cat','cat-play','robin','robin-hurt','bellows','npc-goran','npc-veda'].map(k=>'assets/economy/world/'+k+'.webp'),
   ...['herb_bundle_01','rock_small_01','rune_sigil_01','icon_moon_herb','icon_mushroom','icon_resin','icon_dust','mushroom_blue_01','icon_potion_life','icon_reinforced_resin','icon_potion_mana','icon_coin','icon_sapphire','icon_fire','icon_telekinesis','icon_journal','icon_menu','icon_hand','portrait_goran','portrait_veda',

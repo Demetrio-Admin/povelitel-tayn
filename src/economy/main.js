@@ -25,6 +25,7 @@ import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudi
 import {createStoryAccount,createStorySync} from './storyAccount.js';
 import './storyAccount.css';
 import './socialHall.css';
+import {bankPill,communityTabs,dockMarkup,drawOnlineBadges,fitOnlineKeyboard,moreCard} from './mobileNav.js';
 
 const $=id=>document.getElementById(id);
 function setLabel(node,text){if(node.textContent!==text)node.textContent=text;}
@@ -71,7 +72,55 @@ const storyOwner=storyAccount?.owner();
 const ledgerSuffix=slot+(storyOwner?'.account.'+storyOwner:'');
 let storySync, storyStatus='', storyBusy=false;
 let socialHall, socialLoad, socialSelection=0;
-const socialNames={profile:'Профиль',chat:'Чат',mail:'Почта',rank:'Рейтинг',contract:'Контракт'};
+const socialNames={profile:'Профиль',chat:'Чат',mail:'Почта',rank:'Рейтинг',coven:'Ковены',contract:'Контракт'};
+const onlineNav=!!storyAccount;
+const app=$('eco-app');
+let unread=0,unreadRequest=null,unreadVersion=0,unreadAvailable=true,lastSocialTab='chat',onlineBadgesKey='';
+let socialBack=null;
+const renderOnlineBadges=(force=false)=>{
+  if(!onlineNav)return;
+  // HUD updates are frequent. Do not query or mutate the navigation on every frame.
+  const daily=playing()&&!!state.free&&dailyStatus(state,validNow()).claimable;
+  const key=unread+'/'+state.sapphires+'/'+daily;
+  if(force||onlineBadgesKey!==key){
+    onlineBadgesKey=key;
+    drawOnlineBadges(app,unread,state.sapphires,daily);
+  }
+};
+const setUnread=value=>{
+  if(!Number.isSafeInteger(value)||value<0)return;
+  unreadVersion++;
+  if(unread!==value){unread=value;renderOnlineBadges();}
+};
+function refreshUnread(){
+  if(!storyOwner||!unreadAvailable||document.hidden||navigator.onLine===false||unreadRequest)return;
+  const version=unreadVersion;
+  unreadRequest=storyAccount.social.mailUnread().then(value=>{
+    // A slower count from a previous poll cannot undo a just-opened letter.
+    if(version===unreadVersion)setUnread(value);
+  }).catch(e=>{if(e?.status===404||e?.code==='PGRST202')unreadAvailable=false;}).finally(()=>{unreadRequest=null;});
+}
+if(onlineNav){
+  app.dataset.onlineNav='true';
+  const worldDock=document.createElement('div');worldDock.className='coven-world-nav';
+  worldDock.innerHTML=dockMarkup('world',true);$('eco-hud').append(worldDock);
+  const old=$('eco-profile');
+  old.dataset.action='social-profile';old.setAttribute('aria-label','Профиль игрока');
+  const bank=$('eco-gems');
+  bank.dataset.action='nav-bank';
+  bank.insertAdjacentHTML('beforeend','<span aria-hidden="true">+</span>');
+  // Move the existing spell palette control, preserving its game-owned hooks.
+  const template=document.querySelector('.controls [data-action="palette"]');
+  app.querySelectorAll('.controls [data-hud-icon],.topbar [data-action="book"] [data-hud-icon]').forEach(icon=>delete icon.dataset.hudIcon);
+  const spellHud=template.cloneNode(true);
+  for(const node of spellHud.querySelectorAll('[id]')){
+    const original=template.querySelector('#'+node.id);
+    original.removeAttribute('id');
+  }
+  spellHud.className='online-spell-toggle';spellHud.hidden=true;$('eco-hud').append(spellHud);
+  fitOnlineKeyboard(app,modal);
+}
+
 if(storyAccount&&/(?:^|[&#])(?:access_token|error_description)=/.test(location.hash)){
   const failed=new URLSearchParams(location.hash.slice(1)).has('error_description');
   history.replaceState(null,'',location.pathname+location.search);
@@ -229,7 +278,7 @@ function drawSpells(goal=getGoal(state)){
     el.dataset.markup=html;
   }
   el.hidden=!palette;
-  const toggle=document.querySelector('[data-action="palette"]');
+  const toggle=document.querySelector(onlineNav?'.online-spell-toggle':'[data-action="palette"]');
   setAttr(toggle,'aria-expanded',String(palette));
   toggle.classList.toggle('selected',!!selected);
   const icon=selected?SPELL[selected][1]:'./assets/v2/ui/ui_tab_hero.webp';
@@ -319,7 +368,8 @@ function drawHUD(){
     app.classList.toggle('is-learning',!available&&!prelude);
     for(const id of ['village','homestead'])document.querySelector('.dock[data-action="'+id+'"]').hidden=!available;
     for(const id of ['bag','palette'])document.querySelector('.dock[data-action="'+id+'"]').hidden=prelude;
-    $('eco-profile').disabled=prelude;
+    $('eco-profile').disabled=prelude&&!onlineNav;
+    if(onlineNav)document.querySelector('.online-spell-toggle').hidden=prelude;
     const companion=$('eco-companion'), pet=view?.familiar?.active;
     companion.hidden=!pet||(pet==='kapel'&&!state.free.adventure.claimed);
     if(pet&&companion.dataset.pet!==pet){
@@ -338,8 +388,8 @@ function drawHUD(){
   const {level,nextXP}=freeLevel(state);
   setLabel($('eco-level'),'Ур. '+level);setLabel($('eco-xp'),state.xp+'/'+nextXP);
   const bank=trial7&&bankReady(state);
-  $('eco-gems').disabled=trial7?!bank:!state.free;
-  setAttr($('eco-gems'),'aria-label',(bank?'Банк сапфиров · ':state.free?'Лавка · ':'')+state.sapphires+' сапф.');
+  $('eco-gems').disabled=!onlineNav&&(trial7?!bank:!state.free);
+  setAttr($('eco-gems'),'aria-label',(onlineNav||bank?'Банк · ':state.free?'Лавка · ':'')+state.sapphires+' сапфиров');
   if(trial7)setAttr($('eco-gems'),'title',bank?'Банк сапфиров · без оплаты':'Банк откроется после спасения малиновки');
   setAttr($('eco-xp-bar').parentElement,'aria-valuemax',String(nextXP));
   const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';setAttr($('eco-xp-bar').parentElement,'aria-valuenow',String(prog));
@@ -362,6 +412,7 @@ function drawHUD(){
   }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&(!trial7||!!state.free)&&dailyStatus(state,validNow()).claimable);
   drawWork();drawSpells(goal);drawContext(goal);
+  renderOnlineBadges();
   if(!hud.hidden)loadVisibleIcons(hud);
 }
 function springControl(){
@@ -459,7 +510,7 @@ function dispatch(action,{keep=false,silent=false,receipt}={}){
 }
 function closeSheet(renderAgain=true){
   if(!panel)return;
-  if(panel==='social'){socialHall?.destroy();socialSelection++;}
+  if(panel==='social'){socialHall?.destroy();socialSelection++;socialBack=null;}
   if(hintSubject?.withinJournal)dismissHint();
   panel=null;panelData=null;world?.setPaused(!playing());
   world?.setPlacement(placing||state.stage==='place');drawContext();
@@ -467,14 +518,22 @@ function closeSheet(renderAgain=true){
   sheets.hide();
 }
 function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
-  if(panel==='social'&&kind!=='social'){socialHall?.destroy();socialSelection++;}
+  if(panel==='social'&&kind!=='social'){socialHall?.destroy();socialSelection++;socialBack=null;}
   if(hintSubject)dismissHint();
   if(palette){palette=false;drawSpells();drawWork();}
   panel=kind;panelData=data;
-  sheets.show(kind,`<section class="sheet" role="dialog" aria-modal="true" aria-label="${title}">
-      <button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>
-      <header class="sheet-head">${portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div></header>
-      <div class="sheet-body">${content}</div></section>`,focus);
+  const navSection=onlineNav&&{
+    menu:'more',settings:'more',help:'more',book:'journal',village:'journal','journal-orders':'journal',bag:'bag',
+    social:({profile:null,chat:'community',mail:'community',rank:'more',coven:'more',contract:'journal'}[data?.kind]??''),
+    'story-profile':'community',premium:'', 'ruble-offer':'','bank-locked':'',
+  }[kind];
+  const full=onlineNav&&navSection!==undefined;
+  const close=full?`<button class="sheet-close" type="button" data-action="${kind==='social'&&socialBack?'social-back':kind==='journal-orders'?'book':['settings','help'].includes(kind)?'menu':kind==='ruble-offer'?'ruble-back':'close'}" aria-label="${(kind==='social'&&socialBack)||['journal-orders','settings','help','ruble-offer'].includes(kind)?'Назад':'Закрыть'}"><i aria-hidden="true"></i></button>`:
+    '<button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>';
+  sheets.show(kind,`<section class="sheet${full?' online-section':''}" role="dialog" aria-modal="true" aria-label="${title}">
+      ${full?'':close}<header class="sheet-head">${full?close:''}${!full&&portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${full?bankPill(state.sapphires):''}</header>
+      <div class="sheet-body">${content}</div>${full?dockMarkup(navSection):''}</section>`,focus);
+  if(full)renderOnlineBadges(true);
   if(tutorial()&&settings.questVisible){
     // Only the next action. No prompts on optional bonuses, no highlighted
     // controls until a waiting brew is ready for collection.
@@ -818,7 +877,7 @@ function changeGuidance(actionName){
   // Do not redraw the entire journal when only a switch has changed.
   modal.querySelector(`[data-action="${actionName}"]`)?.setAttribute('aria-checked',String(settings[key]));
   if(actionName.startsWith('hide-')){
-    document.querySelector('.topbar [data-action="book"].hud-button')?.focus({preventScroll:true});
+    document.querySelector(onlineNav?'.coven-world-nav [data-action="book"]':'.topbar [data-action="book"].hud-button')?.focus({preventScroll:true});
     toast(key==='questVisible'?'Задание осталось в журнале. Там его можно вернуть на экран.':'Вернуть улучшение на экран можно в журнале.');
   }
 }
@@ -827,6 +886,7 @@ function bookSheet(){
   sheet('book','Журнал',actor()+' · Своя печать',
     `<div class="notice journal-goal"><b>${g.title}</b><br><span id="eco-journal-detail">${g.detail}</span></div>
     ${btn('Идти к цели','go')}
+    ${onlineNav?actions(btn('Заказы','nav-orders',{secondary:true})):''}
     <div class="journal-options">
       ${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
       ${optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}
@@ -867,6 +927,17 @@ function menuSheet(){
         btn('Начать заново','reset',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
     return;
   }
+  if(onlineNav){
+    sheet('menu','Ещё','',
+      moreCard('social-rank','Рейтинг','ui_icon_crown','Маги и ковены')+
+      moreCard('social-coven','Ковены','ui_icon_squad','Найти единомышленников')+
+      '<div class="coven-options">'+
+      actions(btn('Настройки','nav-settings',{secondary:true}),btn('Помощь','nav-help',{secondary:true}),
+        state.free?btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily',{secondary:true}):'',
+        btn('Гримуар','grimoire',{secondary:true}),state.free?btn('Улучшения','homestead',{secondary:true}):'')+
+      (state.free?regional.link()+late.shortcut():'')+'</div>');
+    return;
+  }
   sheet('menu','Меню','Своя печать',
     (storyAccount?actions(btn('Общество · профиль, чат и почта','social-profile')):'')+
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
@@ -880,10 +951,12 @@ async function openSocial(kind='profile'){
   if(!storyAccount||!Object.hasOwn(socialNames,kind))return;
   socialHall?.destroy();
   const version=++socialSelection;
-  sheet('social','Общество','Колдовство · Своя печать',
-    '<nav class="social-nav" aria-label="Общество">'+Object.entries(socialNames).map(([id,title])=>
-      '<button class="secondary" type="button" data-action="social-'+id+'"'+(id===kind?' aria-current="page"':'')+'>'+title+'</button>').join('')+
-    '</nav><div data-social-pane aria-label="'+socialNames[kind]+'"><p role="status">Открываю…</p></div>');
+  const communication=kind==='chat'||kind==='mail';
+  if(communication)lastSocialTab=kind;
+  socialBack=kind==='rank'||kind==='coven'?'menu':kind==='contract'?'nav-orders':null;
+  sheet('social',communication?'Общение':socialNames[kind],'',
+    (communication?communityTabs(kind):'')+'<div data-social-pane aria-label="'+socialNames[kind]+'"><p role="status">Открываю…</p></div>',
+    {data:{kind}});
   const container=modal.querySelector('[data-social-pane]');
   try{
     socialLoad??=import('./socialHall.js');
@@ -895,6 +968,7 @@ async function openSocial(kind='profile'){
       cloudStatus:()=>storyStatus,
       go:target=>target==='login'?storyProfileSheet():openSocial(target),
       accountTools:action,
+      refreshUnread,onUnread:setUnread,
     });
     container.replaceChildren();
     socialHall.mount(container,kind);
@@ -902,6 +976,21 @@ async function openSocial(kind='profile'){
     socialLoad=null;
     if(container.isConnected)container.textContent='Не удалось открыть раздел. Игру можно продолжить.';
   }
+}
+function onlineSettings(){
+  sheet('settings','Настройки','',audioOptions()+
+    actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
+      storyOwner?'':btn('Начать заново','reset',{secondary:true}),btn('Назад','menu',{secondary:true})));
+}
+function onlineHelp(){
+  sheet('help','Помощь','',
+    '<p>Журнал подскажет, чем заняться дальше. Чтобы вернуться к герою, нажми «Мир». Можно играть без регистрации.</p>'+
+    actions(btn('Открыть журнал','book',{secondary:true}),btn('Назад','menu',{secondary:true})));
+}
+function onlineOrders(){
+  sheet('journal-orders','Заказы','Журнал',
+    actions(state.free?btn('Заказы жителей','village',{secondary:true}):'',
+      btn('Первый контракт','social-contract',{secondary:true}),btn('Назад в журнал','book',{secondary:true})));
 }
 function setStoryStatus(message){
   storyStatus=message;
@@ -1032,7 +1121,7 @@ function walkBase(id,focus=false,description){
 function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
-const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
+const free=createFreeUI({trial7,onlineNav,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
@@ -1265,6 +1354,20 @@ function bankAction(key,data){
 }
 function action(actionName){
   const data=panelData;
+  if(onlineNav){
+    if(actionName==='social-back'){if(socialBack)action(socialBack);else closeSheet();return;}
+    if(actionName==='nav-world'){if(panel)closeSheet();else if(palette){palette=false;drawHUD();}return;}
+    if(actionName==='nav-community'){openSocial(lastSocialTab);return;}
+    if(actionName==='nav-settings'){onlineSettings();return;}
+    if(actionName==='nav-help'){onlineHelp();return;}
+    if(actionName==='nav-orders'){onlineOrders();return;}
+    if(actionName==='nav-bank'){
+      if(!bankReady(state))sheet('bank-locked','Банк','После спасения малиновки',
+        '<p>После первого приключения здесь откроются сапфиры и наборы. Сейчас тестовые покупки недоступны.</p>');
+      else bankAction('bank',data);
+      return;
+    }
+  }
   if(actionName.startsWith('social-')&&Object.hasOwn(socialNames,actionName.slice(7))){openSocial(actionName.slice(7));return;}
   if(actionName==='show-goal-marker'&&exploring()){markGoal();return;}
   if(actionName==='close-goal-hint'){dismissHint(true);return;}
@@ -1442,7 +1545,7 @@ $('eco-app').addEventListener('click',e=>{
   const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
   e.preventDefault();if(e.isTrusted)sound?.unlock();
   const before=state;action(el.dataset.action);
-  if(before===state && /^(menu|close|book|bag|village|homestead|daily|premium|bank|bank-back|palette|home-(house|brew|garden|magic)|project-.+|preview-.+|cancel-project|choose-(witch|warlock))$/.test(el.dataset.action))sound?.play('tap');
+  if(before===state && /^(menu|close|book|bag|village|homestead|daily|premium|bank|bank-back|palette|nav-(world|community|bank|settings|help|orders)|social-(chat|mail|rank|coven|profile|back|contract)|home-(house|brew|garden|magic)|project-.+|preview-.+|cancel-project|choose-(witch|warlock))$/.test(el.dataset.action))sound?.play('tap');
 });
 $('eco-app').addEventListener('input',e=>{
   const el=e.target.closest('input[data-audio-volume]');if(!el||!sound)return;
@@ -1453,7 +1556,13 @@ $('eco-app').addEventListener('input',e=>{
 });
 $('eco-guide').addEventListener('click',goToGoal);
 $('eco-app').addEventListener('change',e=>{if(e.target.matches('[data-audio-volume]')&&sound)saveSettings();});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(dismissHint(true))return;if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing()&&world)menuSheet();}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(dismissHint(true))return;if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing()&&world)menuSheet();}});
+if(storyOwner){
+  window.setInterval(refreshUnread,60_000);
+  window.addEventListener('online',refreshUnread);
+  document.addEventListener('visibilitychange',refreshUnread);
+  void refreshUnread();
+}
 window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pause();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
 document.addEventListener('visibilitychange',()=>{

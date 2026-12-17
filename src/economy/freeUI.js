@@ -67,7 +67,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, estatePreview, trial7, late, exploring, regional,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, estatePreview, trial7, onlineNav=false, late, exploring, regional,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -280,6 +280,7 @@ export function createFreeUI({
       sheet('book','Журнал','Тайна Великой Печати',
         `<div class="journal-focus"><span><strong>${goal.title}</strong><small id="eco-journal-detail">${goal.detail}</small></span>
           ${help||btn(onSite?'Намёк':'К цели','go')}</div>${hintBox}
+        ${onlineNav?actions(btn('Заказы','nav-orders',secondary)):''}
         <div class="journal-options">${optionSwitch('Показывать задание','toggle-quest',settings.questVisible)}</div>
         ${regional.link()}${regional.journalMarkup()}${route}${expansion().journalMarkup(goal)}
         ${!onSite?springJournal(s):''}
@@ -294,6 +295,7 @@ export function createFreeUI({
     sheet('book','Журнал','Личные цели и поручения',
       `<div class="notice journal-goal"><b>${goal.title}</b><br><span id="eco-journal-detail">${goal.detail}</span></div>
       ${help||btn('Идти к цели','go')}${hintBox}
+      ${onlineNav?actions(btn('Заказы','nav-orders',secondary)):''}
       <div class="journal-options">${optionSwitch('Задание на экране','toggle-quest',settings.questVisible)}
       ${optionSwitch('Улучшение на экране','toggle-investment',settings.investmentVisible)}
       ${exploring()?'':optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}</div>
@@ -1042,7 +1044,7 @@ export function createFreeUI({
     if(bank){
       // Shop navigation is local to this sheet. Keep the original project
       // intact across tabs, pet details, test credits and returns to the bank.
-      const tabs=[['bank','Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','За сапфиры',sprite('ember')],['rubles','За ₽',sprite('bank')]];
+      const tabs=[['bank',onlineNav?'Сапфиры':'Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','За сапфиры',sprite('ember')],['rubles',onlineNav?'Наборы за ₽':'За ₽',sprite('bank')]];
       const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
         `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
       const upgrades=()=>{
@@ -1064,7 +1066,7 @@ export function createFreeUI({
       const content=page==='familiars'?expansion().premiumMarkup():page==='upgrades'?upgrades():
         page==='rubles'?rubleShopMarkup(rubleCatalog(s),{ownedOpen:!reset&&purchasedIsOpen('shop-rubles')}):
         bankMarkup(s,returnData)+trial+actions(btn('Лунный календарь','daily',secondary));
-      sheet('premium','Ведьмина лавка',subtitle,nav+content,{data:returnData});
+      sheet('premium',onlineNav?'Банк':'Ведьмина лавка',subtitle,nav+content,{data:returnData});
       if(reset)document.querySelector('#eco-modal .sheet-body').scrollTop=0;
       return;
     }

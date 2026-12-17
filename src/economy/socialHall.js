@@ -36,14 +36,25 @@ const notices={revision_conflict:'На другом устройстве уже 
   missing_ingredients:'Проверь ингредиенты.',ingredient_complete:'Этого ингредиента уже достаточно.',
   batch_complete:'Настой уже готов.',missing_potion:'Сначала собери готовый настой.'};
 
-export function createSocialHall({api,getStory,cloudStatus,go,accountTools}){
+export function createSocialHall({api,getStory,cloudStatus,go,accountTools,refreshUnread=()=>{},onUnread=()=>{}}){
   let profile, view=0, busy=false, verifiedNotice='';
-  const tabs=api&&createSocialTabs({api,afterChange:()=>{}});
+  const optional=async(method,legacy)=>{
+    try{return await method();}
+    catch(e){if(e.code!=='PGRST202'&&e.status!==404)throw e;return legacy();}
+  };
+  const displayApi=api&&{
+    ...api,rank:()=>optional(api.rankV2,api.rank),mail:()=>optional(api.mailV2,api.mail),
+  };
+  const tabs=api&&createSocialTabs({api:displayApi,modern:true,onUnread,onGo:go,onProfile:()=>go('profile'),
+    afterChange:({type})=>{if(type==='read')refreshUnread();}});
+  let stopCoven;
+
   const contract=api&&createOnlinePlayer({api:api.contract});
   let timer=0, tray=null;
   function cleanup(){
     view++;
     tabs?.destroy();
+    stopCoven?.(); stopCoven=null;
     clearInterval(timer);
     timer=0;
     tray=null;
@@ -71,6 +82,8 @@ export function createSocialHall({api,getStory,cloudStatus,go,accountTools}){
       li.append(node('strong',(m.earned?'✓ ':'')+m.label),node('small',m.description));
       list.append(li);
     }
+    const next=story.achievements.find(m=>!m.earned);
+    if(next)card.append(node('p','Следующее достижение: '+next.label+' · '+next.description,'social-next-achievement'));
     card.append(node('h4','Достижения истории'),list);
     root.append(card);
     if(!api){
@@ -79,7 +92,7 @@ export function createSocialHall({api,getStory,cloudStatus,go,accountTools}){
     }
     const identity=node('section',null,'social-account');
     identity.append(node('h3','Публичный профиль'),node('p','Показываем выбранное имя, не почту. Публичный профиль и письма можно отключить.'));
-    root.prepend(identity);
+    root.append(identity);
     const token=view;
     function makeForm(p,notice=''){
       if(view!==token)return;
@@ -198,6 +211,18 @@ export function createSocialHall({api,getStory,cloudStatus,go,accountTools}){
         tray=root;
         if(!contract.state)contractRun('read');else drawContract();
         timer=setInterval(()=>drawContract(true),1000);
+        return;
+      }
+      if(kind==='coven'){
+        const token=view;
+        const loading=node('p','Открываю список ковенов…');loading.setAttribute('role','status');root.append(loading);
+        import('./communityFeatures.js').then(({mountCovenView})=>{
+          if(view!==token||!root.isConnected)return;
+          root.replaceChildren();
+          stopCoven=mountCovenView(root,{rpc:api.community});
+        }).catch(()=>{
+          if(view===token&&loading.isConnected)loading.textContent='Не удалось открыть ковены. Попробуй снова позже.';
+        });
         return;
       }
       if(kind==='rank')root.append(node('p','В рейтинге только подтверждённый сервером опыт. Пройди «Контракт», чтобы получить первые очки.','social-rank-note'));

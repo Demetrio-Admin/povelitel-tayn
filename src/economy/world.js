@@ -427,7 +427,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (surfaceArea!==bounds || !images?.cottage || (guided() && inside(goalNode)) || (tutorialVisible && inside(tutorialNode))) return 0;
     return ease((homeEntry.sill + 16 - hero.y) / (homeEntry.sill + 16 - homeEntry.step));
   }
+  const trailWaiting = () => !activeScene && surfaceArea!==bounds && canvas.hasAttribute('data-awaiting-trail');
   function resize() {
+    if (trailWaiting()) return;
     if (pointer) resetPointer();
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight), z = w / VIEW.width;
     if (ready && surfaceArea!==bounds && !fits(surfaceView(hero,h/z))) {
@@ -475,6 +477,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   // frame can render with the correct terrain and directional sheet.
   function prepareStep(p) {
     if (surfaceArea===bounds || activeScene) return true;
+    if (trailWaiting()) return false;
     if (p.y < homeEntry.sill+16 || !fits(surfaceView(p,height/zoom))) {
       loadOutside(true);
       return false;
@@ -1170,6 +1173,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const elapsed = Math.max(0, now - lastTime);
     const frameMs = Math.max(0, now - previousFrame);
     previousFrame = now;
+    // Once we hit the edge, a smaller frame delta must not creep a few
+    // pixels forward. Keep both the camera and its last complete frame.
+    if (trailWaiting()) {
+      lastTime = now;
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const timerTick = elapsed >= 1000 && (state?.brewing || state?.crop || hasSources(state?.stage));
     const walking = held.size || route.length || stickX || stickY || hero.moving;
     const follower = activeScene || petId && petId !== 'kapel' ? pet : fox;
@@ -1181,9 +1191,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         const elapsedMs = Math.min(elapsed, walking ? frameMs : elapsed, 120);
         const steps = Math.max(1, Math.ceil(elapsedMs / 40));
         const dt = elapsedMs / (steps * 1000);
-        for (let i = 0; i < steps && !paused && !sceneLoading; i++) advance(dt, now);
+        for (let i = 0; i < steps && !paused && !sceneLoading && !trailWaiting(); i++) advance(dt, now);
       }
-      draw(now); lastTime = now;
+      if (!trailWaiting()) draw(now);
+      lastTime = now;
     }
     frame = requestAnimationFrame(tick);
   }

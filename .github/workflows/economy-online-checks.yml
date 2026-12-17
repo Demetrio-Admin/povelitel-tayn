@@ -12,6 +12,8 @@ on:
       - 'tests/online-economy-*.mjs'
       - 'tests/e2e/economy-online.mjs'
       - 'tests/e2e/economy-social-tabs.mjs'
+      - 'tests/e2e/economy-coven-view.mjs'
+      - 'tests/e2e/economy-online-navigation.mjs'
       - 'tests/e2e/economy-boot.mjs'
       - 'economy.html'
       - 'src/economy/**'
@@ -41,6 +43,15 @@ jobs:
           VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
       - run: node tests/e2e/economy-online.mjs
       - run: node tests/e2e/economy-social-tabs.mjs
+      - run: node tests/e2e/economy-coven-view.mjs
       - run: npx vite build --config vite.economy.config.js
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-boot.mjs
+      - run: npx vite build --config vite.economy.config.js
+        env:
+          VITE_ECONOMY_ONLINE_PROJECT_REF: abcdefghijklmnopqrst
+          VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
+      - run: node tools/economy/prepare-preview.mjs dist-economy-navigation-preview
+      - run: node tests/e2e/economy-online-navigation.mjs
+        env:
+          ECONOMY_DIST: dist-economy-navigation-preview

@@ -68,6 +68,19 @@ const inbound = direction => ['in','incoming','inbox'].includes(direction);
 const outbound = direction => ['out','outgoing','outbox'].includes(direction);
 const byTime = (a,b) => (Date.parse(a.created_at)||0) - (Date.parse(b.created_at)||0);
 const names = row => text(row.nickname, 'Игрок');
+/** v4's tokens are opaque and scoped only to this reader. On a v3 database
+ * show individual letters, never merge people by mutable display name. */
+export function groupCorrespondence(rows,unread){
+  const groups=new Map();
+  for(const entry of [...rows].filter(row=>inbound(row.direction)||outbound(row.direction)).sort(byTime)){
+    const key=entry.counterpart_id?'thread:'+entry.counterpart_id:'letter:'+entry.id;
+    const thread=groups.get(key)||{key,rows:[],unread:0};
+    thread.rows.push(entry);thread.latest=entry;thread.nickname=names(entry);
+    if(unread(entry))thread.unread++;
+    groups.set(key,thread);
+  }
+  return [...groups.values()].sort((a,b)=>byTime(b.latest,a.latest));
+}
 function field(label, value, max, multiline = false) {
   const group = node('label', 'social-field', label);
   const input = node(multiline ? 'textarea' : 'input');
@@ -78,10 +91,11 @@ function field(label, value, max, multiline = false) {
 }
 
 /** One mounted tab at a time; drafts live only in this page/account instance. */
-export function createSocialTabs({ api, afterChange = () => {} } = {}) {
+export function createSocialTabs({ api, afterChange = () => {}, modern=false, onUnread=()=>{}, onGo=()=>{}, onProfile=()=>{} } = {}) {
   const drafts = { chat: '', mail: { recipient: '', subject: '', body: '' } };
   const writes = new Set();
-  let active, folder = 'in', composing = false;
+  let mailVersion=0,active, folder = 'in', composing = false, mailView={mode:'list',thread:null},rankClass='mages';
+  const threadDrafts=new Map();
   const guest = !api || api.isGuest === true;
   const opened = new Set(), read = new Set(), reading = new Set();
 
@@ -112,11 +126,19 @@ export function createSocialTabs({ api, afterChange = () => {} } = {}) {
     v.fetching = true; inputs(v);
     if (manual || !v.rows) v.state.textContent = 'Обновляем…';
     let delay = polls[v.tab];
+    const atMailVersion=mailVersion;
     try {
       const result = await api[v.tab]();
       if (!mounted(v)) return;
-      if (!Array.isArray(result)) throw new Error('incomplete');
-      v.rows = result.filter(row => row && typeof row === 'object').slice(0,100);
+      const source=Array.isArray(result)?result:v.tab==='mail'?result?.letters:v.tab==='rank'?result?.mages:null;
+      if (!Array.isArray(source)) throw new Error('incomplete');
+      v.rows = source.filter(row => row && typeof row === 'object').slice(0,100);
+      if(v.tab==='rank')v.ranking=Array.isArray(result)?null:result;
+      if(v.tab==='mail'&&modern){
+        v.replySafe=!Array.isArray(result);v.unreadTotal=Number.isSafeInteger(result?.unread)?result.unread:null;
+        if(v.unreadTotal!==null&&!reading.size&&mailVersion===atMailVersion)onUnread(v.unreadTotal);
+        else if(v.unreadTotal===null)onUnread(v.rows.filter(row=>inbound(row.direction)&&row.read_at==null&&!read.has(row.id)).length);
+      }
       v.draw();
       v.state.textContent = manual ? 'Обновлено.' : '';
     } catch (error) {
@@ -169,7 +191,7 @@ export function createSocialTabs({ api, afterChange = () => {} } = {}) {
     v.list.setAttribute('aria-label',titles[v.tab][0]);
     v.list.append(node('p','social-empty','Загружаем…'));
     v.refresh = refreshButton; v.actions = [];
-    v.panel.append(controls,v.state,v.list,v.notice);
+    v.toolbar=controls;v.panel.append(controls,v.state,v.list,v.notice);
   }
   function chat(v) {
     const form = node('form','social-form social-chat-form');
@@ -208,7 +230,16 @@ export function createSocialTabs({ api, afterChange = () => {} } = {}) {
       v.list.replaceChildren(...rows.map(row=>{
         const item=node('article','social-chat-item'), head=node('header','social-meta');
         item.dataset.message=text(row.id,String(row.id ?? ''));
-        head.append(node('strong','',names(row)), time(row.created_at));
+        const nickname=names(row);
+        const author=modern?button(nickname,'social-chat-author'):node('strong','',nickname);
+        if(modern)author.addEventListener('click',()=>{
+          if(drafts.mail.recipient&&drafts.mail.recipient!==nickname&&(drafts.mail.subject||drafts.mail.body)){
+            v.notice.textContent='В почте уже есть черновик. Сначала закончи его.';
+            onGo('mail');return;
+          }
+          drafts.mail.recipient=nickname;mailView={mode:'compose',thread:null};onGo('mail');
+        });
+        head.append(author,time(row.created_at));
         item.append(head,node('p','social-message',text(row.body)));
         return item;
       }));
@@ -362,30 +393,265 @@ export function createSocialTabs({ api, afterChange = () => {} } = {}) {
       v.mark=mark;v.drawnFolder=folder;
     };
   }
-  function rank(v) {
+  function threadedMail(v){
+    const tools=node('div','social-mail-tools modern-mail-toolbar');
+    const begin=button('Написать','primary'), back=button('К списку писем','secondary social-mail-back');
+    const draftBox=node('div','social-composer');
+    const viewRoot=node('section','social-conversation');
+    const threadName=node('h3','social-conversation-title');
+    const threadFeed=node('div','social-conversation-feed');
+    threadFeed.setAttribute('role','region');threadFeed.setAttribute('aria-label','Переписка');threadFeed.tabIndex=0;
+    viewRoot.append(threadName,threadFeed);
+    tools.append(begin,back);v.state.after(tools);
+    v.list.after(viewRoot);v.panel.append(draftBox);
+    v.list.classList.add('social-thread-feed');
+    const navigation=v.host.closest('.sheet-body')?.querySelector('.online-social-nav');
+    let reply=null;
+    let lastMessages=new Set(), attempted=new Set();
+    function screen(mode,thread=null,focus=false){
+      const inList=mode==='list';
+      mailView={mode,thread:keyOf(thread)};
+      v.panel.dataset.mailView=mode;
+      v.toolbar.hidden=!inList;
+      if(navigation)navigation.hidden=!inList;
+      v.list.hidden=!inList;begin.hidden=!inList;back.hidden=inList;
+      tools.classList.toggle('is-thread',!inList);
+      viewRoot.hidden=mode!=='thread';
+      draftBox.hidden=inList;
+      if(inList)draftBox.replaceChildren();
+      if(mode==='compose')mountComposer(null);
+      if(mode==='thread'){mountComposer(thread);paintThread(thread);}
+      if(focus){
+        if(inList)([...v.list.querySelectorAll('button[data-thread]')].find(el=>el.dataset.thread===threadReturn)||begin).focus({preventScroll:true});
+        else back.focus({preventScroll:true});
+      }
+    }
+    const keyOf=thread=>thread?.key??null;
+    let threadReturn=mailView.thread;
+    function backToList(){
+      screen('list');if(v.rows)v.draw();
+      ([...v.list.querySelectorAll('button[data-thread]')].find(el=>el.dataset.thread===threadReturn)||begin).focus({preventScroll:true});
+    }
+    back.addEventListener('click',backToList);
+    begin.addEventListener('click',()=>screen('compose',null,true));
+    v.panel.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&mailView.mode!=='list'){
+        e.preventDefault();backToList();
+      }
+    });
+    function mountComposer(thread){
+      const key=keyOf(thread);
+      const isThread=!!thread;
+      if(isThread&&(!v.replySafe||typeof api.mailReply!=='function')){
+        draftBox.replaceChildren(node('p','social-status','Для безопасного ответа обнови базу игры. Новое письмо можно написать из списка.'));
+        return;
+      }
+      const defaults=isThread?{body:''}:drafts.mail;
+      let saved=isThread?threadDrafts.get(key)||defaults:defaults;
+      const form=node('form','social-form social-mail-form');
+      const [bodyLabel,body]=field(isThread?'Ответ':'Текст письма',saved.body,800,true);
+      const send=button(isThread?'Ответить':'Отправить письмо','primary','submit');
+      const [recipientLabel,to]=isThread?[]:field('Кому (ник)',saved.recipient,24);
+      const [subjectLabel,subject]=isThread?[]:field('Тема',saved.subject,80);
+      const controls=isThread?{body}:{recipient:to,subject,body};
+      let find;
+      if(!isThread){
+        to.autocomplete='off';
+        const found=node('div','social-matches');
+        const findStatus=status();
+        found.hidden=true;
+        find=button('Найти');find.setAttribute('aria-label','Найти игрока');
+        const lookup=node('div','social-find');lookup.append(recipientLabel,find);
+        let seq=0;
+        to.addEventListener('input',()=>{
+          seq++;found.hidden=true;found.replaceChildren();findStatus.textContent='';
+        });
+        find.addEventListener('click',async()=>{
+          if(!visible(v)||!connected())return;
+          const query=to.value.trim();
+          if(!query){findStatus.textContent='Введи имя игрока.';return;}
+          const attempt=++seq;find.disabled=true;findStatus.textContent='Ищем игроков…';
+          try{
+            const results=await api.directory(query);
+            if(!mounted(v)||attempt!==seq||!found.isConnected)return;
+            const choices=(Array.isArray(results)?results:[]).filter(r=>text(r?.nickname)).slice(0,20);
+            found.replaceChildren(...choices.map(row=>{
+              const option=button(row.nickname);
+              option.addEventListener('click',()=>{
+                seq++;to.value=row.nickname;drafts.mail.recipient=row.nickname;
+                found.hidden=true;findStatus.textContent='Получатель: '+row.nickname;subject.focus();
+              });return option;
+            }));
+            found.hidden=!choices.length;findStatus.textContent=choices.length?'Выбери получателя.':'Игроки не найдены.';
+          }catch(e){if(mounted(v)&&attempt===seq)findStatus.textContent=errorText(e);}
+          finally{find.disabled=!connected()||writes.has('mail');}
+        });
+        form.append(lookup,findStatus,found,subjectLabel);
+      }
+      for(const [field,input] of Object.entries(controls)){
+        input.addEventListener('input',()=>{
+          if(isThread){saved={body:input.value};threadDrafts.set(key,saved);}
+          else drafts.mail[field]=input.value;
+        });
+      }
+      form.append(bodyLabel,send);
+      draftBox.replaceChildren(form);
+      reply=isThread?body:null;
+      v.actions=[send,...(find?[find]:[])];
+      inputs(v);
+      form.addEventListener('submit',e=>{
+        e.preventDefault();
+        const original=Object.fromEntries(Object.entries(controls).map(([field,input])=>[field,input.value]));
+        const message=original.body.trim();
+        const recipient=original.recipient?.trim();
+        const subjectText=isThread?text(thread.latest.subject,'Без темы'):original.subject.trim();
+        if(!message||(!isThread&&(!recipient||!subjectText))){
+          v.notice.textContent=isThread?'Напиши ответ.':'Заполни ник, тему и текст письма.';
+          return;
+        }
+        void write(v,'mail',()=>isThread?api.mailReply(thread.latest.id,subjectText,message):api.mailSend(recipient,subjectText,message),()=>{
+          if(isThread){
+            if(threadDrafts.get(key)?.body!==original.body)return;
+            threadDrafts.delete(key);
+            if(active===v&&mailView.thread===key&&reply?.value===original.body)reply.value='';
+          }else if(Object.keys(original).every(field=>original[field]===drafts.mail[field])){
+            for(const field of Object.keys(original))drafts.mail[field]='';
+            if(active===v&&mailView.mode==='compose')backToList();
+          }
+        });
+      });
+    }
+    const unread=row=>inbound(row.direction)&&row.read_at==null&&!read.has(row.id);
+    async function markThread(thread){
+      const unseen=thread.rows.filter(row=>row.id!=null&&unread(row)&&!reading.has(row.id)&&!attempted.has(row.id));
+      for(const row of unseen){reading.add(row.id);attempted.add(row.id);}
+      for(const row of unseen){
+        try{
+          await api.mailRead(row.id);
+          read.add(row.id);mailVersion++;
+          if(Number.isSafeInteger(v.unreadTotal)){
+            v.unreadTotal=Math.max(0,v.unreadTotal-1);
+            onUnread(v.unreadTotal);
+          }
+        }catch(e){if(mounted(v))v.notice.textContent=errorText(e);}
+        finally{reading.delete(row.id);}
+      }
+      if(unseen.length&&mounted(v)){
+        if(mailView.mode==='list')v.draw();
+        if(v.fetching)v.refreshAfter=true;
+        else void refresh(v);
+      }
+    }
+    function paintThread(thread){
+      const atEnd=threadFeed.scrollHeight-threadFeed.clientHeight-threadFeed.scrollTop<35;
+      threadName.textContent=thread.nickname;
+      const rows=thread.rows;
+      const keys=new Set(rows.map(r=>r.id));
+      const first=lastMessages.size===0;
+      if(first||keys.size!==lastMessages.size||[...keys].some(k=>!lastMessages.has(k))){
+        threadFeed.replaceChildren(...rows.map(row=>{
+          const me=outbound(row.direction);
+          const article=node('article','social-letter-bubble'+(me?' sent':''));
+          const head=node('header','social-meta');
+          head.append(node('strong','',me?'Вы':thread.nickname),time(row.created_at));
+          article.append(head,node('b','social-letter-subject',text(row.subject,'Без темы')),
+            node('p','social-message',text(row.body)));
+          return article;
+        }));
+        if(atEnd||first)threadFeed.scrollTop=threadFeed.scrollHeight;
+        lastMessages=keys;
+      }
+      void markThread(thread);
+    }
     v.draw=()=>{
-      const rows=[...v.rows].sort((a,b)=>number(a.rank,1e9)-number(b.rank,1e9));
-      const mark=JSON.stringify(rows);
+      const threads=groupCorrespondence(v.rows,unread);
+      if(mailView.mode==='compose')return;
+      if(mailView.mode==='thread'){
+        const thread=threads.find(t=>t.key===mailView.thread);
+        if(thread){if(viewRoot.hidden)screen('thread',thread);else paintThread(thread);return;}
+        screen('list');v.notice.textContent='Этой переписки больше нет в последних письмах.';
+      }
+      const marker=JSON.stringify(threads.map(t=>[t.key,t.nickname,t.latest.id,t.unread]));
+      if(v.mark===marker)return;
+      const scroll=v.list.scrollTop;
+      const previousFocus=document.activeElement?.dataset.thread;
+      v.list.replaceChildren(...threads.map(thread=>{
+        const item=node('article','social-thread');
+        const entry=button('','social-thread-button');
+        const main=node('span','social-thread-copy');
+        const emblem=node('i','social-thread-emblem',thread.nickname.slice(0,1).toUpperCase());emblem.setAttribute('aria-hidden','true');
+        entry.dataset.thread=thread.key;
+        main.append(node('strong','',thread.nickname),node('span','social-thread-subject',text(thread.latest.subject,'Без темы')));
+        const meta=node('span','social-thread-meta');
+        if(thread.unread)meta.append(node('b','social-unread','Новое · '+thread.unread));
+        const chevron=node('span','social-thread-chevron','›');chevron.setAttribute('aria-hidden','true');
+        meta.append(chevron);
+        entry.append(emblem,main,meta);
+        entry.addEventListener('click',()=>{
+          threadReturn=thread.key;lastMessages=new Set();attempted=new Set();screen('thread',thread,true);
+        });
+        item.append(entry);return item;
+      }));
+      if(!threads.length)v.list.append(node('p','social-empty','Писем пока нет.'));
+      if(previousFocus)[...v.list.querySelectorAll('button[data-thread]')].find(el=>el.dataset.thread===previousFocus)?.focus({preventScroll:true});
+      v.list.scrollTop=scroll;v.mark=marker;
+    };
+    if(mailView.mode==='compose')screen('compose');else{
+      // Keep the intended thread when returning from another game screen. It
+      // is resolved from the server's latest data, not from stale DOM.
+      if(mailView.mode==='thread'){viewRoot.hidden=true;draftBox.hidden=true;back.hidden=true;}
+      else screen('list');
+    }
+    v.teardown=()=>{if(navigation?.isConnected)navigation.hidden=false;};
+  }
+  function rank(v) {
+    const categories=node('div','social-mail-tools social-rank-categories');
+    const mage=button('Маги'),coven=button('Ковены');
+    categories.append(mage,coven);
+    categories.hidden=true;v.state.after(categories);
+    const mine=node('div','social-my-rank');
+    if(modern)v.panel.append(mine);
+    mage.addEventListener('click',()=>{rankClass='mages';v.draw();});
+    coven.addEventListener('click',()=>{rankClass='covens';v.draw();});
+    v.draw=()=>{
+      categories.hidden=!modern||!v.ranking;
+      mage.setAttribute('aria-pressed',String(rankClass==='mages'));
+      coven.setAttribute('aria-pressed',String(rankClass==='covens'));
+      const byCoven=!categories.hidden&&rankClass==='covens';
+      const source=byCoven&&Array.isArray(v.ranking.covens)?v.ranking.covens:v.rows;
+      const rows=[...source].sort((a,b)=>number(a.rank,1e9)-number(b.rank,1e9));
+      const mark=JSON.stringify([byCoven,rows,v.ranking?.me]);
       if (mark===v.mark) return;
       const scroll=v.list.scrollTop;
       const table=node('ol','social-ranks');
       rows.forEach((row,i)=>{
         const item=node('li','social-rank');
         const place=number(row.rank,i+1);
-        item.append(node('span','social-place',place+'-е'),node('strong','',names(row)),
+        item.append(node('span','social-place',place+'-е'),node('strong','',byCoven?text(row.name,'Ковен'):names(row)),
           node('span','social-xp',integer.format(number(row.xp))+' опыта'));
         table.append(item);
       });
       v.list.replaceChildren(rows.length?table:node('p','social-empty',titles.rank[1]));
+      if(modern){
+        if(byCoven)mine.replaceChildren(node('span','','Опыт ковена — сумма подтверждённого опыта его текущих участников.'));
+        else{
+          const me=v.ranking?.me;
+          mine.replaceChildren(node('strong','','Моё место'));
+          if(me&&Number.isSafeInteger(Number(me.rank)))mine.append(node('b','',integer.format(Number(me.rank))+'-е'),node('span','',integer.format(number(me.xp))+' опыта'));
+          else if(v.ranking)mine.append(node('span','','Включи публичный профиль, чтобы участвовать.'),button('К профилю','secondary',undefined));
+          else mine.append(node('span','','Личное место появится после обновления базы.'));
+          if(v.ranking&&!me)mine.querySelector('button').addEventListener('click',onProfile);
+        }
+      }
       v.list.scrollTop=scroll;v.mark=mark;
     };
   }
 
-  const setup={chat,mail,rank};
+  const setup={chat,mail:modern?threadedMail:mail,rank};
   function destroy() {
     if (!active) return;
     const v=active; active=null;
-    clearTimeout(v.timer); v.events.abort(); v.panel.remove();
+    clearTimeout(v.timer); v.events.abort(); v.teardown?.(); v.panel.remove();
   }
   function mount(host, tab) {
     destroy();

@@ -1045,6 +1045,7 @@ export function createFreeUI({
       // Shop navigation is local to this sheet. Keep the original project
       // intact across tabs, pet details, test credits and returns to the bank.
       const tabs=[['bank',onlineNav?'Сапфиры':'Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','За сапфиры',sprite('ember')],['rubles',onlineNav?'Наборы за ₽':'За ₽',sprite('bank')]];
+      if(onlineNav)tabs.splice(1,0,tabs.pop());
       const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
         `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
       const upgrades=()=>{

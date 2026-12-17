@@ -101,3 +101,30 @@
 }
 /* Only a single dock participates in layout/focus while a sheet is open. */
 #eco-app[data-online-nav="true"]:has(#eco-modal:not([hidden]):not([inert])) .coven-world-nav{visibility:hidden}
+/* Frame motifs stay beside the content, never behind the first line of text. */
+#eco-app[data-online-nav="true"] .online-section .sheet-body{
+  background:linear-gradient(145deg,#fae5bcf7,#eccd96ed);padding:8px;
+  border:1px solid #bc8e5380;border-radius:8px;
+}
+#eco-app[data-online-nav="true"][data-journey="trial7"] #eco-gems::before{display:none}
+#eco-app[data-online-nav="true"] .online-section .shop-tabs:has([data-action="shop-rubles"]){
+  grid-template-columns:repeat(4,minmax(0,1fr));top:-8px;margin-top:-3px;
+}
+#eco-app[data-online-nav="true"] .online-section .shop-tabs:has([data-action="shop-rubles"]) button{
+  word-break:normal;overflow-wrap:normal;font-size:clamp(11.5px,3.55cqw,17px);
+}
+@container(max-width:350px){
+  #eco-app[data-online-nav="true"] .online-section .shop-tabs:has([data-action="shop-rubles"]){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #eco-app[data-online-nav="true"] .online-section .shop-tabs [data-action="shop-rubles"]{grid-row:1;grid-column:2}
+}
+.online-section[data-kind="social"] .sheet-body,
+.online-section [data-social-pane],
+.online-section [data-social-pane]>div:has(>.social-pane){
+  display:flex;flex-direction:column;justify-content:flex-start;
+}
+.online-section [data-social-pane],
+.online-section [data-social-pane]>div:has(>.social-pane){flex:1 0 auto}
+.online-section [data-social-pane]>.social-rank-note{margin-top:0}
+.online-section .social-pane[data-section="rank"],
+.online-section .social-pane[data-mail-view="thread"]{display:flex;flex-direction:column;flex:1 0 auto}
+.online-section .social-my-rank,.online-section .social-pane[data-mail-view="thread"] .social-composer{margin-top:auto}

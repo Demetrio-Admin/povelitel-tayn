@@ -77,44 +77,67 @@ export async function estatePreview(previewArt, canvas, s, afterId, focusId) {
   renderEstatePreview(canvas, a, s, home, focusId);
 }
 
-export function loadArt(trial7 = false, heroId) {
+export const HUT_BAKED_ART = {
+  'hut-room': 'assets/economy/world/hut-room.webp',
+  'hut-boat': 'assets/economy/world/hut-boat.webp',
+};
+
+// Keep originals by key so a bounded opening and the full map can share
+// in-flight decodes. They use the same source assets at their original sizes.
+export function createSurfaceArt(trial7, heroId) {
   const files = trial7 ? { ...art, ...springArt } : { ...art };
-  // Each save has one hero. A confirmed reset creates a new world, so no
-  // second set of directional poses or large walking sheets is needed here.
   if (heroId) for (const other of HEROES) {
     if (other === heroById(heroId)) continue;
     for (const key of Object.values(other.textures)) delete files[key];
     for (const key of Object.values(walkSheetsFor(other.id))) delete files[key];
   }
-  return Promise.all(Object.entries(files).map(async ([key, file]) => {
-    const img = new Image();
-    img.src = new URL(file, document.baseURI).href;
-    await img.decode();
-    return [key, img];
-  })).then(pairs => {
-    const a = Object.fromEntries(pairs);
-    // The original leaf is a tint mask. A single shared autumn palette keeps
-    // the floor litter and the windblown leaves from looking like snow.
-    const leaf = document.createElement('canvas');
-    leaf.width = a.life_leaf.width; leaf.height = a.life_leaf.height;
-    const ctx = leaf.getContext('2d');
-    ctx.drawImage(a.life_leaf, 0, 0);
-    ctx.globalCompositeOperation = 'source-in';
-    const gradient = ctx.createLinearGradient(0, 0, leaf.width, leaf.height);
-    gradient.addColorStop(0, '#ffb733'); gradient.addColorStop(1, '#a24513');
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, leaf.width, leaf.height);
-    a.life_leaf = leaf;
-    // At a phone's 1× pixel density the fine threads otherwise disappear
-    // against the lit window. Widen their silver highlights once on load.
-    const silk = document.createElement('canvas');
-    silk.width = a.cobweb.width; silk.height = a.cobweb.height;
-    const sc = silk.getContext('2d');
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) sc.drawImage(a.cobweb, dx, dy);
-    sc.globalCompositeOperation = 'source-in';
-    sc.fillStyle = '#fff4d8'; sc.fillRect(0, 0, silk.width, silk.height);
-    a.silk = silk;
-    return a;
-  });
+  const full = Object.keys(files);
+  Object.assign(files, HUT_BAKED_ART);
+  const images = { trial7 }, requests = new Map();
+  async function load(keys = full) {
+    await Promise.all([...new Set(keys)].map(key => {
+      if (!files[key]) throw new Error('Unknown world art: ' + key);
+      if (requests.has(key)) return requests.get(key);
+      const request = loadOptionalArt(files[key]).then(img => {
+        if (!img) throw new Error('Missing world art: ' + files[key]);
+        images[key] = img;
+        if (key === 'life_leaf') images[key] = autumnLeaf(img);
+        if (key === 'cobweb') images.silk = silverWeb(img);
+      }).catch(error => {
+        requests.delete(key);
+        throw error;
+      });
+      requests.set(key, request);
+      return request;
+    }));
+    return images;
+  }
+  return { images, load };
+}
+
+// The original leaf is a tint mask. A single shared autumn palette keeps
+// the floor litter and the windblown leaves from looking like snow.
+function autumnLeaf(image) {
+  const leaf = document.createElement('canvas');
+  leaf.width = image.width; leaf.height = image.height;
+  const ctx = leaf.getContext('2d');
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  const gradient = ctx.createLinearGradient(0, 0, leaf.width, leaf.height);
+  gradient.addColorStop(0, '#ffb733'); gradient.addColorStop(1, '#a24513');
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, leaf.width, leaf.height);
+  return leaf;
+}
+
+// At 1x pixel density, widen the silver web highlights on the wall.
+function silverWeb(image) {
+  const silk = document.createElement('canvas');
+  silk.width = image.width; silk.height = image.height;
+  const sc = silk.getContext('2d');
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) sc.drawImage(image, dx, dy);
+  sc.globalCompositeOperation = 'source-in';
+  sc.fillStyle = '#fff4d8'; sc.fillRect(0, 0, silk.width, silk.height);
+  return silk;
 }
 
 const tau = Math.PI * 2;
@@ -261,7 +284,9 @@ function paintCreeks(c,a) {
   }
 }
 
-function forest(c, a) {
+const foliage = new Map();
+function forestLayout(trial7) {
+  if (foliage.has(trial7)) return foliage.get(trial7);
   const rnd = mulberry32(117);
   const trees = ['maple', 'pine', 'red-maple', 'forest-pine', 'maple', 'gold-oak', 'pine', 'birch'];
   const oldTrees = { tree_dark_01: 'pine', tree_dark_02: 'forest-cedar', tree_autumn_01: 'maple', tree_autumn_02: 'red-maple', birch_01: 'gold-oak' };
@@ -322,8 +347,9 @@ function forest(c, a) {
       vegetation.push({x:x+14,y:y+12,k:'rock_small_01',w:32+rnd()*12,h:22+rnd()*7});
     }
   }
+  const visible = [];
   for (const p of vegetation.sort((a, b) => a.y - b.y)) {
-    if (a['water-sleep'] && p.x > 1930 && p.x < 2920 && p.y > 4710 && p.y < 5520) continue;
+    if (trial7 && p.x > 1930 && p.x < 2920 && p.y > 4710 && p.y < 5520) continue;
     // Thin the stand on the eastern bank, leaving existing trees and flowers
     // everywhere else at their original seeded positions.
     if (p.y > 3840 && p.y < 4130 && p.x > 1130 && p.x < 1620 && p.h > 85) continue;
@@ -335,6 +361,21 @@ function forest(c, a) {
       (distToRoad(terrain,p.x,p.y-p.h*.30,90)<18 || distToWater(terrain,p.x,p.y,85)<22))continue;
     if (p.h>94 && protectedLand.some(q=>Math.abs(q.x-p.x)<(q.w||55)*.5+45 &&
          p.y-p.h*.59<q.y && p.y>q.y-44))continue;
+    visible.push(p);
+  }
+  foliage.set(trial7, visible);
+  return visible;
+}
+
+// A conservative box includes shadows, glow and at least one source pixel
+// beyond an edge. Positions, sizes, seed and paint order are unchanged.
+export function artOverlaps(area, x, y, w, h, padding = 2) {
+  return !area || x + w / 2 + padding >= area.x && x - w / 2 - padding <= area.x + area.w
+    && y + padding >= area.y && y - h - padding <= area.y + area.h;
+}
+function forest(c, a, area) {
+  for (const p of forestLayout(a.trial7)) {
+    if (!artOverlaps(area, p.x, p.y, p.w, p.h, Math.max(p.light || 0, 4))) continue;
     sprite(c, a[p.k], p.x, p.y, p.w, p.h, p.f, p.h > 85);
     if (p.light) glow(c, p.x, p.y - p.h * .75, p.light, '#ffb2396b');
   }
@@ -428,19 +469,37 @@ function paintCove(c, a) {
   }
 }
 
+// Asset and geometry are shared by the cropped startup and the full plate.
+const boatBox = [751.5, 4190, 217, 122];
+const wheelBox = [millWheel.x, millWheel.y+millWheel.h/2, millWheel.w, millWheel.h];
+const axleRock = [millWheel.x-61, millWheel.y+79, 53, 42];
+const ovenBox = [2520,4316,121,152];
+const iceBox = [spring.x,spring.y,spring.w,spring.h];
+const millHomes = villagers.map(({home})=>home);
+const orderedDressing = [...villageDressing].sort((a,b)=>a[2]-b[2]);
+const touchesDressing = (area,[key,x,y,w,h])=>artOverlaps(area,x,y,w,h,key==='city_walk_lamp'?88:4);
+const touchesHome = (area,{x,y,w,h})=>artOverlaps(area,x,y,w,h,34);
+
 // One transparent atlas: the wheel is separate, so the repair actually starts
 // the mill. The boat is tied to the landing, not a walkable bridge across land.
-function paintVillage(c, a) {
-  const atlas = a.riverside;
+function paintVillage(c, a, area) {
   paintForecourts(c,a);
-  oval(c, 746, 4134, 102, 39, '#16211b68');
-  c.drawImage(atlas, 162, 722, 928, 521, 643, 4068, 217, 122);
-  for (const { home: p } of villagers) {
+  if (artOverlaps(area,...boatBox,98)) {
+    oval(c, 746, 4134, 102, 39, '#16211b68');
+    if (artOverlaps(area,...boatBox)) {
+      if (area) c.drawImage(a['hut-boat'], 643, 4068);
+      else c.drawImage(a.riverside, 162, 722, 928, 521, 643, 4068, 217, 122);
+    }
+  }
+  for (const p of millHomes) {
+    if (!touchesHome(area,p)) continue;
     oval(c, p.x, p.y - 17, p.w * .48, 34, '#23151370');
-    if (p.k === 'mill') c.drawImage(atlas, 3, 0, 780, 668, p.x - p.w / 2, p.y - p.h, p.w, p.h);
+    if (p.k === 'mill') c.drawImage(a.riverside, 3, 0, 780, 668, p.x - p.w / 2, p.y - p.h, p.w, p.h);
     else sprite(c, a[p.k], p.x, p.y, p.w, p.h, false, false);
   }
-  for (const [key,x,y,w,h] of [...villageDressing].sort((a,b)=>a[2]-b[2])) {
+  for (const row of orderedDressing) {
+    if (!touchesDressing(area,row)) continue;
+    const [key,x,y,w,h]=row;
     sprite(c, a[key], x, y, w, h);
     if (key === 'city_walk_lamp') glow(c, x, y - 112, 82, '#ffbe5a96');
   }
@@ -452,32 +511,66 @@ function paintVillage(c, a) {
     c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x-91,y+dy);c.lineTo(x-3,y+dy+6);c.stroke();
   }
   oval(c,x-62,y+79,18,15,'#2c221baf');
-  sprite(c,a['moss-rock'],x-61,y+79,53,42,false,false);
+  if (artOverlaps(area,...axleRock)) sprite(c,a['moss-rock'],...axleRock,false,false);
 }
 
-export function paintVillageLife(c, a, s, t) {
-  if (s.stage !== 'free') sprite(c, a.ice, spring.x, spring.y, spring.w, spring.h);
+export function paintVillageLife(c, a, s, t, area) {
+  if (s.stage !== 'free' && artOverlaps(area,...iceBox)) sprite(c, a.ice,...iceBox);
   const helped = id => s.village?.[id]?.count > 0;
   if (s.free?.chapter && !s.free.chapter.done.includes('agafya')) {
     for (const x of [1668, 1844]) glow(c, x, 4132, 55 + Math.cos(t * 3) * 3, '#ffb248b5');
   }
   const running = s.free?.expansion ? s.free.expansion.mill.done : helped('miller');
-  c.save();
-  const {x:wheelX,y:wheelY,w:wheelW,h:wheelH}=millWheel;
-  oval(c,wheelX,wheelY+87,66,21,'#142d27a6');
-  c.translate(wheelX,wheelY);
-  if (running) c.rotate(t * .69);
-  c.drawImage(a.riverside,785,143,464,486,-wheelW*.5,-wheelH*.5,wheelW,wheelH);
-  c.restore();
-  if (running) for (let i = 0; i < 12; i++) {
-    const u = (i * .28 + t * .88) % 1;
-    oval(c,wheelX-22+(i%6)*9+u*5,wheelY+83+u*69,12*(1-u),2,'#d9f9e4b7');
+  if (artOverlaps(area,...wheelBox,48)) {
+    c.save();
+    const {x:wheelX,y:wheelY,w:wheelW,h:wheelH}=millWheel;
+    oval(c,wheelX,wheelY+87,66,21,'#142d27a6');
+    c.translate(wheelX,wheelY);
+    if (running) c.rotate(t * .69);
+    c.drawImage(a.riverside,785,143,464,486,-wheelW*.5,-wheelH*.5,wheelW,wheelH);
+    c.restore();
+    if (running) for (let i = 0; i < 12; i++) {
+      const u = (i * .28 + t * .88) % 1;
+      oval(c,wheelX-22+(i%6)*9+u*5,wheelY+83+u*69,12*(1-u),2,'#d9f9e4b7');
+    }
   }
   const warm = helped('baker');
-  sprite(c, warm ? a['oven-lit'] : a.oven, 2520, 4316, 121, 152);
+  if (artOverlaps(area,...ovenBox)) sprite(c, warm ? a['oven-lit'] : a.oven,...ovenBox);
   if (warm) glow(c, 2520, 4261, 95 + Math.sin(t * 3) * 5, '#ffad4c9a');
   if (helped('gardener')) sprite(c, a.city_walk_tree_plum, 1554, 4331, 137, 176);
   if (helped('scribe')) glow(c, 2103, 3864, 140 + Math.cos(t * 2) * 9, '#ffe08b8c');
+}
+
+// At the start every frame fits inside this crop; actors outside the same
+// region cannot overlap the on-screen room. Include repair props so the
+// last cleanup effect can finish even on a slow connection.
+export function hutArt(state, area) {
+  const keys = new Set(['meadow','path','water','life_leaf','floor','hut-room','cat','cat-play','hearth-broken','pot-old','cobweb','rubbish','broom',
+    'rock_medium_01','flora','city_walk_woodpile']);
+  for (const p of forestLayout(true)) {
+    if (artOverlaps(area,p.x,p.y,p.w,p.h,Math.max(p.light||0,4))) keys.add(p.k);
+  }
+  for (const p of millHomes) if (touchesHome(area,p)) keys.add(p.k==='mill'?'riverside':p.k);
+  for (const row of orderedDressing) if (touchesDressing(area,row)) keys.add(row[0]);
+  if (artOverlaps(area,...boatBox)) keys.add('hut-boat');
+  if (artOverlaps(area,...wheelBox,48)) keys.add('riverside');
+  if (artOverlaps(area,...axleRock)) keys.add('moss-rock');
+  if (artOverlaps(area,...ovenBox)) keys.add('oven');
+  if (artOverlaps(area,...iceBox)) keys.add('ice');
+  for (const p of entities(state,false,null)) {
+    if (!hutActor(area,p)) continue;
+    if (p.k) keys.add(p.k);
+    if (p.id==='cart') keys.add('city_walk_cart');
+  }
+  for (const key of Object.values(heroById(state.hero).textures)) keys.add(key);
+  return [...keys];
+}
+
+// The stall has a wagon to its left. Resident animation shifts at most
+// 13 units. Include both limbs and their shadows in the visibility box.
+export function hutActor(area,p) {
+  return artOverlaps(area,p.x,p.y,p.w,p.h,22)
+    || p.id==='cart' && artOverlaps(area,p.x+salesCart.wagon[0],p.y+salesCart.wagon[1],89,73,4);
 }
 
 function parquet(c, texture) {
@@ -601,7 +694,7 @@ function paintInterior(c, a, { finish, pane, stock, bench, alchemy, dryer } = {}
   if (bench) paintDesk(c, a, bench, alchemy);
 }
 
-function roomPlate(a, furnishings) {
+export function roomPlate(a, furnishings) {
   const room = document.createElement('canvas');
   room.width = interior.w; room.height = interior.h;
   const rc = room.getContext('2d');
@@ -610,17 +703,19 @@ function roomPlate(a, furnishings) {
   return room;
 }
 
-export function paintBase(a) {
+export function paintBase(a, area = bounds) {
   const canvas = document.createElement('canvas');
-  canvas.width = bounds.w; canvas.height = bounds.h;
+  canvas.width = area.w; canvas.height = area.h;
   const c = canvas.getContext('2d');
+  c.translate(bounds.x-area.x,bounds.y-area.y);
   terrainLayer(c, a);
-  forest(c, a);
-  if (a['water-sleep']) paintCove(c, a);
-  paintVillage(c, a);
+  const crop = area===bounds ? null : area;
+  forest(c, a, crop);
+  if (a.trial7 && (!crop || area.x+area.w>1800)) paintCove(c, a);
+  paintVillage(c, a, crop);
   // Keep the entire indoor layer separate. Dissolving it must hide its floor
   // and side walls without clipping the path, the hero or the outside actors.
-  a.room = roomPlate(a);
+  a.room = crop ? a['hut-room'] : roomPlate(a);
   return canvas;
 }
 
@@ -801,8 +896,8 @@ export function paintHero(c, a, hero, heroId, t) {
   oval(c, x, y - 5, w * .36, 11, '#1d0f0b68');
   c.save(); c.translate(x, y);
   if (flip) c.scale(-1, 1);
-  if (moving) {
-    const img = a[walkSheetsFor(heroId)[facing]];
+  const img = moving && a[walkSheetsFor(heroId)[facing]];
+  if (img) {
     const frame = walkFrameIndex(walked / 150);
     c.drawImage(img, frame * WALK_FRAME.w, 0, WALK_FRAME.w, WALK_FRAME.h, -w / 2, -h, w, h);
   } else {
@@ -1194,7 +1289,7 @@ export function paintEntity(c, a, p, state, t) {
     return;
   }
   if (id === 'cat') return paintCat(c, a, p, t);
-  const alive = t && a['water-sleep'] && (p.resident || id === 'goran' || id === 'veda');
+  const alive = t && a.trial7 && (p.resident || id === 'goran' || id === 'veda');
   if (p.resident) {
     const breath = Math.sin(t * 2.3 + x) * 1.6;
     if (alive) paintResident(c, a, p, t);
@@ -1438,7 +1533,7 @@ export function paintEntity(c, a, p, state, t) {
 
 export function paintWeather(c, a, t, hero) {
   // Outdoors: a few drifting amber leaves, fireflies and ripples in the creek.
-  const lively = !!a['water-sleep'];
+  const lively = a.trial7;
   if (lively && (!t || hero.y > 4880 && hero.x < 1795)) return;
   const east = lively && hero.x > 1480;
   for (let i = 0; i < 30; i++) {

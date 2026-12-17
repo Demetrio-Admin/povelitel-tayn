@@ -213,6 +213,13 @@ function drawSpells(goal=getGoal(state)){
   if($('eco-spell-icon').getAttribute('src')!==icon)$('eco-spell-icon').src=icon;
   setLabel($('eco-spell-label'),selected?SPELL[selected][0]:'Магия');
 }
+function loadVisibleIcons(root){
+  for(const icon of root.querySelectorAll('img[data-hud-icon]')){
+    if(icon.closest('[hidden]'))continue;
+    icon.src=icon.dataset.hudIcon;
+    delete icon.dataset.hudIcon;
+  }
+}
 function drawContext(goal){
   const local=state.free?.expansion?.scene;
   if(local){
@@ -224,6 +231,7 @@ function drawContext(goal){
       regionalLabel(target,state);
     $('eco-context').hidden=!label||!!panel||palette||!playing();
     setLabel($('eco-interact-label'),label);
+    loadVisibleIcons($('eco-context'));
     setAttr($('eco-guide'),'aria-label','Подсказка Уголька');
     return;
   }
@@ -233,6 +241,7 @@ function drawContext(goal){
   if(!contextual.hidden){
     const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({'trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',runeBed:'Рунная грядка',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     setLabel($('eco-interact-label'),label);
+    loadVisibleIcons(contextual);
   }
   setAttr($('eco-guide'),'aria-label',exploring()?'Подсказка Уголька':near===goal.target?'Взаимодействовать с целью':'К цели');
 }
@@ -299,7 +308,9 @@ function drawHUD(){
     }
   }
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
-  $('eco-hud').hidden=!world||!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
+  const hud=$('eco-hud');
+  hud.hidden=!world?.isReady()||!playing()||cutsceneReplay;
+  if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
   setLabel($('eco-level'),'Ур. '+level);setLabel($('eco-xp'),state.xp+'/'+nextXP);
@@ -328,7 +339,7 @@ function drawHUD(){
   }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&(!trial7||!!state.free)&&dailyStatus(state,validNow()).claimable);
   drawWork();drawSpells(goal);drawContext(goal);
-
+  if(!hud.hidden)loadVisibleIcons(hud);
 }
 function springControl(){
   const pet=!state.free?.expansion&&familiarHUD(state,validNow());
@@ -468,7 +479,7 @@ function showExile(replay=false){
   cutscene?.cancel();
   cutsceneReplay=replay;
   intro.hidden=false;intro.className='intro-screen eco-cinematic';world?.setPaused(true);drawHUD();
-  cutscene=playExpulsion(intro,state.hero,replay,endIntro,storyProfile);if(sound)playMusic();
+  cutscene=playExpulsion(intro,state.hero,replay,endIntro,storyProfile,trial7);if(sound)playMusic();
 }
 function endIntro(){
   cutscene?.cancel();cutscene=null;
@@ -1337,11 +1348,7 @@ async function startWorld(){
   try{
     const {createWorld}=await request;
     if(request!==worldRequest)return;
-    for(const icon of $('eco-hud').querySelectorAll('img[data-hud-icon]')){
-      icon.src=icon.dataset.hudIcon;
-      delete icon.dataset.hudIcon;
-    }
-    const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero});
+    const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero,bootState:state});
     // Project the latest state before the first frame, even after a fast skip.
     render();
     await game.loaded;

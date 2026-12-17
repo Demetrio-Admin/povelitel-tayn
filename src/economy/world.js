@@ -1,7 +1,8 @@
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
+import { walkSheetsFor } from '../config/hero.walk.js';
 import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
-import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
+import { createSurfaceArt, HUT_BAKED_ART, hutArt, hutActor, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
   homeVisual, estateAssets, estatePreview, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
   paintForestClearing } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
@@ -19,7 +20,7 @@ import { paintSwampOutpost } from './swampWorldArt.js';
 import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
-export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART),
+export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt, ...HUT_BAKED_ART }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART),
   ...Object.values(FOREST_WORK_ART), ...Object.values(SWAMP_WORK_ART), owlFlightArt,'assets/city-interiors/coven_cabinet.webp'])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const ease = n => { const t = clamp(n, 0, 1); return t*t*(3-2*t); };
@@ -163,19 +164,24 @@ export function slideFeet(from, dx, dy, free) {
   return {x,y};
 }
 
-export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, heroId, onAdventure,
+export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, heroId, bootState, onAdventure,
   onExpansion, onSceneLink, onExitExpansion, onExpansionHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Усадьба и поляна. Коснись предмета или места. Для джойстика потяни в любую сторону. Стрелки или WASD — идти, E — действие.');
   const c = canvas.getContext('2d', { alpha: false });
+  const trailStatus=document.createElement('span');
+  trailStatus.className='world-trail-status';trailStatus.hidden=true;
+  trailStatus.setAttribute('role','status');
+  let trailNotice;
   const held = new Set();
   const controller = new AbortController();
   const { signal } = controller;
   const noMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hero = { ...start, facing: 'down', flip: false, walked: 0, moving: false };
-  let images, base, state, goal, goalNode, badge;
+  const surfaceArt = createSurfaceArt(trial7,heroId);
+  let images, base, surfaceArea = bounds, outsideLoad, stepArt, state, goal, goalNode, badge;
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   // Pathfinding for walking works independently of the optional map overlay.
@@ -386,31 +392,111 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
       return;
     }
+    origin = surfaceView(hero, height/zoom);
+  }
+  function surfaceView(at, viewH) {
     // Ease into a centred view of all three stones as the player approaches
     // the spring by hand. Leave the scale and the rest of the camera intact.
     const aim = ritual && approach(shrine);
-    const focus = aim ? clamp((245 - distance(hero, aim)) / 135, 0, 1) : 0;
-    const framing = homeCameraFocus(hero, viewH);
+    const focus = aim ? clamp((245 - distance(at, aim)) / 135, 0, 1) : 0;
+    const framing = homeCameraFocus(at, viewH);
     const x = framing.x + (focus ? (aim.x - framing.x) * focus : 0);
     const y = framing.y + (focus ? (aim.y - framing.y) * focus : 0);
-    origin = {
-      x: clamp(x - viewW / 2, bounds.x, bounds.x + bounds.w - viewW),
+    return {
+      x: clamp(x - VIEW.width / 2, bounds.x, bounds.x + bounds.w - VIEW.width),
       y: clamp(y - viewH * CAMERA.heroScreenY, bounds.y, bounds.y + bounds.h - viewH),
+      w:VIEW.width,h:viewH,
     };
+  }
+  const fits = ({x,y,w,h}) => x>=surfaceArea.x && y>=surfaceArea.y &&
+    x+w<=surfaceArea.x+surfaceArea.w && y+h<=surfaceArea.y+surfaceArea.h;
+  function openingCrop() {
+    // The safe walking corridor includes the approaches to the three
+    // original cleanup targets. Use the actual aspect ratio, not a crop of
+    // the first screenshot, so turning and walking keep full-size scenery.
+    const viewH = height / zoom;
+    if (!trial7 || !['expulsion','cleanup'].includes(bootState?.stage) || viewH>2000) return bounds;
+    const north = surfaceView({x:start.x-118,y:5020},viewH);
+    const south = surfaceView({x:start.x+145,y:5310},viewH);
+    const x = Math.floor(north.x)-2, y = Math.floor(north.y)-2;
+    return {x,y,w:Math.ceil(south.x+south.w)+2-x,
+      h:Math.min(bounds.y+bounds.h,Math.ceil(south.y+south.h)+2)-y};
   }
   function roofAlpha() {
     if (hero.x >= 1795) return 1;
-    if (!images?.cottage || (guided() && inside(goalNode)) || (tutorialVisible && inside(tutorialNode))) return 0;
+    if (surfaceArea!==bounds || !images?.cottage || (guided() && inside(goalNode)) || (tutorialVisible && inside(tutorialNode))) return 0;
     return ease((homeEntry.sill + 16 - hero.y) / (homeEntry.sill + 16 - homeEntry.step));
   }
   function resize() {
     if (pointer) resetPointer();
-    width = Math.max(1, container.clientWidth); height = Math.max(1, container.clientHeight);
+    const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight), z = w / VIEW.width;
+    if (ready && surfaceArea!==bounds && !fits(surfaceView(hero,h/z))) {
+      // Keep the last complete frame until the replacement plate is ready.
+      loadOutside(true);
+      return;
+    }
+    width=w;height=h;zoom=z;
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
-    zoom = width / VIEW.width;
     camera();
     if (ready && state) draw(performance.now());
+  }
+
+  function loadOutside(wait = false) {
+    if (surfaceArea===bounds || signal.aborted) return;
+    if (wait && !canvas.hasAttribute('data-awaiting-trail')) {
+      canvas.setAttribute('aria-busy','true');
+      canvas.dataset.awaitingTrail='';
+      trailNotice=setTimeout(() => {
+        if(signal.aborted)return;
+        trailStatus.hidden=false;trailStatus.textContent='Открываем поляну…';
+      },320);
+    }
+    if (outsideLoad) return;
+    outsideLoad=surfaceArt.load().then(() => {
+      if (signal.aborted) return;
+      const plate=paintBase(images);
+      base=plate;surfaceArea=bounds;terrainTile=null;
+      resize();
+      lastTime=performance.now();invalidate();
+    }).catch(() => {
+      if (signal.aborted) return;
+      cancel();
+      onExpansionHint?.('Поляна не загрузилась. Проверь соединение и попробуй снова.');
+    }).finally(() => {
+      outsideLoad=null;
+      delete canvas.dataset.awaitingTrail;
+      clearTimeout(trailNotice);trailStatus.hidden=true;trailStatus.textContent='';
+      if (!stepArt) canvas.removeAttribute('aria-busy');
+    });
+  }
+  // Asset readiness is a movement barrier, never a new collision. The
+  // current route and its intended action stay intact until the next
+  // frame can render with the correct terrain and directional sheet.
+  function prepareStep(p) {
+    if (surfaceArea===bounds || activeScene) return true;
+    if (p.y < homeEntry.sill+16 || !fits(surfaceView(p,height/zoom))) {
+      loadOutside(true);
+      return false;
+    }
+    const dx=p.x-hero.x,dy=p.y-hero.y;
+    if (Math.abs(dx)+Math.abs(dy)<.1) return true;
+    const direction=Math.abs(dx)>Math.abs(dy)?'side':dy>0?'down':'up';
+    const key=walkSheetsFor(heroId)[direction];
+    if (images[key]) return true;
+    if (!stepArt) {
+      canvas.setAttribute('aria-busy','true');
+      stepArt=surfaceArt.load([key]).catch(() => {
+        if (signal.aborted) return;
+        cancel();
+        onExpansionHint?.('Движение не загрузилось. Проверь соединение и попробуй снова.');
+      }).finally(() => {
+        stepArt=null;
+        if (!canvas.hasAttribute('data-awaiting-trail')) canvas.removeAttribute('aria-busy');
+        invalidate();
+      });
+    }
+    return false;
   }
 
   function resetPointer() {
@@ -589,7 +675,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     onInteract?.(p.id);
   }
   function visit(id, activate = false) {
-    if (paused || inactive(state?.stage)) return false;
+    if (!ready || paused || inactive(state?.stage)) return false;
     if (activeScene) {
       if (id === 'bog-herbalist') return visitScene(sceneTarget('herbalist'), activate, activate);
       return visitScene(sceneTarget(id), activate);
@@ -726,6 +812,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       const dx = x * rate, dy = y * rate;
       const next = slideFeet(hero, dx, dy, walkable);
       if (next.x !== hero.x || next.y !== hero.y) {
+        if (!prepareStep(next)) return;
         move(next.x - hero.x, next.y - hero.y); hero.moving = true;
         atDoor();
       }
@@ -740,6 +827,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         if (!next?.complete || distance(next.points[0], dest) < .1) cancel();
         else route = next.points;
       } else {
+        if (!prepareStep(to)) return;
         move(to.x - hero.x, to.y - hero.y);
         if (f === 1) route.shift();
       }
@@ -852,7 +940,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     // At the two western plots the robin is closer than the fresh soil.
     // Keep the first contextual action on the bed the player just built.
     if (state?.stage === 'free' && !state.bed && next.bed) pin = 'bed';
+    const finishedHut = state?.stage === 'cleanup' && next.stage === 'repair';
     state = next; goal = nextGoal;
+    if (finishedHut && ready && surfaceArea!==bounds) loadOutside();
     expansion = trial7 && next.free?.expansion ? expansionStatus(next, Math.max(next.now, Date.now())) : null;
     const companion = expansion?.familiar?.active ?? null;
     if (companion !== petId) {
@@ -915,7 +1005,10 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       plate.x = Math.floor(origin.x) - pad;
       plate.y = Math.floor(origin.y) - pad;
       const ctx = plate.getContext('2d', { alpha: false });
-      ctx.drawImage(base, plate.x - bounds.x, plate.y - bounds.y, w, h, 0, 0, w, h);
+      // A crop doesn't contain pixels beyond its edge. Clear the guard
+      // band first; the camera invariant keeps that band off-screen.
+      ctx.clearRect(0,0,w,h);
+      ctx.drawImage(base, plate.x - surfaceArea.x, plate.y - surfaceArea.y, w, h, 0, 0, w, h);
     }
     c.drawImage(plate, plate.x, plate.y);
   }
@@ -930,7 +1023,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
     drawTerrain();
     const right = origin.x + width / zoom, bottom = origin.y + height / zoom;
-    if (right >= 1100 && origin.y < 4360) paintVillageLife(c, images, state, t);
+    const crop=surfaceArea===bounds?null:surfaceArea;
+    if (right >= 1100 && origin.y < 4360) paintVillageLife(c, images, state, t,crop);
     const roof = roofAlpha();
     paintHome(c, images, state, t, roof, home);
     const tutorial = tutorialVisible && tutorialNode;
@@ -955,7 +1049,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     for (const n of nodes) {
       const p = pose(n);
       if (p.x + p.w + 130 >= origin.x && p.x - p.w - 130 <= right && p.y + 130 >= origin.y &&
-          p.y - p.h - 130 <= bottom) visible.push(p);
+          p.y - p.h - 130 <= bottom && (!crop || hutActor(crop,p))) visible.push(p);
     }
     const layers = [...visible, hero];
     if (fox && (!petId || petId === 'kapel')) layers.push(fox);
@@ -1274,15 +1368,37 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   const observer = new ResizeObserver(resize);
   observer.observe(container); resize();
 
-  const loaded = loadArt(trial7, heroId).then(assets => {
-    if (signal.aborted) return;
+  async function loadOpening() {
+    const area=openingCrop();
+    let assets;
+    try {
+      assets=await surfaceArt.load(area===bounds ? undefined : hutArt(bootState,area));
+      if (signal.aborted) return;
+      base=paintBase(assets,area);
+      surfaceArea=area;
+    } catch (error) {
+      if (area===bounds || signal.aborted) throw error;
+      // The optimized art is optional; the original art can open the same
+      // room if a stale cache or deployment is missing the derived files.
+      assets=await surfaceArt.load();
+      if (signal.aborted) return;
+      base=paintBase(assets);surfaceArea=bounds;
+    }
+    // An orientation change during decoding can expose a different slice.
+    // Open the full plate before mounting rather than showing a black crop.
+    const actualHeight=container.clientHeight*VIEW.width/Math.max(1,container.clientWidth);
+    if (surfaceArea!==bounds && !fits(surfaceView(hero,actualHeight))) {
+      assets=await surfaceArt.load();
+      if (signal.aborted) return;
+      base=paintBase(assets);surfaceArea=bounds;
+    }
     images = assets;
     for (const [k, value] of optionalArt) images[k] = value;
-    base = paintBase(images);
-    container.replaceChildren(canvas);
+    container.replaceChildren(canvas,trailStatus);
     ready = true; resize();
     frame = requestAnimationFrame(tick);
-  }).catch(error => {
+  }
+  const loaded = loadOpening().catch(error => {
     if (signal.aborted) return;
     console.error('Усадьба: не удалось открыть карту', error);
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
@@ -1290,6 +1406,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
     estatePreview: (...args) => estatePreview(images, ...args),
+    isReady: () => ready,
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
     setTutorialVisible(value) {
@@ -1329,7 +1446,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     },
     destroy() {
       cancel(); controller.abort(); cancelAnimationFrame(frame); observer.disconnect();
-      canvas.remove(); terrainTile = base = images = null;
+      clearTimeout(trailNotice);
+      canvas.remove();trailStatus.remove();terrainTile = base = images = null;
     },
   };
 }

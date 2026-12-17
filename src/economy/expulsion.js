@@ -53,15 +53,15 @@ function effects({light, tint}) {
   return `<div aria-hidden="true" class="eco-mist" style="--tint:${tint}">${particles.join('')}</div>`;
 }
 
-export function playExpulsion(host, hero, replay, finish, trial6 = false) {
+export function playExpulsion(host, hero, replay, finish, trial6 = false, deferLater = false) {
   const pages = story(hero, trial6);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const last = pages.length - 1;
   host.innerHTML = `
     <div id="eco-exile-animation" data-hero="${hero}" data-reduced="${still}">
-      ${pages.map(page=>`
+      ${pages.map((page,i)=>`
         <div class="eco-dream" data-art="${page.picture}" style="--focus:${page.focus};--dur:${page.duration}ms">
-          <img alt="${page.alt}" src="./assets/economy/ui/${page.picture}.webp">
+          <img alt="${page.alt}" ${deferLater&&i?"data-src":"src"}="./assets/economy/ui/${page.picture}.webp">
           ${effects(page)}
         </div>`).join('')}
     </div>
@@ -73,22 +73,40 @@ export function playExpulsion(host, hero, replay, finish, trial6 = false) {
   const caption = host.querySelector('#eco-cutscene-card');
   const advance = host.querySelector('.eco-advance');
   const skip = host.querySelector('.eco-skip');
-  let step = -1, timer, due, remaining, cancelled = false;
+  let step = -1, timer, warmTimer, due, remaining, cancelled = false;
+  function showImage(index) {
+    const picture=frames[index]?.querySelector('img');
+    if(picture?.dataset.src){
+      picture.src=picture.dataset.src;
+      delete picture.dataset.src;
+    }
+    return picture;
+  }
+  function warmNext(){
+    clearTimeout(warmTimer);
+    if(deferLater&&!cancelled&&!document.hidden&&step<last)
+      warmTimer=setTimeout(()=>showImage(step+1),1500);
+  }
   function resume() {
     if (cancelled || still || document.hidden || !remaining || timer) return;
     due = performance.now() + remaining;
     timer = setTimeout(()=>show(step + 1), remaining);
   }
   function visibility() {
-    if (document.hidden && timer) {
-      clearTimeout(timer);
-      timer = null;
-      remaining = Math.max(1, due - performance.now());
-    } else resume();
+    if (document.hidden) {
+      clearTimeout(warmTimer);
+      if(timer){
+        clearTimeout(timer);
+        timer = null;
+        remaining = Math.max(1, due - performance.now());
+      }
+    } else {
+      resume();warmNext();
+    }
   }
   function show(index) {
     if (cancelled) return;
-    clearTimeout(timer);
+    clearTimeout(timer);clearTimeout(warmTimer);
     timer = null;
     remaining = 0;
     step = index;
@@ -107,11 +125,11 @@ export function playExpulsion(host, hero, replay, finish, trial6 = false) {
     skip.hidden = end;
     // Do not advance while the art is downloading. A failed image still
     // leaves legible dialogue, a working next tap and the skip control.
-    const picture = frames[index].querySelector('img');
+    const picture = showImage(index);
     const ready = ()=>{
       if (cancelled || step!==index) return;
       if (!picture.naturalWidth) picture.hidden = true;
-      if (!end) { remaining = page.duration; resume(); }
+      if (!end) { remaining = page.duration; resume(); warmNext(); }
     };
     if (picture.complete) ready();
     else {
@@ -130,7 +148,7 @@ export function playExpulsion(host, hero, replay, finish, trial6 = false) {
     },
     cancel() {
       cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(timer);clearTimeout(warmTimer);
       document.removeEventListener('visibilitychange',visibility);
     },
   };

@@ -2,10 +2,9 @@
  * Cold trial7 entry, fast skip, in-place reset, interrupted intro and scene replay.
  * Run after tools/economy/prepare-preview.mjs. Counts browser-requested file
  * bodies (no HTTP compression/headers), not a directory or a server estimate.
- * Chromium 390x844, 429c3df -> deferred boot:
- *   picker 11,196,940 -> 1,471,174 B; 126 -> 3 images (9,856,693 -> 277,676 B).
- *   first hut, cumulative 12,512,777 -> 11,604,097 B (9,652,902 B of art).
- * The budget applies only to the picker; the hut loads the starter map.
+ * Chromium 390x844, 8be5e25 -> cropped opening: before the first
+ * playable action after fast skip, 9,652,902 -> 3,737,402 B of images.
+ * The 4 MB cap applies here; walking loads the hero's directional art.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -16,15 +15,19 @@ import { physicalWalk, watchPhysicalWorld } from './economy-walk.mjs';
 
 const dist=path.resolve(process.env.ECONOMY_DIST || 'dist-economy-preview');
 const origin='https://economy-boot.invalid', key=SAVE_KEY+'.trial7';
+const distant = /\/(?:city-final\/(?:lab|cellar)_exterior|economy\/world\/(?:riverside|cottage)|economy\/world\/spring\/sleep)[.]webp$/;
+const earlyAtlas = /\/(?:hero|warlock)_walk_/;
 const protectedSaves={ [SAVE_KEY]:'legacy', [SAVE_KEY+'.trial6']:'trial6', koldovstvo_next_save_v1:'next' };
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||process.env.CHROME_PATH});
 
-async function play(seed, check){
+async function play(seed, check, {holdOutdoor=false}={}){
   const storage={...protectedSaves,...(seed?{[key]:JSON.stringify(seed)}:{})};
   const localStorage=Object.entries(storage).map(([name,value])=>({name,value}));
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ru-RU',
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',
     storageState:{cookies:[],origins:[{origin,localStorage}]}});
   const requests=[], errors=[];
+  let releaseOutdoor;
+  const outdoor=new Promise(resolve=>{releaseOutdoor=resolve;});
   page.setDefaultTimeout(20000);
   await page.addInitScript(watchPhysicalWorld);
   if(seed)await page.clock.setFixedTime(new Date(seed.now));
@@ -36,6 +39,7 @@ async function play(seed, check){
     const stat=await fs.stat(file).catch(()=>null);
     if(!stat?.isFile()){errors.push('Missing: '+url.pathname);return r.fulfill({status:404});}
     requests.push({name:url.pathname,bytes:stat.size,type:r.request().resourceType()});
+    if(holdOutdoor&&distant.test(url.pathname))await outdoor;
     await r.fulfill({path:file});
   });
   page.on('pageerror',e=>errors.push(e.message));
@@ -51,18 +55,18 @@ async function play(seed, check){
   };
   try{
     await page.goto(origin+'/');
-    await check({page,tap,read,requests,ready});
+    await check({page,tap,read,requests,ready,releaseOutdoor});
     for(const [name,value] of Object.entries(protectedSaves))
       assert.equal(await page.evaluate(k=>localStorage[k],name),value,name);
     assert.deepEqual(errors,[]);
-  }finally{await page.close();}
+  }finally{releaseOutdoor();await page.close();}
 }
 
 function budget(requests,label){
   const size=files=>files.reduce((n,f)=>n+f.bytes,0);
-  const images=requests.filter(r=>r.type==='image');
-  console.log(label,requests.length,'requests,',size(requests),'bytes;',images.length,'images,',size(images),'bytes');
-  return size(requests);
+  const images=requests.filter(r=>r.type==='image'), total=size(requests), imageBytes=size(images);
+  console.log(label,requests.length,'requests,',total,'bytes;',images.length,'images,',imageBytes,'bytes');
+  return {total,imageBytes};
 }
 async function fresh({page,tap,read,requests,ready}){
   async function cleanWeb(){
@@ -80,7 +84,7 @@ async function fresh({page,tap,read,requests,ready}){
   await page.evaluate(()=>Promise.all([document.fonts.ready,...Array.from(document.querySelectorAll('.hero-choice img'),i=>i.decode())]));
   // Also catch a background preload after a quiet picker frame.
   await page.waitForTimeout(750);
-  const total=budget(requests,'Picker');
+  const {total}=budget(requests,'Picker');
   assert.equal(await page.locator('#eco-world canvas').count(),0);
   assert.deepEqual(requests.filter(r=>r.type==='image').map(r=>path.basename(r.name)).sort(),
     ['guild-entry.webp','hero_down.webp','warlock_down.webp']);
@@ -92,10 +96,14 @@ async function fresh({page,tap,read,requests,ready}){
   await tap('start-story');await tap('skip-cutscene');await ready();
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(500);
-  budget(requests,'Hut, cumulative');
-  assert.ok(requests.some(r=>r.name.includes('hero_walk_down')));
-  assert.ok(!requests.some(r=>r.name.includes('warlock_walk_')));
+  const {imageBytes}=budget(requests,'First actionable hut (direct skip), cumulative');
+  assert.ok(imageBytes<=4_000_000,'Cold hut exceeds 4 MB of images');
+  assert.ok(requests.some(r=>r.name.endsWith('/hut-room.webp')));
+  assert.ok(!requests.some(r=>distant.test(r.name)||earlyAtlas.test(r.name)||/\/(?:mercy-witch|moonlit-porch)[.]webp$/.test(r.name)));
   await cleanWeb();
+  budget(requests,'After removing the cobweb, cumulative');
+  assert.ok(requests.some(r=>r.name.includes('/hero_walk_')));
+  assert.ok(!requests.some(r=>distant.test(r.name)||r.name.includes('/warlock_walk_')));
   const first=await read();
   assert.equal(first.hero,'witch');
   await page.reload();await ready();
@@ -106,9 +114,60 @@ async function fresh({page,tap,read,requests,ready}){
   assert.equal((await read()).history.length,0);
   await tap('choose-warlock');await tap('start-story');await tap('skip-cutscene');await ready();
   assert.equal((await read()).hero,'warlock');
-  assert.ok(requests.some(r=>r.name.includes('warlock_walk_down')));
   await cleanWeb();
+  assert.ok(requests.some(r=>r.name.includes('/warlock_walk_')));
   console.log('PASS new game, fast skip, cleanup, reload, reset and switch hero');
+}
+
+async function fullIntroAndCrossing({page,tap,read,ready,requests,releaseOutdoor}){
+  await tap('choose-warlock');await tap('start-story');
+  const movie=page.locator('#eco-exile-animation');
+  for(const [step,art] of ['guild-exile','mercy-warlock','guild-entry','moonlit-porch'].entries()){
+    await page.locator('#eco-cutscene-card[data-step="'+step+'"]').waitFor();
+    const current=movie.locator('.eco-dream.is-current');
+    assert.equal(await current.getAttribute('data-art'),art);
+    const [url,width,height]=await current.locator('img').evaluate(async img=>{
+      await img.decode();return [img.currentSrc,img.naturalWidth,img.naturalHeight];
+    });
+    assert.ok(url.endsWith('/'+art+'.webp') && width>=720 && height>=1280);
+    await tap('cutscene-next');
+  }
+  await ready();
+  const walk=physicalWalk(page,{read});
+  for(const id of ['cobweb','rubbish','broom']){
+    await walk.interact(id);
+    await page.waitForFunction(([k,id])=>JSON.parse(localStorage[k]).cleaned.includes(id),[key,id]);
+    await page.waitForTimeout(650);
+    // Finishing the last task can start the outdoor preload. It must not
+    // be a requirement for using the house or any of the three tasks.
+    if(id!=='broom')assert.ok(!requests.some(r=>distant.test(r.name)));
+  }
+  const clean=await read();
+  assert.deepEqual(clean.cleaned,['cobweb','rubbish','broom']);
+  assert.equal(clean.stage,'repair');
+  // Keep the large exterior assets unavailable until the movement reaches
+  // the edge of the opening crop. The old picture stays drawable and the
+  // pending route then continues, without re-tapping or changing the save.
+  await walk.walkGround({x:900,y:5090},20);
+  const surface=page.locator('#eco-world canvas');
+  await page.keyboard.down('ArrowUp');
+  try{
+    await page.locator('#eco-world canvas[data-awaiting-trail]').waitFor();
+    await page.locator('.world-trail-status:visible').waitFor();
+    const stopped=await walk.pos(), still=await surface.evaluate(c=>c.toDataURL());
+    await page.waitForTimeout(450);
+    const current=await walk.pos();
+    assert.deepEqual([current.x,current.y],[stopped.x,stopped.y]);
+    assert.equal(await surface.evaluate(c=>c.toDataURL()),still,'Waiting drew a different or blank frame');
+    assert.ok(requests.some(r=>distant.test(r.name)));
+    releaseOutdoor();
+    await page.waitForFunction(()=>window.economyPhysical.hero?.y<4740);
+    await page.locator('.world-trail-status').waitFor({state:'hidden'});
+  }finally{await page.keyboard.up('ArrowUp');}
+  assert.ok((await walk.walkGround({x:900,y:5110},35)).y>5075);
+  assert.deepEqual((await read()).history,clean.history);
+  assert.equal(await surface.count(),1);
+  console.log('PASS full intro, slow outdoor load without a blank frame, indoor/outdoor roundtrip');
 }
 
 async function resume(){
@@ -127,7 +186,7 @@ async function resume(){
     const seed={version:raw.version,now:final.history[end].now,history:final.history.slice(0,end+1)};
     const before=load(seed);
     assert.equal(before.history.length,seed.history.length);
-    await play(seed,async({page,tap,read,ready})=>{
+    await play(seed,async({page,tap,read,ready,requests})=>{
       if(id==='intro'){
         await page.locator('#eco-exile-animation').waitFor();
         assert.equal((await read()).stage,'expulsion');
@@ -141,8 +200,13 @@ async function resume(){
         assert.deepEqual(after[field],before[field],id+' '+field);
       assert.deepEqual(after.history,id==='intro'?[...before.history,after.history.at(-1)]:before.history);
       if(id==='intro')assert.equal(after.history.at(-1).type,'INTRO');
+      else assert.ok(!requests.some(r=>/\/hut-(?:room|boat)[.]webp$/.test(r.name)),'Full resume requested opening-only art');
       console.log('PASS cold resume:',id,after.history.length,'events');
     });
   }
 }
-try{await play(null,fresh);await resume();}finally{await browser.close();}
+try{
+  await play(null,fresh);
+  await play(null,fullIntroAndCrossing,{holdOutdoor:true});
+  await resume();
+}finally{await browser.close();}

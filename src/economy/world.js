@@ -2,7 +2,7 @@ import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
-  homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion,
+  homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
   paintForestClearing } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
@@ -13,8 +13,8 @@ import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCEN
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus, hasExpansionUpgrade } from './expansionEconomy.js';
 import { LATE_ART, LATE_LAYOUT, inRoadHouse } from './lateWorld.js';
-import { FOREST_WORK_ART, forestCameraX, forestClearingOpen, inForestHouse } from './forestWorld.js';
-import { SWAMP_WORK_ART, SWAMP_EXTENSION, swampCameraX, swampOutpostOpen, swampBoardsOpen, inSwampHouse } from './swampWorld.js';
+import { FOREST_MAP, FOREST_WORK_ART, forestClearingOpen, inForestClearing as isForestClearing, inForestHouse } from './forestWorld.js';
+import { SWAMP_MAP, SWAMP_WORK_ART, swampOutpostOpen, swampBoardsOpen, inSwampOutpost as isSwampOutpost, inSwampHouse } from './swampWorld.js';
 import { paintSwampOutpost } from './swampWorldArt.js';
 import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
@@ -264,15 +264,14 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   const exploration = () => trial7 && (state?.bird === 'returned' || Boolean(state?.free));
   const guided = () => guideVisible && !exploration();
   const forestOpen = () => activeScene==='forest' && forestClearingOpen(state?.free?.expansion);
-  const inForestClearing = () => forestOpen() && hero.x<0;
+  const inForestClearing = () => forestOpen() && isForestClearing(hero,state?.free?.expansion);
   const swampOpen = () => activeScene==='swamp' && swampOutpostOpen(state?.free?.expansion);
-  const inSwampOutpost = () => swampOpen() && hero.x>=SWAMP_EXTENSION.x;
+  const inSwampOutpost = () => swampOpen() && isSwampOutpost(hero,state?.free?.expansion);
   const lookupSuggestion = id => {
     if (!activeScene) return destination(id);
     if (activeScene==='road' && (id==='reg-brew' || id==='reg-stock') && !inCabin()) return sceneTarget('reg-house');
     if (id==='reg-house' && inCabin()) return sceneTarget('reg-exit');
     if(forestOpen() && id?.startsWith('forest-') && id!=='forest-clearing'){
-      if(!inForestClearing())return sceneTarget('forest-clearing');
       if(!inCabin() && (id==='forest-brew' || id==='forest-stock'))return sceneTarget('forest-house');
       if(inCabin() && id==='forest-house')return sceneTarget('forest-exit');
     }
@@ -376,15 +375,14 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
   function camera() {
     const viewW = width / zoom, viewH = height / zoom;
-    const map=LATE_LAYOUT[activeScene];
+    const map=activeScene==='forest'?FOREST_MAP:activeScene==='swamp'?SWAMP_MAP:LATE_LAYOUT[activeScene];
     if (map) {
       origin = { x:clamp(hero.x - viewW/2, 0, map.width-viewW),
         y:clamp(hero.y - viewH*CAMERA.heroScreenY, 0, map.height-viewH) };
       return;
     }
     if (activeScene) {
-      const x=forestOpen()?forestCameraX(hero.x,viewW,SCENE_WIDTH):swampOpen()?swampCameraX(hero,viewW,SCENE_WIDTH):0;
-      origin = { x, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
+      origin = { x:0, y: viewH >= SCENE_HEIGHT ? (SCENE_HEIGHT - viewH) / 2
         : clamp(hero.y - viewH * CAMERA.heroScreenY, 0, SCENE_HEIGHT - viewH) };
       return;
     }
@@ -441,9 +439,9 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const signature = [activeScene, q.roots, q.lit, q.stopped, q.kryazh, q.stall, q.cart, q.lantern,
       q.done, q.trill, e.late?.station?.done, e.late?.town?.driver, e.late?.town?.done, e.late?.niche, e.swamp.water, e.swamp.roots, e.forest.stones, e.forest.bramble,
       e.forest.trace, e.forest.veresk, e.forest.restored, activeScene==='road' && e.regional?.owned?.house,
-      forestOpen() && e.forestRegion?.owned?.house,
+      forestOpen() && e.forestRegion?.owned?.house, forestOpen() && e.forestRegion?.owned?.stall, forestOpen() && e.forestRegion?.owned?.plot,
       forestOpen() && (e.forestRegion?.owned?.plot2 || e.forestRegion?.owned?.gemplot2),
-      swampOpen(), swampOpen() && e.swampRegion?.owned?.house, swampOpen() && swampBoardsOpen(e)].join('/');
+      swampOpen(), swampOpen() && e.swampRegion?.owned?.house, swampOpen() && e.swampRegion?.owned?.stall, swampOpen() && e.swampRegion?.owned?.plot, swampOpen() && swampBoardsOpen(e)].join('/');
     if (signature !== navStamp) {
       localNav = sceneNav(activeScene, e); navStamp = signature;
       recoverFooting(localNav);
@@ -1012,26 +1010,24 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#292a23'; c.fillRect(0, 0, width, height);
     c.save(); c.scale(zoom, zoom); c.translate(-origin.x, -origin.y);
-    const big=LATE_LAYOUT[activeScene], clearing=forestOpen(), outpost=swampOpen();
+    const big=LATE_LAYOUT[activeScene], clearing=forestOpen();
     const tip = localHintUntil > now ? localHint : null;
     const scene = expansion.scenes[activeScene];
     const viewport={x:origin.x,y:origin.y,w:width/zoom,h:height/zoom};
     if (scenePlate && big) {
       drawLateMap(c,scenePlate,exploration()?{...scene,focus:null}:scene,state,scenePoints,t,pointer?.sceneHand,now,tip,
         viewport,hero,pet,petId);
+    } else if (scenePlate && activeScene==='swamp') {
+      paintSwampOutpost(c,images,state,scenePoints,t,viewport,hero,pet,petId,scenePlate,pointer?.sceneHand,now,tip);
     } else if (scenePlate) {
-      if((!clearing || viewport.x + viewport.w >= 0) && (!outpost || viewport.x<SCENE_WIDTH)){
-        c.drawImage(scenePlate, 0, 0);
-        paintExpansionScene(c, images, activeScene, state, scenePoints, t, pointer?.sceneHand, now, tip, scenePlate);
-      }
-      if(clearing && viewport.x < 150)
-        paintForestClearing(c,images,state,scenePoints,t,viewport,hero,pet,petId,scenePlate);
-      else if(outpost)
-        paintSwampOutpost(c,images,state,scenePoints,t,viewport,hero,pet,petId,scenePlate);
+      if(activeScene==='forest')paintSceneMap(c,scenePlate,FOREST_MAP,viewport);
+      else c.drawImage(scenePlate,0,0);
+      paintExpansionScene(c,images,activeScene,state,scenePoints,t,pointer?.sceneHand,now,tip);
+      if(clearing)paintForestClearing(c,images,state,scenePoints,t,viewport,hero,pet,petId);
       else {
-        if (pet && pet.y <= hero.y) paintSceneCompanion(c, images, pet, petId, t);
-        paintHero(c, images, hero, state.hero, t);
-        if (pet && pet.y > hero.y) paintSceneCompanion(c, images, pet, petId, t);
+        if(pet && pet.y<=hero.y)paintSceneCompanion(c,images,pet,petId,t);
+        paintHero(c,images,hero,state.hero,t);
+        if(pet && pet.y>hero.y)paintSceneCompanion(c,images,pet,petId,t);
       }
     }
     c.restore();

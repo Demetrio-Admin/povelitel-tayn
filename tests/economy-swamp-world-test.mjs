@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {SCENE_LAYOUT, SCENE_RESOURCES, sceneNav, sceneHit, sceneTargets, sceneApproach, sceneWithinReach} from '../src/economy/expansionWorld.js';
-import {SWAMP_WORKS, SWAMP_EXTENSION, swampTargets, swampBoards, swampCameraX, inSwampHouse} from '../src/economy/swampWorld.js';
-import {walkPath, clearSegment} from '../src/economy/world.js';
+import {SWAMP_MAP, SWAMP_WORKS, SWAMP_EXTENSION, SWAMP_HOUSE_DOOR_X, swampTargets, swampBoards, swampCameraX, inSwampHouse} from '../src/economy/swampWorld.js';
+import {walkPath, clearSegment, slideFeet} from '../src/economy/world.js';
 
 const {spawn,exit,controls}=SCENE_LAYOUT.swamp;
 const e=(owned={},region={})=>({
@@ -26,26 +26,46 @@ function route(g,from,to,desc){
 }
 const pick=(state,id)=>swampTargets(state).find(p=>p.id==='swamp-'+id);
 
-test('Only the low causeway grows after owl rescue; the original forest exit, resources, and upper ruins stay wired',()=>{
+test('The full swamp has two physical bridge gates and only one safe crossing',()=>{
+  const dry=sceneNav('swamp',{swamp:{}}),ford=sceneNav('swamp',{swamp:{water:true}});
+  const before=sceneNav('swamp',{swamp:{water:true,roots:true}});
+  const water=sceneApproach(controls['swamp-water']), roots=sceneApproach(controls['swamp-roots']), owl=sceneApproach(controls.owl);
+  route(dry,spawn,water,'Water before Kapel');
+  assert.ok(!walkPath(dry,spawn,roots)?.complete,'Skipped the first damaged section');
+  assert.ok(!free(dry,798,1174)&&free(ford,798,1174));
+  route(ford,spawn,roots,'Reach second gap after the ford opens');
+  assert.ok(!walkPath(ford,spawn,owl)?.complete,'Skipped the second gap');
+  assert.ok(!free(ford,1247,1174)&&free(before,1247,1174));
+  route(before,spawn,owl,'Walk from west bank to the owl');
+  for(const g of [dry,ford,before]){
+    assert.ok(!free(g,1018,910)&&!free(g,1018,1400),'Open water above or below the deck is walkable');
+    const end=slideFeet({x:445,y:1400},500,0,(x,y)=>free(g,x,y));
+    assert.ok(end.x>459&&end.x<580,'Joystick failed to stop at the west bank');
+  }
+});
+
+test('After rescuing the owl the herbalist, ruins and return trip all use the same two banks',()=>{
   const old=e(), cur=e();
   old.swamp.owl=false;
   const before=sceneNav('swamp',old), after=sceneNav('swamp',cur);
   assert.equal(swampTargets(old).length,0);
-  assert.equal((before.cols-1)*before.cell,SWAMP_EXTENSION.x);
-  assert.equal((after.cols-1)*after.cell,SWAMP_EXTENSION.x+SWAMP_EXTENSION.width);
-  for(let y=228;y<=790;y+=6)for(let x=0;x<=720;x+=6)
-    assert.equal(free(after,x,y),free(before,x,y),'old upper terrain drift at '+x+','+y);
+  assert.deepEqual([before.x,before.y,before.cols,before.rows],[after.x,after.y,after.cols,after.rows]);
   const entry=pick(cur,'outpost'), back=pick(cur,'trail');
-  route(after,spawn,sceneApproach(entry),'herbalist bank');
-  const deck=route(after,sceneApproach(entry),entry.door,'new boards');
-  assert.ok(deck.points.some(p=>p.x>720));
-  route(after,entry.door,sceneApproach(back),'return position');
-  route(after,sceneApproach(back),back.door,'return over causeway');
-  route(after,back.door,sceneApproach(exit),'forest path');
-  for(const p of [...Object.values(controls),...SCENE_RESOURCES.swamp])
-    route(after,back.door,sceneApproach(p),p.id+' old content');
-  for(const [x,y] of [[455,890],[688,1026],[783,728],[763,1073],[1025,1208],[1690,661],[1502,292]])
-    assert.ok(!free(after,x,y),'water is walkable at '+x+','+y);
+  assert.ok(entry.x<SWAMP_EXTENSION.x&&back.x>=SWAMP_EXTENSION.x,'Crossing signs are on the wrong banks');
+  route(after,spawn,sceneApproach(entry),'Herbalist bank');
+  route(after,sceneApproach(entry),entry.door,'Cross to the outpost');
+  assert.ok(entry.door.x>=SWAMP_EXTENSION.x&&back.door.x<SWAMP_EXTENSION.x);
+  route(after,entry.door,sceneApproach(back),'Return position');
+  route(after,sceneApproach(back),back.door,'Return over causeway');
+  route(after,back.door,sceneApproach(exit),'Forest path');
+  for(const p of [...Object.values(controls),...SCENE_RESOURCES.swamp]){
+    route(before,spawn,sceneApproach(p),p.id+' story access before the outpost');
+    route(after,back.door,sceneApproach(p),p.id+' story access after the outpost');
+  }
+  for(let x=690;x<=1400;x+=10){
+    assert.ok(free(after,x,1174),'Gap in the deck at '+x);
+    assert.ok(!free(after,x,1400),'Water south of the deck is walkable at '+x);
+  }
 });
 
 test('Each real prop has a clean tap and reachable feet, including the opposite basket bank',()=>{
@@ -90,7 +110,9 @@ test('The cabin is a continuous threshold with solid walls and separate work sur
   const a=sceneApproach(door), b=door.door;
   assert.ok(!inSwampHouse(a,owned)&&inSwampHouse(b,owned)&&!inSwampHouse(back.door,owned));
   assert.ok(!free(sceneNav('swamp',empty),b.x,b.y),'empty footprint provides a free room');
-  assert.ok(!free(g,b.x-110,625)&&!free(g,b.x+110,625)&&free(g,b.x,641));
+  const {y}=SWAMP_WORKS.house;
+  assert.equal(b.x,SWAMP_HOUSE_DOOR_X);
+  assert.ok(!free(g,b.x-110,y-20)&&!free(g,b.x+110,y-20)&&free(g,b.x,y-10));
   for(const key of ['brew','stock']){
     const {x,y}=SWAMP_WORKS[key];
     assert.ok(!free(g,x,y-17),key+' fixture has collision');
@@ -105,12 +127,13 @@ test('The cabin is a continuous threshold with solid walls and separate work sur
   }
 });
 
-test('The horizontal camera keeps old ruins fixed and follows a real, continuous crossing at original scale',()=>{
-  for(let x=20;x<720;x+=5)assert.equal(swampCameraX({x,y:430},720,720),0);
-  for(let x=241;x<1700;x++){
-    const u=swampCameraX({x,y:925},720,720),v=swampCameraX({x:x+1,y:925},720,720);
-    assert.ok(v>=u&&v-u<3.2,'camera jerks at '+x);
+test('The camera continuously follows the hero over the deck and through the stilt-house door',()=>{
+  const w=720, end=SWAMP_MAP.width-w;
+  for(let x=0;x<=SWAMP_MAP.width;x++){
+    for(const y of [445,1174,1600]){
+      assert.equal(swampCameraX({x,y},w),Math.min(end,Math.max(0,x-w/2)),'Horizontal camera bent at '+[x,y]);
+    }
   }
-  assert.equal(swampCameraX({x:1055,y:651},720,720),695);
-  assert.equal(swampCameraX({x:1055,y:609},720,720),695);
+  const {y}=SWAMP_WORKS.house;
+  for(const dy of [-40,0,50])assert.equal(swampCameraX({x:SWAMP_HOUSE_DOOR_X,y:y+dy},w),SWAMP_HOUSE_DOOR_X-w/2);
 });

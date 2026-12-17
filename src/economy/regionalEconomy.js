@@ -155,7 +155,7 @@ const regions={
   swamp:{
     id:'swamp',key:'swampRegion',open:s=>!!expansion(s)?.swamp?.owl&&s.magic?.astral>=1,progress:'Освободи лунную сову и освой Астрал I.',
     projects:swampProjects,state:swampRegionState,recipe:wax,plant:'marshreed',title:'Дом на сваях',brew:'Болотный котёл',
-    houseText:'Дом и свой котёл на сухом островке у болотной травницы.',recipeText:'Камышовый воск держит воду снаружи, а тепло внутри.',
+    houseText:'Дом и свой котёл на правом берегу, за мостом у травницы.',recipeText:'Камышовый воск держит воду снаружи, а тепло внутри.',
     plotTitle:'Камышовый садок',plotText:'В коробах растёт камыш. Туманный цветок и астральную пыль ищи в болотах.',
     place:'на болотах',go:'к болотной пристани',seller:'Мирон',call:'Мирона',gardener:'Устинья',
     seedClue:'Возьми стебель болотного камыша у водных мостков.',
@@ -498,13 +498,13 @@ function swampEvents(s,r,g,access,room,windows) {
     lowerSeen?'Ложный огонёк перепрыгивает с воды на воду. Настоящий держится на месте возле сваи с петлёй.':
       'Отсюда видны две сваи и три огня. Проверь, сидит ли каждый огонёк на своём месте.',
     lowerSeen||l.route?[]:[cast('lights','look-lower','Посмотреть с настила',lightsOpen?'':lightsWhen)],'map');
-  const upperButtons=!upperSeen&&!l.route?[cast('lights','look-upper','Сравнить с другого берега',lightsOpen?'':lightsWhen)]:
+  const upperButtons=!upperSeen&&!l.route?[cast('lights','look-upper','Сравнить с верхнего берега',lightsOpen?'':lightsWhen)]:
     upperSeen&&lowerSeen&&!l.revealed?[cast('lights','astral','Астрал · проявить крепления',magic('astral')),
       ...(active==='owl'?[cast('lights','owl','Попросить сову проявить крепления')]:[])]:[];
   const upper=row('view-upper','Верхний берег',
-    l.revealed?'У двух настоящих фонарей есть крепления: кольцо у петли, зарубка у плоской сваи. Третий отражается там, где сваи нет.':
+    l.revealed?'У старой арки два фонаря на сваях: один с кольцом, другой с зарубкой. Над водой нет опоры.':
       upperSeen?'Теперь видно: огонёк без сваи меняет место вместе с наблюдателем. Сравни оба берега и прояви крепления Астралом.':
-        'С другого берега видно, какой огонёк держится на опоре. Сравни с нижним настилом.',
+        'С верхнего берега видно, какой огонёк держится на опоре. Сравни с видом от моста.',
     upperButtons,'astral_lens');
   const lantern=(k,title,mark)=>row('lantern-'+k,title,l.lanterns.includes(k)?'Фонарь держит створ.':
     !l.revealed?'Сначала прояви опоры с верхнего берега.':'На опоре видна метка. Направь луч к '+mark+'.',
@@ -730,7 +730,7 @@ export function applyRegion(s,a,ok,fail) {
         if(choice==='align-ring'||choice==='align-notch'){
           l.lanterns=[...l.lanterns,choice.slice(6)];r.lights=l;
           if(l.lanterns.length===2){
-            r.boards=true; return finish('Оба луча встретились. Виден сухой настил за фонарями.');
+            r.boards=true; return finish('Оба луча встретились. На верхнем берегу открылся сухой настил к островку.');
           }
           return finish('Луч держится на метке. Теперь видно второй фонарь.');
         }
@@ -746,7 +746,7 @@ export function applyRegion(s,a,ok,fail) {
         return fail('Выбери другое действие у фонаря.');
       }
       if(swamp&&id==='basket'){
-        if(choice==='trace'){r.basket='traced';return finish('Капель заметил обратную струю. Через настил пройди к причальному кольцу.');}
+        if(choice==='trace'){r.basket='traced';return finish('Капель заметил обратную струю. Иди вниз по правому берегу к причальному кольцу.');}
         if(choice==='pull'){r.basket='retrieved';return finish('Корзина у настила. Возвращайся к зарубкам.');}
         r.basket=choice==='sow'?'sown':'returned';r.basketAt=t.resetAt;
         if(choice==='sow'){

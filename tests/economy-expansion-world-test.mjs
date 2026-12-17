@@ -62,15 +62,15 @@ test('River, flowerbeds, trees, plinths, walls and braziers never become passabl
     garden: [[541,324],[611,936],[170,475],[523,620],[461,427]],
     mill: [[569,819],[611,487],[560,900],[161,366],[420,612],[311,687],[425,800],[188,602],[358,934]],
     chamber: [[394,269],[167,832],[361,773],[555,819],[45,670]],
-    forest: [[324,388],[396,316],[484,702],[166,852]],
-    swamp: [[500,750],[441,834],[265,517],[537,395],[457,899]],
   };
   for (const [scene,blocked] of Object.entries(forbidden)) {
     const free = feet(sceneNav(scene,open));
     for (const [x,y] of blocked) assert.equal(free(x,y),false,scene + ': '+x+','+y);
   }
   assert.ok(feet(sceneNav('mill',open))(264,1000), 'mill path');
-  assert.ok(feet(sceneNav('swamp',open))(240,680), 'swamp bank');
+  const swamp=SCENE_LAYOUT.swamp;
+  const bank=sceneApproach(swamp.controls.herbalist);
+  assert.ok(feet(sceneNav('swamp',open))(bank.x,bank.y), 'swamp bank');
 });
 
 test('The forest track, stepping stones and willow bridge open in physical sequence', () => {
@@ -85,8 +85,10 @@ test('The forest track, stepping stones and willow bridge open in physical seque
   assert.ok(reachable('swamp',{water:true},'swamp-roots'));
   assert.ok(!reachable('swamp',{water:true},'owl'));
   assert.ok(reachable('swamp',{water:true,roots:true},'owl'));
-  assert.ok(!sceneWithinReach({x:300,y:970},SCENE_LAYOUT.swamp.exit));
-  assert.ok(sceneWithinReach({x:300,y:1110},SCENE_LAYOUT.swamp.exit), 'whole road width works with joystick');
+  const {spawn,exit}=SCENE_LAYOUT.swamp;
+  assert.ok(!sceneWithinReach(spawn,exit));
+  const road=sceneApproach(exit);
+  assert.ok(sceneWithinReach({x:road.x-50,y:road.y},exit), 'whole road width works with joystick');
 });
 
 test('Joystick steps cannot tunnel across river banks or through the bedroom pillow', () => {
@@ -99,7 +101,6 @@ test('Joystick steps cannot tunnel across river banks or through the bedroom pil
   for(const [g, origin, delta] of [
     [village, {x:900,y:5148}, [-350,0]],
     [sceneNav('mill',open), {x:264,y:1000}, [510,0]],
-    [sceneNav('swamp',open), {x:240,y:680}, [480,0]],
   ]) {
     const free = feet(g);
     assert.ok(free(origin.x,origin.y));

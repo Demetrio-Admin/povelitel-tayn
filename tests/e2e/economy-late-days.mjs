@@ -571,6 +571,13 @@ async function play(browser,origin,[width,height,hero]){
     await inspect('04-contracts');
     await close();
   }
+  async function walkToPurchasedLog(){
+    await catalogue('garden');
+    // Keep checking the real workshop shortcut after the purchase.
+    const owned=el('.sheet [data-owned-scope="home-garden"]');
+    if(await owned.getAttribute('open')===null)await press(owned.locator('summary'));
+    await action('walk-trade-log');
+  }
   async function counter(premium){
     await openShop();
     if(premium){
@@ -587,7 +594,7 @@ async function play(browser,origin,[width,height,hero]){
     }
     await close();
     await buy('garden',premium?'gemlog':'log',premium?150:90,premium);
-    await catalogue('garden');await action('walk-trade-log');
+    await walkToPurchasedLog();
     const planted=await doTrade('LOG',{choice:'plant'});
     assert.equal(count(planted.s,'mushroom'),count(planted.before,'mushroom')-1);
     assert.equal(trade(planted.s).logAt-planted.s.now,90000);
@@ -609,7 +616,7 @@ async function play(browser,origin,[width,height,hero]){
     assert.equal(trade(away).sold,0,'Offline sale with no seller');
     assert.equal(trade(away).stock.potion,1);
     assert.equal(away.coins,listed.s.coins);
-    await catalogue('garden');await action('walk-trade-log');
+    await walkToPurchasedLog();
     const harvested=await doTrade('LOG',{choice:'harvest'});
     assert.equal(count(harvested.s,'mushroom'),count(harvested.before,'mushroom')+3);
     await close();

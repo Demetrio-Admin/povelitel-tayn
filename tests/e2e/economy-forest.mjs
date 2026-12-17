@@ -11,8 +11,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {watchPhysicalWorld,physicalWalk} from './economy-walk.mjs';
-import {EXPANSION_PORTALS,SCENE_HEIGHT,SCENE_LAYOUT,sceneNav} from '../../src/economy/expansionWorld.js';
-import {FOREST_CLEARING,FOREST_WORKS,forestTargets,inForestHouse} from '../../src/economy/forestWorld.js';
+import {EXPANSION_PORTALS,SCENE_LAYOUT,sceneNav} from '../../src/economy/expansionWorld.js';
+import {FOREST_MAP,FOREST_WORKS,forestTargets,inForestHouse,inForestClearing} from '../../src/economy/forestWorld.js';
 
 const dist=path.resolve(process.env.ECONOMY_DIST||fileURLToPath(new URL('../../dist-economy-preview/',import.meta.url)));
 const entry=process.env.ECONOMY_ENTRY||'index.html';
@@ -200,6 +200,8 @@ async function play(browser,[width,height]){
     page.on('console',message=>{if(message.type()==='error')issues.push(message.text());});
     await page.goto(origin+'/');
     await el('#eco-app[data-journey="trial7"]').waitFor();await stable();
+    assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+    assert.equal(await el('vite-error-overlay, nextjs-portal').count(),0);
     const old=await read(), oldRoad=road(old), oldTrade=trade(old);
     assert.deepEqual(old.history,seed.history,'Cannot replay the genuine v18 profile');
     assert.ok(eOf(old).forest.restored&&eOf(old).swamp.owl&&oldRoad.owned.house&&oldRoad.sold>0);
@@ -254,12 +256,24 @@ async function game(T){
   assert.equal(await ctl('atlas-forest').getAttribute('aria-current'),'location');
   assert.equal(await ctl('atlas-mark-forest-house').count(),0,'A distant house was offered as a quick travel target');
   await shot('atlas-west-trail');await regionMark('atlas-mark-forest-clearing','forest-clearing');
-  await visit('clearing',{door:true});
+  // One continuous map: a fingerpost replaces the old transfer between two
+  // stitched plates. Walk beyond it, rather than asking it to move us.
+  const approachState=await read(), e=eOf(approachState), start=await walk.pos();
+  const post=forestTargets(e).find(p=>p.id==='forest-clearing');
+  assert.ok(post&&!inForestClearing(start,e));
+  const firstFrame=await page.evaluate(()=>window.forestQA.points.length);
+  await walk.approach(post.id);
+  await walk.approach('forest-caretaker');
   await shot('arrive-clearing');
-  assert.ok((await walk.pos()).x<0,'Western branch is not physically west of the oak');
-  const entrance=await page.evaluate(()=>window.forestQA.points);
-  assert.ok(entrance.some(p=>p.x>180)&&entrance.some(p=>Math.abs(p.x)<16&&p.y>340&&p.y<460)&&
-    entrance.some(p=>p.x<-145),'Hero skipped the painted connection between the scenes');
+  const stop=await walk.pos();
+  assert.ok(inForestClearing(stop,e)&&stop.x<post.x,'Did not reach the clearing west of the oak');
+  assert.ok(await modal.isHidden());
+  assert.deepEqual((await read()).history,approachState.history,'Walking across the meadow changed the ledger');
+  const entrance=await page.evaluate(i=>window.forestQA.points.slice(i),firstFrame);
+  assert.ok(entrance.length>25&&entrance.some(p=>p.x>post.x+100)&&entrance.some(p=>gap(p,post)<165)&&
+    entrance.some(p=>p.x<post.x-170),'Hero did not cross the meadow on foot');
+  assert.ok(entrance.every((p,i)=>Math.abs(p.vw-720)<2&&(!i||gap(p,entrance[i-1])<55)),
+    'A camera rescale or teleport replaced a real walk');
   const scale=entrance[0].z;
   assert.ok(entrance.every(p=>Math.abs(p.z-scale)<.002),'Opening the left trail zoomed the original forest');
 
@@ -409,8 +423,8 @@ async function game(T){
     await close();
     // The second bottle, destined for retail, still needs a second real oak
     // resource. It was never duplicated from the first contract.
-    await visit('trail',{door:true});await gather('treesap');
-    await visit('clearing',{door:true});await visit('house',{door:true});
+    await gather('treesap');
+    await visit('house',{door:true});
     await brewFirst(false);
   }
 
@@ -441,8 +455,8 @@ async function game(T){
   assert.ok(near.length>=24&&near.some(p=>p.y<y-23)&&near.some(p=>p.y>y+18),'No real cottage crossing measured');
   assert.ok(near.every(p=>Math.abs(p.z-scale)<.002),'The house switched camera scale');
   const cameraDrift=Math.max(...near.map(p=>{
-    const ox=Math.min(0,Math.max(FOREST_CLEARING.x,p.x-p.vw/2));
-    const oy=p.vh>=SCENE_HEIGHT?(SCENE_HEIGHT-p.vh)/2:Math.min(SCENE_HEIGHT-p.vh,Math.max(0,p.y-p.vh*.62));
+    const ox=Math.max(0,Math.min(FOREST_MAP.width-p.vw,p.x-p.vw/2));
+    const oy=Math.max(0,Math.min(FOREST_MAP.height-p.vh,p.y-p.vh*.62));
     return Math.max(Math.abs(p.sx-(p.x-ox)/p.vw),Math.abs(p.sy-(p.y-oy)/p.vh));
   }));
   assert.ok(cameraDrift<.004,'The house pulled the camera off its normal forest clamp: '+cameraDrift);
@@ -458,7 +472,7 @@ async function game(T){
     await close();await visit('contracts');
     assert.equal(await button('ACCEPT',order).count(),0,'Pollen and a paid forest order shared one shift');
     await close();
-    await visit('trail',{door:true});await travel('village');await travel('road');
+    await travel('village');await travel('road');
     assert.equal(trade(await read()).demand,24);
   }else{
     const keep=(await read()).history.length;
@@ -466,7 +480,7 @@ async function game(T){
     assert.equal(await button('EVENT',{id:'irrigation'}).count(),0);
     assert.equal((await read()).history.length,keep);
     await close();
-    await visit('trail',{door:true});await travel('village');await travel('road');
+    await travel('village');await travel('road');
     await walk.approach('reg-stall');await walk.interact('reg-stall');
     assert.match(await modal.innerText(),new RegExp('Спрос общий: '+spent+'/24'));
     await shot('one-demand-pool');await close();

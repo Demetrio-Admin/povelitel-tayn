@@ -1,12 +1,14 @@
-// The actual raised planks are the collision geometry, not a second
-// illustration underneath it. Render the deck once, then crop the viewport.
-import { tile, glow, sprite, oval, smallRing, fingerpost, paintHero, paintSceneCompanion, paintResident } from './worldArt.js';
-import { SWAMP_EXTENSION, SWAMP_WORKS, SWAMP_PLANKS, SWAMP_HIDDEN_PLANKS, SWAMP_DRY_FLOORS,
-  SWAMP_HOUSE_DOOR_X, swampBoardsOpen, inSwampHouse } from './swampWorld.js';
-import { mulberry32 } from '../world/geometry.js';
+// The shore, old arch and the single river bridge are a continuous plate.
+// Only the short, revealed landing has a second (cached) deck. Buildings,
+// people and puzzles are grounded objects independent of the scenery.
+import { tile, glow, sprite, oval, smallRing, fingerpost, paintHero, paintSceneCompanion, paintResident,
+  paintSceneMap, magicGlyph, drawSceneSources, drawSceneHand } from './worldArt.js';
+import { SCENE_LAYOUT } from './expansionWorld.js';
+import { SWAMP_MAP, SWAMP_WORKS, SWAMP_HIDDEN_PLANKS, SWAMP_HOUSE_DOOR_X,
+  swampBoardsOpen, swampOutpostOpen, inSwampHouse } from './swampWorld.js';
 
-const decks=new WeakMap(), streams=new WeakMap(), fallbackGround=new WeakMap(), baskets=new WeakMap();
-const dims=(p)=>[p.x,p.y,p.w,p.h];
+const decks=new WeakMap(), baskets=new WeakMap();
+const dims=p=>[p.x,p.y,p.w,p.h];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const art=(a,k)=>a['swamp-'+k];
 function strip(c,pts,w,ink){
@@ -14,50 +16,6 @@ function strip(c,pts,w,ink){
   for(let i=1;i<pts.length;i++)c.lineTo(...pts[i]);
   c.lineCap=c.lineJoin='round';c.lineWidth=w;c.strokeStyle=ink;c.stroke();
 }
-function terrainPatch(c,points){
-  c.beginPath();c.moveTo(...points[0]);points.slice(1).forEach(p=>c.lineTo(...p));c.closePath();
-}
-function ground(a) {
-  if(art(a,'clearing'))return art(a,'clearing');
-  if(fallbackGround.has(a.water))return fallbackGround.get(a.water);
-  const {x,width,height}=SWAMP_EXTENSION, plate=document.createElement('canvas');
-  plate.width=width;plate.height=height;
-  const c=plate.getContext('2d');c.translate(-x,0);
-  c.fillStyle=tile(c,a.water,344);c.fillRect(x,0,width,height);
-  c.fillStyle='#173e42a0';c.fillRect(x,0,width,height);
-  for(const island of SWAMP_DRY_FLOORS){
-    terrainPatch(c,island);
-    c.strokeStyle='#352b289c';c.lineJoin='round';c.lineWidth=44;c.stroke();
-    c.strokeStyle='#626644aa';c.lineWidth=25;c.stroke();
-    c.fillStyle=tile(c,a.meadow,420);c.fill();
-    c.fillStyle='#5e503f37';c.fill();
-  }
-  const random=mulberry32(936);
-  for(let i=0;i<64;i++){
-    const u=x+random()*width,v=random()*height;
-    if((v<400||v>1206||u>1730)&&!(u>1560&&v>330&&v<460))
-      sprite(c,a[i%3===0?'ivy':'reeds_01']||a.reeds_01,u,v,90+65*random(),102+104*random(),i%2===0,false);
-  }
-  fallbackGround.set(a.water,plate);
-  return plate;
-}
-
-// Old water meets the new plate under a small strip of mirrored reflection.
-// The only traversable opening through the seam is the supported boardwalk.
-function seam(old) {
-  if(streams.has(old))return streams.get(old);
-  const strip=document.createElement('canvas'), w=89, h=SWAMP_EXTENSION.height;
-  strip.width=w;strip.height=h;
-  const c=strip.getContext('2d');
-  c.translate(w,0);c.scale(-1,1);
-  c.drawImage(old,SWAMP_EXTENSION.x-w,0,w,h,0,0,w,h);
-  c.resetTransform();c.globalCompositeOperation='destination-in';
-  const mask=c.createLinearGradient(0,0,w,0);
-  mask.addColorStop(0,'#fff');mask.addColorStop(1,'#fff0');
-  c.fillStyle=mask;c.fillRect(0,0,w,h);
-  streams.set(old,strip);return strip;
-}
-
 function members(c,route,step,render) {
   let total=0;
   for(let i=1;i<route.length;i++){
@@ -117,46 +75,39 @@ function bakeDeck(a,routes,bounds,revealed=false) {
   for(const {pts,radius} of routes)capRails(c,pts,radius);
   return {...bounds,plate};
 }
-function deckLayers(a) {
-  if(!decks.has(a.floor))decks.set(a.floor,{
-    common:bakeDeck(a,SWAMP_PLANKS,{x:235,y:326,w:1338,h:945}),
-    hidden:bakeDeck(a,SWAMP_HIDDEN_PLANKS,{x:1380,y:282,w:350,h:218},true),
-  });
-  return decks.get(a.floor);
-}
-function cropPlate(c,img,b,view) {
-  const x=Math.max(b.x,view.x), y=Math.max(b.y,view.y),
-    hiX=Math.min(b.x+b.w,view.x+view.w), hiY=Math.min(b.y+b.h,view.y+view.h);
-  if(x>=hiX || y>=hiY)return;
-  const mx=img.width/b.w,my=img.height/b.h,w=hiX-x,h=hiY-y;
-  c.drawImage(img,(x-b.x)*mx,(y-b.y)*my,w*mx,h*my,x,y,w,h);
+function secretDeck(c,a,view){
+  const {pts,radius}=SWAMP_HIDDEN_PLANKS[0];
+  const x=pts[0][0]-radius-9,y=pts[0][1]-radius-25;
+  const w=pts[pts.length-1][0]-x+radius+9,h=radius*2+90;
+  if(x>view.x+view.w||x+w<view.x||y>view.y+view.h||y+h<view.y)return;
+  if(!decks.has(a.floor))decks.set(a.floor,bakeDeck(a,SWAMP_HIDDEN_PLANKS,{x,y,w,h},true));
+  c.drawImage(decks.get(a.floor).plate,x,y);
 }
 
 function raisedLot(c,a,p,key){
-  const w=key==='house'?p.w-22:key==='stall'?p.w-38:p.w-18,h=key==='house'?148:key==='stall'?70:60;
-  const {x,y}=p;
-  for(const sx of [x-w*.42,x+w*.42]){
-    c.fillStyle='#422f24';c.fillRect(sx-6,y-11,12,30);
-    c.fillStyle='#9f8052';c.fillRect(sx-4,y-10,3,28);
+  const {x,y}=p,w=key==='house'?452:key==='stall'?202:292,h=key==='house'?174:key==='stall'?106:202;
+  c.save();
+  oval(c,x,y-h/2,w*.48,h*.5,'#69401d39');
+  oval(c,x,y-h/2,w*.42,h*.43,'#3616081f');
+  for(const v of [y-h+7,y-5]){
+    c.beginPath();c.moveTo(x-w/2,v-20);c.quadraticCurveTo(x,v+2,x+w/2,v-20);
+    c.lineWidth=2.3;c.strokeStyle='#c2a16e';c.stroke();
+    for(const u of [x-w/2,x+w/2]){
+      oval(c,u,v,13,4,'#352c214e');
+      c.fillStyle='#553523';c.fillRect(u-5,v-33,10,35);
+      c.fillStyle='#b98143';c.fillRect(u-4,v-32,4,30);
+      oval(c,u,v-33,6,3,'#e1ba7d');
+      c.fillStyle='#b44935';c.fillRect(u-6,v-26,12,8);
+    }
   }
-  c.beginPath();c.roundRect(x-w*.5,y-h,w,h,8);
-  c.fillStyle=tile(c, key==='plot'?a.meadow:a.floor,155);c.fill();
-  c.fillStyle='#583e3366';c.fill();
-  c.lineWidth=7;c.strokeStyle='#4b392b';c.stroke();
-  c.lineWidth=2;c.strokeStyle='#a98a5c';c.stroke();
-  const asset={house:'cottage',stall:'stall',plot:'reedbed'}[key];
-  const img=art(a,asset)||(key==='house'?a.cottage:key==='stall'?a.stall:a.bed);
-  c.save();c.globalAlpha*=.65;
-  sprite(c,img,x,y-6,key==='house'?139:96,key==='house'?130:73,false,false);
+  if(key==='plot'){
+    for(let i=0;i<3;i++)oval(c,x,y-46-i*48,117,12,'#46231255');
+    sprite(c,a.reeds_01,x-102,y-13,44,55,false,false);
+  } else {
+    sprite(c,a.city_walk_woodpile,x-w*.26,y-11,key==='house'?110:62,key==='house'?76:42);
+    sprite(c,key==='house'?a['moss-rock']:a.city_walk_porch_pots,x+w*.25,y-22,53,43);
+  }
   c.restore();
-}
-function stilts(c,p){
-  for(const side of [-1,1]){
-    const sx=p.x+side*p.w*.35;
-    oval(c,sx,p.y+29,20,6,'#2f493c80');
-    c.fillStyle='#4d352b';c.fillRect(sx-8,p.y-25,16,56);
-    c.fillStyle='#8c7655';c.fillRect(sx-6,p.y-25,6,52);
-  }
 }
 function sightGlyph(c,type,x,y,ink){
   c.save();c.strokeStyle=ink;c.lineWidth=4;c.lineCap='round';c.lineJoin='round';
@@ -187,17 +138,10 @@ function bankside(c,a,key,p,r,t,boardsOpen){
     const {x,y,w,h}=p;
     // Both genuine lights have a feet anchor and a differently shaped
     // brass plate, so the player needn't distinguish hue or brightness.
-    stilts(c,{x,y,w:w*.45});
     const station=art(a,selected?'lantern-lit':'lantern')||a.light;
-    if(shown || boardsOpen){
-      if(selected)glow(c,x,y-h*.74,86,'#fff0a18b');
-      sprite(c,station,x,y,w,h);
-      sightGlyph(c,key,x+13,y-52,selected?'#fff3b7':'#dbc6a0');
-    } else {
-      c.fillStyle='#633f31';c.fillRect(x-7,y-59,14,60);
-      c.fillStyle='#937954';c.fillRect(x-5,y-58,4,57);
-      oval(c,x,y-60,8,4,'#bc9e6d');
-    }
+    if(selected)glow(c,x,y-h*.74,86,'#fff0a18b');
+    sprite(c,station,x,y,w,h,key==='notch');
+    if(shown || boardsOpen)sightGlyph(c,key,x,y-54,selected?'#fff3b7':'#dbc6a0');
   } else if(key==='falseLight'){
     const x=p.x+(t?16*Math.sin(t*.85):0),y=p.y-58+(t?9*Math.cos(t*1.13):0);
     glow(c,x,y,54,'#88fce36b');
@@ -240,12 +184,11 @@ function swampWork(c,a,p,k,r,t,now,open) {
   const draw=(img)=>sprite(c,img,x,y,w,h);
   if(k==='house'||k==='stall'||k==='plot'){
     if(!o[k]){raisedLot(c,a,p,k);return;}
-    if(k!=='plot')stilts(c,p);
   }
   if(k==='house')draw(art(a,'cottage')||a.cottage);
   else if(k==='stall'){
     if(o.seller && r.duty && art(a,'seller'))
-      paintResident(c,a,{k:'swamp-seller',x,y:y-53,w:74,h:124},t);
+      paintResident(c,a,{k:'swamp-seller',x,y:y-30,w:72,h:112},t);
     draw(art(a,'stall')||a.stall);
   } else if(k==='contracts')draw(a.board);
   else if(k==='brew'){
@@ -267,16 +210,20 @@ function swampWork(c,a,p,k,r,t,now,open) {
     if(r.cargo)sprite(c,a.city_walk_sacks,x+40,y+3,56,48);
   } else if(k==='plot'){
     const done=r.crop?.at<=now;
-    draw(art(a,done?'reedbed':'reedbed-empty')||a.bed);
-    if(r.crop&&!done)for(let i=-1;i<=1;i++)sprite(c,a.reeds_01,x+i*31,y-27,28,44,i===1,false);
-    if(o.glass||o.gemglass) {
-      const shield=art(a,'reinforced-bed');
-      if(shield)sprite(c,shield,x+14,y+3,w*.88,h*.34,false,false);
-      if(o.gemglass){
-        glow(c,x,y-39,91,'#b5ebf588');smallRing(c,x,y-9,w*.47,12,'#b8f5f9a0',2.3);
+    // Two aligned rows are one crop, with a single harvest and timer.
+    for(const v of [y-133,y]){
+      sprite(c,art(a,done?'reedbed':'reedbed-empty')||a.bed,x,v,w,158);
+      if(r.crop&&!done)for(let i=-2;i<=2;i++)
+        sprite(c,a.reeds_01,x+i*49,v-33,49,61,i%2!==0,false);
+      if(o.glass||o.gemglass) {
+        const shield=art(a,'reinforced-bed');
+        if(shield)sprite(c,shield,x,v-3,w*.92,58,false,false);
+        if(o.gemglass){
+          glow(c,x,v-39,91,'#b5ebf588');smallRing(c,x,v-9,w*.47,12,'#b8f5f9a0',2.3);
+        }
       }
+      if(done)glow(c,x,v-71,62,'#d9fa9470');
     }
-    if(done)glow(c,x,y-71,62,'#d9fa9470');
   } else if(k==='basket')basket(c,a,p,r,t);
   else if(k==='basketRing'){
     if(art(a,'marker'))sprite(c,art(a,'marker'),x,y,61,83,false,false);
@@ -309,7 +256,7 @@ function swampSigns(c,points,r,hero,t,now,visible) {
       'lantern-notch':q.lanterns?.includes('notch')?'Насечка ✓':'Насечка',
       'basket-current':'След течения','basket-ring':'Кольцо причала',
       'false-light':q.revealed?'Ложный огонёк':'Блуждающий огонёк',
-      'exit':'На настил','stock':'Кладовая','channel':'Рукав','niche':'Ниша','stall':o.stall?'Лавка':'Место для лавки',
+      'exit':'За порог','stock':'Кладовая','channel':'Рукав','niche':'Ниша','stall':o.stall?'Лавка':'Место для лавки',
     })[k]||p.label;
     const yy=y+(k==='exit'?22:p.indoor?-56:47);
     if(Math.abs(x-hero.x)<69 && Math.abs(yy-hero.y+82)<46)continue;
@@ -321,28 +268,98 @@ function swampSigns(c,points,r,hero,t,now,visible) {
   }
 }
 
-export function paintSwampOutpost(c,a,state,points,t,view,hero,pet,petId,old) {
-  const e=state.free.expansion,r=e.swampRegion||{},o=r.owned||{}, now=Math.max(state.now,Date.now());
+const pairs=[['leaf','moon'],['eye','leaf'],['moon','eye']];
+function crossing(c,a,phase,cfg,t){
+  const water=cfg['swamp-water'],root=cfg['swamp-roots'];
+  if(!phase.water){
+    const {x,y}=water;
+    c.save();c.translate(x,y);
+    const wash=c.createLinearGradient(-84,0,84,0);
+    wash.addColorStop(0,'#16646000');wash.addColorStop(.21,'#174944ee');
+    wash.addColorStop(.75,'#0e4544ee');wash.addColorStop(1,'#16646000');
+    c.fillStyle=wash;c.fillRect(-84,-44,168,112);
+    for(let i=0;i<7;i++){
+      const v=-38+i*15,u=Math.sin(t*1.6+i*2.7)*11;
+      c.beginPath();c.moveTo(-44+u,v);c.quadraticCurveTo(-7,v+9,48+u,v);
+      c.lineWidth=1.6;c.strokeStyle='#c1ffdf72';c.stroke();
+    }
+    const spread=6*Math.sin(t*2.2);
+    glow(c,0,0,53,'#83bed974');smallRing(c,0,0,51+spread,18,'#b5dfd888',2);
+    magicGlyph(c,'tide',0,0,21,'#dbfff9');
+    c.restore();
+  }
+  if(!phase.roots){
+    const {x,y}=root;
+    c.save();c.translate(x,y);c.lineCap='round';
+    for(let i=0;i<5;i++){
+      const u=i*31-65;
+      c.beginPath();c.moveTo(u+14,58);
+      c.bezierCurveTo(u+62,11,u-43,3,u+5,-45+i*2);
+      c.strokeStyle='#39281b';c.lineWidth=19;c.stroke();
+      c.strokeStyle='#855429';c.lineWidth=13;c.stroke();
+      c.strokeStyle='#c18b4e';c.lineWidth=3;c.stroke();
+      if(i%2===0)sprite(c,a.herb,u+4,-28,43,39,false,false);
+    }
+    if(phase.water){
+      glow(c,0,0,67,'#86e189a8');smallRing(c,0,0,41,27,'#c1ed9680');
+      magicGlyph(c,'roots',0,0,20,'#effebd');
+    }
+    c.restore();
+  }
+  if(phase.roots&&phase.water&&!phase.reflected)for(const [real,carved] of pairs){
+    const p=cfg['reflect-'+real],lit=phase.reflections.includes(p.id);
+    // Crop below an elliptical waterline so the stones sit in the
+    // river, not on it. The reflected signs remain the tap targets.
+    const x=p.x, line=p.y-61, width=real==='eye'?92:real==='moon'?86:82;
+    oval(c,x+3,line+2,width*.54,10,'#072c349e');
+    oval(c,x,line,width*.49,7,'#092426c7');
+    c.save();c.beginPath();c.moveTo(x-54,line-6);
+    c.quadraticCurveTo(x,line+9,x+54,line-6);
+    c.lineTo(x+54,line-74);c.lineTo(x-54,line-74);c.closePath();c.clip();
+    sprite(c,a['moss-rock'],x,line+20,width,78,real==='eye',false);
+    c.restore();
+    c.save();c.beginPath();c.ellipse(x,line-3,width*.50,7,0,0,Math.PI);
+    c.strokeStyle='#c2efe595';c.lineWidth=2.1;c.stroke();c.restore();
+    smallRing(c,x,line+1,width*.61,10,'#a6dbd657',1.6);
+    magicGlyph(c,carved,x,line-22,16,'#ffe3afdc');
+    glow(c,p.x,p.y+3,51+Math.cos(t*1.9+p.x)*7,lit?'#99fbbb82':'#78dff46b');
+    smallRing(c,p.x,p.y+9,42,16,lit?'#f4ffc0':'#c6f4fee5');
+    magicGlyph(c,real,p.x,p.y,19,lit?'#eeffc6':'#b5fcff');
+  }
+  if(phase.owl){
+    const p=cfg['astral-echo'];
+    glow(c,p.x,p.y,72,phase.echo?'#adaeff49':'#adaeffaa');
+    magicGlyph(c,phase.echo?'roots':'moon',p.x,p.y,23,'#eee6ff');
+  }
+}
+
+const objects=Object.entries(SWAMP_WORKS);
+export function paintSwampOutpost(c,a,state,points,t,view,hero,pet,petId,plate,hand,frameTime,hint) {
+  const e=state.free.expansion,q=e.swamp,r=e.swampRegion||{},o=r.owned||{}, now=Math.max(state.now,Date.now());
   const {x,y,w,h}=view,right=x+w;
   const visible=(p)=>p.x+p.w*.5>=x-44&&p.x-p.w*.5<=right+44&&p.y>=y-40&&p.y-p.h<=y+h+40;
-  const ext=SWAMP_EXTENSION, open=swampBoardsOpen(e);
-  if(right>ext.x){
-    cropPlate(c,ground(a),{x:ext.x,y:0,w:ext.width,h:ext.height},view);
-    if(x<ext.x+89)c.drawImage(seam(old),ext.x,0);
+  const cfg=SCENE_LAYOUT.swamp.controls,open=swampBoardsOpen(e),outpost=swampOutpostOpen(e);
+  paintSceneMap(c,plate,SWAMP_MAP,view);
+  if(open)secretDeck(c,a,view);
+  if(right>693&&x<1390)crossing(c,a,q,cfg,t);
+  if(q.reflected&&!q.owl&&a['familiar-owl']&&visible(cfg.owl)){
+    const p=cfg.owl;
+    sprite(c,a['familiar-owl'],p.x,p.y+23+Math.sin(t*2.9)*4,112,112,true);
+    glow(c,p.x,p.y-19,72,'#acebff87');
   }
-  const {common,hidden}=deckLayers(a);
-  cropPlate(c,common.plate,common,view);
-  if(open)cropPlate(c,hidden.plate,hidden,view);
+  drawSceneSources(c,a,points,state,t);
   const house=SWAMP_WORKS.house,inside=inSwampHouse(hero,e),dy=hero.y-house.y;
   const cut=inside?1:o.house&&dy>=0&&dy<37?(1-dy/37)*clamp((81-Math.abs(hero.x-SWAMP_HOUSE_DOOR_X))/40,0,1):0;
   if(cut){
     c.save();c.globalAlpha=cut;
-    sprite(c,art(a,'interior')||a.interior,house.x,house.y,348,240,false,false);
+    sprite(c,art(a,'interior')||a.interior,SWAMP_HOUSE_DOOR_X,house.y,408,280,false,false);
     c.restore();
   }
   const layers=[hero];
   if(pet)layers.push(pet);
-  for(const [key,p] of Object.entries(SWAMP_WORKS)){
+  const herb=cfg.herbalist;
+  if(visible(herb))layers.push({...herb,key:'herbalist',y:herb.y+51,w:91,h:136});
+  if(outpost)for(const [key,p] of objects){
     const indoor=key==='brew'||key==='stock';
     if(!visible(p)||key==='house'&&inside||indoor&&!cut)continue;
     const hide=hero.y<p.y&&p.y-hero.y<p.h&&Math.abs(hero.x-p.x)<p.w*.44;
@@ -351,11 +368,23 @@ export function paintSwampOutpost(c,a,state,points,t,view,hero,pet,petId,old) {
   for(const p of layers.sort((l,v)=>l.y-v.y)){
     if(p===hero)paintHero(c,a,hero,state.hero,t);
     else if(p===pet)paintSceneCompanion(c,a,pet,petId,t);
-    else {
+    else if(p.key==='herbalist'){
+      sprite(c,a.city_walk_porch_pots,p.x-31,p.y-1,48,38,false,false);
+      paintResident(c,a,{...p,k:a['npc-herbalist']?'npc-herbalist':'npc-veda'},t);
+    } else {
       c.save();c.globalAlpha*=p.opacity;
       swampWork(c,a,p,p.key,r,t,now,open);
       c.restore();
     }
   }
-  swampSigns(c,points,r,hero,t,now,visible);
+  if(outpost)swampSigns(c,points,r,hero,t,now,visible);
+  if(visible(cfg['scene-exit'])){
+    const p=cfg['scene-exit'];
+    fingerpost(c,p.x,p.y,p.label,'down',false,t);
+  }
+  if(hint?.p){
+    const {x,y,w}=hint.p;
+    smallRing(c,x,y,w*.55+Math.sin(t*3)*3,w*.38,'#fff0aaca',3.6);
+  }
+  drawSceneHand(c,a,hand,frameTime);
 }

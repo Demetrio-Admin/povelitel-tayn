@@ -1,11 +1,10 @@
-// The first five scenes retain the 720×1280 visual space the painted scenery
-// is built around. Scene positions point to the centre of the touch target;
+// Small early scenes retain the 720×1280 visual space they were painted for.
+// Scene positions point to the centre of the touch target;
 // overworld entrances use the same feet anchors as the existing map.
 import { buildNav } from '../world/nav.js';
 import { LATE_LAYOUT, LATE_RESOURCES, lateNav, lateTargets, LATE_ART, inRoadHouse } from './lateWorld.js';
-import { FOREST_CLEARING, FOREST_YARD_FLOOR, forestClearingOpen, forestTargets, forestSolidPolygons, inForestHouse } from './forestWorld.js';
-import { SWAMP_EXTENSION, SWAMP_DRY_FLOORS, SWAMP_NICHE_FLOOR, swampBoards, swampBoardsOpen, swampTargets,
-  swampSolidPolygons, swampOutpostOpen, inSwampHouse } from './swampWorld.js';
+import { FOREST_MAP, FOREST_MAP_ART, FOREST_SCENE, FOREST_RESOURCES, FOREST_YARD_FLOOR, forestTargets, forestSolidPolygons, inForestHouse } from './forestWorld.js';
+import { swampLayout, swampResources, swampNav, swampTargets, inSwampHouse } from './swampWorld.js';
 
 const assets = 'assets/economy/expansion/';
 export const SCENE_WIDTH = 720;
@@ -13,9 +12,7 @@ export const SCENE_HEIGHT = 1280;
 // The wall seal is examined at the door; the opened chest is set down on
 // the same floor as the mage, clear of the book, bowls and all approaches.
 export const CHAMBER_CACHE = Object.freeze({x:465,y:621,w:102,h:87,footW:96,footH:41});
-export const SCENE_ART = Object.freeze(Object.fromEntries(
-  ['garden', 'mill', 'chamber', 'forest', 'swamp'].map(id => [id, assets + id + '.webp'])
-));
+export const SCENE_ART = Object.freeze({ ...Object.fromEntries(['garden', 'mill', 'chamber', 'swamp'].map(id => [id, assets + id + '.webp'])), forest:FOREST_MAP_ART });
 export const COMPANION_ART = Object.freeze({ kryazh:LATE_ART.kryazh, trill:LATE_ART.trel, ...Object.fromEntries(
   ['veresk', 'owl', 'salamander', 'griffin', 'dragon'].map(id => [id, assets + id + '.webp'])
 ) });
@@ -51,8 +48,6 @@ const passage = (to, label, x, y, offset, landing) => c('passage-' + to, x, y, l
 const area = (title, spawn, exit, controls) => ({
   title, spawn, exit, controls: Object.fromEntries([...controls, exit].map(v => [v.id, v])),
 });
-// The glowing knots follow the actual meanders of the root on the plate.
-const rootPath = [p(252, 853), p(340, 785), p(387, 721), p(317, 649), p(404, 540), p(325, 464)];
 export const SCENE_LAYOUT = Object.freeze({
   ...LATE_LAYOUT,
   garden: area('Зачарованный сад Веды', p(365, 945), exit(360, 1076), [
@@ -77,36 +72,14 @@ export const SCENE_LAYOUT = Object.freeze({
     c('ember-tide', 555, 777, 'Чаша Воды', [-60, 137], { kind: 'hold', choice: 'fire' }),
     c('record', 578, 394, 'Запись о Печати', [-66, 167], { choice: 'inspect', reach: 215 }),
   ]),
-  forest: area('Лес, который забыл весну', p(355, 930), exit(375, 1076), [
-    c('root-trace', rootPath[0].x, rootPath[0].y, 'Живые корни', [68, 96], { kind: 'trace', trace: rootPath, choice: 'inspect' }),
-    c('fawn', 174, 655, 'Вереск', [113, 101], { kind: 'hold', choice: 'life' }),
-    c('tree-stones', 199, 512, 'Завал у дерева', [67, 94], { kind: 'drag', drop: p(100, 510), choice: 'telekinesis' }),
-    c('tree-bramble', 575, 464, 'Сухие путы', [-85, 100], { kind: 'hold', choice: 'fire' }),
-    c('tree-roots', 414, 590, 'Придавленные корни', [20, 109], { choice: 'veresk' }),
-    c('tree-heart', 324, 388, 'Сердце дуба', [-39, 170], { kind: 'hold', choice: 'life', reach: 207 }),
-    c('swamp-trace', 572, 355, 'След под аркой', [-28, 87], { choice: 'inspect' }),
-    // The sign replaces the shimmer below the arch. Its previous position
-    // high in the branches was underneath the quest banner on 360px phones.
-    passage('swamp', 'На болота', 576, 358, [-8, 24], p(529, 477)),
-  ]),
-  swamp: area('Болота шепчущих огней', p(300, 970), exit(354, 1076, 'В лес', 'forest'), [
-    c('swamp-water', 176, 846, 'Вода у косы', [49, 88], { choice: 'kapel', w: 148 }),
-    c('swamp-roots', 344, 593, 'Корни над водой', [-113, 68], { choice: 'veresk', w: 136 }),
-    c('reflect-leaf', 264, 518, 'Отражение листа', [25, 101], { choice: 'inspect' }),
-    c('reflect-eye', 386, 490, 'Отражение глаза', [-32, 103], { choice: 'inspect' }),
-    c('reflect-moon', 506, 512, 'Отражение луны', [-63, 67], { choice: 'inspect' }),
-    c('owl', 540, 397, 'Лунная сова', [-24, 152], { choice: 'rescue' }),
-    c('astral-echo', 388, 429, 'Отблеск Печати', [17, 146], { kind: 'hold', choice: 'astral' }),
-    c('herbalist', 165, 954, 'Болотная травница', [99, 58], { choice: 'talk' }),
-  ]),
+  forest: FOREST_SCENE,
+  swamp: swampLayout(area,p,exit,c),
 });
 const resource = (id, x, y, label, approach) => c(id, x, y, label, approach, { kind: 'resource', w: 77, h: 89 });
 export const SCENE_RESOURCES = Object.freeze({
   garden: [resource('seedLunarflower', 468, 395, 'Лунноцвет', [-37, 118])],
-  forest: [resource('forestroot', 149, 782, 'Живой корешок', [119, 49]), resource('pollen', 508, 890, 'Серебряная пыльца', [-126, 62]),
-    resource('treesap', 219, 353, 'Живица', [-116, 74])],
-  swamp: [resource('marshreed',274,760,'Болотный камыш',[-70,25]), resource('mistflower',606,497,'Туманница',[-91,56]),
-    resource('astraldust',217,292,'Астральная пыль',[-43,68])],
+  forest: FOREST_RESOURCES,
+  swamp: swampResources(resource),
   ...LATE_RESOURCES,
 });
 
@@ -145,24 +118,7 @@ const floors = {
     [[260,1200],[252,1090],[106,1074],[60,1024],[53,902],[69,657],[81,491],[446,491],[499,516],
       [632,538],[654,568],[670,918],[635,1037],[580,1073],[465,1091],[450,1200]],
   ],
-  forest: [
-    [[310,1190],[275,1092],[238,960],[228,883],[226,822],[244,766],[170,716],[132,660],
-      [200,607],[228,564],[145,469],[62,424],[23,375],[24,296],[83,261],[166,219],[205,271],
-      [110,319],[88,359],[137,398],[218,431],[265,464],[326,476],[403,504],[463,477],[513,427],
-      [529,373],[551,306],[544,233],[649,219],[650,339],[621,416],[551,499],[502,577],[460,684],
-      [442,817],[420,941],[445,1021],[502,1095],[520,1190]],
-  ],
-  swamp: [
-    [[240,1190],[287,1120],[267,1076],[196,1010],[135,957],[113,890],[108,838],[166,763],
-      [179,698],[148,650],[84,605],[21,546],[32,465],[132,398],[127,362],[92,314],[144,274],
-      [211,232],[289,215],[333,233],[266,273],[234,304],[191,329],[216,369],[209,409],[125,477],
-      [99,511],[128,568],[188,586],[263,607],[268,636],[319,683],[319,728],[265,779],[214,836],
-      [247,889],[351,957],[352,1003],[460,1080],[440,1144],[391,1190]],
-  ],
 };
-// All dynamic bridges use these very same coordinates in paint and navigation.
-export const ROOT_BRIDGE = [[207,624],[283,617],[343,598],[398,573],[452,580],[513,551],[550,523]];
-export const FORD = [[177,881],[158,863],[169,840],[190,813],[199,794]];
 const exclusions = {
   garden: [
     // Mirror plinths, raised bed and two banks of wildflowers.
@@ -182,7 +138,6 @@ const exclusions = {
     [[299,750],[363,725],[418,749],[424,812],[304,821]],
     [[494,798],[547,776],[617,803],[618,866],[495,877]],
   ],
-  swamp: [[[104,968],[190,956],[203,1017],[137,1028]]],
 };
 
 // Fill scan lines on a coarse grid once at transition, not once per frame.
@@ -191,7 +146,7 @@ const exclusions = {
 function polygon(g, pts, ink) {
   const { cell, cols, rows, blocked, x } = g;
   for (let j = 0; j < rows; j++) {
-    const y = j * cell, cuts = [];
+    const y = g.y + j * cell, cuts = [];
     for (let k = 0; k < pts.length; k++) {
       const [x0, y0] = pts[k], [x1, y1] = pts[(k+1)%pts.length];
       if ((y0 > y) !== (y1 > y)) cuts.push(x0 + (y-y0)*(x1-x0)/(y1-y0));
@@ -218,45 +173,22 @@ function bridge(g, line, radius) {
 
 export function sceneNav(scene, e) {
   if (LATE_LAYOUT[scene]) return lateNav(scene, e);
-  const expanded=scene==='forest' && forestClearingOpen(e);
-  const outpost=scene==='swamp' && swampOutpostOpen(e);
-  const x=expanded?FOREST_CLEARING.x:0;
-  const g = buildNav({ x,width: SCENE_WIDTH-x+(outpost?SWAMP_EXTENSION.width:0), height: SCENE_HEIGHT, solids: [], cell: 6 });
+  if(scene==='swamp')return swampNav(e,polygon,bridge);
+  const forest=scene==='forest';
+  const g = buildNav({ x:forest?FOREST_MAP.x:0,y:forest?FOREST_MAP.y:0,
+    width:forest?FOREST_MAP.width:SCENE_WIDTH,height:forest?FOREST_MAP.height:SCENE_HEIGHT,solids:[],cell:6 });
   const { cols, rows, blocked } = g;
   blocked.fill(1);
-  for (const shape of floors[scene]) polygon(g, shape, 0);
-  if(expanded){
+  if(forest){
     polygon(g,FOREST_YARD_FLOOR,0);
     for(const shape of forestSolidPolygons(e))polygon(g,shape,1);
+  } else {
+    for(const shape of floors[scene])polygon(g,shape,0);
+    for(const shape of exclusions[scene]||[])polygon(g,shape,1);
   }
-  for (const shape of exclusions[scene] || []) polygon(g, shape, 1);
   if (scene === 'chamber' && e.late?.niche) {
     const {x,y,footW,footH}=CHAMBER_CACHE;
     polygon(g,[[x-footW/2,y-footH],[x+footW/2,y-footH],[x+footW/2,y],[x-footW/2,y]],1);
-  }
-  if (scene === 'swamp') {
-    // The water is across the dirt track, not a fake horizontal boundary.
-    // Once restored, only the stones cross it. The willow is a side branch.
-    polygon(g, [[60,815],[216,816],[266,841],[258,863],[65,873]], 1);
-    if (e.swamp.water) bridge(g, FORD, 37);
-    if (e.swamp.water && e.swamp.roots) bridge(g, ROOT_BRIDGE, 38);
-    if(outpost){
-      for(const {pts,radius} of swampBoards(e))bridge(g,pts,radius);
-      for(const shape of SWAMP_DRY_FLOORS)polygon(g,shape,0);
-      if(swampBoardsOpen(e))polygon(g,SWAMP_NICHE_FLOOR,0);
-      for(const shape of swampSolidPolygons(e))polygon(g,shape,1);
-    }
-  }
-  if (scene === 'forest') {
-    if (!e.forest.stones && !e.forest.restored) polygon(g, [[138,476],[233,469],[241,541],[123,561]], 1);
-    if (e.forest.stones) {
-      const { x, y } = SCENE_LAYOUT.forest.controls['tree-stones'].drop;
-      polygon(g,[[x-46,y-17],[x+38,y-17],[x+44,y+19],[x-36,y+22]],1);
-    }
-    if (!e.forest.bramble && !e.forest.restored) polygon(g, [[497,433],[646,410],[595,500],[547,510]], 1);
-    if (!e.forest.restored) polygon(g, [[507,427],[710,423],[710,125],[503,124]], 1);
-    if (e.forest.trace && !e.forest.veresk && !e.forest.restored)
-      polygon(g, [[121,655],[221,657],[225,706],[131,693]], 1);
   }
   const mask = blocked.slice();
   for (let j = 4; j < rows; j++) for (let i = 3; i < cols - 3; i++) {

@@ -7,9 +7,8 @@ import { art, bounds, props, terrain, interior, homeEntry, bubble, patient, vill
   keptClear, estateSites, salesCart, villageDressing, millWheel } from './worldData.js';
 import { distToRoad, distToWater } from '../world/terrain.js';
 import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socketAt } from './springWorld.js';
-import { HOME_ART, PORCH_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, ROOT_BRIDGE, FORD, CHAMBER_CACHE } from './expansionWorld.js';
-import { FOREST_CLEARING, FOREST_WORKS, FOREST_YARD_FLOOR, FOREST_JOIN, FOREST_HOUSE_DOOR_X,
-  FOREST_SPRING_BASIN, inForestHouse } from './forestWorld.js';
+import { HOME_ART, PORCH_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, CHAMBER_CACHE } from './expansionWorld.js';
+import { FOREST_WORKS, FOREST_FX, FOREST_HOUSE_DOOR_X, inForestHouse } from './forestWorld.js';
 import { hasExpansionUpgrade } from './expansionEconomy.js';
 
 // A repair is not a new whole house. Keep each physical part independent
@@ -1692,11 +1691,22 @@ export async function loadOptionalArt(file) {
 
 export async function loadScenePlate(id) {
   const img = await loadOptionalArt(SCENE_ART[id]);
-  if (!img) return null;
+  if (!img || id==='forest' || id==='swamp') return img;
   const canvas = document.createElement('canvas');
   canvas.width = SCENE_WIDTH; canvas.height = SCENE_HEIGHT;
   canvas.getContext('2d').drawImage(img, 0, 0, SCENE_WIDTH, SCENE_HEIGHT);
   return canvas;
+}
+
+// Only pass the portion of the decoded backdrop inside the current viewport
+// to Canvas. Keep original pixel data and project it without a second bitmap.
+export function paintSceneMap(c,img,map,view) {
+  const x=Math.max(map.x,view.x), y=Math.max(map.y,view.y);
+  const w=Math.min(map.x+map.width,view.x+view.w)-x;
+  const h=Math.min(map.y+map.height,view.y+view.h)-y;
+  if(w<=0||h<=0)return;
+  const sx=img.width/map.width,sy=img.height/map.height;
+  c.drawImage(img,(x-map.x)*sx,(y-map.y)*sy,w*sx,h*sy,x,y,w,h);
 }
 
 const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111], kryazh:[109,87],trill:[89,85] };
@@ -2023,6 +2033,17 @@ function drawForest(c, a, e, cfg, t, hand) {
     }
     glow(c,thorn.x,thorn.y,42,'#513a5166');
   }
+  if (!q.restored && FOREST_FX.archSeal) {
+    const [left,right]=FOREST_FX.archSeal;
+    c.save();c.lineCap='round';
+    for(let i=0;i<4;i++){
+      c.beginPath();c.moveTo(left.x,left.y-i*9);
+      c.bezierCurveTo(left.x+54,left.y-63+i*13,right.x-43,right.y+13-i*22,right.x,right.y-38+i*10);
+      c.lineWidth=11-i*1.6;c.strokeStyle='#49382c';c.stroke();
+      c.lineWidth=3;c.strokeStyle='#916744';c.stroke();
+    }
+    c.restore();
+  }
   if (q.trace && !q.veresk) {
     const img = a['familiar-veresk'];
     if (img) sprite(c, img, fawn.x, fawn.y + 45, 136, 133);
@@ -2040,98 +2061,13 @@ function drawForest(c, a, e, cfg, t, hand) {
     magicGlyph(c,'moon',trace.x,trace.y,23,'#e3f7ff');
   }
   if (q.restored) {
-    for (const [x, y, h] of [[292, 470, 65], [445, 533, 54], [359, 667, 39], [234, 734, 72]]) {
-      sprite(c, a.flora, x, y, h * 1.5, h, x > 300, false);
+    for (const [x, y, h] of FOREST_FX.restored) {
+      sprite(c, a.flora, x, y, h * 1.5, h, x%2===0, false);
     }
-    glow(c,350,453,102,'#b0e78969');
-    glints(c,{x:353,y:460,h:68},t,87,5);
+    const {x,y}=FOREST_FX.glow;
+    glow(c,x,y,102,'#b0e78969');
+    glints(c,{x,y,h:68},t,87,5);
   }
-}
-
-// Two small cached paint layers hide the straight seam at the old map edge.
-// The old plate stays untouched. Only the connecting dirt lane is painted on
-// top; the oak and all of its old encounter/harvest anchors keep their scale.
-const clearingSeams=new WeakMap(), clearingFallbacks=new WeakMap(), forestBanks=new WeakMap();
-function joinedClearing(old,a){
-  if(clearingSeams.has(old))return clearingSeams.get(old);
-  const mask=document.createElement('canvas'),lane=document.createElement('canvas');
-  mask.width=84;mask.height=SCENE_HEIGHT;
-  const m=mask.getContext('2d');
-  m.save();m.translate(mask.width,0);m.scale(-1,1);
-  m.drawImage(old,0,0,mask.width,mask.height,0,0,mask.width,mask.height);
-  m.restore();m.globalCompositeOperation='destination-in';
-  const edge=m.createLinearGradient(0,0,mask.width,0);
-  edge.addColorStop(0,'transparent');edge.addColorStop(.83,'#fff');edge.addColorStop(1,'#fff');
-  m.fillStyle=edge;m.fillRect(0,0,mask.width,mask.height);
-  lane.width=409;lane.height=253;
-  const l=lane.getContext('2d');l.translate(249,-268);
-  strokeSeries(l,FOREST_JOIN.map(([x,y])=>({x,y})),'#3f2a1785',103);
-  l.lineCap=l.lineJoin='round';
-  for(const [w,opacity] of [[99,.18],[75,.37],[54,.6],[39,.29]]) {
-    l.globalAlpha=opacity;
-    strokeSeries(l,FOREST_JOIN.map(([x,y])=>({x,y})),tile(l,a.path,270),w);
-  }
-  l.globalAlpha=1;
-  const r=mulberry32(503);
-  for(const [x,y] of FOREST_JOIN)for(let n=0;n<3;n++) {
-    const dx=(r()-.5)*53,dy=(r()-.5)*31;
-    oval(l,x+dx,y+dy,1.8+r()*4,1+r()*2,n%2?'#af895891':'#73452d68');
-  }
-  // Fade the ends into the ground plates instead of painting two blunt caps.
-  l.globalCompositeOperation='destination-in';
-  const ends=l.createLinearGradient(-230,0,156,0);
-  ends.addColorStop(0,'transparent');ends.addColorStop(.19,'#fff');ends.addColorStop(.82,'#fff');ends.addColorStop(1,'transparent');
-  l.fillStyle=ends;l.fillRect(-249,268,409,253);
-  const pages={mask,lane};
-  clearingSeams.set(old,pages);
-  return pages;
-}
-
-function clearingGround(a) {
-  if(a['forest-clearing'])return a['forest-clearing'];
-  // Optional WebPs may arrive after the player does. Use the same safe
-  // floor and branch while streaming, rather than a black walkable patch.
-  if(clearingFallbacks.has(a.meadow))return clearingFallbacks.get(a.meadow);
-  const {x,width,height}=FOREST_CLEARING, out=document.createElement('canvas');
-  out.width=width;out.height=height;
-  const c=out.getContext('2d');
-  c.fillStyle=tile(c,a.meadow,380);c.fillRect(0,0,width,height);
-  c.translate(-x,0);
-  c.beginPath();FOREST_YARD_FLOOR.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.closePath();
-  c.fillStyle=tile(c,a.path,450);c.globalAlpha=.76;c.fill();c.globalAlpha=1;
-  c.strokeStyle='#64573697';c.lineJoin='round';c.lineWidth=24;c.stroke();
-  const r=mulberry32(283);
-  for(let i=0;i<44;i++) {
-    const px=x+r()*width,py=r()*1240;
-    if(py>1120 || py<340 || px<-1035 || px>-153 && Math.abs(py-411)>75) {
-      const m=i%3, key=['gold-oak','pine','flora'][m];
-      sprite(c,a[key],px,py,m===2?124:226,m===2?74:252,i%2!==0,false);
-    }
-  }
-  clearingFallbacks.set(a.meadow,out);
-  return out;
-}
-
-function forestBank(a) {
-  if(forestBanks.has(a.water))return forestBanks.get(a.water);
-  const plate=document.createElement('canvas'), x=-374,y=794;
-  plate.width=214;plate.height=243;
-  const c=plate.getContext('2d');c.translate(-x,-y);
-  c.beginPath();
-  for(let i=0;i<FOREST_SPRING_BASIN.length;i++){
-    const [u,v]=FOREST_SPRING_BASIN[i], [nx,ny]=FOREST_SPRING_BASIN[(i+1)%FOREST_SPRING_BASIN.length];
-    if(!i){const [px,py]=FOREST_SPRING_BASIN.at(-1);c.moveTo((px+u)*.5,(py+v)*.5);}
-    c.quadraticCurveTo(u,v,(u+nx)*.5,(v+ny)*.5);
-  }
-  c.closePath();
-  c.lineWidth=23;c.strokeStyle='#2d2b2186';c.stroke();
-  c.lineWidth=15;c.strokeStyle='#746044';c.stroke();
-  c.lineWidth=5;c.strokeStyle='#a29256';c.stroke();
-  c.fillStyle=tile(c,a.water,160);c.fill();
-  c.fillStyle='#153f36a0';c.fill();
-  for(const [kx,ky,w] of [[-278,853,42],[-231,854,38],[-210,889,34],[-312,900,31],[-226,973,36],[-284,977,29],[-289,873,30]])
-    sprite(c,a['moss-rock'],kx,ky,w,w*.64,false,false);
-  const image={plate,x,y};forestBanks.set(a.water,image);return image;
 }
 
 function forestInterior(c,a,p) {
@@ -2145,21 +2081,21 @@ function forestInterior(c,a,p) {
 }
 
 function forestStakes(c,a,k,p){
-  const {x,y,w}=p, broad=k==='house',h=broad?153:k==='stall'?64:53;
-  const bw=broad?273:w*.72;
+  const {x,y,w}=p, broad=k==='house', rx=w*(broad?.40:.39), ry=broad?48:26;
+  const ground=y-ry*.68;
   c.save();
-  c.beginPath();c.roundRect(x-bw*.5,y-h,bw,h,12);
-  c.fillStyle=tile(c,a.path,211);c.fill();
-  c.fillStyle='#65351745';c.fill();
-  c.lineWidth=6;c.strokeStyle='#57432e';c.stroke();
-  c.lineWidth=2;c.strokeStyle='#c69c61';c.stroke();
-  for(const sign of [-1,1]){
-    c.fillStyle='#64523a';c.fillRect(x+sign*(bw*.5-6)-4,y-h*.8-10,9,h*.8+8);
-    c.fillStyle='#ba945e';c.fillRect(x+sign*(bw*.5-6)-2,y-h*.8-10,3,h*.8+6);
+  // A reserved plot is soil and real stakes, not a floating shop tile.
+  oval(c,x,ground,rx,ry,'#583b255c');
+  oval(c,x,ground-1,rx*.86,ry*.82,'#a7814a42');
+  c.beginPath();c.ellipse(x,ground,rx*.87,ry*.83,0,0,tau);
+  c.strokeStyle='#d5b67b77';c.lineWidth=2;c.setLineDash([6,7]);c.stroke();c.setLineDash([]);
+  for(const [dx,dy] of [[-.76,-.38],[.76,-.38],[-.76,.42],[.76,.42]]){
+    const u=x+rx*dx,v=ground+ry*dy;
+    oval(c,u,v,8,3,'#49332458');
+    c.fillStyle='#594126';c.fillRect(u-4,v-22,8,22);
+    c.fillStyle='#b79056';c.fillRect(u-3,v-22,3,20);
+    c.fillStyle='#e2bb79';c.fillRect(u-4,v-22,8,3);
   }
-  c.globalAlpha*=.67;
-  const img=k==='house'?a['forest-cottage']||a.cottage:k==='stall'?a['forest-stall']||a.stall:a['forest-nursery']||a.bed;
-  sprite(c,img,x,y-6,broad?142:96,broad?140:85,false,false);
   c.restore();
 }
 
@@ -2193,13 +2129,20 @@ function irrigationChannel(c,r,t) {
   const intoPlot=stage==='private';
   const intoPublic=stage==='public'||stage==='paid';
   c.save();
-  c.beginPath();c.moveTo(-291,936);
-  c.bezierCurveTo(-347,995,-418,984,-461,1007);
-  if(intoPlot)c.bezierCurveTo(-538,1046,-657,990,-698,938);
-  if(intoPublic)c.bezierCurveTo(-488,1048,-513,1068,-529,1092);
-  c.strokeStyle='#313221aa';c.lineWidth=14;c.lineCap='round';c.stroke();
-  c.strokeStyle='#528986c8';c.lineWidth=9;c.stroke();
-  c.strokeStyle='#d3ead17a';c.setLineDash([5,12]);c.lineDashOffset=-24*t;c.lineWidth=2.2;c.stroke();
+  const {start,common,private:home,public:outside}=FOREST_FX.irrigation;
+  c.beginPath();c.moveTo(...start);c.bezierCurveTo(...common);
+  if(intoPlot)c.bezierCurveTo(...home);
+  if(intoPublic)c.bezierCurveTo(...outside);
+  c.strokeStyle='#4c422f83';c.lineWidth=11;c.lineCap='round';c.stroke();
+  c.strokeStyle='#527b73c8';c.lineWidth=6;c.stroke();
+  c.strokeStyle='#cbe9ce6b';c.setLineDash([4,13]);c.lineDashOffset=-24*t;c.lineWidth=1.6;c.stroke();
+  if(intoPublic) {
+    const [x,y]=outside.slice(-2);
+    // The communal channel drains into a clearly visible seep off the paths.
+    oval(c,x+5,y+5,28,12,'#63764e92');
+    oval(c,x+5,y+3,17,7,'#466b67a0');
+    oval(c,x+5,y+1,9,2,'#b4d2a440');
+  }
   c.restore();
 }
 
@@ -2297,24 +2240,12 @@ function forestSign(c,p,r,hero,t,now){
   c.fillStyle='#fff0c1';c.fillText(label,x,y,w-18);c.restore();
 }
 
-export function paintForestClearing(c,a,state,points,t,view,hero,pet,petId,old) {
+export function paintForestClearing(c,a,state,points,t,view,hero,pet,petId) {
   const e=state.free.expansion,r=e.forestRegion||{},o=r.owned||{};
   const {x,y,w,h}=view, edge=x+w;
   const visible=(p)=>p.x+p.w*.5>=x-40 && p.x-p.w*.5<=edge+40 && p.y>=y-40 && p.y-p.h<=y+h+40;
-  const art=clearingGround(a), low=Math.max(x,FOREST_CLEARING.x), high=Math.min(edge,0);
-  if(high>low){
-    const u=low-FOREST_CLEARING.x, m=art.width/FOREST_CLEARING.width;
-    c.drawImage(art,u*m,0,(high-low)*m,art.height,low,0,high-low,SCENE_HEIGHT);
-  }
-  if(x<151&&edge>-250){
-    const {mask,lane}=joinedClearing(old,a);
-    if(x<0)c.drawImage(mask,-mask.width,0);
-    c.drawImage(lane,-249,268);
-  }
-  if(!a['forest-sluice'] && visible({x:-265,y:1016,w:219,h:228})){
-    const {plate,x:bankX,y:bankY}=forestBank(a);c.drawImage(plate,bankX,bankY);
-  }
-  if(visible({x:-493,y:1120,w:525,h:226}))irrigationChannel(c,r,t);
+  if(visible({x:FOREST_WORKS.irrigation.x,y:FOREST_WORKS.irrigation.y+200,w:850,h:600}))
+    irrigationChannel(c,r,t);
   const house=FOREST_WORKS.house, inside=inForestHouse(hero,e);
   const distanceX=Math.abs(hero.x-FOREST_HOUSE_DOOR_X), dy=hero.y-house.y;
   const cut=inside?1:o.house&&dy>=0&&dy<42 ? (1-dy/42)*Math.max(0,Math.min(1,(71-distanceX)/30)) : 0;
@@ -2346,123 +2277,6 @@ export function paintForestClearing(c,a,state,points,t,view,hero,pet,petId,old) 
     }
   }
   for(const p of points)if(p.kind==='regional' && visible(p))forestSign(c,p,r,hero,t,now);
-}
-
-const swampReflectionPairs = [['leaf', 'moon', 277, 401], ['eye', 'leaf', 395, 365], ['moon', 'eye', 516, 414]];
-// Use the source plate's actual bark, moss and reflections. Two tiny cached
-// layers share the lifetime of the scene; no per-frame clipping/readback.
-const crossings = new WeakMap();
-function swampCrossings(a, plate) {
-  if (crossings.has(plate)) return crossings.get(plate);
-  function patch(w,h,x,y) {
-    const canvas = document.createElement('canvas');
-    canvas.width=w; canvas.height=h;
-    const c=canvas.getContext('2d'); c.translate(-x,-y);
-    return { c, draw: ctx => ctx.drawImage(canvas,x,y) };
-  }
-  const ford = patch(335,135,25,785), roots = patch(400,165,185,470);
-  const c = roots.c;
-  // Cut out one of the willow's real winding branches. When enchanted it
-  // sends out overlapping rootlets to support the walker over the span.
-  const path = ROOT_BRIDGE.map(([x,y])=>shortPt(x,y));
-  c.save();
-  c.lineCap='round'; c.lineJoin='round';
-  strokeSeries(c,path.slice(1,6).map(({x,y})=>shortPt(x,y+19)),'#2027156c',52);
-  // A shaded trunk is visible in the small gaps between upper rootlets.
-  c.save();
-  c.translate(394,583); c.rotate(-.05);
-  c.drawImage(a.resin_log_01,-103,-52,207,107);
-  c.restore();
-  for (const [dx,dy] of [[-9,38],[10,26],[-14,13],[2,1]]) {
-    c.save(); c.translate(dx,dy);
-    c.beginPath(); c.moveTo(277,598);
-    c.bezierCurveTo(320,578,346,538,396,555);
-    c.bezierCurveTo(435,547,450,553,492,535);
-    c.lineTo(486,551);
-    c.bezierCurveTo(456,567,437,581,404,570);
-    c.bezierCurveTo(355,575,348,598,284,602);
-    c.closePath(); c.clip();
-    c.drawImage(plate,265,530,250,81,265,530,250,81);
-    c.restore();
-  }
-  for(const [x,y] of [[284,618],[319,630],[405,563],[466,594],[498,581]])
-    sprite(c, a.flora, x, y, 52, 33, x%2===0, false);
-  c.restore();
-
-  const f=ford.c;
-  f.save();
-  // Flood the low crossing from reed bed to reed bed; feather the water
-  // into the existing marsh rather than painting a band across the screen.
-  f.beginPath(); f.moveTo(42,814);
-  f.bezierCurveTo(92,807,137,827,168,813);
-  f.bezierCurveTo(224,804,236,837,308,826);
-  f.lineTo(345,912);
-  f.bezierCurveTo(247,866,249,887,200,865);
-  f.bezierCurveTo(169,856,101,893,42,869);
-  f.closePath(); f.clip();
-  f.drawImage(plate,401,619,281,99,36,804,324,113);
-  f.globalCompositeOperation='destination-in';
-  const fade=f.createLinearGradient(51,0,320,0);
-  fade.addColorStop(0,'transparent'); fade.addColorStop(.26,'#000d');
-  fade.addColorStop(.52,'#000e'); fade.addColorStop(1,'transparent');
-  f.fillStyle=fade; f.fillRect(25,785,335,135);
-  f.restore();
-  for (const [x,y,w] of [[104,830,45],[150,820,30],[230,830,32],[116,883,38],[221,886,56],[246,884,32]]) {
-    f.drawImage(a['moss-rock'],x-w/2,y-w*.5,w,w*.5);
-  }
-  sprite(f,a.reeds_01,80,867,69,69,false,false);
-  sprite(f,a.reeds_01,273,875,39,48,true,false);
-  const result={ ford:ford.draw, roots:roots.draw };
-  crossings.set(plate,result);
-  return result;
-}
-
-function drawSwamp(c, a, q, cfg, t, plate) {
-  const crossings = swampCrossings(a,plate);
-  crossings.ford(c);
-  if (!q.water) {
-    const p=cfg['swamp-water'];
-    glow(c,p.x,p.y,44,'#83bed93e');
-    const spread=6*Math.sin(t*2.2);
-    smallRing(c,p.x,p.y,32+spread,10,'#b5dfd888',2);
-    smallRing(c,p.x+7,p.y+4,43+spread,13,'#b5dfd846',1.8);
-  } else {
-    for(let i=FORD.length-1;i>=0;i--) {
-      const [x,y]=FORD[i], w=i%2 ? 72 : 80;
-      c.save(); c.translate(x,y);
-      oval(c,0,0,w*.42,9,'#12251482');
-      if(i%2) c.scale(-1,1);
-      c.drawImage(a['moss-rock'],-w/2,-27,w,37);
-      c.restore();
-    }
-  }
-  if (q.roots) crossings.roots(c);
-  else if (q.water) {
-    const p = cfg['swamp-roots'];
-    glow(c,p.x,p.y,66,'#7adf7c88');
-    smallRing(c,p.x,p.y,48,20,'#c1ed9680');
-    magicGlyph(c,'roots',p.x,p.y,18,'#effebd');
-  }
-  const herb = cfg.herbalist;
-  sprite(c,a.city_walk_porch_pots,herb.x-30,herb.y+49,48,38,false,false);
-  paintResident(c,a,{...herb,k:a['npc-herbalist']?'npc-herbalist':'npc-veda',y:herb.y+51,w:91,h:136},t);
-  if (q.water && q.roots && !q.reflected) for (const [real, falseMark, x, y] of swampReflectionPairs) {
-    const p = cfg['reflect-' + real], lit = q.reflections.includes(p.id);
-    // Faint symbols on stone are deliberately not the ones reflected.
-    magicGlyph(c, falseMark, x, y + 2, 17, '#e8a96ea6');
-    glow(c, p.x, p.y + 3, 51 + Math.cos(t * 1.9 + p.x) * 7, lit ? '#99fbbb82' : '#78dff46b');
-    smallRing(c, p.x, p.y + 9, 42, 16, lit ? '#f4ffc0' : '#c6f4fee5');
-    magicGlyph(c, real, p.x, p.y, 19, lit ? '#eeffc6' : '#b5fcff');
-  }
-  if (q.reflected && !q.owl && a['familiar-owl']) {
-    const p = cfg.owl;
-    sprite(c, a['familiar-owl'], p.x, p.y + 23 + Math.sin(t * 2.9) * 4, 108, 108, true);
-    glow(c, p.x, p.y - 19, 72, '#acebff87');
-  }
-  if (q.owl) {
-    glow(c, cfg['astral-echo'].x, cfg['astral-echo'].y, 72, '#adaeffaa');
-    magicGlyph(c, q.echo ? 'roots' : 'moon', cfg['astral-echo'].x, cfg['astral-echo'].y, 23, '#eee6ff');
-  }
 }
 
 const sourceLook = {
@@ -2525,7 +2339,6 @@ export function paintExpansionScene(c, a, id, state, points, t, hand, now, hint,
   else if (id === 'mill') drawMill(c, a, e.mill, config.controls, t, hand);
   else if (id === 'chamber') drawChamber(c, a, e.chamber, config.controls, t);
   else if (id === 'forest') drawForest(c, a, e, config.controls, t, hand);
-  else drawSwamp(c, a, e.swamp, config.controls, t, plate);
   if(id==='chamber' && state.magic?.astral>=2) {
     const p=config.controls['astral-niche'], looted=e.late?.niche;
     if(looted) {
@@ -2614,4 +2427,4 @@ export function paintExpansionPortal(c, a, p, t) {
   fingerpost(c,x+p.signOffset[0],y+p.signOffset[1],p.sign,kind==='garden'?'left':'up',p.locked,t);
 }
 // Shared by the larger scrolling maps; art remains in its original scale.
-export { tile, seamless, glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident };
+export { tile, seamless, glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident, magicGlyph };

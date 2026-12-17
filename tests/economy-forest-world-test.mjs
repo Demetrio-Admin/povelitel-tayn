@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {FOREST_CLEARING, FOREST_WORKS, FOREST_HOUSE_DOOR_X, forestCameraX, forestTargets, inForestHouse} from '../src/economy/forestWorld.js';
+import {FOREST_MAP, FOREST_WORKS, FOREST_HOUSE_DOOR_X, forestCameraX, forestTargets, inForestHouse, inForestClearing} from '../src/economy/forestWorld.js';
 import {SCENE_LAYOUT, SCENE_RESOURCES, sceneApproach, sceneNav, sceneHit, sceneTargets, sceneWithinReach} from '../src/economy/expansionWorld.js';
 import {walkPath, clearSegment} from '../src/economy/world.js';
 
@@ -26,25 +26,46 @@ const route=(g,a,b,label='')=>{
 };
 const names=(e,hero)=>sceneTargets('forest',{free:{expansion:e}},null,hero).map(p=>p.id);
 
-test('The west clearing is one physical branch that only opens with the oak; the swamp is still to its east',()=>{
+test('Restoring the oak unlocks west meadow work and removes the roots from the east arch',()=>{
   const e=phase(), pending={forest:{...e.forest,restored:false,done:false}};
-  const before=sceneNav('forest',pending);
-  assert.equal(before.x,0);
+  const before=sceneNav('forest',pending),g=sceneNav('forest',e);
+  const post=forestTargets(e).find(p=>p.id==='forest-clearing');
+  const west=sceneApproach(forestTargets(e).find(p=>p.id==='forest-caretaker'));
+  const arch=controls['passage-swamp'];
   assert.equal(forestTargets(pending).length,0);
-  assert.ok(!walkPath(before,spawn,{x:-181,y:447})?.complete);
-  const g=sceneNav('forest',e), gate=forestTargets(e).find(p=>p.id==='forest-clearing');
-  assert.equal(g.x,FOREST_CLEARING.x);
-  const junction={x:0,y:390};
-  assert.ok(free(g,junction.x,junction.y));
-  assert.ok(!free(g,0,615)&&!free(g,0,204),'other edges remain protected');
-  route(g,spawn,sceneApproach(gate),'Old oak branch');
-  const crossing=route(g,sceneApproach(gate),gate.door,'West path');
-  assert.ok(crossing.some(p=>p.x<=-100 && p.y>350));
-  route(g,gate.door,sceneApproach(controls['passage-swamp']),'Swamp arch');
-  route(g,controls['passage-swamp'].landing,gate.door,'Swamp return');
-  route(g,gate.door,sceneApproach(exit),'Village return');
+  assert.ok(!inForestClearing(west,pending),'Work was offered in the dormant meadow');
+  route(before,spawn,west,'No invisible wall across bare grass');
+  assert.ok(!walkPath(before,spawn,sceneApproach(arch))?.complete,'Unrestored arch is accessible');
+  assert.deepEqual([before.x,before.y,before.cols,before.rows],[g.x,g.y,g.cols,g.rows],'Restoring the oak resized the world');
+  assert.ok(!post.door,'The fingerpost must not teleport the hero');
+  assert.ok(!inForestClearing(spawn,e)&&inForestClearing(west,e));
+  assert.ok(west.x<post.x&&post.x<controls['tree-heart'].x&&controls['tree-heart'].x<arch.x);
+  route(g,spawn,sceneApproach(post),'Forest fork');
+  route(g,sceneApproach(post),west,'West meadow');
+  route(g,west,sceneApproach(arch),'Swamp arch');
+  route(g,arch.landing,west,'Swamp return');
+  route(g,west,sceneApproach(exit),'Village return');
   for(const p of SCENE_RESOURCES.forest)route(g,spawn,sceneApproach(p),p.id+' old forest resource');
-  assert.equal(sceneHit(forestTargets(e),gate,.5)?.id,gate.id);
+  assert.equal(sceneHit(forestTargets(e),post,.5)?.id,post.id);
+});
+
+test('The fawn, stone drop and old oak use physical ground from the first visit',()=>{
+  const f={trace:true}, e={forest:f};
+  const animals=sceneNav('forest',e);
+  const stone=controls['tree-stones'],deer=controls.fawn;
+  assert.ok(!free(animals,deer.x,deer.y+20)&&!free(animals,stone.x,stone.y),'Fawn or boulder is not solid');
+  route(animals,spawn,sceneApproach(deer),'Rescue Veresk');
+  f.veresk=true;
+  const before=sceneNav('forest',e);
+  route(before,sceneApproach(deer),sceneApproach(stone),'Clear the stones');
+  f.stones=true;
+  const moved=sceneNav('forest',e);
+  assert.ok(!free(moved,stone.drop.x,stone.drop.y),'No collision after moving the boulder');
+  route(moved,sceneApproach(stone),sceneApproach(controls['tree-bramble']),'Reach the thorns');
+  f.bramble=true;
+  const ready=sceneNav('forest',e);
+  route(ready,sceneApproach(controls['tree-bramble']),sceneApproach(controls['tree-roots']),'Free roots');
+  route(ready,sceneApproach(controls['tree-roots']),sceneApproach(controls['tree-heart']),'Restore oak');
 });
 
 test('Building lots, roots and the sluice have distinct reachable feet without walking through a pond or the house',()=>{
@@ -64,10 +85,12 @@ test('Building lots, roots and the sluice have distinct reachable feet without w
         if(p.door)route(g,to,p.door,p.id+' threshold');
       }
     }
-    assert.ok(!free(g,-242,919),'spring water is not a footpath');
-    assert.ok(!free(g,-432,695),'stall foot');
-    assert.ok(!free(g,-710,913),'planting surface');
-    assert.ok(!free(g,-636,698),'caretaker stays on the terrain');
+    for(const id of ['irrigation','stall','plot','caretaker','contracts','roots']){
+      const {x,y}=FOREST_WORKS[id];
+      assert.ok(!free(g,x,y-18),id+' footprint is walkable');
+    }
+    for(const [x,y] of [[2100,810],[1810,1310],[1100,1595],[200,1270],[2735,812]])
+      assert.ok(!free(g,x,y),'Walked onto the painted oak, boulders, log or stream at '+[x,y]);
     assert.equal(forestTargets(e).some(p=>p.id==='forest-plot2'),!!(owned.plot2||owned.gemplot2));
   }
 });
@@ -77,10 +100,10 @@ test('Inside the cottage the shelving and the cauldron are separate fixtures, wi
   const targets=forestTargets(e), door=targets.find(p=>p.id==='forest-house'), out=targets.find(p=>p.id==='forest-exit');
   const a=sceneApproach(door), b=door.door;
   assert.ok(!inForestHouse(a,e)&&inForestHouse(b,e)&&!inForestHouse(out.door,e));
-  assert.ok(!inForestHouse({x:house.x,y:410},e));
-  assert.ok(!inForestHouse({x:house.x+154,y:530},e));
+  assert.ok(!inForestHouse({x:house.x,y:house.y-160},e));
+  assert.ok(!inForestHouse({x:house.x+154,y:house.y-40},e));
   assert.ok(!free(sceneNav('forest',phase()),b.x,b.y),'unbuilt cabin has no invisible floor');
-  assert.ok(!free(g,house.x-113,556) && !free(g,house.x+113,556)&&free(g,FOREST_HOUSE_DOOR_X,563));
+  assert.ok(!free(g,house.x-113,house.y-14)&&!free(g,house.x+113,house.y-14)&&free(g,FOREST_HOUSE_DOOR_X,house.y-7));
   assert.ok(!free(g,brew.x,brew.y-5) && !free(g,stock.x,stock.y-5));
   assert.ok(!names(e,a).includes('forest-stock')&&names(e,b).includes('forest-stock'));
   assert.ok(!names(e,a).includes('forest-exit')&&names(e,b).includes('forest-exit'));
@@ -92,12 +115,11 @@ test('Inside the cottage the shelving and the cauldron are separate fixtures, wi
   }
 });
 
-test('Old framing stays still at the oak and eases onto familiar scale through the opening, without a house pan',()=>{
-  assert.equal(forestCameraX(285,720,720),0);
-  assert.equal(forestCameraX(569,720,720),0);
-  for(let x=720;x>-1080;x--){
-    const n=forestCameraX(x,720,720), next=forestCameraX(x-1,720,720);
-    assert.ok(n>=next&&n-next<3.01,'camera jumps at '+x);
+test('The forest camera follows both sides of the oak at starter scale, clamping only at the edges',()=>{
+  const w=720, end=FOREST_MAP.width-w;
+  for(let x=0;x<=FOREST_MAP.width;x++){
+    const current=forestCameraX(x,w);
+    assert.equal(current,Math.min(end,Math.max(0,x-w/2)),'Horizontal camera bent at '+x);
   }
-  for(let x=-716;x<0;x+=5)assert.equal(forestCameraX(x,720,720),x-360);
+  assert.equal(forestCameraX(FOREST_HOUSE_DOOR_X,w),FOREST_HOUSE_DOOR_X-w/2);
 });

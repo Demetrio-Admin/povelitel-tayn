@@ -46,8 +46,8 @@ const districts={
   forest:{id:'forest',prefix:'forest-',labels:forestLabels,features:forestFeatures,view:forestView,label:'Лесная поляна',
     where:'На поляне травника',home:'Лесное хозяйство',events:['irrigation','roots','lever','seeds','seed-fern','seed-heather','seed-bell'],
     person:'caretaker',personAt:'Лесничая',stateKey:'forestRegion',
-    approach:{id:'clearing',where:'Поляна травника',entered:'inForestClearing',button:'Отметить тропу к поляне',
-      text:'От ожившего дуба пройди по левой тропе.',mark:'Тропа к поляне'},
+    approach:{id:'clearing',where:'Поляна травника',entered:'inForestClearing',button:'Отметить лесное хозяйство',
+      text:'Хозяйство слева от ожившего дуба. Иди через травяную поляну.',mark:'Вход на поляну травника'},
     locked:'Поляна травника откроется после того, как оживишь старый дуб.'},
   swamp:{id:'swamp',prefix:'swamp-',labels:swampLabels,features:swampFeatures,view:swampView,label:'Заводь на сваях',
     where:'На заводи',home:'Заводь на сваях',
@@ -55,8 +55,8 @@ const districts={
     atlasFeatures:{'view-lower':swampArt('lantern'),'basket-current':swampArt('basket')},
     stateKey:'swampRegion',
     approach:{id:'outpost',where:'Заводь на сваях',entered:'inSwampOutpost',button:'Отметить настил к заводи',
-      text:'На нижнем берегу у травницы начинается настил к заводи.',mark:'Настил к заводи'},
-    locked:'Настил к заводи откроется после спасения Лунной совы.'},
+      text:'У травницы один мост. За ним, на правом берегу, заводь.',mark:'Настил к заводи'},
+    locked:'Травница предложит обустроить заводь после спасения Лунной совы.'},
 };
 const site=(d,id)=>d.prefix+id;
 function location(id){
@@ -247,7 +247,7 @@ export function createRegionalUI({read,sheet,btn,img,modal,world,dispatch,close,
     const e=read().free?.expansion;
     if(e?.scene!=='swamp'||!e.swamp?.owl)return null;
     const v=view('swamp');
-    let greeting='Теперь можешь пройти на заводь. Настил начинается у моей тропы. Под навесом доска, если захочешь помочь.';
+    let greeting='За мостом есть место для твоего дома и лавки. Там же стоит доска с заказами.';
     if(v.lights?.route==='safe')greeting=v.lights.paid?
       'Мостки теперь видно даже в тумане. Воск держится на досках, будто их вчера смолили.':
       'По этому каналу уже можно ходить. Воск для мостков я попросила оставить у доски.';

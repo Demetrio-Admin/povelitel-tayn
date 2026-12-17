@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { watchPhysicalWorld, physicalWalk } from './economy-walk.mjs';
-import { EXPANSION_PORTALS, SCENE_LAYOUT, SCENE_RESOURCES, HOLD_MS, sceneWithinReach } from '../../src/economy/expansionWorld.js';
+import { EXPANSION_PORTALS, SCENE_LAYOUT, SCENE_RESOURCES, SCENE_ART, HOLD_MS, sceneWithinReach } from '../../src/economy/expansionWorld.js';
 import { expansionStatus } from '../../src/economy/expansionProgress.js';
 import { storageStatus } from '../../src/economy/expansionInventory.js';
 
@@ -52,29 +52,20 @@ const server = createServer(async (req,res) => {
 // Observe drawing only. Use the actual canvas transformation, including
 // backing-store DPR and the interaction-space scaling of each location.
 function watchWorld() {
-  const view = window.daysProbe = { frame:0, paints:{}, pointers:{}, hero:null, steps:[] };
+  const view = window.daysProbe = { frame:0, pointers:{}, hero:null, steps:[] };
   const ctx = CanvasRenderingContext2D.prototype, draw = ctx.drawImage;
   ctx.drawImage = function (image, ...args) {
     draw.call(this,image,...args);
     if (this.canvas.parentElement?.id !== 'eco-world') return;
-    if (image instanceof HTMLCanvasElement && image.width >= 720 && args.length === 2) {
-      const t = this.getTransform();
-      const active=document.querySelector('#eco-app').dataset.scene;
-      const plate=image.width===720&&image.height===1280&&args[0]===0&&args[1]===0;
-      // The swamp paints two small cached layers on top of the plate.
-      // They are not new frames and must not overwrite its transform.
-      if (active && !plate) return;
-      const scene=plate ? active : null;
-      Object.assign(view,{ frame:view.frame+1, scene, matrix:[t.a,t.b,t.c,t.d,t.e,t.f] });
-    }
-    const src = image.src;
-    if (src?.includes('/economy/expansion/')) view.paints[src.split('/').pop()] = view.frame;
-    if (/\/(hero|warlock)_(side|up|down|walk)/.test(src||'') && args.length>=4 && view.matrix) {
-      // paintHero translates to the hero's feet before drawing its sprite.
-      // Derive world coordinates from the relative draw transforms even
-      // when the facing mirror sign or frame artwork changes.
-      const m = this.getTransform(), [a,, ,d,e,f] = view.matrix;
-      view.hero = { x:(m.e-e)/a, y:(m.f-f)/d, moving:src.includes('_walk_'), frame:view.frame };
+    // Read the active world transform, not the size or order of composited
+    // terrain tiles. Full maps no longer draw a 720×1280 canvas at (0,0).
+    const frame = window.economyPhysical;
+    if (/\/(hero|warlock)_(side|up|down|walk)/.test(image.src||'') && args.length>=4 && frame?.transform) {
+      const m = this.getTransform(), {a,d,e,f} = frame.transform;
+      view.frame=frame.frame;
+      view.scene=frame.scene;
+      view.matrix=[a,0,0,d,e,f];
+      view.hero = { x:(m.e-e)/a, y:(m.f-f)/d, moving:image.src.includes('_walk_'), frame:view.frame };
       const {x,y}=view.hero, last=view.steps.at(-1);
       if (!last || last.scene!==view.scene || Math.hypot(last.x-x,last.y-y)>1)
         view.steps.push({scene:view.scene,x,y});
@@ -180,8 +171,8 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
         garden:x>330 && x<528 && y>325 && y<446, // raised stone flowerbed
         mill:(x>410 && y<1020) || (x>286 && y<805) || y<375, // river, sluices, wooden wall
         chamber:y<469 || (x>316 && x<405 && y>753 && y<812), // back wall, middle brazier
-        forest:x>253 && x<442 && y<425, // trunk of the old oak
-        swamp:(x>326 && y>657 && y<940) || (x>243 && x<505 && y>340 && y<450), // lake, not root bridge
+        forest:(x>2070&&x<2280&&y<837)||(x>1750&&x<1880&&y>1250&&y<1380), // oak trunk and boulders
+        swamp:x>760&&x<1272&&y>885&&y<1505&&Math.abs(y-1174)>80, // water on both sides of the timber bridge
       };
       assert.ok(!wrong[id],at+' crossed painted scenery: '+[id,x,y].join(' '));
     }
@@ -296,6 +287,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     } else {
       // The passages and exits are objects on the map. No modal, no
       // journal and no synthetic click are needed for this part of the trip.
+      if (scene==='forest'||scene==='swamp') await walk.approach(door.id);
       await pointTap(door);
     }
     const s=await pending(before,'EXP_WALK',id,from);
@@ -306,7 +298,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     if(scene) {
       await el('#eco-app[data-scene="'+id+'"]').waitFor();
       await drawn();
-      assert.ok(assets.has('/assets/economy/expansion/'+id+'.webp'),'No scenery loaded: '+id);
+      assert.ok(assets.has('/'+SCENE_ART[id]),'No scenery loaded: '+id);
     } else {
       await el('#eco-app[data-scene]').waitFor({state:'detached'});
       await drawn();
@@ -369,9 +361,11 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   async function checkBarriers() {
     if(overflow)return;
     const before=await read();
-    const points={garden:[415,401],mill:[560,900],chamber:[360,350],forest:[357,312],swamp:[500,750]};
+    const points={garden:[415,401],mill:[560,900],chamber:[360,350],forest:[2100,810],swamp:[685,1400]};
     const [x,y]=points[scene];
     at=scene+'/off-path'; trace('tap obstacle');
+    if(scene==='forest')await walk.approach('root-trace');
+    if(scene==='swamp')await walk.walkGround({x:445,y:1400},14);
     await pointTap({x,y}); await stopWalking();
     const h=await heroPosition();
     assert.ok(Math.hypot(h.x-x,h.y-y)>45,'Walked into '+scene+' scenery');
@@ -379,11 +373,11 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     if(scene==='mill'||scene==='swamp') {
       // This bank was passable from the joystick as well as by an
       // ordinary tap. Press and hold towards the river, not a sluice.
-      const bank=scene==='mill'?{x:264,y:1000}:{x:240,y:680};
+      const bank=scene==='mill'?{x:264,y:1000}:{x:445,y:1400};
       await pointTap(bank); await stopWalking();
       const start=await heroPosition();
       assert.ok(Math.hypot(start.x-bank.x,start.y-bank.y)<17,'Failed to walk on the dry bank in '+scene);
-      const [a,b]=await coords([{x:117,y:594},{x:280,y:594}]);
+      const [a,b]=await coords(scene==='mill'?[{x:117,y:594},{x:280,y:594}]:[{x:235,y:1378},{x:398,y:1378}]);
       if(mobile) {
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...a,id:1}]});
         await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...b,id:1}]});
@@ -393,7 +387,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
       await el('#eco-world canvas[data-joystick]').waitFor();
       await page.waitForTimeout(1050);
       const end=await heroPosition();
-      assert.ok(end.x>start.x+14 && end.x<(scene==='mill'?395:315),'Joystick did not stop at the river: '+start.x+' → '+end.x);
+      assert.ok(end.x>start.x+14 && end.x<(scene==='mill'?395:580),'Joystick did not stop at the river: '+start.x+' → '+end.x);
       if(mobile) await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       else await page.mouse.up();
       await stopWalking();
@@ -404,8 +398,10 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
   }
   async function approachPoint(point) {
     await drawn();
-    // Taking the first hop to a distant prop is a real tap on that prop.
-    // It only walks. A second, nearby gesture is the actual interaction.
+    // On the large maps the next stop may be several viewports away.
+    // Reach it through taps/joystick, then perform the actual gesture.
+    if(scene==='forest'||scene==='swamp')await walk.approach(point.id);
+    // When a tap is needed to finish approaching, it must only walk.
     if(!sceneWithinReach(await heroPosition(),point)) {
       await pointTap(point);
       await page.waitForFunction(p=>{
@@ -638,7 +634,10 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
     await checkBarriers();
     for (const id of ['marshreed','mistflower']) await getResource(id);
     const crossing=await checkFootprints();
-    assert.ok(crossing.some(h=>h.scene==='swamp'&&h.x>334&&h.x<430&&h.y>542&&h.y<640),'Did not use the restored roots to cross');
+    for(const x of [798,1018,1247]){
+      assert.ok(crossing.some(h=>h.scene==='swamp'&&Math.abs(h.x-x)<25&&Math.abs(h.y-1174)<60),
+        'Did not use the restored bridge at x='+x);
+    }
     await screenshot('bridge-swamp');
     await puzzle('reflect-leaf');
     before=await read();

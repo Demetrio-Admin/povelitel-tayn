@@ -10,9 +10,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {regionalTargets} from '../../src/economy/lateWorld.js';
 import {watchPhysicalWorld,physicalWalk} from './economy-walk.mjs';
-import {EXPANSION_PORTALS,SCENE_HEIGHT,SCENE_LAYOUT,sceneNav} from '../../src/economy/expansionWorld.js';
-import {SWAMP_EXTENSION,SWAMP_WORKS,SWAMP_HIDDEN_PLANKS,swampTargets,inSwampHouse} from '../../src/economy/swampWorld.js';
+import {EXPANSION_PORTALS,SCENE_LAYOUT,SCENE_RESOURCES,sceneNav,sceneWithinReach} from '../../src/economy/expansionWorld.js';
+import {SWAMP_MAP,SWAMP_EXTENSION,SWAMP_WORKS,SWAMP_HIDDEN_PLANKS,SWAMP_HOUSE_DOOR_X,swampTargets,inSwampHouse} from '../../src/economy/swampWorld.js';
 
 const dist=path.resolve(process.env.ECONOMY_DIST||fileURLToPath(new URL('../../dist-economy-preview/',import.meta.url)));
 const entry=process.env.ECONOMY_ENTRY||'index.html';
@@ -194,6 +195,8 @@ async function play(browser,[width,height]){
     page.on('console',message=>{if(message.type()==='error')issues.push(message.text());});
     await page.goto(origin+'/');
     await el('#eco-app[data-journey="trial7"]').waitFor();await stable();
+    assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+    assert.equal(await el('vite-error-overlay, nextjs-portal').count(),0);
     const initial=await read(), oldRoad=road(initial), oldForest=wood(initial);
     assert.deepEqual(initial.history,seed.history,'Cannot replay the genuine v19 profile');
     assert.ok(eOf(initial).late.station.done&&eOf(initial).swamp.owl&&oldRoad.owned.courier&&oldRoad.sold>0);
@@ -262,35 +265,38 @@ async function game(T){
   await regionMark('atlas-mark','passage-swamp');
   await travel('swamp');
 
-  // Physically return to the original ruin before taking the new boardwalk.
+  // The old resources have moved with their ruins onto the larger bank.
   await walk.approach('astraldust');
   const originalView=await walk.pos();
-  assert.ok(originalView.x<SWAMP_EXTENSION.x&&originalView.y<470,'The original upper swamp is no longer reachable');
+  const dust=SCENE_RESOURCES.swamp.find(p=>p.id==='astraldust');
+  assert.ok(originalView.x>SWAMP_EXTENSION.x&&sceneWithinReach(originalView,dust),'Did not reach the ruins on foot');
   await shot('original-ruins');
   await gather('mistflower');
   if(safe)await gather('mistflower');
   await gather('marshreed');
   await walk.approach('herbalist');await shot('original-herbalist');
   const preGate=await read(), wet=sceneNav('swamp',eOf(preGate));
-  assert.ok(block(wet,765,730),'Open water above the new boardwalk is walkable');
-  assert.ok(!block(wet,737,925),'East boardwalk fails to connect across the map seam');
+  assert.ok(block(wet,1018,910)&&block(wet,1018,1400),'Open water beside the bridge is walkable');
+  assert.ok(!block(wet,1018,1174),'The deck does not span the channel');
   await press('menu');await press('atlas');
   assert.equal(await ctl('atlas-swamp').getAttribute('aria-current'),'location');
   assert.equal(await ctl('atlas-mark-swamp-house').count(),0);
   await shot('atlas-entrance');await regionMark('atlas-mark-swamp-outpost','swamp-outpost');
+  const firstFrame=await page.evaluate(()=>window.swampQA.points.length);
   await visit('outpost',{door:true});
   await shot('arrive-east');
-  const joined=await page.evaluate(()=>window.swampQA.points);
-  assert.ok(joined.some(p=>p.x<420&&p.y>850)&&joined.some(p=>Math.abs(p.x-720)<18&&p.y>850&&p.y<1000)&&
-    joined.some(p=>p.x>780),'No physical footsteps crossed the east boardwalk');
+  const joined=await page.evaluate(i=>window.swampQA.points.slice(i),firstFrame);
+  assert.ok(joined.some(p=>p.x<650)&&joined.some(p=>Math.abs(p.x-1018)<24&&Math.abs(p.y-1174)<60)&&
+    joined.some(p=>p.x>=SWAMP_EXTENSION.x),'No physical footsteps crossed the bridge');
   const scale=joined[0].z;
-  assert.ok(joined.every(p=>Math.abs(p.z-scale)<.002),'Swamp extension rescaled the old region');
-  const seam=joined.filter(p=>p.x>480&&p.x<860&&p.y>850);
-  assert.ok(seam.length>18,'Not enough visible steps to check the east camera');
+  assert.ok(joined.every(p=>Math.abs(p.vw-720)<2&&Math.abs(p.z-scale)<.002),'Bridge rescaled the hero');
+  const deck=joined.filter(p=>p.x>760&&p.x<1272);
+  assert.ok(deck.length>18&&deck.every(p=>Math.abs(p.y-1174)<60),'Footsteps missed the painted bridge');
   const origin=p=>p.x-p.sx*p.vw;
-  for(let i=1;i<seam.length;i++){
-    const a=seam[i-1],b=seam[i];
-    assert.ok(Math.abs(origin(a)-origin(b))<3*gap(a,b)+1,'Camera jumped across the new boardwalk');
+  for(let i=1;i<joined.length;i++){
+    const a=joined[i-1],b=joined[i];
+    assert.ok(gap(a,b)<55,'Teleport replaced a real bridge crossing');
+    assert.ok(Math.abs(origin(a)-origin(b))<=gap(a,b)+1,'Camera jumped across the bridge');
   }
   await press('menu');await press('atlas');
   assert.equal(await ctl('atlas-mark-swamp-house').count(),1);
@@ -383,7 +389,7 @@ async function game(T){
   assert.doesNotMatch(await owned('gardener').innerText(),/сначала собери урожай/i);
   await shot('reed-harvest');await close();
   await visit('house',{door:true});await shot('inside-stilt-home');
-  const {x,y}=SWAMP_WORKS.house,roads=sceneNav('swamp',eOf(await read()));
+  const x=SWAMP_HOUSE_DOOR_X, {y}=SWAMP_WORKS.house, roads=sceneNav('swamp',eOf(await read()));
   assert.ok(!block(roads,x,y-10)&&block(roads,x-112,y-10)&&block(roads,x+112,y-10),'Walk through the house walls or a blocked door');
   await visit('stock');
   const localReed={item:'marshreed',choice:'one'};
@@ -433,8 +439,8 @@ async function game(T){
   assert.ok(closeups.length>=24&&closeups.some(p=>p.y<y-25)&&closeups.some(p=>p.y>y+18),'No real stilt-house crossings');
   assert.ok(closeups.every(p=>Math.abs(p.z-scale)<.002),'House zoomed instead of following the player');
   const cameraDrift=Math.max(...closeups.map(p=>{
-    const ox=Math.min(SWAMP_EXTENSION.x+SWAMP_EXTENSION.width-p.vw,Math.max(720-p.vw,p.x-p.vw/2));
-    const oy=p.vh>=SCENE_HEIGHT?(SCENE_HEIGHT-p.vh)/2:Math.min(SCENE_HEIGHT-p.vh,Math.max(0,p.y-p.vh*.62));
+    const ox=Math.max(0,Math.min(SWAMP_MAP.width-p.vw,p.x-p.vw/2));
+    const oy=Math.max(0,Math.min(SWAMP_MAP.height-p.vh,p.y-p.vh*.62));
     return Math.max(Math.abs(p.sx-(p.x-ox)/p.vw),Math.abs(p.sy-(p.y-oy)/p.vh));
   }));
   assert.ok(cameraDrift<.004,'Stilt home pulled camera off its normal clamp: '+cameraDrift);
@@ -478,7 +484,8 @@ async function game(T){
   assert.match(await modal.innerText(),new RegExp('Спрос общий: '+afterSale+'/24'));
   await shot('one-demand-pool');await close();
   await walk.approach('reg-house');await walk.interact('reg-house');
-  await page.waitForFunction(()=>{const h=window.economyPhysical.hero;return h&&!h.moving&&Math.hypot(h.x-1390,h.y-3590)<8;});
+  const roadDoor=regionalTargets(eOf(await read())).find(p=>p.id==='reg-house').door;
+  await page.waitForFunction(q=>{const h=window.economyPhysical.hero;return h&&!h.moving&&Math.hypot(h.x-q.x,h.y-q.y)<8;},roadDoor);
   await walk.approach('reg-stock');await walk.interact('reg-stock');
   assert.deepEqual(marsh(await read()).cargo,cargo,'The courier reached Road outside the exclusivity test window');
   const second=button('SHIP',{item:'dust'},null);

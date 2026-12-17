@@ -1,5 +1,9 @@
 import './freeUI.css';
-import { bankMarkup } from './bank.js';
+import { bankMarkup, bankReady } from './bank.js';
+import { rubleCatalog } from './rubleCatalog.js';
+import { mothRecipe } from './sapphireFamiliars.js';
+import { rubleShopMarkup, rubleDetailMarkup, displayRublePrice, rublePreviews } from './rubleShopUI.js';
+import { plotHost, shelfUsed } from './packEffects.js';
 import { art as images, entities } from './worldData.js';
 import { neighbours, villageStatus } from './village.js';
 import { money } from './villageUI.js';
@@ -514,7 +518,7 @@ export function createFreeUI({
         (s.free.expansion.storage.chest[o.product]?pair('В сундуке',s.free.expansion.storage.chest[o.product]):'')+
         (o.reserved?pair('На хранении',s.free.expansion.storage.overflow[o.product]):''):pair(label(o),amount(o.product,o.count))}
       ${reward(coin(o.pay),'+'+o.xp+' опыта')}
-      <p class="small">Заказ: ${money(o.gross)}. За тару ${o.proceeds>o.pay?'уже заплатили':'вычтем'} ${o.fee}.</p>
+      <p class="small">Заказ: ${money(o.gross)}. ${o.vialsUsed?'Свои флаконы: '+o.vialsUsed+' · экономия '+money(o.vialsUsed*2)+'. ':''}За тару ${o.proceeds>o.pay?'уже заплатили':'вычтем'} ${o.fee}.</p>
       ${o.ready || o.stocked || o.stored || o.reserved ? '' : s.brewing?.product===o.product ? '<p class="small">Ингредиенты уже в котле.</p>' : supplies(o.needs,true)}
       ${o.story==='veda'&&!o.ready&&!o.stored&&!o.reserved ? '<p class="small">Подойдёт трава из леса или с грядки. Ждать урожая не нужно.</p>' : ''}
       ${note(orderStatus(o))}
@@ -575,6 +579,21 @@ export function createFreeUI({
       ${actions(btn('До встречи','close'))}`,{portrait:personPic(o.target)});
   }
 
+  function potShelf(s) {
+    const shelf=s.packFixtures?.shelf;
+    if(!shelf)return '';
+    const n=shelfUsed(s), free=expStorage(s)?.bagFree;
+    const items=[...new Set(freeRecipes(s).map(r=>r.product))];
+    const slots=items.filter(k=>shelf[k]||s.inventory[k]>0).map(k=>{
+      const take=shelf[k]?btn('В сумку · '+shelf[k]+' на полке','pack-take-'+k,{secondary:true,disabled:!free}):'';
+      const put=s.inventory[k]&&n<2?btn('На полку · 1 шт.','pack-shelve-'+k,secondary):'';
+      return take||put?'<strong>'+safeText(product(k))+'</strong>'+actions(take,put):'';
+    }).join('');
+    return '<details class="exp-ritual-control"><summary>Полка у котла · '+n+'/2 · флаконы: '+s.packFixtures.vials+'</summary>'+
+      '<small>Отложи зелье, чтобы не продать его случайно. Пустые флаконы экономят по 2 монеты на заказах настоя и тоника.</small>'+
+      (slots||'<p class="small">Свари зелье и поставь его сюда.</p>')+
+      (!free&&n?'<small>Чтобы забрать зелье, освободи место в сумке.</small>':'')+'</details>';
+  }
   function recipes(atPot=true) {
     const s = read(), list = freeRecipes(s), jobs = freeBoard(s).filter(q=>q.accepted&&!q.ready&&!q.stored&&!q.reserved);
     const line = r => {
@@ -590,13 +609,14 @@ export function createFreeUI({
       scrollRow(late().offer('still')?.owned?'late-still':'project-still',icon('dewdrop'),'Перегонка и выдержка',late().workshopPreview(),
         'Куб, погреб и чаша')):'';
     sheet('formulas',atPot?'Котёл':'Книга рецептов',atPot?'Вари впрок или под заказ':'Рецепты, сырьё и кому оно пригодится',
-      (!s.free.expansion?potLinks():expHouse(s)?.offers?.some(o=>o.id==='workshop'&&o.owned)?side('Ручной помол','exp-process'):'')+stack(...list.filter(r=>r.unlocked).sort((a,b)=>Number(jobs.some(j=>j.kind===b.kind))-Number(jobs.some(j=>j.kind===a.kind))).map(line))
+      (atPot?potShelf(s):'')+(!s.free.expansion?potLinks():expHouse(s)?.offers?.some(o=>o.id==='workshop'&&o.owned)?side('Ручной помол','exp-process'):'')+stack(...list.filter(r=>r.unlocked).sort((a,b)=>Number(jobs.some(j=>j.kind===b.kind))-Number(jobs.some(j=>j.kind===a.kind))).map(line))
       +(list.some(r=>!r.unlocked)?sub('Следующие рецепты')+stack(...list.filter(r=>!r.unlocked).map(line)):'')
       +workshops+actions(btn('Улучшить мастерскую','homestead',secondary)),{data:{atPot}});
   }
   function formula(kind,atPot) {
     const s=read(), r=recipe(kind);
     if (!r) return;
+    const moth=atPot&&mothRecipe(s,r,homeInventory(s));
     const lockTo={S:'mortar',T:'fire',F:'tk'};
     const ready = r.available ? atPot?'Можно варить прямо сейчас.':'Ингредиенты собраны. Варка у котла.' : r.reason;
     const result = r.unlocked && atPot ? btn('Сварить · '+seconds(r.ms),'cook-'+kind,{disabled:!r.available})
@@ -607,11 +627,12 @@ export function createFreeUI({
       ${r.expandedChapter?'<p class="small">Способ приготовления: в котле.</p>':''}
       ${supplies(r.needs,true)}
       ${r.saving ? note('Мерная ложка сэкономила один ингредиент.') : ''}
+      ${moth?note('Чернильный мотылёк проявил строку: вместо одной лунной травы возьми морозник. Остальной рецепт не меняется.'):''}
       ${note(!r.unlocked&&kind==='S'?'Открой каменную ступку в «Улучшениях».':ready)}
       ${r.useNote?`<p class="recipe-destination" data-recipe-use><b>Кому пригодится</b>${safeText(recipeUse(r))}</p>`:''}
       ${r.contract?'<p class="small">Получишь ровно указанную сумму. Варить можно заранее.</p>':
         `<p class="small">Тара: ${money(r.fee)}. При сдаче заказа вычтем из оплаты. Варить можно и без заказа.</p>`}
-      ${actions(result,r.contract?btn('Контракты лавки','late-contracts',secondary):r.expandedChapter?btn('Доска объявлений','village',secondary):'',
+      ${actions(result,moth?btn('Сварить с морозником','cook-moth',{secondary:true,disabled:!moth.available}):'',r.contract?btn('Контракты лавки','late-contracts',secondary):r.expandedChapter?btn('Доска объявлений','village',secondary):'',
         btn('Все рецепты',atPot?'open-recipe':'recipe-book',secondary),!atPot?btn('В сумку','bag',secondary):'')}`,
       {data:{kind,atPot},portrait:icon(r.product)});
   }
@@ -628,6 +649,7 @@ export function createFreeUI({
       if(s.free.expansion&&!exploring()) task = !task&&expView(s,now())?.lead?.detail ? note(expView(s,now()).lead.detail) : task;
       else if (!task && (!s.orders || current?.story)) task = side('Пока варится: сравнить улучшения','homestead');
     }
+    task+=potShelf(s);
     if(!next.length)return task;
     return task+`<div class="pot-links">${next.map(u=>`<button type="button" data-action="grow-${u.id}">
       ${img(upgradeIcon[u.id])}<span>${u.id==='hearth'?'Улучшить очаг':'Широкий котёл'}
@@ -699,8 +721,8 @@ export function createFreeUI({
     const plots=expGarden(s,now()).plots;
     const glass=plots.find(p=>p.id==='greenhouse');
     const names={bed:'Грядка I',bed2:'Грядка II',bed3:'Грядка III',greenhouse:'Теплица'};
-    const links=away?'':plots.map(p=>`<button type="button" class="secondary" data-action="walk-${p.id}">
-      ${names[p.id]}<small>${p.crop?timer(p.crop.readyAt,'Созрело'):'Пусто'}</small></button>`).join('');
+    const links=away?'':plots.map(p=>`<button type="button" class="secondary" data-action="walk-${plotHost(p.id)}">
+      ${names[p.id]||p.title}<small>${p.crop?timer(p.crop.readyAt,'Созрело'):'Пусто'}</small></button>`).join('');
     return `<div class="estate-garden">${links?`<div class="estate-plots" aria-label="Подойти к посадкам">${links}</div>`:''}
       ${glass?'':`<button class="estate-path" type="button" data-action="project-greenhouse">
         ${img(projectIcon({id:'greenhouse'}))}<span><b>Расширение усадьбы</b><small>Три грядки → теплица</small></span><i aria-hidden="true">›</i></button>`}</div>`;
@@ -1021,11 +1043,13 @@ export function createFreeUI({
     if(bank){
       // Shop navigation is local to this sheet. Keep the original project
       // intact across tabs, pet details, test credits and returns to the bank.
-      const tabs=[['bank','Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','Улучшения',sprite('bank')]];
+      const tabs=[['bank','Банк',sprite('sapphire')],['familiars','Фамильяры',petImage('salamander')],['upgrades','За сапфиры',sprite('ember')],['rubles','За ₽',sprite('bank')]];
       const nav=`<nav class="exp-tabs shop-tabs" aria-label="Отделы лавки">${tabs.map(([id,label,art])=>
         `<button type="button" class="secondary" data-action="shop-${id}" aria-pressed="${page===id}">${img(art)}${label}</button>`).join('')}</nav>`;
       const upgrades=()=>{
-        const all=[...catalogueSapphires(s),...late().offers().filter(u=>u.currency==='sapphire'),...regional.premium()];
+        const rubleDuplicates=new Set(['knife','gemfloor','clerk']);
+        const all=[...catalogueSapphires(s),...late().offers().filter(u=>u.currency==='sapphire'),...regional.premium()]
+          .filter(u=>u.owned||!rubleDuplicates.has(u.id)&&!(u.id==='bag'&&u.step===1));
         const owned=all.filter(u=>u.owned);
         const line=u=>u.regional?scrollRow('atlas-'+u.region,u.icon,u.title,
           u.owned?u.effect:u.area+' · '+projectPrice(u),u.owned?'✓ Уже есть':'Показать на карте',u.owned?'is-owned':''):
@@ -1033,11 +1057,13 @@ export function createFreeUI({
           u.owned?u.effect||u.text||'Действует':(groups[categoryFor(u.id)]?.[0]||'Улучшения')+' · '+projectPrice(u),
           u.owned?'✓ Уже есть':u.reason,u.owned?'is-owned':'');
         return purchasedSection('shop-upgrades',owned.map(line),{open:!reset&&purchasedIsOpen('shop-upgrades')})+
-          '<section class="catalog-stock" aria-label="Улучшения в продаже">'+stack(...all.filter(u=>!u.owned).map(line))+'</section>';
+          '<section class="catalog-stock" aria-label="Улучшения в продаже">'+stack(...all.filter(u=>!u.owned).map(line))+'</section>'+
+          actions(btn('Паки и улучшения за ₽','shop-rubles',secondary));
       };
-      const subtitle=page==='familiars'?'Премиум-фамильяры · в тесте 0 ₽':
-        page==='upgrades'?'За сапфиры · в кошельке '+s.sapphires:'Банк сапфиров · тест без оплаты';
+      const subtitle=page==='familiars'?'Спутники для магии, варки и исследования':
+        page==='upgrades'?'За сапфиры · в кошельке '+s.sapphires:page==='rubles'?'Паки и улучшения · в тесте 0 ₽':'Банк сапфиров · тест без оплаты';
       const content=page==='familiars'?expansion().premiumMarkup():page==='upgrades'?upgrades():
+        page==='rubles'?rubleShopMarkup(rubleCatalog(s),{ownedOpen:!reset&&purchasedIsOpen('shop-rubles')}):
         bankMarkup(s,returnData)+trial+actions(btn('Лунный календарь','daily',secondary));
       sheet('premium','Ведьмина лавка',subtitle,nav+content,{data:returnData});
       if(reset)document.querySelector('#eco-modal .sheet-body').scrollTop=0;
@@ -1049,6 +1075,23 @@ export function createFreeUI({
       '<section class="catalog-stock" aria-label="Улучшения в продаже">'+stack(...all.filter(u=>!u.owned).map(line))+'</section>'+
       note('Здесь принимают только игровые сапфиры. Покупок за реальные деньги нет.')+
       (expansion()?.premiumMarkup()||'')+actions(btn('Лунный календарь','daily',secondary)));
+  }
+  function rubleOffer(id,shop=null){
+    if(!trial7||!bankReady(read()))return;
+    const offers=rubleCatalog(read()), item=offers.find(o=>o.id===id);
+    if(!item)return;
+    sheet('ruble-offer',safeText(item.title),item.owned?'Куплено':displayRublePrice(item)+' · в тесте 0 ₽',
+      rubleDetailMarkup(item,offers,{btn,actions}),{data:{offer:id,shop}});
+    const previewRoot=document.querySelector('#eco-modal .sheet-body');
+    const snapshot=read();
+    for(const [after,focus] of rublePreviews(id)){
+      const block=previewRoot?.querySelector('[data-ruble-preview="'+focus+'"]');
+      if(!block)continue;
+      Promise.resolve(worldReady()).then(()=>!block.isConnected?null:Promise.all(
+        Array.from(block.querySelectorAll('canvas')).map(canvas=>
+          estatePreview(canvas,snapshot,canvas.dataset.rublePhase==='after'?after:null,focus))
+      )).catch(()=>{if(block.isConnected)block.hidden=true;});
+    }
   }
   function offer(id) {
     const s=read(), u=freePremium(s).find(q=>q.id===id);
@@ -1185,7 +1228,17 @@ export function createFreeUI({
     else if(key==='atlas-return-shop'&&panel==='atlas'&&data?.origin==='premium') premium(data.shop,'upgrades',true);
     else if(key==='premium') premium(panel==='exp-offer'?data?.shop:null,
       panel==='exp-offer'||panel==='exp-familiars'?'familiars':'bank',panel!=='exp-offer');
-    else if(panel==='premium'&&trial7&&s.free.expansion&&/^shop-(bank|familiars|upgrades)$/.test(key))
+    else if(key==='shop-store-open'&&trial7&&bankReady(s)) premium(null,'rubles',true);
+    else if(panel==='premium'&&trial7&&bankReady(s)&&key.startsWith('ruble-open-'))
+      rubleOffer(key.slice(11),data);
+    else if(panel==='ruble-offer'&&trial7&&bankReady(s)&&key==='ruble-back') premium(data?.shop,'rubles',true);
+    else if(panel==='ruble-offer'&&trial7&&bankReady(s)&&(key==='ruble-buy'||key.startsWith('ruble-pair-'))&&data?.offer){
+      const choice=key.startsWith('ruble-pair-')?key.slice(11):undefined;
+      const offer=rubleCatalog(s).find(o=>o.id===data.offer);
+      if(offer?.available&&!offer.owned)
+        transact({type:'ECON_RUBLE',id:data.offer,...(choice?{choice}:{})},()=>rubleOffer(data.offer,data.shop));
+    }
+    else if(panel==='premium'&&trial7&&s.free.expansion&&/^shop-(bank|familiars|upgrades|rubles)$/.test(key))
       premium(data,key.slice(5),true);
     else if(key.startsWith('item-')) itemSheet(key.slice(5),data?.kind&&panel==='formula-'+data.kind?{kind:data.kind,atPot:data.atPot}:null);
     else if(key==='recipe-back'&&data?.fromRecipe) formula(data.fromRecipe.kind,data.fromRecipe.atPot);
@@ -1208,9 +1261,14 @@ export function createFreeUI({
         +actions(btn('Подтвердить','skip-confirm'),btn('Назад',o.id,secondary)),{data});
     } else if(key==='skip-confirm'&&panel==='skip-order') transact({type:'FREE_SKIP',orderId:data.id},board);
     else if(key==='recipe-book') recipes(false);
+    else if(/^pack-(take|shelve)-/.test(key) && (panel==='recipe'||(panel==='formulas'&&data?.atPot))) {
+      const [,op,item]=key.split('-');
+      transact({type:op==='take'?'PACK_TAKE':'PACK_SHELVE',item},recipeSheet);
+    }
     else if(key.startsWith('formula-')) formula(key.slice(8),panel==='formulas'&&data?.atPot===true);
     else if(key.startsWith('cook-') && data?.atPot && panel==='formula-'+data.kind) {
-      transact({type:'FREE_BREW',kind:data.kind},recipeSheet);
+      if(key===('cook-'+data.kind)||key==='cook-moth')
+        transact({type:'FREE_BREW',kind:data.kind,...(key==='cook-moth'?{choice:'moth'}:{})},recipeSheet);
     } else if(key.startsWith('grow-')) upgrade(key.slice(5));
     else if(key.startsWith('save-goal-')) {
       const id=key.slice(10);

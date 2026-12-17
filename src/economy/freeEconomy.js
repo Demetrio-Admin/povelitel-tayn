@@ -1,3 +1,4 @@
+import { mothRecipe } from './sapphireFamiliars.js';
 // Первая свободная сессия. Только локальные сделки и явные действия игрока.
 // Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
 import { firstOrders, sealSpell, storyId } from './firstOrders.js';
@@ -51,7 +52,8 @@ export function freeSource(s, id, now = s.now) {
     : !s.free && ['resin', 'dust'].includes(item) && !s.trailOpen ? 'Сначала помоги малиновке.' : supplyLock(s, item);
   const reason = lock || (remainingMs ? 'Снова через ' + Math.ceil(remainingMs / 1000) + ' с.' : '');
   const amount = item === 'resin' ? 2 : item === 'herb' && has(s, 'sickle') && !s.free.cut ? 2 :
-    item === 'mushroom' && s.free?.premium.knife && s.free.knifeUses % 2 === 1 ? 2 : 1;
+    item === 'mushroom' && s.free?.premium.knife &&
+      (s.rubleOwned?.knife ? s.free.knifeBatch !== s.free.brewSeq : s.free.knifeUses % 2 === 1) ? 2 : 1;
   return { id, item, spell, readyAt, remainingMs, delay, amount, locked: !!lock, ready: !reason, reason };
 }
 export function depleted(s, now = s.now) {
@@ -231,11 +233,16 @@ export function freeBoard(s) {
     return jobs.map(job => {
       const bonus = Math.max(0, Math.floor(EE.expandedPayoutBonus(s, job) || 0));
       const paid = bonus ? { ...job, gross:job.gross+bonus, pay:job.pay+bonus, proceeds:job.proceeds+bonus, expansionBonus:bonus } : job;
+      // Only a completed sale spends empty vials. Clock previews, prepaid
+      // jobs, declined bargains and multiple tabs of the board are free.
+      const vialsUsed = !job.prepaid && (job.product==='potion'||job.product==='tonic')
+        ? Math.min(job.count,s.packFixtures?.vials||0,Math.floor(job.fee/2)) : 0;
+      const bottles = vialsUsed?{vialsUsed,fee:paid.fee-vialsUsed*2,pay:paid.pay+vialsUsed*2,proceeds:paid.proceeds+vialsUsed*2}:{};
       const short = job.count-(s.inventory[job.product]||0);
       const chest = storage?.chest?.[job.product]||0, reserve = storage?.overflow?.[job.product]||0;
       const stored = short>0 && chest>=short;
       const reserved = !stored && short>0 && chest+reserve>=short;
-      return { ...paid, stored, reserved, recommended:!!first && job.kind===first,
+      return { ...paid, ...bottles, stored, reserved, recommended:!!first && job.kind===first,
         scene:job.target==='bog-herbalist'?'swamp':null };
     });
   }
@@ -507,7 +514,8 @@ function jobAction(s, a, ok, fail) {
   if (reward) free.deliveryReward = true;
   if (f.expansion && EE.expandedJobOutcome) free=EE.expandedJobOutcome(s,a,job,free)||free;
   const msg = job.client + ': +' + proceeds + ' монет · +' + job.xp + ' опыта' + (reward ? ' · +5 сапфиров' : '');
-  return ok('free', msg, { free, orders: s.orders + 1, xp: s.xp + job.xp, coins: s.coins + proceeds,
+  return ok('free', msg, { free,...(job.vialsUsed?
+    {packFixtures:{...s.packFixtures,vials:s.packFixtures.vials-job.vialsUsed}}:{}), orders: s.orders + 1, xp: s.xp + job.xp, coins: s.coins + proceeds,
     sapphires: s.sapphires + reward, lanternLit: s.lanternLit || job.kind === 'F', inventory: inventory(s, { [job.product]: -job.count }) });
 }
 
@@ -572,6 +580,7 @@ export function applyFree(s, a, ok, fail) {
     const nodes = { ...s.nodes, [id]: { uses, day: day(now), readyAt: now + node.delay } };
     const free = { ...f, picked: f.picked + 1, cut: f.cut || node.item === 'herb',
       knifeUses: f.knifeUses + Number(node.item === 'mushroom' && !!f.premium.knife) };
+    if (node.item==='mushroom' && s.rubleOwned?.knife) free.knifeBatch=f.brewSeq;
     const lesson = type === 'CAST' && (!f.expansion || !f.expansion.active || f.expansion.active==='kapel') ? recordFamiliarLesson(s, id) : null;
     if (lesson) free.adventure = lesson;
     const bond = lesson ? ' · связь с Капелем +5 опыта' : '';
@@ -596,7 +605,8 @@ export function applyFree(s, a, ok, fail) {
   }
   if (type === 'FREE_BREW') {
     if (f.expansion?.scene) return fail('Чтобы варить, вернись к котлу в усадьбе.');
-    const r = freeRecipes(s,a.rules!=='walk1').find(row => row.kind === a.kind);
+    const base=freeRecipes(s,a.rules!=='walk1').find(row => row.kind === a.kind);
+    const r=a.choice==='moth'?mothRecipe(s,base,homeInventory(s)):base;
     if (!r?.available) return fail(r?.reason || 'Рецепт недоступен.');
     const cost = Object.fromEntries(Object.entries(r.needs).map(([k, n]) => [k, -n]));
     const sourced = f.expansion ? consumeHome(s, r.needs) : { inventory: inventory(s, cost), free: f };

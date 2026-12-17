@@ -20,7 +20,7 @@ import { drawLateMap, loadLateMap, paintTrailLight } from './lateWorldArt.js';
 
 const owlFlightArt = 'assets/economy/expansion/owl-flight.webp';
 export const WORLD_ASSETS = [...new Set([...Object.values({ ...art, ...springArt }), ...EXPANSION_ASSETS, ...Object.values(LATE_ART),
-  ...Object.values(FOREST_WORK_ART), ...Object.values(SWAMP_WORK_ART), owlFlightArt])];
+  ...Object.values(FOREST_WORK_ART), ...Object.values(SWAMP_WORK_ART), owlFlightArt,'assets/city-interiors/coven_cabinet.webp'])];
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const ease = n => { const t = clamp(n, 0, 1); return t*t*(3-2*t); };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

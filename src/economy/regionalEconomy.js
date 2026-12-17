@@ -75,9 +75,12 @@ export function regionAt(s,now) {
     if(!e[key])continue;
     let r=read(s,now);
     if(r.cargo&&r.cargo.at<=now) {
-      const {item,n}=r.cargo,st=storageStatus(s);
-      if(st.chestReady&&st.chestUsed+n<=st.chestLimit) {
+      const {item,n,trailer}=r.cargo,st=storageStatus(s);
+      // The trailer and cart are one journey. Never partly unload a mixed
+      // parcel or start another trip when the home chest cannot hold it.
+      if(st.chestReady&&st.chestUsed+n+(trailer?.n||0)<=st.chestLimit) {
         const chest={...e.storage.chest}; add(chest,item,n);
+        if(trailer)add(chest,trailer.item,trailer.n);
         patch.storage={...e.storage,chest};
         r={...r,cargo:null,shipments:r.shipments+1};
       }
@@ -233,32 +236,70 @@ function plotSection(s,r,g,now,access,room,id='plot') {
       buttons,icon(g.plant))]);
 }
 const networkCargo=e=>e?.regional?.cargo||e?.forestRegion?.cargo||e?.swampRegion?.cargo;
+const trailerLine=t=>t?' + '+name(t.item)+' × '+t.n:'';
+// Sealed stock can't be auto-sold, spent in an upgrade or loaded twice.
+// Local orders take their reserved wax first. Shipment prep is possible
+// while another cart is out; dispatch still uses the shared courier slot.
+function dockCrates(s,r,g,lock,free) {
+  const rows=[],e=expansion(s);
+  for(const id of ['local','freight']) {
+    const crate=r.crates[id],n=sum(crate),local=id==='local';
+    const title=local?'Местные заказы':'Отправка в усадьбу';
+    const clue=local?'Воск из ящика идёт на местный заказ первым.':'Выбери товар для отдельного рейса. До усадьбы 120 с.';
+    rows.push(row('crate-'+id,title+' · '+n+'/4',clue,[],'bundle'));
+    for(const [item,held] of Object.entries(crate)) {
+      if(!held)continue;
+      const buttons=[button('В кладовую · 1',actionFor(g,'RELEASE',{id,item}),lock||(!free?'В кладовой нет места.':''))];
+      if(!local)buttons.push(button('В усадьбу · '+held,actionFor(g,'DISPATCH',{id,item}),lock||
+        (!e.regional?.owned.courier?'Найми возчика на тракте.':networkCargo(e)?'Возчик занят.':
+          !storageStatus(s).chestReady?'Открой домашний сундук.':'')));
+      rows.push(row(id+'-'+item,name(item)+' × '+held,title,buttons,icon(item)));
+    }
+  }
+  return rows;
+}
 function stockSection(s,r,g,now,access,bagFree) {
   const e=expansion(s),courier=!!e?.regional?.owned.courier;
   const cargo=networkCargo(e);
+  const trailer=!!s.rubleOwned?.carrier&&courier;
+  const hitch=trailer&&r.trailerItem&&count(r.stock,r.trailerItem)?r.trailerItem:null;
   const free=capacity(r)-sum(r.stock),rows=[];
   const lock=access||(!r.owned.house?'Сначала построй '+g.buildings.house+'.':'');
-  if(r.cargo)rows.push(row('cargo','Федот · '+name(r.cargo.item)+' × '+r.cargo.n,
+  if(r.cargo)rows.push(row('cargo','Федот · '+name(r.cargo.item)+' × '+r.cargo.n+trailerLine(r.cargo.trailer),
     r.cargo.at>now?'До усадьбы: '+clock(r.cargo.at-now)+'.':'Федот ждёт у дома. Освободи место в сундуке.'));
+  if(hitch&&!cargo)rows.push(row('trailer','В прицеп: '+name(hitch)+' × '+Math.min(2,r.stock[hitch]),
+    'Отправь другой товар в усадьбу, и Федот повезёт оба. До отправки товар остаётся в кладовой.',
+    [button('Снять с прицепа',actionFor(g,'TRAILER',{item:hitch,choice:'off'}),lock)]));
+  if(r.crates)rows.push(...dockCrates(s,r,g,lock,free));
   const keys=new Set([...Object.keys(r.stock),...Object.keys(s.inventory)]);
   for(const item of keys) {
     const held=count(r.stock,item),bag=count(s.inventory,item);
     if(!held&&!bag)continue;
     const buttons=[];
     const transfer=(op,label,max,hint)=>{
-      buttons.push(button(label+' 1',actionFor(g,op,{item,choice:'one'}),lock||hint));
-      if(max>1)buttons.push(button(label+' '+max,actionFor(g,op,{item,choice:'all'}),lock||hint));
+      const extra=op==='SHIP'&&hitch?{id:hitch}:{};
+      buttons.push(button(label+' 1',actionFor(g,op,{item,...extra,choice:'one'}),lock||hint));
+      if(max>1)buttons.push(button(label+' '+max,actionFor(g,op,{item,...extra,choice:'all'}),lock||hint));
     };
     if(held)transfer('WITHDRAW','Забрать',Math.min(bagFree,held),!bagFree?'Сумка полна.':'');
     if(bag)transfer('DEPOSIT','Оставить',Math.min(free,bag),!free?'Кладовая полна.':'');
-    if(held&&courier&&!r.cargo)
-      transfer('SHIP','В усадьбу',Math.min(4,held),cargo?'Федот ещё занят на другом маршруте.':
+    if(held&&courier&&!r.cargo&&hitch!==item)
+      transfer('SHIP',hitch?'С прицепом ·':'В усадьбу',Math.min(4,held),cargo?'Федот ещё занят на другом маршруте.':
         !storageStatus(s).chestReady?'Открой домашний сундук.':'');
+    if(held&&trailer&&!cargo&&!hitch&&Object.keys(r.stock).length>1)
+      buttons.push(button('В прицеп '+Math.min(2,held),actionFor(g,'TRAILER',{item,choice:'on'}),lock));
+    if(r.crates&&held){
+      if(item===wax.product && sum(r.crates.local)<4)
+        buttons.push(button('В заказы · 1',actionFor(g,'RESERVE',{id:'local',item}),lock));
+      if(sum(r.crates.freight)<4)
+        buttons.push(button('В отправку · 1',actionFor(g,'RESERVE',{id:'freight',item}),lock));
+    }
     rows.push(row(item,name(item),'В кладовой: '+held+' · с собой: '+bag,buttons,icon(item)));
   }
   return section('stock','Кладовая · '+sum(r.stock)+'/'+capacity(r),
     'Запасы остаются '+g.place+'. Сундук усадьбы отдельно.'+
-    (courier?' Посылка до 4 вещей, в пути 120 с.':g.id!=='road'?' Позже Федот с тракта сможет забрать груз.':''),rows);
+    (trailer?' Телега: до 4 вещей. Выбери в прицеп до 2 вещей другого вида, затем отправь основной груз. 120 с.':
+      courier?' Посылка до 4 вещей, в пути 120 с.':g.id!=='road'?' Позже Федот с тракта сможет забрать груз.':''),rows);
 }
 function stallSection(s,r,g,t,access,room,nextMs) {
   const n=sum(r.shelf),limit=shelfCapacity(r),rows=[];
@@ -326,6 +367,12 @@ function contractSection(s,r,t,access,now) {
     const lock=access||(Object.keys(t?.contracts||{}).length>=(t?.owned.desk?2:1)?'Освободи место в контрактах.':'');
     return row(id,q.title,q.client+': «'+q.text+'» '+detail,[button('Принять',command('ACCEPT',{id,orderId:q.orderId}),lock)],icon(q.item));
   });
+  if(!access&&activeFamiliarId(s)==='magpie'){
+    const next=marketStart(s,'road')+(marketQuota(s,now)+1)*shift;
+    const target=contracts(s,{...r,caravan:null},next).find(o=>o.id==='road');
+    if(target)rows.unshift(row('magpie','Янтарная сорока · слух о следующем обозе',
+      'Следующая смена через '+clock(next-now)+'. «'+target.title+'»: '+name(target.item)+' × '+target.n+'.',[],icon(target.item)));
+  }
   return section('contracts','Заказы у постоялого двора',
     'Вместо «Огонька у ворот» и «Постоялого двора» из усадьбы. Принятый заказ ждёт без срока. Товар списывается при сдаче.',rows);
 }
@@ -392,7 +439,7 @@ function swampContractSection(s,r,g,t,access,now) {
 }
 function specialtyContractSection(s,r,g,t,access,now,opts) {
   const active=!!t?.contracts[opts.card.id],card=t?.contracts[opts.card.id]||opts.card;
-  const title=card.title+(active?' · принят':''),have=both(s,r,card.item);
+  const title=card.title+(active?' · принят':''),have=both(s,r,card.item)+(r.crates?.local?.[card.item]||0);
   const label=name(card.item)+' × '+card.n+' · +'+card.net+' монет, +'+card.xp+' опыта';
   const {status,formula}=opts;
   let buttons=[],note=card.client+': «'+card.text+'» '+label+'. В наличии '+have+'.';
@@ -458,10 +505,12 @@ function forestEvents(s,r,g,access,room) {
     row('bell','Бледный колокольчик',r.seeds==='leave'?'Куст остался цвести. Его увидишь и в следующую смену.':
       r.seeds==='take'?'Пыльца уже у тебя. Растение осталось на опушке.':'Сперва присмотрись к огонькам на опушке.');
   return [
-    section('irrigation','Сухой питомник','Лесная поляна · у канавки',[canal]),
+    section('irrigation','Сухой питомник','Лесная поляна · у канавки',[canal,...(!access&&activeFamiliarId(s)==='hedgehog'&&!r.irrigation
+      ?[row('hedgehog','Моховой ёж осмотрел стебли','Саженцы не больны: у корней пересохла земля. Проследи, куда должна идти вода.',[],'drop')]:[])]),
     section('roots','Живые корни','Лесная поляна · у стока',[roots]),
     section('lever','Рычаг заслонки','Лесная поляна · у шлюза',[lever]),
-    section('seeds','Семена на опушке','Лесная поляна · у светлячков',[seedNote]),
+    section('seeds','Семена на опушке','Лесная поляна · у светлячков',[seedNote,...(!access&&activeFamiliarId(s)==='hedgehog'&&!['restored','take','leave'].includes(r.seeds)
+      ?[row('hedgehog','Моховой ёж ищет причину','Земля влажная, но один поникший стебель перестал отзываться. Дело не в поливе.',[],'heart')]:[])]),
     section('seed-fern','Папоротник','Лесная поляна · опушка',[fern]),
     section('seed-heather','Куст вереска','Лесная поляна · опушка',[heather]),
     section('seed-bell','Бледный колокольчик','Лесная поляна · опушка',[bell]),
@@ -537,7 +586,8 @@ function swampEvents(s,r,g,access,room,windows) {
     pulled?'Корзина у настила. Вернись к травнице у зарубок.':'Сначала найди обратное течение вместе с Капелем.',
     traced?[cast('basket','pull','Телекинез · подтянуть корзину',magic('telekinesis'))]:[],'bundle');
   return [
-    section('view-lower','Ложный створ','Болотная пристань · нижний настил',[lower]),
+    section('view-lower','Ложный створ','Болотная пристань · нижний настил',[lower,...(!access&&active==='hare'
+      ?[row('hare','Туманный заяц · следы на настиле',lightsOpen?'Свежий след ведёт к настилу и обрывается у воды. Оглянись с двух берегов.':lightsWhen,[],'map')]:[])]),
     section('view-upper','Ложный створ','Болотная пристань · верхний берег',[upper]),
     section('lantern-ring','Фонарь с кольцом','Болотная пристань · первая опора',[lantern('ring','Кольцо','свае с петлёй')]),
     section('lantern-notch','Фонарь с зарубкой','Болотная пристань · вторая опора',[lantern('notch','Зарубка','плоской свае')]),
@@ -545,7 +595,8 @@ function swampEvents(s,r,g,access,room,windows) {
     section('niche','Сухая ниша','Болотная пристань · за мостками',[niche]),
     section('false-light','Огонёк без опоры','Болотная пристань · над водой',[
       row('glow','На воде нет крепления','С этого берега видишь огонёк, а с другого он уже над другой кувшинкой.')]),
-    section('basket-current','Унесённая корзина','Болотная пристань · у зарубок',[current]),
+    section('basket-current','Унесённая корзина','Болотная пристань · у зарубок',[current,...(!access&&active==='hare'&&!r.basket
+      ?[row('hare','Туманный заяц · след у зарубок',basketOpen?'Заяц заметил свежий след на мокрых досках у зарубок. Для течения понадобится своё средство.':basketWhen,[],'map')]:[])]),
     section('basket-ring','Унесённая корзина','Болотная пристань · причальное кольцо',[ring]),
     section('keeper','Помощница Устинья','Болотная пристань',[
       row('keeper','Камыш на зиму','«Молодой камыш не любит резкого течения. Старые короба укрывают его, пока он не пустит корни».')]),
@@ -620,6 +671,7 @@ export function applyRegion(s,a,ok,fail) {
   }
   function finish(msg) {
     if(r.duty&&r.nextAt&&r.nextAt<now)r.nextAt=now;
+    if(r.trailerItem&&!count(r.stock,r.trailerItem))delete r.trailerItem;
     return ok('free',msg,{coins,sapphires,xp,inventory,free:{...s.free,expansion:{...e,[g.key]:r,trade:t}}});
   }
   switch(type) {
@@ -665,19 +717,52 @@ export function applyRegion(s,a,ok,fail) {
     case 'REGION_PROCESS':
       take('forestroot',1);
       return finish('Порошок живого корня +'+millOutput(s)+'.'+give('rootpowder',millOutput(s)));
+    case 'REGION_RESERVE':
+    case 'REGION_RELEASE':
+    case 'REGION_DISPATCH':{
+      const crate={...r.crates[id]};
+      r.crates={...r.crates,[id]:crate};
+      if(type==='REGION_RESERVE'){
+        take(item,1);
+        add(crate,item,1);
+        return finish('Отложено в ящик: '+name(item)+'.');
+      }
+      const n=type==='REGION_DISPATCH'?crate[item]:1;
+      crate[item]-=n;
+      if(!crate[item])delete crate[item];
+      if(type==='REGION_DISPATCH'){
+        r.cargo={item,n,at:now+120000};
+        return finish('Рейс с пристани: '+name(item)+' × '+n+'.');
+      }
+      add(r.stock,item,n);
+      return finish('В кладовую: '+name(item)+'.');
+    }
     case 'REGION_DEPOSIT':{
       const n=choice==='all'?Math.min(inventory[item],view.capacity-view.used):1;
       inventory[item]-=n;add(r.stock,item,n);
       return finish('В кладовую: '+name(item)+' × '+n+'.');
     }
+    case 'REGION_TRAILER':
+      if(choice==='on')r.trailerItem=item;
+      else delete r.trailerItem;
+      return finish(choice==='on'?'Выбери основной груз для Федота.':'Прицеп свободен.');
     case 'REGION_SHIP':
     case 'REGION_WITHDRAW':{
       const freight=type==='REGION_SHIP';
       const n=choice==='all'?Math.min(freight?4:space,r.stock[item]):1;
       take(item,n);
-      if(freight)r.cargo={item,n,at:now+120000};
+      if(freight) {
+        r.cargo={item,n,at:now+120000};
+        if(id) {
+          // findButton already required the selected distinct stock key.
+          const countInTrailer=Math.min(2,r.stock[id]);
+          take(id,countInTrailer);
+          r.cargo.trailer={item:id,n:countInTrailer};
+          delete r.trailerItem;
+        }
+      }
       else add(inventory,item,n);
-      return finish((freight?'Федот в пути: ':'В сумку: ')+name(item)+' × '+n+'.');
+      return finish((freight?'Федот в пути: ':'В сумку: ')+name(item)+' × '+n+(freight?trailerLine(r.cargo.trailer):'')+'.');
     }
     case 'REGION_STOCK':{
       const n=choice==='all'?Math.min(both(s,r,item),shelfCapacity(r)-sum(r.shelf)):1;
@@ -706,7 +791,14 @@ export function applyRegion(s,a,ok,fail) {
       return finish('Заказ снят. Запасы не менялись.');
     case 'REGION_DELIVER':{
       const q=t.contracts[id];
-      take(q.item,q.n);
+      const reserved=Math.min(r.crates?.local?.[q.item]||0,q.n);
+      if(reserved){
+        const local={...r.crates.local};
+        local[q.item]-=reserved;
+        if(!local[q.item])delete local[q.item];
+        r.crates={...r.crates,local};
+      }
+      if(q.n>reserved)take(q.item,q.n-reserved);
       if(q.event==='irrigation'){r.irrigation='paid';r.irrigationAt=t.resetAt;}
       else if(q.event==='channel')r.lights={...r.lights,paid:true,finishAt:t.resetAt};
       else if(q.event)r.settledAt=t.resetAt;

@@ -1,6 +1,9 @@
 // Economy v0.6 opt-in data. Do not apply these tables retroactively to the
 // unmarked part of a Trial 7 ledger (or to any other local profile).
+import { packPlots, seedBonus } from './packEffects.js';
 import { creditTestPack } from './bank.js';
+import { applyRuble } from './rubleCatalog.js';
+import { grantPackEffects } from './packEffects.js';
 import { applyTrade, forestSlot, swampSlot, herbPerks, sieveRecipe } from './lateEconomy.js';
 import { artisanItems, artisanBatches, artisanFormula, artisanLock } from './recipeGrowth.js';
 import { recipeResidents } from './lateRecipeOrders.js';
@@ -352,6 +355,9 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
   const available=surface(s);
   const rows=[['bed',bed1],['bed2',q.plots.bed2],['bed3',q.plots.bed3]];
   if (hasExpansionUpgrade(s,'greenhouse')) rows.push(['greenhouse',q.plots.greenhouse]);
+  for (const [id,spec] of Object.entries(packPlots))
+    if (s.rubleOwned?.[spec.pack] && (id==='runeBed'||rows.some(([key,r])=>key===spec.host&&r)))
+      rows.push([id,q.plots[id]]);
   const p = rows.filter(([,row])=>!!row)
     .map(([id,row])=>{
       const crop=row.crop??null;
@@ -359,9 +365,9 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
       const left=crop?Math.max(0,crop.readyAt-current):0;
       const yields=(which,glass=false)=>plantDefs[which].amount+Number(!!s.free.upgrades?.yield)+
         Number(!!s.free.premium?.tray)+(which==='herb'?herbPerks(s):Number(glass));
-      const plants=Object.entries(plantDefs).map(([item,def])=>{
+      const plants=Object.entries(plantDefs).filter(([item])=>!packPlots[id]||item==='herb').map(([item,def])=>{
         const duration=item==='herb'&&s.gardenLevel>=1?(!legacy&&s.gardenLevel===2?40000:60000):def.ms;
-        const ms=expandedGrowMs(s,duration,id,item);
+        const ms=expandedGrowMs(s,seedBonus(s,id)?duration*.8:duration,id==='glassTray'?'greenhouse':id,item);
         const glass=id==='greenhouse'&&specialtyPlant(item)&&hasExpansionUpgrade(s,'glassseedbed');
         const reason=!available?'Вернись к усадьбе.':id==='bed'&&e.trade?.line?.growMs?'Грядку заняла садовница.':crop?'На этой грядке уже есть посадка.'
           :item==='lunarflower'&&!e.garden?.done?'Сначала помоги Веде.'
@@ -372,7 +378,7 @@ export function expandedGardenStatus(s,now=s.now,legacy=false) {
       });
       const waterReason=!available?'Вернись к усадьбе.':!hasExpansionUpgrade(s,'irrigation')?'Нужен ручной полив.'
         :!left?'Сейчас полив не нужен.':crop.watered?'На этот росток уже подали воду.':'';
-      return { id,title:id==='greenhouse'?'Теплица':id==='bed'?'Первая грядка':id==='bed2'?'Вторая грядка':'Третья грядка',
+      return { id,title:packPlots[id]?.title||(id==='greenhouse'?'Теплица':id==='bed'?'Первая грядка':id==='bed2'?'Вторая грядка':'Третья грядка'),
         x:row.x,y:row.y,crop,item,remainingMs:left,ready:!!crop&&!left,yield:item?yields(item,crop.glass===true):0,plants,
         water:{ available:!waterReason,reason:waterReason,savedMs:Math.floor(left*.25),step:String(crop?.plantedAt??0) } };
     });
@@ -453,7 +459,7 @@ export function expansionPremium(s) {
 }
 
 const ECON = new Set([ 'ECON_BUY','ECON_LIFE_TRIAL','ECON_LIFE_RESTORE','ECON_PLANT','ECON_HARVEST',
-  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT','ECON_BANK' ]);
+  'ECON_WATER','ECON_PROCESS','ECON_PREMIUM','ECON_TRIAL_GIFT','ECON_BANK','ECON_RUBLE' ]);
 export function isExpansionEconomyAction(type) { return ECON.has(type)||type.startsWith('TRADE_')||type.startsWith('STORE_')||type.startsWith('PET_'); }
 export function applyExpansionEconomy(s,a,ok,fail) {
   const e=exp(s), q=econ(s);
@@ -503,6 +509,7 @@ export function applyExpansionEconomy(s,a,ok,fail) {
       { ...s.free,expansion:{ ...e,nodes:{ ...e.nodes, treesap:s.now } } });
   }
   if (type==='ECON_BANK') return creditTestPack(s,id,ok,fail);
+  if (type==='ECON_RUBLE') return applyRuble(s,a,ok,fail,grantPackEffects);
   if (type==='ECON_TRIAL_GIFT') {
     const grant=estateTrialGrant(s);
     if (!grant || grant.id!==id) return fail('Такой награды нет.');
@@ -544,7 +551,8 @@ export function applyExpansionEconomy(s,a,ok,fail) {
       const spend=consumeHome(s,p.seed?{ [p.seed]:1 }:{});
       if (!spend) return fail('Не хватает семян.');
       return patchCrop({ item:p.id,plantedAt:s.now,readyAt:s.now+p.ms,...(p.glass?{ glass:true }:{}) },p.title+' · до урожая '+Math.ceil(p.ms/1000)+' с.',
-        { inventory:spend.inventory },spend.free);
+        { inventory:spend.inventory,...(seedBonus(s,bed.id)?
+          {packFixtures:{...s.packFixtures,seeds:s.packFixtures.seeds-1}}:{}) },spend.free);
     }
     if (type==='ECON_WATER') {
       if (!bed.water.available || !bed.water.savedMs) return fail(bed.water.reason||'Урожай почти созрел.');

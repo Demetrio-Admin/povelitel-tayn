@@ -309,8 +309,16 @@ async function play(browser,origin,[width,height,seed]) {
       const summary=sheet.locator('[data-owned-scope="shop-upgrades"] summary');
       if(mobile)await summary.tap();else await summary.click();
     }
-    await press('project-gemfloor');
-    assert.equal(await project('gemfloor').evaluate(b=>b.classList.contains('is-selected')),true);
+    if(early){
+      assert.equal(await control('project-gemfloor').count(),0,'An unowned ruble alternative was duplicated in the sapphire shop');
+      await press('shop-rubles');
+      assert.ok(await control('ruble-open-floor').isVisible());
+      await press('ruble-open-floor');
+      assert.ok(await control('ruble-buy').isDisabled(),'The premium floor bypassed ordinary repair');
+    }else{
+      await press('project-gemfloor');
+      assert.equal(await project('gemfloor').evaluate(b=>b.classList.contains('is-selected')),true);
+    }
     await close();
     if(!early)await flight();
     assert.deepEqual(errors,[]);

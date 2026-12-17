@@ -1,4 +1,6 @@
+import { SAPPHIRE_FAMILIARS, sapphireOffer } from './sapphireFamiliars.js';
 import './expansionUI.css';
+import { plotHost, packPlots } from './packEffects.js';
 import {purchasedSection,purchasedIsOpen} from './catalogueUI.js';
 import { expansionStatus, walkReason } from './expansionProgress.js';
 import * as economy from './expansionEconomy.js';
@@ -30,6 +32,7 @@ export function waypoint(current,target) {
   return {id:first.entrance,place:first.place};
 }
 export const FAMILIARS=Object.freeze({
+  ...SAPPHIRE_FAMILIARS,
   kapel: { title:'Капель', role:'Водяной лисёнок', art:'./assets/economy/world/spring/fox-sit.webp', unlock:'Пробуди Спящий родник.', ability:'Чутьё, водные проходы и садовая роса.' },
   veresk: { title:'Вереск', role:'Лесной оленёнок', unlock:'Освободи Вереска в лесу.', ability:'Корневые тропы и восстановление леса.' },
   owl: { title:'Лунная сова', role:'Хранительница отражений', unlock:'Освободи сову в болотных руинах.', ability:'Астральные следы и скрытые знаки.' },
@@ -212,7 +215,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     if(id==='house-chest'){storage('chest',true);return true;}
     if(id==='familiar'){collection();return true;}
     if(id==='bog-herbalist'){herbalist();return true;}
-    if(id==='bed2'||id==='bed3'||id==='greenhouse'){
+    if(id==='bed2'||id==='bed3'||id==='greenhouse'||id==='runeBed'){
       if(id==='greenhouse'&&!plot(id))openProject(id);
       else garden(id);
       return true;
@@ -293,7 +296,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
   function collection() {
     const f=a()?.familiar;if(!f)return;
     const keys=Object.keys(FAMILIARS).filter(id=>f.owned.owl||!['kryazh','trill'].includes(id));
-    const visual=keys.filter(id=>!['salamander','griffin','dragon'].includes(id)||f.owned[id]).map(id=>{
+    const visual=keys.filter(id=>!['salamander','griffin','dragon',...Object.keys(SAPPHIRE_FAMILIARS)].includes(id)||f.owned[id]).map(id=>{
       const t=FAMILIARS[id],owned=f.owned[id],selected=f.active===id;
       const place={kryazh:'station',trill:'town'}[id], met=id==='trill'&&a()?.late?.town?.trill;
       const trail=place&&status(place)?.available&&!met?btn(id==='kryazh'?'Найти Кряжа':'К сойке',place===sceneNow()?'exp-hint-source-'+id:'trail-'+place,secondary):'';
@@ -338,8 +341,8 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         ${v.charges?'<small>Осталось действий с ускорением: '+v.charges+'</small>':''}</div></div>`+
       (notice?note(notice):'')+rows+actions(...petActions(id,v,selected),!selected?btn('Позвать бесплатно','exp-familiar-'+id):'',
         id==='griffin'&&selected?btn('Открытые редкие источники','exp-griffin-sources',secondary):'',
-        btn('Все 5 ступеней','exp-pet-tiers',secondary),
-        v.boost?.available?btn('Обучение · '+v.boost.price+' сапф.','exp-pet-boost',secondary):'',
+        branches.length?btn('Все 5 ступеней','exp-pet-tiers',secondary):'',
+        branches.length&&v.boost?.available?btn('Обучение · '+v.boost.price+' сапф.','exp-pet-boost',secondary):'',
         btn('Все фамильяры','exp-familiars',secondary)),{data:{id}});
   }
   function petTiers(id){
@@ -385,10 +388,28 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         <i aria-hidden="true">›</i>
       </button>`;
     };
-    return purchasedSection('shop-pets',offers.filter(o=>o.owned).map(line),{open:purchasedIsOpen('shop-pets')})+
-      `<section class="shop-pets catalog-stock" aria-label="Премиум-фамильяры">${offers.filter(o=>!o.owned).map(line).join('')}</section>`;
+    const sapphire=Object.keys(SAPPHIRE_FAMILIARS).map(id=>sapphireOffer(read(),id)).filter(Boolean);
+    const gemLine=o=>`<button type="button" class="shop-pet" data-action="exp-offer-${o.id}">
+      <img alt="" src="${petImage(o.id)}" loading="lazy" decoding="async">
+      <span><strong>${escape(o.title)}</strong><span>${escape(o.ability)}</span>${o.owned?'':`<span class="shop-price">${cash(o.price)} сапф.</span>`}
+      <b class="${o.owned||o.available?'is-ready':''}">${escape(o.reason)}</b></span><i aria-hidden="true">›</i></button>`;
+    return `<div class="shop-pet-jumps" aria-label="Перейти к разделу фамильяров">
+      ${btn('3 за рубли','exp-shop-jump-rubles',secondary)}${btn('4 за сапфиры','exp-shop-jump-sapphires',secondary)}</div>
+      <h3 data-shop-pet-section="rubles">За рубли</h3><section class="shop-pets catalog-stock" aria-label="Рублёвые фамильяры">${offers.filter(o=>!o.owned).map(line).join('')}</section>
+      <h3 data-shop-pet-section="sapphires">За сапфиры</h3><section class="shop-pets catalog-stock" aria-label="Фамильяры за сапфиры">${sapphire.filter(o=>!o.owned).map(gemLine).join('')}</section>`+
+      purchasedSection('shop-pets',offers.filter(o=>o.owned).map(line),{open:purchasedIsOpen('shop-pets')})+
+      (sapphire.some(o=>o.owned)?purchasedSection('shop-sapphire-pets',sapphire.filter(o=>o.owned).map(gemLine),{open:purchasedIsOpen('shop-sapphire-pets')}):'');
   }
   function premiumOffer(id,shop=null) {
+    const sapphire=sapphireOffer(read(),id);
+    if(sapphire){
+      const o=sapphire;
+      sheet('exp-offer',o.title,o.owned?'В коллекции':'Цена: '+cash(o.price)+' сапф.',
+        `<div class="item-showcase">${img(petImage(id))}</div><p>${escape(o.ability)}</p>`+
+        (!o.owned?note(o.reason):'')+
+        actions(o.owned?btn('Смотреть фамильяров','exp-familiars',secondary):btn('Получить · '+cash(o.price)+' сапф.','exp-offer-buy',{disabled:!o.available}),
+          btn('К витрине','premium',secondary)),{data:{id,shop}});return;
+    }
     const o=economy.expansionPremium(read(),now()).find(x=>x.id===id);if(!o)return;
     if(o.baseId){openProject(id);return;}
     const isDemo=o.currency==='ruble';
@@ -428,6 +449,13 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     return (q?.plots||[]).find(p=>p.id===id);
   }
   function gardenExtra(id='bed') {
+    const extra=Object.keys(packPlots).filter(k=>k!==id && plotHost(k)===id && plot(k));
+    const seeds=read().packFixtures?.seeds;
+    const hint=id==='bed' && extra.length?'<p class="small">Ящик для обычной травы. '+
+      (seeds?'Семена быстрого роста: '+seeds+' · время −20%. Далее обычный посев.':'Обычный посев без затрат.')+'</p>':'';
+    return plotControls(id)+hint+extra.map(k=>plotControls(k)).join('');
+  }
+  function plotControls(id) {
     const p=plot(id);if(!p)return '';
     const options=(p.plants||[]).filter(x=>id!=='bed'||x.id!=='herb').filter(x=>x.available||x.seed);
     const crop=p.crop, stage=crop||p;
@@ -440,16 +468,17 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     });
     const waiting=crop&&id!=='bed'&&stage.readyAt>now();
     if(!controls.some(Boolean)&&!waiting)return '';
-    return `<div class="exp-ritual-control"><strong>${id==='bed'?'Новые семена и уход':crop?growthName(p.item)+' × '+p.yield:'Что посадим?'}</strong>
+    return `<div class="exp-ritual-control"><strong>${plotHost(id)!==id?p.title+' · ':''}${id==='bed'?'Новые семена и уход':crop?growthName(p.item)+' × '+p.yield:'Что посадим?'}</strong>
       ${!crop?options.filter(k=>!k.available).map(k=>'<small>'+escape(k.reason)+'</small>').join(''):''}
       ${waiting?`<small data-exp-build-time="${stage.readyAt}">${clock(stage.readyAt-now())}</small>`:''}
       ${actions(...controls)}</div>`;
   }
   function garden(id) {
+    id=plotHost(id);
     if(id==='bed'){openMainGarden();return;}
     const p=plot(id);if(!p)return;
     const glass=id==='greenhouse';
-    const subtitle=glass?economy.hasExpansionUpgrade(read(),'gemglass')?'Время роста −20% · купол ещё −15%':'Под стеклом · время роста −20%':'Новые культуры';
+    const subtitle=glass?economy.hasExpansionUpgrade(read(),'gemglass')?'Время роста −20% · купол ещё −15%':'Под стеклом · время роста −20%':id==='runeBed'?'Отдельная посадка лунной травы':'Новые культуры';
     sheet('exp-bed',p.title,subtitle,
       gardenExtra(id)+actions(btn('Улучшения сада','estate-garden',secondary),btn('Закрыть','close',secondary)),{data:{id}});
   }
@@ -515,10 +544,13 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     } else if(key.startsWith('exp-repair-'))openProject(key.slice(11));
     else if(key==='exp-process')processSheet();
     else if(key==='exp-process-do'&&panel==='exp-process')transaction({type:'ECON_PROCESS',id:'rootpowder'},processSheet);
+    else if(panel==='premium'&&/^exp-shop-jump-(rubles|sapphires)$/.test(key))
+      document.querySelector('[data-shop-pet-section="'+key.slice(14)+'"]')?.scrollIntoView({block:'start'});
     else if(key.startsWith('exp-offer-')&&key!=='exp-offer-buy')premiumOffer(key.slice(10),panel==='premium'?data:null);
     else if(key==='exp-offer-buy'&&panel==='exp-offer'){
       const id=data.id;
       if(id==='bag')expandStorage('bag',false);
+      else if(sapphireOffer(read(),id)?.available)transaction({type:'PET_SAPPHIRE',id},()=>premiumOffer(id,data.shop));
       else {
         const o=(economy.expansionPremium?.(read(),now())||[]).find(x=>x.id===id);
         if(o?.available) {
@@ -529,7 +561,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
     } else if(/^exp-(plant|harvest|water)-/.test(key)){
       // Only a sheet opened by arriving at this particular plot can tend it.
       const [,operation,id,item]=key.split('-');
-      if(sceneNow()||id!==(panel==='bed'?'bed':panel==='exp-bed'?data?.id:null))return true;
+      if(sceneNow()||plotHost(id)!==(panel==='bed'?'bed':panel==='exp-bed'?data?.id:null))return true;
       const p=plot(id);
       if(operation==='plant'&&p?.plants.some(k=>k.id===item&&k.available))
         transaction({type:'ECON_PLANT',target:id,item},()=>garden(id));

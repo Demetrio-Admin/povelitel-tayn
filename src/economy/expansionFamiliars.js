@@ -1,3 +1,4 @@
+import { applySapphireFamiliar } from './sapphireFamiliars.js';
 // The expansion adds progression to the existing one-slot familiar system.
 // The adventure module owns selection and story gates; this module owns
 // optional skills, deduplicated bond XP and local demo entitlements.
@@ -212,6 +213,7 @@ function award(p,mark,base,boostOnly=false) {
 }
 
 export function applyExpansionPet(s,a,ok,fail) {
+  if(a.type==='PET_SAPPHIRE')return applySapphireFamiliar(s,a,ok,fail);
   const e=eOf(s);
   const id = a.type==='PET_DEMO' ? a.id : a.target;
   const q = petsOf(s) && expansionPetStatus(s,id,s.now,a.rules!=='walk1');
@@ -315,6 +317,10 @@ export function expansionAfterPets(before,result,a) {
   if (!b.forest?.veresk && e.forest?.veresk) { id='veresk'; mark='rescue'; }
   else if (!b.swamp?.owl && e.swamp?.owl) { id='owl'; mark='rescue'; }
   else if (!b.late?.station.kryazh && e.late?.station.kryazh) { id='kryazh'; mark='contract'; }
+  else if (id==='hedgehog' && a.type==='FOREST_EVENT') mark='forest-'+a.id+'-'+a.choice;
+  else if (id==='moth' && a.type==='FREE_BREW' && a.choice==='moth') mark='scarce-ink-'+a.kind;
+  else if (id==='magpie' && ['TRADE_DELIVER','FREE_SELL'].includes(a.type)) mark='trade-'+(a.id||a.target||'order').split(':')[0];
+  else if (id==='hare' && a.type==='SWAMP_EVENT') mark='swamp-'+a.id+'-'+a.choice;
   else if (id==='kryazh' && a.type==='EXP_WALK' && ['forest','road','town'].includes(a.target)) mark='explore-'+a.target;
   else if (id==='kryazh' && a.type==='EXP_PUZZLE' && a.id==='balance-lock') mark='task-brake';
   else if (id==='veresk' && a.type==='EXP_PUZZLE' && a.id==='bridge-roots') mark='task-bridge';

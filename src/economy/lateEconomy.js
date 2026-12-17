@@ -27,7 +27,7 @@ const productTitles={potion:'Целебный настой',tonic:'Хвойны�
   ...Object.fromEntries(Object.entries(artisanItems).map(([id,item])=>[id,item.title]))};
 const products=['potion','tonic'];
 const total=t=>t.stock.potion+t.stock.tonic;
-const cap=t=>stockCapacity+(t.owned.showcaseplus?4:0)+(t.owned.shelf?4:0);
+const cap=t=>stockCapacity+(t.owned.showcaseplus?4:0)+(t.owned.shelf?4:0)+(t.owned.marketStall?2:0);
 const rawLimit=t=>rawCapacity+(t.owned.gemlog?2:0)+(t.owned.annex?4:0)+(t.owned.pollinators?4:0);
 const outputLimit=t=>outputCapacity+(t.owned.annex?4:0)+(t.owned.sortingtray?4:0);
 const slotMs=t=>t.owned.showcaseplus?36000:visitor;
@@ -112,11 +112,13 @@ export const swampSlot=(s,now=s.now)=>specialtySlot(s,now,'swamp',SWAMP_ORDER,wa
 function rate(t) {
   if(!(t.duty&&t.owned.clerk&&t.adaptive))return t.price;
   const n=total(t);
-  return n*6<=t.demand?'high':n*4<=t.demand?'normal':'low';
+  const suggested=n*6<=t.demand?'high':n*4<=t.demand?'normal':'low';
+  return t.clerkBand==='lower'&&suggested==='high'||t.clerkBand==='upper'&&suggested==='low'?'normal':suggested;
 }
+const clerkBands={full:'20–32',lower:'20–26',upper:'26–32'};
 function terms(t,price=rate(t)){
   const {gross,units,label}=rates[price],fee=t.duty?Math.ceil(gross/10):0;
-  return {label,gross,units,fee,net:gross-tare-fee};
+  return {label,gross,units,fee,net:gross-(t.vials>0?0:tare)-fee};
 }
 function roll(t,at,r){
   if(at<t.resetAt)return;
@@ -130,6 +132,7 @@ function sale(t,at){
   const price=rate(t),q=terms(t,price);
   if(!total(t)||t.demand<q.units||!t.nextAt||t.nextAt>at)return false;
   const item=t.stock[products[t.cursor]]?products[t.cursor]:products[1-t.cursor];
+  if(t.vials>0)t.vials--;
   t.stock[item]--; t.cursor=item==='potion'?1:0;
   t.demand-=q.units;
   t.sold++; t.net+=q.net; t.commission+=q.fee; t.gross+=q.gross;
@@ -197,7 +200,7 @@ function advanceLine(t,at){
   }else{
     // At most six automatic bottles per assignment go on the shelf.
     // Extra mastery output waits, unspent, for a separate order.
-    const room=t.owned.shelf||!t.stock.tonic?cap(t)-total(t):0;
+    const room=t.owned.shelf||t.owned.marketStall||!t.stock.tonic?cap(t)-total(t):0;
     const listed=Math.min(2,l.retail,room);
     if(listed)put(t,'potion',listed,at);
     t.bin.potion+=2-listed; l.retail-=listed; t.brewCount++;
@@ -413,7 +416,7 @@ const nextCustomer=(s,t)=>!total(t)?0:t.demand<terms(t).units?t.resetAt-s.now+sl
 function counterRows(s,t,home,stock){
   const q=terms(t),listed=total(t),rows=[];
   for(const item of products){
-    if(item!=='potion'&&!t.owned.shelf)continue;
+    if(item!=='potion'&&!t.owned.shelf&&!t.owned.marketStall)continue;
     const n=stock[item]||0, room=cap(t)-listed;
     const lock=home||(!n?'Свари в котле.':!room?'На полках нет места.':'');
     const buttons=[button('Выставить 1',command('STOCK',{item,choice:'one'}),lock)];
@@ -428,7 +431,13 @@ function counterRows(s,t,home,stock){
     return button(u.label+' '+u.gross+' · +'+u.net,command('PRICE',{choice}),selected?'Выбрано.':home,selected);
   });
   rows.push(row('price','За флакон · '+q.gross+' → '+q.net,
-    'Тара 2'+(t.duty?', комиссия '+q.fee:'')+'. Спрос за флакон: 3 / 4 / 6.',prices,'bank'));
+    (t.vials>0?'Тара 0 · своих флаконов: '+t.vials+' (потом 2 монеты)':'Тара 2')+(t.duty?', комиссия '+q.fee:'')+'. Спрос за флакон: 3 / 4 / 6.',prices,'bank'));
+  if(t.sign) {
+    const signs={sun:'Солнце',moon:'Луна',leaf:'Лист'};
+    const buttons=Object.entries(signs).map(([choice,label])=>button(label,command('SIGN',{choice}),
+      choice===t.sign?'На вывеске.':home,choice===t.sign));
+    rows.push(row('sign','Артель · '+signs[t.sign],'Вывеска на лавке и телеге. Смена бесплатна.',buttons,'bundle'));
+  }
   if(t.owned.seller){
     const who=t.owned.clerk?'Инесса':'Павел';
     const buttons=[button(t.duty?'Торговать лично':'Позвать продавца',command('DUTY',{choice:t.duty?'off':'on'}),home)];
@@ -437,6 +446,13 @@ function counterRows(s,t,home,stock){
     rows.push(row('duty',t.duty?who+' за прилавком':'Личная торговля',
       (t.duty?'10% с продажи. Прилавок работает без тебя.':'Только при открытой игре, без комиссии.')+
       (t.adaptive?' Мало товара: дороже. Много: дешевле.':''),buttons,'bank'));
+    if(t.duty&&t.owned.clerk&&t.adaptive) {
+      const band=t.clerkBand||'full';
+      rows.push(row('clerk-band','Пределы цены · '+clerkBands[band]+' мон.',
+        'Инесса учитывает запас и оставшийся спрос. Сейчас за флакон: '+q.gross+' мон.',
+        Object.entries(clerkBands).map(([choice,label])=>button(label,command('RULE',{choice}),
+          choice===band?'Выбрано.':home,choice===band)),'bank'));
+    }
   }
   return rows;
 }
@@ -659,6 +675,9 @@ export function applyTrade(s,a,ok,fail){
       }
       return finish(u.title+' · −'+u.price+(u.currency==='sapphire'?' сапфиров':' монет')+(u.credit?' · возврат '+u.credit+' монет.':'.'));
     }
+    case 'TRADE_SIGN':
+      t.sign=choice;
+      return finish('У лавки и телеги новая вывеска.');
     case 'TRADE_STOCK':{
       const n=choice==='one'?1:Math.min(cap(t)-total(t),homeInventory(s)[item]);
       if(!n||!spend({[item]:n}))return fail('Не хватает готовых флаконов.');
@@ -678,6 +697,10 @@ export function applyTrade(s,a,ok,fail){
       if(total(t))t.nextAt=now+slotMs(t);
       return finish(t.duty?'Продавец приступил к работе.':'Лично, без комиссии и без продаж в отсутствие.');
     case 'TRADE_RULE':
+      if(Object.hasOwn(clerkBands,choice)) {
+        t.clerkBand=choice;
+        return finish('Инесса выставляет от '+clerkBands[choice].replace('–',' до ')+' монет за флакон.');
+      }
       t.adaptive=choice==='on';
       return finish(t.adaptive?'Инесса подбирает цену по остатку.':'Выбрана постоянная цена.');
     case 'TRADE_PIN':

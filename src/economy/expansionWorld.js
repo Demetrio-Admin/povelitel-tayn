@@ -14,7 +14,7 @@ export const SCENE_HEIGHT = 1280;
 export const CHAMBER_CACHE = Object.freeze({x:465,y:621,w:102,h:87,footW:96,footH:41});
 export const SCENE_ART = Object.freeze({ ...Object.fromEntries(['garden', 'mill', 'chamber', 'swamp'].map(id => [id, assets + id + '.webp'])), forest:FOREST_MAP_ART });
 export const COMPANION_ART = Object.freeze({ kryazh:LATE_ART.kryazh, trill:LATE_ART.trel, ...Object.fromEntries(
-  ['veresk', 'owl', 'salamander', 'griffin', 'dragon'].map(id => [id, assets + id + '.webp'])
+  ['veresk', 'owl', 'salamander', 'griffin', 'dragon','hedgehog','moth','magpie','hare'].map(id => [id, assets + id + '.webp'])
 ) });
 export const HOME_ART = Object.freeze([0, 1, 2].map(n => assets + 'house-' + n + '.webp'));
 export const PORCH_ART = Object.freeze({normal: assets + 'porch-normal.webp', premium: assets + 'porch-premium.webp'});

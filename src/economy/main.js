@@ -2,6 +2,7 @@ import './ui.css';
 import './sheets.css';
 import './bank.css';
 import './sky.css';
+import { canReheat } from './packEffects.js';
 import './portraits.css';
 import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
@@ -231,7 +232,7 @@ function drawContext(goal){
   const id=near;
   const contextual=$('eco-context');contextual.hidden=palette||(id==='shrine' && position?.atShrine && state.free?.adventure?.started)||!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({'trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({'trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',runeBed:'Рунная грядка',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     setLabel($('eco-interact-label'),label);
   }
   setAttr($('eco-guide'),'aria-label',exploring()?'Подсказка Уголька':near===goal.target?'Взаимодействовать с целью':'К цели');
@@ -293,7 +294,7 @@ function drawHUD(){
       companion.dataset.pet=pet;
       companion.setAttribute('aria-label',name+' · Фамильяры');
       companion.querySelector('img').src=petImage(pet);
-      companion.querySelector('span').textContent=({owl:'Сова',salamander:'Спутник',griffin:'Грифон',dragon:'Дракон'})[pet]||name;
+      companion.querySelector('span').textContent=({owl:'Сова',salamander:'Спутник',griffin:'Грифон',dragon:'Дракон',hedgehog:'Ёж',moth:'Мотылёк',magpie:'Сорока',hare:'Заяц'})[pet]||name;
     }
   }
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
@@ -352,6 +353,8 @@ function workTasks(){
   const timer=at=>at?{readyAt:at}:null;
   return [['cauldron','Котёл',state.brewing],['bed','Грядка',state.crop],
     ['bed2','Грядка II',plots?.bed2?.crop],['bed3','Грядка III',plots?.bed3?.crop],
+    ['runeBed','Рунная грядка',plots?.runeBed?.crop],['bed','Рассада I',plots?.seedA?.crop],
+    ['bed','Рассада II',plots?.seedB?.crop],['greenhouse','Лоток',plots?.glassTray?.crop],
     ['greenhouse','Теплица',plots?.greenhouse?.crop],['trade-log','Грибница',timer(shop?.logAt)],
     ['trade-still','Куб',timer(shop?.distill?.[0]?.at)],['trade-still','Погреб',timer(shop?.cellarAt)],
     ['late-line','Сборщик',timer(shop?.routeAt)],['late-line','Смена',timer(shop?.line?.at)],
@@ -604,8 +607,9 @@ function bellowsSheet(){
      ${v.canBuy?'':note(v.reason)}${actions(btn(state.bellows?'Уже установлены':'Установить · '+v.price+' сапфира','buy-bellows',{disabled:!v.canBuy}),btn('Назад','open-workshop',{secondary:true}))}`);
 }
 function heatMarkup(b){
+  if(canReheat(state,validNow())) return '<p class="heat-tip">Жар ускользнул. Тёплая печь даёт ещё одну попытку.</p>'+btn('Разогреть настой ещё раз','pack-reheat');
   if(!b.canTend)return b.tended?`<div class="heat-result ${b.tendHit?'success':''}">${b.tendHit?'✦ Жар пойман! −'+Math.ceil(b.savedMs/1000)+' с':'Жар ускользнул. Настой всё равно приготовится.'}</div>`:'';
-  return `<section class="heat-control" aria-label="Ручное управление жаром"><div class="heat-heading">${img(SPRITE+'icon_fire.webp')}<div><b>Поймай золотой жар</b><small>Одна попытка · до −${Math.ceil(b.savingMs/1000)} с</small></div></div>
+  return `<section class="heat-control" aria-label="Ручное управление жаром"><div class="heat-heading">${img(SPRITE+'icon_fire.webp')}<div><b>Поймай золотой жар</b><small>${state.rubleOwned?.warmHome&&!state.brewing.reheated?'Две попытки':'Одна попытка'} · до −${Math.ceil(b.savingMs/1000)} с</small></div></div>
     <div class="heat-meter" data-heat-meter data-in-zone="${b.inZone}" role="img" aria-label="Указатель тепла и золотая зона"><i class="heat-zone" style="left:${b.zoneStart*100}%;width:${(b.zoneEnd-b.zoneStart)*100}%"></i><b class="heat-marker" style="left:${b.phase*100}%"></b></div>
     <p class="heat-tip" data-heat-tip>Когда огонёк попадёт в золотую область, нажми кнопку.</p>
     ${btn('Поддержать жар','brew-tend')}</section>`;
@@ -628,6 +632,7 @@ function refreshBrewUI(){
     const tip=modal.querySelector('[data-heat-tip]');if(tip){const message=b.ready?'Настой уже готов.':b.inZone?'Сейчас! Поддержи жар.':'Когда огонёк попадёт в золотую область, нажми кнопку.';if(tip.textContent!==message)tip.textContent=message;}
   }
   const p=modal.querySelector('[data-brew-price]');if(p&&p.dataset.brewPrice!==String(b.price)){p.dataset.brewPrice=String(b.price);p.textContent=String(b.price)}
+  const retry=modal.querySelector('[data-action="pack-reheat"]');if(retry)retry.disabled=b.ready;
   const rushBtn=modal.querySelector('[data-action="brew-accelerate"]'),confirm=modal.querySelector('[data-action="brew-accelerate-confirm"]'),rushTime=modal.querySelector('[data-rush-time]');
   if(rushBtn){rushBtn.disabled=!b.canAccelerate;const label=b.ready?'Настой уже готов':`Завершить сейчас · ${b.price} сапф.`;if(rushBtn.textContent!==label)rushBtn.textContent=label;}
   if(confirm){confirm.disabled=!b.canAccelerate;const label=b.ready?'Настой уже готов':`Завершить · ${b.price} сапф.`;if(confirm.textContent!==label)confirm.textContent=label;if(panelData)panelData.price=Math.min(panelData.price,b.price);}
@@ -822,6 +827,7 @@ function menuSheet(){
   }
   sheet('menu','Меню','Своя печать',
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
+    (bankReady(state)?actions(btn('Ведьмина лавка','shop-store-open',{secondary:true})):'')+
     regional.link()+late.shortcut()+audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       btn('Старое сохранение','trial-profile',{secondary:true}),
@@ -1180,6 +1186,7 @@ function action(actionName){
   if(actionName==='open-workshop'){workshopSheet();return;}
   if(actionName==='open-bellows'){bellowsSheet();return;}
   if(actionName==='buy-bellows'){if(dispatch({type:'BUY_BELLOWS'},{keep:true}))workshopSheet();return;}
+  if(actionName==='pack-reheat'){const b=brewStatus(state,validNow());if(b&&dispatch({type:'PACK_REHEAT',orderId:b.orderId},{keep:true}))recipeSheet();return;}
   if(actionName==='brew-tend'){const b=brewStatus(state,validNow());if(b&&dispatch({type:'BREW_TEND',orderId:b.orderId,startedAt:b.startedAt},{keep:true}))recipeSheet();return;}
   if(actionName==='brew-accelerate'){accelerationSheet();return;}
   if(actionName==='brew-accelerate-confirm'){const b=brewStatus(state,validNow());if(b?.ready){recipeSheet();return;}if(data&&dispatch({type:'BREW_ACCELERATE',...data},{keep:true}))recipeSheet();return;}

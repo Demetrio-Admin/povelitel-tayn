@@ -1,3 +1,4 @@
+import { SAPPHIRE_FAMILIARS } from './sapphireFamiliars.js';
 // Все главы одной пробной игры. Деньги, находки и открытия начисляются
 // только при законном действии в журнале. Перемещение между картами бесплатно.
 import { LATE_SCENES, isLateScene, lateState, lateDay, lateAccess, lateLead, lateScene, lateControls,
@@ -14,6 +15,7 @@ export const EXPANSION_SCENES = Object.freeze({
   ...LATE_SCENES,
 });
 const PETS = {
+  ...Object.fromEntries(Object.entries(SAPPHIRE_FAMILIARS).map(([id,f])=>[id,f.title])),
   kapel: 'Капель', veresk: 'Вереск', owl: 'Лунная сова',
   kryazh: 'Кряж', trill: 'Трель',
   salamander: 'Огненная саламандра', griffin: 'Серебряный грифон', dragon: 'Астральный дракон',
@@ -110,6 +112,7 @@ export function walkReason(s, target, choice) {
 
 export function expansionFamiliars(s, e = s.free?.expansion) {
   const owned = {
+    ...Object.fromEntries(Object.keys(SAPPHIRE_FAMILIARS).map(id=>[id,!!e?.pets?.licensed?.[id]])),
     kapel: !!s.free?.adventure?.fox, veresk: !!e?.forest.veresk, owl: !!e?.swamp.owl,
     kryazh: !!e?.late?.station.kryazh, trill: false,
     salamander: !!e?.pets?.licensed?.salamander, griffin: !!e?.pets?.licensed?.griffin, dragon: !!e?.pets?.licensed?.dragon,

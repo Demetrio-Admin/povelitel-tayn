@@ -1,6 +1,7 @@
 // Локальная альфа. Рецепты и цена пары настоев из основной игры; сессий,
 // платежей и других ключей хранения этот модуль не читает и не изменяет.
 import { RECIPES } from '../config/recipes.js';
+import { applyPackAction } from './packEffects.js';
 import { DAILY_POOL } from '../config/daily.js';
 import { applyVillage } from './village.js';
 import { applyFree, beginFree, depleted, freeGoal, freeOrder, freeUpgrades } from './freeEconomy.js';
@@ -312,6 +313,7 @@ function apply(s, a) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansion(s, a, ok, fail);
   }
+  if (type.startsWith('PACK_')) return applyPackAction(s,a,ok,fail);
   if (type.startsWith('REGION_')) return applyRegion(s,a,ok,fail);
   if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');

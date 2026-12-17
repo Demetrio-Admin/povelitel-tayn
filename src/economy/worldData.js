@@ -69,7 +69,7 @@ export const workTables = {
   mortar: { k:'mortar', x:992, y:5033, w:76, h:80 },
 };
 export const stockDesk = (s, home = s?.free?.expansion?.economy?.upgrades) =>
-  home?.stocktable ? (s.bellows ? workTables.compact : workTables.stocktable) : null;
+  home?.stocktable || s?.rubleOwned?.warmHome ? (s.bellows ? workTables.compact : workTables.stocktable) : null;
 export const brewDesk = (s, home = s?.free?.expansion?.economy?.upgrades) =>
   home?.workshop ? workTables.workshop : s?.free?.expansion && s.mortar ? workTables.mortar : null;
 // The player's house, north-west lock, old beds and village stay put. A short
@@ -261,6 +261,7 @@ export function navigation(bed, state = {}) {
       solidAt(log.x, log.y, 108, 48), solidAt(rock.x, rock.y, 210, 105),
       ...(bed ? [bedRect(bed)] : []),
       ...Object.values(free?.expansion?.economy?.plots || {}).filter(validBed).map(bedRect),
+      ...(free?.expansion?.economy?.plots?.runeBed?[bedRect(free.expansion.economy.plots.runeBed)]:[]),
       ...(free?.expansion?.economy?.plots?.greenhouse
         ? [solidAt(greenhousePoint.x, greenhousePoint.y, 210, 146)] : []),
     ],
@@ -374,6 +375,7 @@ export function entities(state, placing = false, expansion = state.free?.expansi
           k: 'cache-closed', x: 1113, y: 5226, w: 92, h: 82, approach: [-106, -22] });
         if (hasExpansionUpgrade(state, 'land')) nodes.push(greenhouseNode(state));
         for (const [id, p] of Object.entries(state.free.expansion.economy?.plots || {})) {
+          if (id==='runeBed') nodes.push({...p,id,name:'Рунная грядка',approach:[-94,-5],k:'bed',w:146,h:98,extraBed:true});
           if (validBed(p)) nodes.push({ ...p, id, name: id === 'bed2' ? 'Грядка II' : 'Грядка III',
             approach: [0, 89], k: 'bed', w: 160, h: 110, extraBed: true });
         }

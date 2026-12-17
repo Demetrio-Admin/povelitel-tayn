@@ -1,7 +1,7 @@
 // The shore, old arch and the single river bridge are a continuous plate.
 // Only the short, revealed landing has a second (cached) deck. Buildings,
 // people and puzzles are grounded objects independent of the scenery.
-import { tile, glow, sprite, oval, smallRing, fingerpost, paintHero, paintSceneCompanion, paintResident,
+import { tile, glow, sprite, oval, smallRing, paintWarehouse, fingerpost, paintHero, paintSceneCompanion, paintResident,
   paintSceneMap, magicGlyph, drawSceneSources, drawSceneHand } from './worldArt.js';
 import { SCENE_LAYOUT } from './expansionWorld.js';
 import { SWAMP_MAP, SWAMP_WORKS, SWAMP_HIDDEN_PLANKS, SWAMP_HOUSE_DOOR_X,
@@ -185,7 +185,10 @@ function swampWork(c,a,p,k,r,t,now,open) {
   if(k==='house'||k==='stall'||k==='plot'){
     if(!o[k]){raisedLot(c,a,p,k);return;}
   }
-  if(k==='house')draw(art(a,'cottage')||a.cottage);
+  if(k==='house'){
+    draw(art(a,'cottage')||a.cottage);
+    if(r.crates)paintWarehouse(c,a,x,y);
+  }
   else if(k==='stall'){
     if(o.seller && r.duty && art(a,'seller'))
       paintResident(c,a,{k:'swamp-seller',x,y:y-30,w:72,h:112},t);
@@ -206,7 +209,12 @@ function swampWork(c,a,p,k,r,t,now,open) {
     }
   } else if(k==='stock'){
     if(o.rack)sprite(c,art(a,'rack')||a.shelf,x,y-58,89,82);
-    draw(a['cache-closed']||a.shelf);
+    if(r.crates) {
+      for(const [slot,dx] of [['local',-26],['freight',26]]){
+        sprite(c,a['cache-closed']||a.shelf,x+dx,y,56,52);
+        if(Object.values(r.crates[slot]).some(Boolean))glow(c,x+dx,y-24,25,dx<0?'#dca4569c':'#70c8d89c');
+      }
+    } else draw(a['cache-closed']||a.shelf);
     if(r.cargo)sprite(c,a.city_walk_sacks,x+40,y+3,56,48);
   } else if(k==='plot'){
     const done=r.crop?.at<=now;

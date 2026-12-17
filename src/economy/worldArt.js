@@ -10,14 +10,18 @@ import { springArt, shrine, foxCache, stones, sockets, braziers, fireHeat, socke
 import { HOME_ART, PORCH_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, HOLD_MS, CHAMBER_CACHE } from './expansionWorld.js';
 import { FOREST_WORKS, FOREST_FX, FOREST_HOUSE_DOOR_X, inForestHouse } from './forestWorld.js';
 import { hasExpansionUpgrade } from './expansionEconomy.js';
+import { shelfUsed, runePoint } from './packEffects.js';
 
 // A repair is not a new whole house. Keep each physical part independent
 // even on old ledgers where the shop front was bought before the roof.
 const visibleRepairs = ['floor','window','roof','facade','showcase','workshop','stocktable','land',
   'greenhouse','gemfloor','gemwindow','gemroof','gemglass','enchantedhearth','alchemy','capacity'];
+const packLooks = ['firstBrew','marketStall','warmHome','luxuryHome','greenCorner','runeBed',
+  'masterGreenhouse','forestPack','dockWarehouse','guild'];
 export function homeVisual(s, after) {
   const h = { hearth: !!s.free?.upgrades?.hearth || after === 'hearth' };
   for (const id of visibleRepairs) h[id] = id === after || hasExpansionUpgrade(s, id);
+  for (const id of packLooks) if(id===after || s.rubleOwned?.[id]) h[id]=true;
   // The result preview always includes the prerequisite, even on a newly
   // unlocked tab. It never writes to the actual save or its project timers.
   if (h.gemfloor) h.floor = true;
@@ -31,16 +35,24 @@ export function homeVisual(s, after) {
 const estatePath = name => 'assets/economy/expansion/' + name + '.webp';
 export function estateAssets(h) {
   const files = [['exp-house-1', HOME_ART[0]]];
-  if (h.window || h.roof) files.push(['exp-house-2', HOME_ART[1]]);
+  if (h.window || h.roof || h.warmHome) files.push(['exp-house-2', HOME_ART[1]]);
   if (h.facade || h.showcase) files.push(['exp-house-3', HOME_ART[2]]);
   if (h.gemroof) files.push(['porch-premium', PORCH_ART.premium]);
   if (h.floor && !h.gemfloor) files.push(['parquet', estatePath('parquet')]);
   for (const key of ['gemfloor','gemwindow','gemroof','gemglass']) if (h[key]) files.push([key, estatePath(key)]);
   if (h.land && !h.gemglass) files.push(['greenhouse', estatePath('greenhouse')]);
   if (h.land && !h.greenhouse) files.push(['glassframe', estatePath('glassframe')]);
-  if (h.stocktable) files.push(['coven_table', estatePath('coven_table')]);
+  if(h.luxuryHome){
+    files.push(['pack-cabinet','assets/city-interiors/coven_cabinet.webp']);
+    if(!h.gemwindow) files.push(['gemwindow',estatePath('gemwindow')]);
+  }
+  if(h.greenCorner || h.masterGreenhouse)files.push(['pack-garden','assets/economy/late/glassseedbed.webp']);
+  if(h.luxuryHome)files.push(['pack-lamp','assets/economy/late/lamp.webp']);
+  if(h.marketStall || h.firstBrew)files.push(['pack-shelf','assets/economy/late/swamp-rack.webp']);
+  if(h.dockWarehouse) files.push(['pack-warehouse','assets/economy/late/warehouse.webp']);
+  if (h.stocktable || h.warmHome) files.push(['coven_table', estatePath('coven_table')]);
   if (h.workshop) files.push(['society_workbench', estatePath('society_workbench')]);
-  if (h.alchemy || h.capacity) {
+  if (h.alchemy || h.capacity || h.firstBrew || h.marketStall) {
     files.push(['flask-blue','assets/sprites/icon_potion_mana.webp'], ['flask-gold','assets/sprites/icon_potion_warm.webp']);
   }
   if (h.enchantedhearth) files.push(['sapphire','assets/sprites/icon_sapphire.webp']);
@@ -53,7 +65,13 @@ export async function estatePreview(canvas, s, afterId, focusId) {
   if (!canvas || !previewArt) return;
   const home = homeVisual(s, afterId), a = { ...previewArt };
   previewJobs.set(canvas, home);
-  await Promise.all(estateAssets(home).map(async ([key, file]) => {
+  if(packLooks.includes(afterId)) s={...s,rubleOwned:{...s.rubleOwned,[afterId]:true}};
+  if(focusId==='masterGreenhouse')home.land=home.greenhouse=true;
+  const files=estateAssets(home);
+  if(['marketStall','guild'].includes(focusId)) files.push(['late-shop','assets/economy/late/shop.webp']);
+  if(focusId==='forestPack') files.push(['forest-nursery-empty','assets/economy/late/forest-nursery-empty.webp']);
+  if(focusId==='dockWarehouse') files.push(['swamp-cottage','assets/economy/late/swamp-cottage.webp']);
+  await Promise.all(files.map(async ([key, file]) => {
     if (!a[key]) a[key] = await loadOptionalArt(file);
   }));
   if (previewJobs.get(canvas) !== home) return;
@@ -603,6 +621,9 @@ export function paintBase(a) {
 
 const deskFocus = p => [p.x - 100, p.y - 91, 200];
 const focusBoxes = {
+  firstBrew:[872,4957,360],warmHome:[581,4828,652],luxuryHome:[581,4828,652],luxuryExterior:[440,4825,920],
+  greenCorner:[1025,4586,320],runeBed:[-160,-126,320],masterGreenhouse:[1560,4558,421],
+  marketStall:[680,4266,364],guild:[680,4266,364],forestPack:[492,1158,372],dockWarehouse:[1460,483,980],
   floor: [620,4976,560], window: [931,4833,249], roof: [627,4831,548],
   facade: [774,5014,422], showcase: [655,5050,273], hearth: [600,4807,342],
   stocktable: deskFocus(workTables.stocktable), workshop: deskFocus(workTables.workshop), alchemy: deskFocus(workTables.workshop),
@@ -611,17 +632,32 @@ const focusBoxes = {
 function renderEstatePreview(canvas, a, s, home, id) {
   const c = canvas.getContext('2d');
   c.save();
-  const [x,y,w] = focusBoxes[id] || focusBoxes.floor;
+  let [x,y,w] = focusBoxes[id] || focusBoxes.floor;
+  if(id==='runeBed'){x+=runePoint.x;y+=runePoint.y;}
   c.drawImage(a.meadow, 0, 0, canvas.width, canvas.height);
   c.fillStyle = '#18132670'; c.fillRect(0,0,canvas.width,canvas.height);
   c.scale(canvas.width/w, canvas.width/w); c.translate(-x,-y);
-  if (id === 'greenhouse' || id === 'land') {
+  if(id==='greenCorner' || id==='runeBed'){
+    if(id==='greenCorner'||home.runeBed) paintEntity(c,a,{id:id==='greenCorner'?'bed':id,k:'bed',
+      x:x+w/2,y:y+126,w:154,h:100,extraBed:true},s,0);
+    else sprite(c,a.flora,x+144,y+114,74,55);
+  } else if(id==='marketStall'||id==='guild'){
+    paintEntity(c,a,{...estateSites['late-shop'],id:'late-shop',built:true,trade:true},s,0);
+  } else if(id==='forestPack'){
+    const r={owned:{plot:true,plot2:true}};
+    forestWork(c,a,r,'plot',{...FOREST_WORKS.plot,x:591},0,0,false);
+    if(home.forestPack||s.free?.expansion?.forestRegion?.owned?.plot2)
+      forestWork(c,a,r,'plot2',{...FOREST_WORKS.plot2,x:769},0,0,home.forestPack);
+  } else if(id==='dockWarehouse'){
+    sprite(c,a['swamp-cottage']||a.cottage,1950,999,520,492);
+    if(home.dockWarehouse) paintWarehouse(c,a,1950,999);
+  } else if (id === 'greenhouse' || id === 'land' || id==='masterGreenhouse') {
     if (home.land) paintGreenhouse(c, a, greenhouseNode(s,home.greenhouse,home.gemglass), s);
     else {
       sprite(c, a.bush, 1705, 4728, 119, 88);
       sprite(c, a.flora, 1811, 4755, 78, 70);
     }
-  } else if (['roof','facade','showcase'].includes(id)) paintRoof(c, a, 1, home);
+  } else if (['roof','facade','showcase','luxuryExterior'].includes(id)) paintRoof(c, a, 1, home);
   else {
     paintHome(c, a, s, 0, 0, home);
     const preview = { ...s, free: { ...s.free, upgrades: { ...s.free?.upgrades, hearth: home.hearth } } };
@@ -637,7 +673,8 @@ export function paintHome(c, a, state, time, roof, home) {
   c.save();
   c.globalAlpha = 1 - roof;
   const finish = home?.floor && ((home.gemfloor && a.gemfloor) || a.parquet);
-  const pane = home?.window && ((home.gemwindow && a.gemwindow) || a['exp-house-2']);
+  const pane = (home?.window||home?.warmHome||home?.luxuryHome) &&
+    (((home.gemwindow||home.luxuryHome) && a.gemwindow) || a['exp-house-2']);
   const stock = a.coven_table && stockDesk(state, home);
   const desk = brewDesk(state, home), bench = desk && a[desk.k] ? desk : null;
   const alchemy = !!(bench && home?.alchemy && a['flask-blue'] && a['flask-gold']);
@@ -653,6 +690,8 @@ export function paintHome(c, a, state, time, roof, home) {
     room = a.furnished.plate;
   }
   c.drawImage(room, interior.x - interior.w / 2, interior.y - interior.h);
+  if (home?.warmHome || home?.firstBrew || home?.luxuryHome)
+    paintFittings(c,a,state,home,stock,dryer,bench);
   if (!state.cleaned?.includes('broom')) {
     const rnd = mulberry32(811);
     for (let i = 0; i < 43; i++) {
@@ -741,6 +780,12 @@ export function paintRoof(c, a, amount, home) {
     oval(c, 900, 5316, 242, 25, '#21170f76');
     c.drawImage(cottagePlate(a, home), 643, 4881, 514, 455);
     if (home.window) glow(c, 793, 5144, 74, home.gemwindow ? '#59c4ff67' : '#ffb65c73');
+    if(home.luxuryHome){
+      for(const [x,y] of [[homeEntry.x-51,homeEntry.sill+12],[1015,5300]]){
+        sprite(c,a['pack-lamp']||a.city_walk_lamp,x,y,77,129,false,false);
+        glow(c,x+17,y-85,83,'#ffd174bd');
+      }
+    }
   } else sprite(c, a.cottage, 900, 5336, 613, 455);
   c.restore();
 }
@@ -921,12 +966,88 @@ function paintResident(c, a, p, t) {
   c.restore();
 }
 
+// Reuse the game's painted sprites. The same layers are used in live play
+// and preview; the till, shelf and garden pockets are separate inventories.
+function bottleRack(c,a,x,y,count,scale=1) {
+  c.save();
+  c.translate(x,y); c.scale(scale,scale);
+  if(a['pack-shelf']){
+    // Retain the carved plank and brackets, not the coins on the old shelf.
+    const plank=a['pack-shelf'];
+    c.drawImage(plank,0,plank.height*.59,plank.width,plank.height*.41,-38,-14,76,23);
+  } else {
+    c.fillStyle='#653e24';c.strokeStyle='#301d15';c.lineWidth=1.6;
+    c.beginPath();c.roundRect(-35,-15,70,15,4);c.fill();c.stroke();
+    for(const dx of [-28,28])oval(c,dx,-5,2,2,'#daa95e');
+  }
+  for(let i=0;i<2;i++){
+    const img=a[i?'flask-gold':'flask-blue'];
+    if(!img)continue;
+    c.save();if(i>=count)c.globalAlpha*=.56;
+    sprite(c,img,i?15:-15,-10,27,30,false,false);
+    c.restore();
+  }
+  c.restore();
+}
+function paintFittings(c,a,state,h,desk,dryer,bench){
+  c.save();
+  if(h.warmHome){
+    for(const x of [1018,1112]){
+      c.fillStyle='#594029';c.strokeStyle='#231b15';c.lineWidth=1.5;
+      c.beginPath();c.roundRect(x-7,4885,14,79,3);c.fill();c.stroke();
+      for(const y of [4895,4948]){
+        c.fillStyle='#bc8a45';c.fillRect(x-6,y,12,4);
+        oval(c,x,y+2,1.7,1.7,'#362933');
+      }
+    }
+    if(desk){
+      sprite(c,a.candle_group_01,desk.x+12,desk.y-20,25,32,false,false);
+      glow(c,desk.x+12,desk.y-47,32,'#efa2426d');
+    }
+  }
+  if(h.luxuryHome && a['pack-cabinet']){
+    if(!dryer)sprite(c,a['pack-cabinet'],980,bench?4946:4968,72,111,false,false);
+    sprite(c,a['pack-cabinet'],1140,5067,64,99,true,false);
+    glow(c,1063,4922,73,'#71d1ff80');
+    for(let i=0;i<3;i++)oval(c,1064,4902+i*19,3,5,'#ffdea4');
+  }
+  if(h.firstBrew)bottleRack(c,a,1061,5007,shelfUsed(state),.92);
+  c.restore();
+}
+function guildSign(c,a,state,x,y,r) {
+  const shape=state.free?.expansion?.trade?.sign || 'sun';
+  c.save(); c.translate(x,y);
+  oval(c,0,2,r+2,r+2,'#2a1921');oval(c,0,0,r,r,'#c69149');
+  oval(c,0,0,r-2,r-2,'#342436');smallRing(c,0,0,r-4,r-4,'#92613a',1);
+  if(shape==='leaf')sprite(c,a.life_leaf,0,.62*r,1.36*r,1.32*r,false,false);
+  else if(shape==='moon'){
+    oval(c,-1,0,r*.58,r*.58,'#bde7ff');
+    oval(c,r*.18,-r*.12,r*.45,r*.45,'#342436');
+  } else {
+    oval(c,0,0,.37*r,.37*r,'#ffcd70');
+    for(let i=0;i<8;i++){c.rotate(Math.PI/4);oval(c,0,-r*.58,1.3,2.7,'#fde8a0');}
+  }
+  c.restore();
+}
+export function paintWarehouse(c,a,x,y) {
+  if(!a['pack-warehouse'])return;
+  sprite(c,a['pack-warehouse'],x-113,y-26,176,160,false,false);
+  sprite(c,a.city_walk_sacks,x-143,y-24,58,50,false,false);
+}
+
 function paintGreenhouse(c, a, p, state) {
   const { x, y, w, h, crop } = p;
   const building = a[p.k] || a.greenhouse;
   if (p.built && building) {
     oval(c, x, y - 10, 116, 22, '#17142a5e');
     sprite(c, building, x, y, w, h, false, false);
+    if(state.rubleOwned?.masterGreenhouse){
+      sprite(c,building,x+79,y,125,108,false,false);
+      if(a['pack-garden'])sprite(c,a['pack-garden'],x+79,y-2,66,50,false,false);
+      else nursery(c,x+73,y-6,true);
+      if(state.free?.expansion?.economy?.plots?.glassTray?.crop)
+        sprite(c,a.herb,x+73,y-12,46,47,false,false);
+    }
     if(p.trays) {
       if(a['late-glassseedbed'])sprite(c,a['late-glassseedbed'],x-61,y-8,83,60,false,false);
       else nursery(c,x-68,y-14,true);
@@ -1042,12 +1163,14 @@ export function paintEntity(c, a, p, state, t) {
       sprite(c,a.city_walk_sacks,x+48,y+4,52,37,false,false);
       smallRing(c,x+48,y-9,19,7,'#a4aaffba',2.2);
     }
+    if(id==='late-shop' && state.rubleOwned?.marketStall) bottleRack(c,a,x-10,y-37,2,1.04);
+    if(id==='late-shop' && state.rubleOwned?.guild) guildSign(c,a,state,x+5,y-h+37,19);
     if(p.seller) {
       const seller = p.seller==='clerk' ? a['late-npc-clerk'] || a['npc-marfa'] || a.npc_ilaria
         : a['late-npc-seller'] || a.savva;
       sprite(c,seller,x-70,y+8,68,132+1.2*Math.sin(2*t));
     }
-    if(id==='late-shop' && state.free.expansion.trade?.opened && !state.free.expansion.late?.road?.inn){
+    if(id==='late-shop' && state.free?.expansion?.trade?.opened && !state.free.expansion.late?.road?.inn){
       // The buyer has walked away. Her shadow still faces the counter.
       c.save(); c.translate(x+13,y+20); c.transform(.57,-.11,.16+.09*Math.sin(t*1.1),-.42,0,0);
       c.globalAlpha=.5+.09*Math.sin(t*1.4);c.drawImage(counterShadow(a['npc-marfa'] || a.npc_ilaria),-45,-132);c.restore();
@@ -1149,8 +1272,11 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.mushroom_blue_01, x + 24, y + 14, 61, 58);
     glow(c, x, y - 26, 95 + Math.sin(t * 3) * 9, '#90ffd582');
   }
-  if (id === 'cart')
-    sprite(c,a.city_walk_cart,x+salesCart.wagon[0],y+salesCart.wagon[1],89,73);
+  if (id === 'cart') {
+    const sx=x+salesCart.wagon[0],sy=y+salesCart.wagon[1];
+    sprite(c,a.city_walk_cart,sx,sy,89,73);
+    if(state.rubleOwned?.guild) guildSign(c,a,state,sx,sy-41,15);
+  }
   if (id === 'lantern') {
     sprite(c, a[p.k], x, y, w, h);
     if (state.lanternLit) {
@@ -1178,6 +1304,15 @@ export function paintEntity(c, a, p, state, t) {
     }
   }
   else sprite(c, a[p.k], x, y + hop, w, h, false, !['cobweb', 'broom', 'cart'].includes(id));
+  if (id==='cauldron' && state.rubleOwned?.luxuryHome){
+    glow(c,x,y-40,41,'#77c3f570');
+    smallRing(c,x,y-45,32,8,'#ba8144',2.2);
+    sprite(c,a.rune_sigil_01,x,y-23,33,33,false,false);
+  }
+  if(id==='hearth'&&state.rubleOwned?.warmHome){
+    glow(c,x,y-41,68,'#ffb949b9');
+    sprite(c,a.icon_fire,x,y-14,51,53,false,false);
+  }
   if (id === 'hearth' && state.hearthLit) {
     glow(c, x, y - 54, 65 + 7 * Math.sin(t * 8), '#ffad4ebd');
     if (state.free?.upgrades.hearth) {
@@ -1242,6 +1377,18 @@ export function paintEntity(c, a, p, state, t) {
   if(p.seedRack){
     if(a['late-seedrack'])sprite(c,a['late-seedrack'],x-48,y-9,58,49,false,false);
     else nursery(c,x-42,y-10);
+  }
+  if(id==='bed' && state.rubleOwned?.greenCorner) {
+    if(a['pack-garden'])sprite(c,a['pack-garden'],x+39,y+6,84,62,false,false);
+    for(const [key,dx] of [['seedA',26],['seedB',52]]){
+      if(!a['pack-garden'])nursery(c,x+dx,y+4,true);
+      if(state.free?.expansion?.economy?.plots?.[key]?.crop) sprite(c,a.herb,x+dx,y-4,38,38,false,false);
+    }
+  }
+  if(id==='runeBed'){
+    glow(c,x+13,y-25,58,'#6dffcc6d');
+    sprite(c,a.rune_sigil_01,x+15,y-4,38,38,false,false);
+    for(const dx of [-10,40])oval(c,x+dx,y-24-dx*.29,2.4,2.4,'#b3ffdb');
   }
   const crop = p.extraBed ? p.crop : state.crop;
   if ((id === 'bed' || p.extraBed) && crop) {
@@ -1709,9 +1856,9 @@ export function paintSceneMap(c,img,map,view) {
   c.drawImage(img,(x-map.x)*sx,(y-map.y)*sy,w*sx,h*sy,x,y,w,h);
 }
 
-const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111], kryazh:[109,87],trill:[89,85] };
+const petSizes = { veresk: [127, 125], salamander: [106, 68], griffin: [122, 115], dragon: [112, 111], kryazh:[109,87],trill:[89,85], hedgehog:[79,79], moth:[75,75], magpie:[96,96], hare:[97,97] };
 const petColors = { veresk: '#aaffa059', salamander: '#ffac418a',
-  griffin: '#ffe7b358', dragon: '#bf9df983', kryazh:'#f9c57a4c', trill:'#84d9f350' };
+  griffin: '#ffe7b358', dragon: '#bf9df983', kryazh:'#f9c57a4c', trill:'#84d9f350', hedgehog:'#aaffa039', moth:'#b0a9ff4f', magpie:'#ffdd9440', hare:'#ccd8ef42' };
 
 // The four legs are separated below their knees in the approved 192px
 // fawn painting. Pivot those strips at their actual joints instead of
@@ -1773,10 +1920,11 @@ export function paintSceneCompanion(c, a, p, id, t) {
   const pace = t ? p.pace || 0 : 0;
   const phase = (p.walked || 0) * tau / (id === 'salamander' ? 76 : 124);
   const step = Math.sin(phase), breath = t ? Math.sin(t * 2.35) * (1 - pace) : 0;
-  const winged = id === 'griffin' || id === 'dragon' || id === 'trill';
-  const overhead = winged ? pace * (13 + Math.sin(t * 4.5) * 2)
+  const alwaysFlying=id==='moth'||id==='magpie';
+  const winged = id === 'griffin' || id === 'dragon' || id === 'trill' || alwaysFlying;
+  const overhead = alwaysFlying?55+(t?Math.sin(t*4.5)*3:0)+pace*15:winged ? pace * (13 + Math.sin(t * 4.5) * 2)
     : (id === 'veresk' ? 2.3 : 1.2) * pace * step * step;
-  oval(c, p.x, p.y - 4, w * .28 - overhead * .13, 8, '#17251a72');
+  oval(c, p.x, p.y - 4, Math.max(w*.15,w * .28 - overhead * .13), 8, '#17251a72');
   glow(c, p.x, p.y - h * .38 - overhead, w * .58, petColors[id]);
   c.save();
   c.translate(p.x, p.y - overhead);
@@ -2166,7 +2314,7 @@ function forestPlant(c,a,r,k,p,t) {
   }
 }
 
-function forestWork(c,a,r,k,p,t,now){
+function forestWork(c,a,r,k,p,t,now,canopy){
   const {x,y,w,h}=p,o=r.owned||{};
   const draw=(img,w2=w,h2=h,x2=x,y2=y)=>sprite(c,img,x2,y2,w2,h2);
   if(k==='house') {
@@ -2186,6 +2334,7 @@ function forestWork(c,a,r,k,p,t,now){
     const crop=r[k==='plot'?'crop':'crop2'], done=crop?.at<=now;
     if(k==='plot2'&&o.gemplot2&&a['forest-glass'])draw(a['forest-glass'],183,144,x,y-20);
     draw(done?a['forest-nursery']||a.bed:a['forest-nursery-empty']||a.bed);
+    if(k==='plot2'&&canopy&&a['porch-normal'])sprite(c,a['porch-normal'],x,y-47,181,128,false,false);
     if(crop && !done)for(let i=-1;i<=1;i++)
       draw(a.herb,31,34,x+i*29,y-37-Math.abs(i)*3);
     if(done)glow(c,x,y-62,51,'#bef08b58');
@@ -2272,7 +2421,7 @@ export function paintForestClearing(c,a,state,points,t,view,hero,pet,petId) {
     else if(p===pet)paintSceneCompanion(c,a,pet,petId,t);
     else {
       c.save();c.globalAlpha*=p.opacity;
-      forestWork(c,a,r,p.key,p,t,now);
+      forestWork(c,a,r,p.key,p,t,now,state.rubleOwned?.forestPack);
       c.restore();
     }
   }

@@ -7,3 +7,7 @@ tools/art/out*/
 tools/ui/shots/
 tools/world/shots/
 tools/ui/dom/stand.bundle.js
+
+# Isolated economy online spike
+dist-economy-online/
+.env.economy-online.local

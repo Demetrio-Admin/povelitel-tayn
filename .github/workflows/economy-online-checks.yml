@@ -1,0 +1,38 @@
+name: Economy online foundation — isolated checks
+
+on:
+  push:
+    branches: ['dot/economy-online']
+  pull_request:
+    paths:
+      - 'online/economy/**'
+      - 'economy-online.html'
+      - 'src/economy-online/**'
+      - 'vite.economy-online.config.js'
+      - 'tests/online-economy-*.mjs'
+      - 'tests/e2e/economy-online.mjs'
+      - '.github/workflows/economy-online-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/online-economy-*.mjs
+      - run: npx vite build --mode economy-online --config vite.economy-online.config.js
+      - run: npx playwright install --with-deps chromium
+      - run: npx vite build --mode economy-online --config vite.economy-online.config.js
+        env:
+          VITE_ECONOMY_ONLINE_PROJECT_REF: abcdefghijklmnopqrst
+          VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
+      - run: node tests/e2e/economy-online.mjs

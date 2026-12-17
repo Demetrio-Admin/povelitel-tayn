@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Колдовство · Онлайн-лаборатория</title>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Закрытая проверка</p>
+    <h1>Колдовство онлайн</h1>
+    <p>Одна партия и один заказ. Прогресс хранится на тестовом сервере, отдельно от твоей текущей игры.</p>
+    <p id="online-status" role="status" aria-live="polite">Проверяю подключение…</p>
+    <form id="login" hidden>
+      <h2>Вход на тестовый стенд</h2>
+      <p>Нужен аккаунт, заранее созданный в отдельном тестовом проекте.</p>
+      <label>Почта<input type="email" name="email" autocomplete="username" required></label>
+      <label>Пароль<input type="password" name="password" autocomplete="current-password" required></label>
+      <button>Войти</button>
+    </form>
+    <section id="workshop" hidden aria-labelledby="workshop-title">
+      <h2 id="workshop-title">Ведьмина мастерская</h2>
+      <dl class="stock">
+        <div><dt>Трава</dt><dd id="herb"></dd></div>
+        <div><dt>Грибы</dt><dd id="mushroom"></dd></div>
+        <div><dt>Зелья</dt><dd id="potion"></dd></div>
+        <div><dt>Монеты</dt><dd id="coins"></dd></div>
+        <div><dt>Опыт</dt><dd id="xp"></dd></div>
+      </dl>
+      <p id="recipe"></p>
+      <div class="actions">
+        <button data-command="gather_herb">Собрать траву</button>
+        <button data-command="gather_mushroom">Собрать гриб</button>
+        <button data-command="start_brew">Начать варку</button>
+        <button data-command="collect_brew">Забрать зелье</button>
+        <button data-command="deliver_order">Сдать заказ</button>
+      </div>
+      <p id="brew"></p>
+      <p id="order"></p>
+      <p id="achievements" hidden></p>
+      <div class="actions">
+        <button id="sync" class="quiet" type="button">Обновить состояние</button>
+        <button id="retry" type="button" hidden>Повторить запрос</button>
+        <button id="logout" class="quiet" type="button">Выйти</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src/economy-online/main.js"></script>
+</body>
+</html>

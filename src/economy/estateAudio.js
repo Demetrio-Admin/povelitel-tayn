@@ -144,7 +144,8 @@ export function createEstateAudio(initial, env = globalThis) {
         song = voice;
       }).catch(() => { /* An audio failure must never block the game. */ });
     }
-    if (!warmed && prefs.effects && prefs.effectsVolume) {
+    // Browsing heroes only needs the tap clip requested by play().
+    if (cue && !warmed && prefs.effects && prefs.effectsVolume) {
       warmed = true;
       for (const key of Object.keys(sample)) load('E/' + key);
     }

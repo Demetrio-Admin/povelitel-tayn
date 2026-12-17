@@ -15,7 +15,6 @@ import { gardenBlessing } from './familiarUI.js';
 import { homeInventory } from './expansionInventory.js';
 import { expItem, expView, expHouse, expGarden, expStorage, iconFile, petImage, estateCharms, catalogueSapphires } from './expansionUI.js';
 import { lifeTrial, estateTrialGrant, expandedGrowMs, expandedHeatWindow } from './expansionEconomy.js';
-import { estatePreview } from './worldArt.js';
 import { expansionSource } from './expansionProgress.js';
 import { EXTRA_ACTOR_ART } from './expansionWorld.js';
 import { firstOrders, storyGreeting, sealSpell, sealMemory, sealNote, storyId } from './firstOrders.js';
@@ -68,7 +67,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, trial7, late, exploring, regional,
+  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, estatePreview, trial7, late, exploring, regional,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);

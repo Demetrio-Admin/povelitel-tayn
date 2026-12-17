@@ -9,7 +9,6 @@ import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
 import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
-import {createWorld} from './world.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
 import {springGuide} from './springUI.js';
@@ -270,6 +269,8 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
   return g;
 }
 function drawHUD(){
+  // Don't build the spell palette or fetch any in-game HUD art behind the picker.
+  if(state.stage==='select'){$('eco-hud').hidden=true;return;}
   const now=validNow(),goal=getGoal(state),view=expView(state,now),g=screenGoal(view,goal);
   if(hintSubject&&!sameHint(g))dismissHint();
   if(trial7){
@@ -298,7 +299,7 @@ function drawHUD(){
     }
   }
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
-  $('eco-hud').hidden=!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
+  $('eco-hud').hidden=!world||!playing()||cutsceneReplay;if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
   setLabel($('eco-level'),'Ур. '+level);setLabel($('eco-xp'),state.xp+'/'+nextXP);
@@ -393,7 +394,12 @@ function renderWorld(){
   if(world&&showGuide()!==appliedGuide){appliedGuide=showGuide();world.setGuideVisible(appliedGuide);}
   world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
-function render(){drawHUD();renderWorld();if(sound)playMusic();}
+function render(){
+  if(!world&&!worldRequest&&state.stage!=='select')startWorld();
+  drawHUD();
+  if(world)renderWorld();
+  if(sound)playMusic();
+}
 function dispatch(action,{keep=false,silent=false,receipt}={}){
   const before=state;const result=reduce(state,{...action,now:validNow()});
   if(!result.ok){toast(result.message,true);return false;}
@@ -877,7 +883,8 @@ function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
 const free=createFreeUI({trial7,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
-  walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world.loaded,startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
+  walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
+  estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
   icon:itemIcon,
   clientErrand:id=>village.encounter(id),cast:castAt,useSpell:id=>{spell=id;world?.setSpell(ritualSpell()||id);drawSpells();drawContext();},
@@ -1153,7 +1160,7 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){releaseWorld();state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
   if(actionName==='music'||(sound&&actionName==='effects')){
     settings[actionName]=!settings[actionName];saveSettings();
     if(sound){sound.setSettings(settings);sound.unlock();playMusic();
@@ -1286,7 +1293,7 @@ $('eco-app').addEventListener('input',e=>{
 });
 $('eco-guide').addEventListener('click',goToGoal);
 $('eco-app').addEventListener('change',e=>{if(e.target.matches('[data-audio-volume]')&&sound)saveSettings();});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(dismissHint(true))return;if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing())menuSheet();}});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(dismissHint(true))return;if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing()&&world)menuSheet();}});
 window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pause();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
 document.addEventListener('visibilitychange',()=>{
@@ -1300,7 +1307,8 @@ if(sound){
   $('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
   window.addEventListener('keydown',gesture,true);
 }else $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
-world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>springHint(false),trial7,
+const worldHost=$('eco-world'), loadingPanel=worldHost.firstElementChild;
+const worldEvents={onInteract,onAdventure,onAdventureHint:()=>springHint(false),trial7,
   onExpansion:event=>!panel&&!cutsceneReplay&&expansion.puzzle(event),
   onExpansionHint:text=>!panel&&toast(text),
   onExitExpansion:()=>!panel&&!cutsceneReplay&&expansion.leave(),
@@ -1319,8 +1327,40 @@ world=createWorld($('eco-world'),{onInteract,onAdventure,onAdventureHint:()=>spr
     }
     if(crossed){drawHUD();world?.setSpell(ritualSpell()||spell);}
     else if(changed)drawContext();
-  },onPlaceBed:placeSheet});
-world.loaded.then(()=>render());
+  },onPlaceBed:placeSheet};
+
+// Start during the exile sequence (including an interrupted one), never while
+// browsing heroes. A loaded game goes straight to its saved world and scene.
+let worldRequest;
+async function startWorld(){
+  const request=worldRequest=import('./world.js');
+  try{
+    const {createWorld}=await request;
+    if(request!==worldRequest)return;
+    for(const icon of $('eco-hud').querySelectorAll('img[data-hud-icon]')){
+      icon.src=icon.dataset.hudIcon;
+      delete icon.dataset.hudIcon;
+    }
+    const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero});
+    // Project the latest state before the first frame, even after a fast skip.
+    render();
+    await game.loaded;
+    if(world===game)render();
+  }catch(error){
+    if(request!==worldRequest)return;
+    console.error('Не удалось открыть карту',error);
+    worldHost.textContent='Не удалось загрузить карту. Обнови страницу.';
+  }
+}
+function releaseWorld(){
+  worldRequest=null;
+  world?.destroy();
+  world=position=near=null;
+  delete $('eco-app').dataset.scene;
+  appliedGuide=undefined;
+  worldHost.replaceChildren(loadingPanel);
+}
+
 render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
 setInterval(tick,350);
 // Don't run a permanent second animation loop on the world map.

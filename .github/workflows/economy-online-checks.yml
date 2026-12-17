@@ -11,6 +11,9 @@ on:
       - 'vite.economy-online.config.js'
       - 'tests/online-economy-*.mjs'
       - 'tests/e2e/economy-online.mjs'
+      - 'tests/e2e/economy-boot.mjs'
+      - 'economy.html'
+      - 'src/economy/**'
       - '.github/workflows/economy-online-checks.yml'
   workflow_dispatch:
 
@@ -36,3 +39,6 @@ jobs:
           VITE_ECONOMY_ONLINE_PROJECT_REF: abcdefghijklmnopqrst
           VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
       - run: node tests/e2e/economy-online.mjs
+      - run: npx vite build --config vite.economy.config.js
+      - run: node tools/economy/prepare-preview.mjs
+      - run: node tests/e2e/economy-boot.mjs

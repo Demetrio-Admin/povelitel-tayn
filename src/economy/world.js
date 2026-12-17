@@ -2,7 +2,7 @@ import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { loadArt, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
-  homeVisual, estateAssets, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
+  homeVisual, estateAssets, estatePreview, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
   paintForestClearing } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
@@ -163,7 +163,7 @@ export function slideFeet(from, dx, dy, free) {
   return {x,y};
 }
 
-export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, onAdventure,
+export function createWorld(container, { onInteract, onPosition, onPlaceBed, trial7 = false, heroId, onAdventure,
   onExpansion, onSceneLink, onExitExpansion, onExpansionHint } = {}) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;-webkit-touch-callout:none;user-select:none';
@@ -1274,7 +1274,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   const observer = new ResizeObserver(resize);
   observer.observe(container); resize();
 
-  const loaded = loadArt(trial7).then(assets => {
+  const loaded = loadArt(trial7, heroId).then(assets => {
     if (signal.aborted) return;
     images = assets;
     for (const [k, value] of optionalArt) images[k] = value;
@@ -1289,6 +1289,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   });
   return {
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
+    estatePreview: (...args) => estatePreview(images, ...args),
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
     setTutorialVisible(value) {

@@ -1,6 +1,6 @@
 import { DISPLAY_SIZE } from '../config/assets.manifest.js';
 import { PLAYER } from '../config/game.config.js';
-import { heroById } from '../config/heroes.js';
+import { HEROES, heroById } from '../config/heroes.js';
 import { WALK_FRAME, walkSheetsFor, walkFrameIndex } from '../config/hero.walk.js';
 import { mulberry32 } from '../world/geometry.js';
 import { art, bounds, props, terrain, interior, homeEntry, bubble, patient, villagers, spring, greenhouseNode, entities, workTables, stockDesk, brewDesk,
@@ -59,9 +59,8 @@ export function estateAssets(h) {
   return files;
 }
 
-let previewArt;
 const previewJobs = new WeakMap();
-export async function estatePreview(canvas, s, afterId, focusId) {
+export async function estatePreview(previewArt, canvas, s, afterId, focusId) {
   if (!canvas || !previewArt) return;
   const home = homeVisual(s, afterId), a = { ...previewArt };
   previewJobs.set(canvas, home);
@@ -78,8 +77,15 @@ export async function estatePreview(canvas, s, afterId, focusId) {
   renderEstatePreview(canvas, a, s, home, focusId);
 }
 
-export function loadArt(trial7 = false) {
-  const files = trial7 ? { ...art, ...springArt } : art;
+export function loadArt(trial7 = false, heroId) {
+  const files = trial7 ? { ...art, ...springArt } : { ...art };
+  // Each save has one hero. A confirmed reset creates a new world, so no
+  // second set of directional poses or large walking sheets is needed here.
+  if (heroId) for (const other of HEROES) {
+    if (other === heroById(heroId)) continue;
+    for (const key of Object.values(other.textures)) delete files[key];
+    for (const key of Object.values(walkSheetsFor(other.id))) delete files[key];
+  }
   return Promise.all(Object.entries(files).map(async ([key, file]) => {
     const img = new Image();
     img.src = new URL(file, document.baseURI).href;
@@ -615,7 +621,6 @@ export function paintBase(a) {
   // Keep the entire indoor layer separate. Dissolving it must hide its floor
   // and side walls without clipping the path, the hero or the outside actors.
   a.room = roomPlate(a);
-  previewArt = a;
   return canvas;
 }
 

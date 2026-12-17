@@ -22,6 +22,8 @@ import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} fr
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
 import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudio.js';
+import {createStoryAccount,createStorySync} from './storyAccount.js';
+import './storyAccount.css';
 
 const $=id=>document.getElementById(id);
 function setLabel(node,text){if(node.textContent!==text)node.textContent=text;}
@@ -42,7 +44,7 @@ const SPELL={
 };
 const NAMES={seal:'Камень под золой',cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб',spring:'Замёрзший родник',dust1:'Рунный камень',dust2:'Рунный камень',resin1:'Янтарная смола',resin2:'Янтарная смола'};
 const modal=$('eco-modal'),intro=$('eco-intro');
-const sheets=createSheets(modal,[$('eco-world'),$('eco-hud')]);
+const sheets=createSheets(modal,[$('eco-world'),$('eco-hud'),intro]);
 // A replay has its own ledger, controls and URL. Switching slots never resets either game.
 const params=new URL(location.href).searchParams;
 // The standalone Site is indexed at /. The build's local economy.html entry
@@ -60,14 +62,27 @@ if(trial7){
 }
 const trialProfile=journey==='trial'||journey==='trial5'||storyProfile;
 const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
+let storyAccount=null;
+if(trial7&&import.meta.env.VITE_ECONOMY_ONLINE_PROJECT_REF){
+  try{storyAccount=createStoryAccount({env:import.meta.env,session:window.sessionStorage});}catch{}
+}
+const storyOwner=storyAccount?.owner();
+const ledgerSuffix=slot+(storyOwner?'.account.'+storyOwner:'');
+let storySync, storyStatus='', storyBusy=false;
+if(storyAccount&&/(?:^|[&#])(?:access_token|error_description)=/.test(location.hash)){
+  const failed=new URLSearchParams(location.hash.slice(1)).has('error_description');
+  history.replaceState(null,'',location.pathname+location.search);
+  storyStatus=failed?'Не получилось подтвердить почту. Можно продолжить как гость.':'Теперь можно войти почтой и паролем.';
+}
+const taleKey=(owner=storyOwner)=>SAVE_KEY+slot+(owner?'.account.'+owner:'');
 let backupChecked=false;
 const storage={
-  getItem:k=>localStorage.getItem(k+slot),
+  getItem:k=>localStorage.getItem(k+ledgerSuffix),
   setItem(k,v){
     if(trial7&&k===SAVE_KEY){
-      const backup=SAVE_KEY+'.pre-familiar-v1'+slot;
+      const backup=SAVE_KEY+'.pre-familiar-v1'+ledgerSuffix;
       if(!backupChecked && localStorage.getItem(backup)===null){
-        const previous=localStorage.getItem(k+slot);
+        const previous=localStorage.getItem(k+ledgerSuffix);
         let updated=false;
         try{updated=JSON.parse(previous)?.familiarRevision===1}catch{ /* Preserve unparseable old saves too. */ }
         if(previous!==null && !updated)localStorage.setItem(backup,previous);
@@ -77,9 +92,14 @@ const storage={
       // the reducer's state schema, events and slot stay the same.
       v=JSON.stringify({...JSON.parse(v),familiarRevision:1});
     }
-    localStorage.setItem(k+slot,v);
+    const previous=localStorage.getItem(k+ledgerSuffix);
+    localStorage.setItem(k+ledgerSuffix,v);
+    if(storySync&&k===SAVE_KEY&&previous!==v){
+      try{if(JSON.parse(previous||'{}').history?.length!==JSON.parse(v).history?.length)storySync.changed();}
+      catch{storySync.changed();}
+    }
   },
-  removeItem:k=>localStorage.removeItem(k+slot),
+  removeItem:k=>localStorage.removeItem(k+ledgerSuffix),
 };
 // Following the new-profile link from a blank landing screen must not
 // create (or overwrite) the regular user's save.
@@ -472,7 +492,7 @@ function showSelection(){
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
-    <div class="intro-start"><p>${trial7?trial7Label:'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
+    <div class="intro-start"><p>${trial7?trial7Label:'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${storyAccount?'<button type="button" class="slot-return" data-action="story-profile">Уже есть аккаунт?</button>':trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
       '<button type="button" class="slot-return" data-action="trial7-profile">'+trial7Label+'</button>'}</div>`;
 }
 function showExile(replay=false){
@@ -847,10 +867,98 @@ function menuSheet(){
     (bankReady(state)?actions(btn('Ведьмина лавка','shop-store-open',{secondary:true})):'')+
     regional.link()+late.shortcut()+audioOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
-      btn('Старое сохранение','trial-profile',{secondary:true}),
-      btn('Начать заново','reset',{secondary:true})));
+      storyAccount?btn(storyOwner?'Профиль':'Сохранить прогресс в аккаунте','story-profile',{secondary:true}):btn('Старое сохранение','trial-profile',{secondary:true}),
+      storyOwner?'':btn('Начать заново','reset',{secondary:true})));
+}
+function setStoryStatus(message){
+  storyStatus=message;
+  const node=modal.querySelector('[data-story-status]');
+  if(node)node.textContent=message;
+}
+function storyProfileSheet(mode='login'){
+  if(!storyAccount)return;
+  if(storyOwner){
+    sheet('story-profile','Профиль','Онлайн-сохранение истории',
+      '<p>Здесь хранится прохождение этой тестовой истории. Монеты, сапфиры и покупки из неё не переносятся в будущую общую экономику.</p><p data-story-status role="status"></p>'+
+      actions(btn('Загрузить из облака','story-download',{secondary:true}),btn('Выйти из аккаунта','story-logout',{secondary:true})));
+  }else{
+    const registration=mode==='signup';
+    sheet('story-profile',registration?'Создать аккаунт':'Войти в аккаунт','Можно продолжить без регистрации',
+      '<p>Гостевой прогресс уже сохраняется в этом браузере. Аккаунт нужен, чтобы продолжить историю на другом устройстве.</p>'+
+      '<form class="story-form" data-story-form="'+mode+'"><label>Почта<input type="email" name="email" autocomplete="username" required></label>'+
+      '<label>Пароль<input type="password" name="password" autocomplete="'+(registration?'new-password':'current-password')+'" required minlength="6"></label>'+
+      '<button class="primary" type="submit">'+(registration?'Зарегистрироваться':'Войти')+'</button></form><p data-story-status role="status"></p>'+
+      actions(btn(registration?'У меня уже есть аккаунт':'Создать аккаунт',registration?'story-profile':'story-signup',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
+  }
+  setStoryStatus(storyStatus);
+}
+function storedStory(raw){
+  if(!raw)return null;
+  try{
+    const draft=loadState({getItem:()=>raw},0);
+    return draft.stage==='select'?null:draft;
+  }catch{return null;}
+}
+async function storyLogin(form){
+  if(storyBusy||!storyAccount||storyOwner)return;
+  storyBusy=true;
+  const submit=form.querySelector('button[type="submit"]');
+  submit.disabled=true;
+  const {email,password}=Object.fromEntries(new FormData(form));
+  form.elements.password.value='';
+  setStoryStatus('Связываюсь с сервером…');
+  try{
+    if(form.dataset.storyForm==='signup'){
+      if(!await storyAccount.register(email.trim(),password,location.origin+location.pathname)){
+        setStoryStatus('Подтверди почту по письму, затем вернись в игру и нажми «Войти в аккаунт».');
+        return;
+      }
+    }else await storyAccount.signIn(email.trim(),password);
+    const cloud=await storyAccount.read();
+    const key=taleKey(storyAccount.owner());
+    const previous=localStorage.getItem(key);
+    if(cloud.snapshot){
+      const raw=JSON.stringify(cloud.snapshot);
+      if(!storedStory(raw))throw new Error('Облачное сохранение не распознано. Текущая игра не изменена.');
+      // Do not replace any unsynced local run automatically.
+      if(!previous)localStorage.setItem(key,raw);
+    }else if(!previous){
+      const guest=localStorage.getItem(taleKey(null));
+      if(storedStory(guest)){
+        await storyAccount.write(0,JSON.parse(guest));
+        localStorage.setItem(key,guest);
+      }
+    }
+    location.reload();
+  }catch(e){storyAccount.clear();setStoryStatus(e.message);}
+  finally{storyBusy=false;submit.disabled=false;}
+}
+async function storyDownload(){
+  if(!storyOwner||storyBusy)return;
+  storyBusy=true;
+  try{
+    const cloud=await storyAccount.read();
+    const raw=cloud.snapshot&&JSON.stringify(cloud.snapshot);
+    if(!storedStory(raw)){setStoryStatus('В облаке пока нет подходящего сохранения.');return;}
+    const current=localStorage.getItem(taleKey());
+    if(current)localStorage.setItem(taleKey()+'.before-cloud',current);
+    storySync?.stop();
+    localStorage.setItem(taleKey(),raw);
+    location.reload();
+  }catch(e){setStoryStatus(e.message);}
+  finally{storyBusy=false;}
+}
+function startStoryAccount(){
+  if(!storyOwner)return;
+  storySync=createStorySync({account:storyAccount,getSnapshot:()=>localStorage.getItem(taleKey()),onStatus:setStoryStatus});
+  storySync.start().then(result=>{
+    if(result.conflict)setStoryStatus('Есть разные сохранения. Игра на устройстве не перезаписана. В профиле можно загрузить облачное.');
+    else if(result.revision)setStoryStatus('Сохранение в облаке подключено.');
+    else setStoryStatus('Облако подключено. Гостевой режим по-прежнему доступен.');
+  }).catch(error=>setStoryStatus(error.message));
 }
 function confirmReset(){
+  if(storyOwner)return;
   sheet('reset','Начать заново?',trial7?'Только тестовая игра':trialProfile?'Только пробное прохождение':'Только текущее сохранение',`<p>Будет удалён прогресс только этой игры. Основная игра и другие сохранения не изменятся.</p>${actions(btn('Удалить прогресс','reset-confirm'),btn('Отмена','menu',{secondary:true}))}`);
 }
 function magicHint(id,need){
@@ -1157,6 +1265,14 @@ function action(actionName){
   if(actionName==='first-fire'||actionName==='first-tk'){
     closeSheet();spell=null;chooseSpell(actionName==='first-fire'?'fire':'telekinesis');return;
   }
+  if(actionName==='story-profile'||actionName==='story-signup'){storyProfileSheet(actionName==='story-signup'?'signup':'login');return;}
+  if(actionName==='story-download'){
+    sheet('story-profile','Загрузить облачную игру?','Локальная копия останется в этом браузере',
+      actions(btn('Загрузить и продолжить','story-download-confirm'),btn('Отмена','story-profile',{secondary:true}))+'<p data-story-status role="status"></p>');
+    return;
+  }
+  if(actionName==='story-download-confirm'){storyDownload();return;}
+  if(actionName==='story-logout'){storySync?.stop();storyAccount.clear();location.reload();return;}
   if(actionName==='choose-witch'||actionName==='choose-warlock'){chosen=actionName.slice(7);showSelection();return;}
   if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){showExile();playMusic()}return;}
   if(actionName==='cutscene-next'){cutscene?.next();return;}
@@ -1171,7 +1287,7 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){releaseWorld();state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){if(storyOwner)return;releaseWorld();state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
   if(actionName==='music'||(sound&&actionName==='effects')){
     settings[actionName]=!settings[actionName];saveSettings();
     if(sound){sound.setSettings(settings);sound.unlock();playMusic();
@@ -1289,6 +1405,7 @@ function tick(active=true){
     if(button)button.disabled=left>0;
   }
 }
+$('eco-app').addEventListener('submit',e=>{if(e.target.matches('form[data-story-form]')){e.preventDefault();storyLogin(e.target);}});
 $('eco-app').addEventListener('click',e=>{
   const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
   e.preventDefault();if(e.isTrusted)sound?.unlock();
@@ -1315,7 +1432,8 @@ if(sound){
   const gesture=e=>{if(e.isTrusted)sound.unlock();};
   $('eco-app').addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')gesture(e);},true);
   $('eco-app').addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')gesture(e);},true);
-  $('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
+  $('eco-app').addEventListener('submit',e=>{if(e.target.matches('form[data-story-form]')){e.preventDefault();storyLogin(e.target);}});
+$('eco-app').addEventListener('click',e=>{if(!e.detail)gesture(e);},true);
   window.addEventListener('keydown',gesture,true);
 }else $('eco-app').addEventListener('pointerdown',()=>{if(playing()&&bgm.paused)playMusic()},{once:true});
 const worldHost=$('eco-world'), loadingPanel=worldHost.firstElementChild;
@@ -1378,3 +1496,5 @@ function animateHeat(){
   refreshBrewUI();
   if(state.brewing.readyAt>validNow()&&modal.querySelector('[data-heat-meter]'))heatFrame=requestAnimationFrame(animateHeat);
 }
+
+startStoryAccount();

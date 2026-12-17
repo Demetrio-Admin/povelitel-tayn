@@ -1,0 +1,11 @@
+.story-form { display: grid; gap: .75rem; margin-block: 1rem; }
+.story-form label { display: grid; gap: .35rem; }
+.story-form input {
+  box-sizing: border-box;
+  width: 100%; min-height: 2.75rem; padding: .5rem .7rem;
+  color: #fff3da; background: #231d27; border: 1px solid #9a8159;
+  border-radius: .45rem; font: inherit; font-size: 1rem;
+}
+.story-form input:focus-visible { outline: 2px solid #efd191; outline-offset: 3px; }
+[data-story-status]:empty { display: none; }
+.modal-root:has(.sheet[data-kind="story-profile"]) { z-index: 16; }

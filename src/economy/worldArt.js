@@ -563,6 +563,9 @@ export function hutArt(state, area) {
     if (p.id==='cart') keys.add('city_walk_cart');
   }
   for (const key of Object.values(heroById(state.hero).textures)) keys.add(key);
+  // New games (and new-opening saves) show Goran with the robin at the porch
+  // as soon as the hoop is found, possibly before the outdoor art arrives.
+  if (state.hook || ['select', 'expulsion'].includes(state.stage)) keys.add('npc-goran').add('robin-hurt');
   return [...keys];
 }
 
@@ -1441,7 +1444,8 @@ export function paintEntity(c, a, p, state, t) {
     sprite(c, a.sapphire, x, y - 86, 45, 45, false, false);
     c.restore();
   }
-  if (id === 'goran' && ['goran', 'first', 'heal'].includes(state.stage) && state.bird === 'injured') {
+  if (id === 'goran' && state.bird === 'injured' && (['goran', 'first', 'heal'].includes(state.stage) ||
+    (state.hook && ['cleanup', 'repair'].includes(state.stage)))) {
     glow(c, x + patient.x, y + patient.y - patient.h / 2, 52, '#fff0aaac');
     sprite(c, a['robin-hurt'], x + patient.x, y + patient.y, patient.w, patient.h);
   }

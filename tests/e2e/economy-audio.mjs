@@ -37,6 +37,7 @@ try {
   await press('start-story');await button('skip-cutscene').waitFor();await press('skip-cutscene');
   await page.waitForFunction(()=>window.__audioQA.starts.some(x=>x.loop&&x.duration>39),null,{timeout:15000});
   assert.ok(audioRequests.some(url=>/cozy\.(ogg|mp3)/.test(url)),'Home track not loaded');
+  await page.locator('.sheet[data-kind="knock"]').waitFor(); await press('close'); // Goran knocks with the robin
   await press('menu');
   // The chosen volume/mute controls are intentionally in the existing menu.
   const menu=page.locator('#eco-modal .sheet:visible');

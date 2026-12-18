@@ -8,7 +8,7 @@ import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
-import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
+import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY,OPENING} from './state.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
 import {springGuide} from './springUI.js';
@@ -327,6 +327,7 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
   if(state.free)return expansion.displaySceneGoal(view)||free.screenGoal(g,view);
   if(!tutorial())return g;
   const say=(title,detail)=>({...g,title,detail});
+  if(state.stage==='cleanup'&&state.hook)return say('Найди обруч для котла','В куче досок что-то блестит. Малиновка ждёт.');
   if(state.stage==='cleanup')return say(g.detail,{
     cobweb:'Нажми на паутину над котлом.',
     rubbish:'В куче досок что-то блестит.',
@@ -337,8 +338,8 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
     if(id.startsWith('stone'))return say('Собери камни для печки','Камни: '+state.inventory.stone+' из 2');
     if(id==='hearth')return state.hearthRepaired
       ?say('Зажги печку','Коснись печки и примени Огонь.')
-      :say('Почини печку','Коснись печки. Всё для ремонта есть.');
-    if(id==='cauldron')return say('Почини котёл','Закрепи медный обруч над огнём.');
+      :state.hook?say('Растопи печку','Сложи дрова в печку.'):say('Почини печку','Коснись печки. Всё для ремонта есть.');
+    if(id==='cauldron')return say('Почини котёл',state.hook?'Закрепи обруч, и можно варить настой.':'Закрепи медный обруч над огнём.');
   }
   if(state.stage==='goran')return say('Поговори с Гораном','Охотник принёс раненую малиновку.');
   if(state.stage==='heal')return say('Дай малиновке настой','Вернись к Горану у крыльца.');
@@ -568,9 +569,20 @@ function showExile(replay=false){
 function endIntro(){
   cutscene?.cancel();cutscene=null;
   if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
-  if(!dispatch({type:'INTRO'}))return;
+  if(!dispatch({type:'INTRO',step:OPENING}))return;
   intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
-  toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
+  if(state.hook)knockSheet();
+  else toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
+}
+// The new opening: the hunter knocks before the first chore, so every
+// repair in the hut has a reason. The mark on the feather starts the mystery.
+function knockSheet(){
+  const line=storyProfile?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
+    'Не прогоняй. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“';
+  sheet('knock','Стук в дверь','Горан, охотник',`<p>«${line}»</p>
+    <div class="hero-art">${img(art('robin-hurt'))}<span>На крыле у малиновки светлеет перо со знаком: месяц и звезда.</span></div>
+    <p>Уголёк вздрагивает: «Этот знак… я его где-то видел. Но сначала котёл: он течёт, а печь холодная. В хламе был медный обруч, ищи его!»</p>
+    <p>«Подожду у крыльца, — кивает Горан. — У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я помогу','close'))}`,{portrait:portraitFile('goran')});
 }
 const cleanupText={
   cobweb:['Паутина','На старой стене серебрится паутина. Уголёк проводит её взглядом.','Снять паутину'],
@@ -586,8 +598,9 @@ function requirementRows(req){
 }
 function repairSheet(id){
   const isHearth=id==='hearth';
-  const req=isHearth?{wood:1,stone:2}:{wood:1};
-  const description=isHearth?'Камни рассыпались, дымоход осыпался. Сложи камни заново, чтобы огонь больше не гас.':'В хламе нашёлся медный обруч. Закрепи его и установи котёл над огнём. Старый котёл ещё послужит.';
+  const req=state.hook?(isHearth?{wood:1}:{}):isHearth?{wood:1,stone:2}:{wood:1};
+  const description=state.hook?(isHearth?'Печь холодная, но целая. Сложи дрова, а огонь дадут твои руки.':'Медный обруч из хлама как раз по размеру. Закрепи его, и котёл перестанет течь.')
+    :isHearth?'Камни рассыпались, дымоход осыпался. Сложи камни заново, чтобы огонь больше не гас.':'В хламе нашёлся медный обруч. Закрепи его и установи котёл над огнём. Старый котёл ещё послужит.';
   const visuals=isHearth?[art('hearth-broken'),art('hearth-repaired')]:[oldPot(),goodPot()];
   sheet('repair',isHearth?'Восстановление печки':'Починка котла','Первое улучшение дома',
     `<div class="art-compare"><div>${img(visuals[0])}<strong>Сломано</strong></div><b class="arrow">→</b><div>${img(visuals[1])}<strong>Работает</strong></div></div><p>${description}</p>${requirementRows(req)}${actions(btn(isHearth?'Восстановить печку':'Починить котёл','repair',{disabled:!enough(req)||(!isHearth&&!state.hearthLit)}),getGoal(state).target!==id?btn(screenGoal().title,'go',{secondary:true}):'')}`,{data:id});
@@ -599,6 +612,8 @@ function goranSheet(){
     sheet('goran','Горан','Охотник',`<p>«${line}»</p>
       <div class="hero-art">${img(art('robin-hurt'))}<span>Горан бережно поднимает с травы дрожащую малиновку.</span></div>
       <p>«Сумеешь помочь? У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я попробую помочь','goran'))}`,{portrait:portraitFile('goran')});
+  }else if(state.hook&&state.bird==='injured'&&['cleanup','repair','first'].includes(state.stage)){
+    sheet('talk','Горан','Ждёт у крыльца',`<div class="hero-art">${img(art('robin-hurt'))}<span>Малиновка греется у Горана в ладонях.</span></div><p>«Держится, но слабеет. Как сваришь настой, неси сразу сюда».</p>${actions(btn('Иду','close'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='heal'){
     sheet('heal','У Горана','Первый настой',`<p>Горан раскрывает ладонь. Малиновка едва заметно шевелит крылышком.</p><div class="hero-art">${itemImg('potion')}<span>Настой уже готов. Дай ей сделать глоток.</span></div>${reward(coin(TERMS.help),gems(5))}${actions(btn('Дать птице настой','heal'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='bird'){

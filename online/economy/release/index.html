@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24191b">
+  <title>Колдовство · Своя печать</title>
+  <link rel="icon" href="./favicon.ico">
+  <link rel="preload" as="image" href="./assets/economy/ui/cat-night-start.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/economy/ui/old-forest-trails-l.webp" media="(min-width:900px) and (orientation:landscape)" fetchpriority="low">
+  <link rel="preload" as="image" href="./assets/economy/ui/old-forest-trails-r.webp" media="(min-width:900px) and (orientation:landscape)" fetchpriority="low">
+  <link rel="stylesheet" href="./eco-startup-v4.css">
+  <script defer src="./eco-startup-v3.js"></script>
+  <script type="module" crossorigin src="./assets/economy-DV_JsZJT.js?v=nickname-only"></script>
+  <link rel="stylesheet" crossorigin href="./assets/economy-CXYBqdax.css">
+</head>
+<body>
+<div class="eco-autumn-wings" aria-hidden="true"><div></div><div></div></div>
+<section id="eco-startup" role="region" aria-label="Загрузка игры" data-phase="boot" hidden>
+  <div class="eco-startup-frame">
+    <img class="eco-startup-art" alt="" src="./assets/economy/ui/cat-night-start.webp" width="640" height="1138" fetchpriority="high" decoding="async" hidden>
+    <h1 class="eco-startup-brand"><span>Колдовство</span><svg class="eco-wordmark" aria-hidden="true" viewBox="0 0 540 138">
+      <defs>
+        <filter id="eco-wordmark-ink" color-interpolation-filters="sRGB">
+          <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .68 .45 -.2 0 0"/>
+          <feComponentTransfer><feFuncA type="linear" slope="7" intercept="-3.2"/></feComponentTransfer>
+          <feComposite in="SourceGraphic" operator="in"/>
+        </filter>
+        <clipPath id="eco-wordmark-edge"><path d="M3 43L13 14 105 3 182 9 166 48 488 36 517 24 537 43 539 112 486 109 432 107 342 113 210 104 172 115 147 133 119 133 119 118 46 109 6 94Z"/></clipPath>
+      </defs>
+      <image href="./assets/economy/ui/koldovstvo-wordmark-source.webp" width="540" height="138" filter="url(#eco-wordmark-ink)" clip-path="url(#eco-wordmark-edge)"/>
+    </svg></h1>
+    <div class="eco-startup-info">
+      <p class="eco-startup-status" role="status" aria-live="polite" aria-atomic="true" data-startup-status>Загрузка… <span data-startup-percent>0%</span></p>
+      <progress class="eco-startup-progress" data-startup-progress max="100" value="0" aria-label="Прогресс запуска" aria-valuetext="0%, открываем игру"></progress>
+      <div class="eco-startup-error" data-startup-error hidden>
+        <p id="eco-startup-recovery">Попробуй снова. Сохранение не сбросится.</p>
+        <button type="button" aria-describedby="eco-startup-recovery">Попробовать снова</button>
+      </div>
+    </div>
+  </div>
+</section>
+<main id="eco-app" aria-label="Колдовство · Своя печать">
+  <section id="eco-world" class="world" aria-label="Игровой мир"><div class="world-loading"><span>☽</span>Открываем старую тропу…</div></section>
+  <div id="eco-hud" hidden>
+    <div id="eco-sky" aria-hidden="true" hidden>
+      <svg class="sky-horizon" viewBox="0 0 400 26" preserveAspectRatio="none">
+        <path class="sky-clouds" d="M0 16 Q21 6 54 15 Q72 20 93 17 Q82 23 62 22 H0 M400 10 Q393 6 367 11 T320 13 Q324 16 363 16 H400"/>
+        <g class="sky-stars" fill="currentColor">
+          <path d="M24 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM154 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM313 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM352 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>
+          <path d="M45 10h1m8-3h1m33 9h1m5 1h1m5-12h1m21 4h1m15-3h1m36 11h1m17 3h1m29-14h1m30 11h1m6 2h1m7-3h1m11-11h1m15 5h1m36 8h1m25-10h1m21 6h1m7-5h1" fill="none" stroke="currentColor" stroke-linecap="round"/>
+        </g>
+        <path fill="#19151d" d="M0 16l10 3 24 2 13-1 26 3 24-1 37 2 31-1 36 2 35-2 23 1 21-1 27-2 24 2 33-4 14 2 22-4v9H0Z"/>
+      </svg>
+      <div class="sky-course">
+        <svg viewBox="0 0 400 100" preserveAspectRatio="none">
+          <path d="M0 59 Q200 25 400 59" stroke="currentColor" opacity=".65" stroke-width=".8" vector-effect="non-scaling-stroke" fill="none"/>
+          <path d="M0 48l3 11-3 11-3-11Z M100 37l2 9-2 9-2-9Z M200 28l3 14-3 14-3-14Z M300 37l2 9-2 9-2-9Z M400 48l3 11-3 11-3-11Z" fill="currentColor"/>
+        </svg>
+        <div class="sky-sun">
+          <svg viewBox="0 0 40 40">
+            <defs><radialGradient id="sky-amber" cx="45%" cy="35%" r="65%">
+              <stop stop-color="#fffdec"/><stop offset=".62" stop-color="#ffe786"/><stop offset="1" stop-color="#ffab31"/>
+            </radialGradient></defs>
+            <g fill="#ffe991" stroke="#f6ad3b" stroke-width=".75">
+              <path d="M20 0l2 8-2 1-2-1zM40 20l-8 2-1-2 1-2zM20 40l-2-8 2-1 2 1zM0 20l8-2 1 2-1 2zM6 6l7 4-3 3zM34 6l-4 7-3-3zM34 34l-7-4 3-3zM6 34l4-7 3 3z"/>
+              <path d="M14 5l2 5m10 0 2-5m2 11 5-2m0 12-5-2m-4 6 2 5m-12-5-2 5m-4-11-5 2m0-12 5 2" stroke="#fff1bc" stroke-width="1.8" stroke-linecap="round"/>
+            </g>
+            <circle cx="20" cy="20" r="10.4" fill="url(#sky-amber)" stroke="#fff9cd" stroke-width="1.6"/>
+          </svg>
+        </div>
+        <div class="sky-moon">
+          <svg viewBox="0 0 40 40">
+            <defs><linearGradient id="sky-silver" x2="0.35" y2="1">
+              <stop stop-color="#ffffff"/><stop offset=".65" stop-color="#e4faff"/><stop offset="1" stop-color="#97d1ff"/>
+            </linearGradient></defs>
+            <path d="M22 4A16.3 16.3 0 1 0 36 24A13 13 0 0 1 22 4Z" fill="url(#sky-silver)" stroke="#f1fdff" stroke-width="1.4"/>
+            <path d="M29 5l1.8 6.2L37 13l-6.2 1.8L29 21l-1.8-6.2L21 13l6.2-1.8z" fill="#fff5c7"/>
+            <path d="M10 15Q6 29 24 33" stroke="#a3b8ec" stroke-width="1.4" fill="none"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <header class="topbar">
+      <button id="eco-profile" class="portrait-button" type="button" data-action="grimoire" aria-label="Герой и гримуар"><img id="eco-avatar" alt=""><span id="eco-alpha" aria-label="Тестовая игра" hidden>Тест</span></button>
+      <div class="progress-hud"><div class="level-line"><strong id="eco-level">Ур. 1</strong><small id="eco-phase"></small></div><div class="xp-track" role="progressbar" aria-label="Опыт" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0"><i id="eco-xp-bar"></i></div><small><span id="eco-xp">0</span> опыта</small></div>
+      <div class="currency" aria-label="Кошелёк">
+        <span class="currency-item"><img data-hud-icon="./assets/sprites/icon_coin.webp" alt="Монеты"><b id="eco-coins">0</b></span>
+        <button id="eco-gems" class="currency-item" type="button" data-action="premium" aria-label="Сапфиры и лавка"><img data-hud-icon="./assets/sprites/icon_sapphire.webp" alt=""><b id="eco-sapphires">0</b></button>
+        <div id="eco-quick-economy" class="quick-economy" role="group" aria-label="Банк и улучшения" hidden>
+          <button id="eco-quick-upgrades" type="button" data-action="homestead">Улучшения</button>
+        </div>
+      </div>
+      <button class="medal hud-button" id="eco-companion" type="button" data-action="exp-familiars" aria-label="Фамильяры" hidden><img alt=""><span></span></button>
+      <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img data-hud-icon="./assets/v2/ui/ui_icon_grimoire.webp" alt=""><span>Журнал</span></button>
+    </header>
+    <section class="quest" aria-label="Задание и улучшение">
+      <div id="eco-quest-banner" class="quest-banner">
+        <button id="eco-guide" class="quest-main" type="button" aria-label="К цели">
+          <span class="quest-flourish" aria-hidden="true">✦</span><span class="quest-copy"><strong id="eco-goal-title"></strong><small id="eco-goal-detail"></small></span>
+        </button>
+        <button id="eco-quest-hide" type="button" class="quest-hide" data-action="hide-quest" aria-label="Скрыть задание с экрана" title="Скрыть задание с экрана">×</button>
+        <div id="eco-explore-hint" class="explore-hint" role="region" aria-label="Подсказка Уголька" hidden></div>
+      </div>
+
+      <div id="eco-investment" class="investment" hidden>
+        <button type="button" class="investment-main" data-action="inspect-goal">
+          <img alt="">
+          <span class="investment-copy"><strong></strong><small></small></span>
+          <span class="investment-funds"><span><img data-hud-icon="./assets/sprites/icon_coin.webp" alt="Монеты"><b></b></span>
+            <progress aria-label="Накоплено на улучшение"></progress></span>
+        </button>
+        <button type="button" class="quest-hide" data-action="hide-investment" aria-label="Скрыть улучшение с экрана">×</button>
+      </div>
+    </section>
+    <div id="eco-context" hidden><button id="eco-interact" class="medal context-button" type="button" data-action="interact" aria-label="Взаимодействовать"><img data-hud-icon="./assets/sprites/icon_hand.webp" alt=""><span id="eco-interact-label">Действовать</span></button></div>
+    <div id="eco-work" hidden aria-label="В работе"></div>
+    <div id="eco-spells" class="spell-controls" hidden aria-label="Выбор дара"></div>
+    <footer class="controls" aria-label="Управление">
+      <button type="button" class="dock" data-action="palette" aria-controls="eco-spells" aria-expanded="false"><img id="eco-spell-icon" alt=""><span id="eco-spell-label">Магия</span></button>
+      <button type="button" class="dock bag-button" data-action="bag"><img data-hud-icon="./assets/ui/craft-bag.webp" alt=""><span>Сумка</span></button>
+      <button type="button" class="dock" data-action="village"><img data-hud-icon="./assets/v2/ui/ui_tab_tasks.webp" alt=""><span>Заказы</span></button>
+      <button type="button" class="dock" data-action="homestead"><img data-hud-icon="./assets/economy/world/cottage.webp" alt=""><span>Улучшения</span></button>
+      <button type="button" class="dock menu-button" data-action="menu"><img data-hud-icon="./assets/v2/ui/ui_tab_settings.webp" alt=""><span>Меню</span></button>
+    </footer>
+  </div>
+  <div id="eco-toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="eco-modal" class="modal-root" hidden></div>
+  <div id="eco-intro" class="intro-screen" hidden></div>
+</main>
+</body>
+</html>

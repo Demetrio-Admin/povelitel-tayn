@@ -1,0 +1,100 @@
+/* Loading companion for the private economy game; existing HUD stays untouched. */
+#eco-startup[hidden],#eco-startup [hidden]{display:none!important}
+#eco-startup{
+  position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+  background:#101a16;color:#ffdf91;color-scheme:dark;
+}
+.eco-startup-frame{
+  position:relative;isolation:isolate;overflow:hidden;
+  width:min(100vw,56.25vh);height:100vh;
+  width:min(100vw,56.25dvh);height:100dvh;
+  background:#14241b;
+}
+.eco-startup-art{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;
+  pointer-events:none;user-select:none;animation:eco-startup-ink .18s ease-out;
+}
+@keyframes eco-startup-ink{from{opacity:0}to{opacity:1}}
+.eco-startup-brand{
+  position:absolute;inset-inline:12px;top:13%;margin:0;text-align:center;
+  font:700 clamp(36px,8vmin,57px)/1.07 var(--title,Georgia,serif);color:#ffd27c;
+  text-shadow:0 2px 6px #100a07;
+}
+.eco-wordmark{display:none}
+.eco-startup-frame[data-art="ready"] .eco-startup-brand{inset-inline:5%;top:8%;line-height:0}
+.eco-startup-frame[data-art="ready"] .eco-startup-brand span{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+.eco-startup-frame[data-art="ready"] .eco-wordmark{
+  display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0e0806);
+}
+.eco-startup-info{
+  position:absolute;isolation:isolate;inset-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px));
+  bottom:max(10%,calc(env(safe-area-inset-bottom,0px) + 22px));text-align:center;
+}
+.eco-startup-info::before{
+  content:'';position:absolute;inset:-1.6rem -.2rem -1.5rem;z-index:-1;
+  background:radial-gradient(ellipse,#09150fd1,transparent 71%);pointer-events:none;
+}
+.eco-startup-status{
+  margin:0 auto .55rem;max-width:23ch;color:#ffe1a0;
+  font:700 clamp(17px,4.2vmin,26px)/1.15 var(--title,Georgia,serif);
+  text-shadow:0 2px 3px #160e09,0 0 7px #160e09;
+}
+.eco-startup-progress{
+  display:block;margin-inline:auto;width:min(64%,360px);height:12px;
+  padding:1px;appearance:none;border:1.5px solid #e6aa5d;
+  border-radius:999px;background:#1a2417;overflow:hidden;accent-color:#ffc06d;
+}
+.eco-startup-progress::-webkit-progress-bar{background:#1a2417;border-radius:999px}
+.eco-startup-progress::-webkit-progress-value{background:#ffc06d;border-radius:999px;transition:width .15s ease-out}
+.eco-startup-progress::-moz-progress-bar{background:#ffc06d;border-radius:999px}
+.eco-startup-error{
+  width:min(100%,360px);margin-inline:auto;padding:12px;
+  border:1px solid #7e6a49;border-radius:12px;background:#152218f2;color:#fff4d6;
+  font:400 16px/1.35 var(--body,system-ui,sans-serif);
+}
+.eco-startup-error p{margin:0 0 10px}
+.eco-startup-error button{
+  min-height:44px;padding:8px 14px;border:1px solid #e7b866;border-radius:9px;
+  background:#46351f;color:#fff0c5;font:700 16px/1.2 var(--body,system-ui,sans-serif);cursor:pointer;
+}
+.eco-startup-error button:focus-visible{outline:2px solid #fff4bd;outline-offset:3px}
+/* Keep the artwork and live bar on the same 9:16 frame. */
+.eco-startup-frame{
+  width:min(100vw,56.25vh);height:min(100vh,177.77778vw);
+  width:min(100vw,56.25dvh);height:min(100dvh,177.77778vw);
+}
+.eco-startup-frame[data-art="ready"] .eco-startup-info{inset:0}
+.eco-startup-frame[data-art="ready"] .eco-startup-info::before{display:none}
+.eco-startup-frame[data-art="ready"] .eco-startup-status{
+  position:absolute;bottom:15.9%;left:50%;transform:translateX(-50%);
+  margin:0;padding:4px 12px;border-radius:20px;white-space:nowrap;
+  background:#251507e8;
+}
+.eco-startup-frame[data-art="ready"] .eco-startup-progress{
+  position:absolute;top:84.65%;left:16%;width:65%;height:2.9%;margin:0;
+  padding:2px;border:2px solid #e6aa5d;
+  background:#382014;box-shadow:0 1px 3px #241308;
+}
+.eco-startup-frame[data-art="ready"] .eco-startup-progress::-webkit-progress-bar{background:#382014}
+@media (prefers-reduced-motion:reduce){
+  .eco-startup-art{animation:none}
+  .eco-startup-progress::-webkit-progress-value{transition:none}
+}
+
+#eco-startup{transition:opacity .16s ease-out}
+#eco-startup[data-phase="ready"]{opacity:0;pointer-events:none}
+.eco-autumn-wings{display:none}
+@media(min-width:900px) and (orientation:landscape){
+  .eco-autumn-wings{position:fixed;inset:0;pointer-events:none;display:grid;
+    grid-template-columns:1fr min(100vw,56.25dvh) 1fr;background:#292217}
+  .eco-autumn-wings div{background-size:cover;background-repeat:no-repeat;min-width:0}
+  .eco-autumn-wings div:first-child{grid-column:1;background-position:right center;
+    background-image:url("./assets/economy/ui/autumn-wing-l.webp")}
+  .eco-autumn-wings div:last-child{grid-column:3;background-position:left center;
+    background-image:url("./assets/economy/ui/autumn-wing-r.webp")}
+  #eco-app{z-index:1}
+  #eco-startup{background:transparent}
+}
+@media(prefers-reduced-motion:reduce){#eco-startup{transition:none}}

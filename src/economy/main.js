@@ -1097,7 +1097,7 @@ async function storyDownload(){
   try{
     const cloud=await storyAccount.read();
     const raw=cloud.snapshot&&JSON.stringify(cloud.snapshot);
-    if(!storedStory(raw)){setStoryStatus('В облаке пока нет подходящего сохранения.');return;}
+    if(!storedStory(raw)){setStoryStatus('Облачного сохранения для этой истории пока нет.');return;}
     const current=localStorage.getItem(taleKey());
     if(current)localStorage.setItem(taleKey()+'.before-cloud',current);
     storySync?.stop();

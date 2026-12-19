@@ -7,9 +7,9 @@
   const world=document.getElementById('eco-world');
   const hud=document.getElementById('eco-hud');
   const journey=new URLSearchParams(location.search).get('journey');
-  if(!view||!app||!intro||!world||!hud||!(journey===null||journey==='trial7'))return;
+  if(!view||!app||!intro||!world||!hud||!(journey===null||journey==='trial7')){if(view)view.hidden=true;return;}
 
-  const ART_DELAY=160, LOAD_LIMIT=20000;
+  const LOAD_LIMIT=20000, ART_HOLD=420, MAX_READY_WAIT=900;
   const frame=view.querySelector('.eco-startup-frame');
   const art=view.querySelector('.eco-startup-art');
   const status=view.querySelector('[data-startup-status]');
@@ -19,36 +19,14 @@
   const retry=issue.querySelector('button');
   const mainScript=document.querySelector('script[type="module"][src^="./assets/economy-"]');
 
-  function beginDesktopBackdrop() {
-    if(view.dataset.wallpaper!=='enabled')return;
-    const wide=window.matchMedia('(min-width:900px) and (orientation:landscape)');
-    let queued=false;
-    const schedule=()=>{
-      if(!wide.matches||queued||document.documentElement.dataset.ecoWallpaper==='ready')return;
-      queued=true;
-      requestAnimationFrame(()=>{
-        const apply=()=>{
-          queued=false;
-          if(wide.matches)document.documentElement.dataset.ecoWallpaper='ready';
-        };
-        if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(apply,{timeout:1500});
-        else setTimeout(apply,180);
-      });
-    };
-    if(wide.addEventListener)wide.addEventListener('change',schedule);
-    else wide.addListener(schedule);
-    schedule();
-  }
-
   // The hero picker/film is interactive without a map. A save is playable
   // only when the game both mounts its canvas and publishes the world HUD.
   const entranceReady=()=>!intro.hidden&&!!intro.firstElementChild;
   const gameReady=()=>intro.hidden&&!hud.hidden&&!!world.querySelector('canvas');
   const ready=()=>entranceReady()||gameReady();
-  if(ready()){view.dataset.phase='ready';beginDesktopBackdrop();return;}
 
   const inertBefore=app.inert;
-  let initTimer,artTimer,finished=false;
+  let initTimer,finishTimer,readyAt=null,artAt=null,finished=false;
   app.inert=true;
   view.hidden=false;
 
@@ -62,18 +40,32 @@
     if(finished)return;
     const returnFocus=document.activeElement===retry;
     finished=true;
-    clearTimeout(initTimer);clearTimeout(artTimer);observer.disconnect();
+    clearTimeout(initTimer);clearTimeout(finishTimer);observer.disconnect();
     window.removeEventListener('error',handleError,true);
     setProgress(100,'игра готова');
-    view.dataset.phase='ready';view.hidden=true;app.inert=inertBefore;
+    view.dataset.phase='ready';app.inert=inertBefore;
+    if(window.matchMedia('(prefers-reduced-motion:reduce)').matches) view.hidden=true;
+    else {
+      const hide=()=>{view.hidden=true;};
+      view.addEventListener('transitionend',hide,{once:true});
+      setTimeout(hide,200);
+    }
     if(returnFocus)(intro.querySelector('[data-action="start-story"]')||world.querySelector('canvas'))?.focus({preventScroll:true});
-    beginDesktopBackdrop();
   }
 
+  function settle(){
+    if(finished)return;
+    const now=performance.now();
+    if(readyAt===null){readyAt=now;setProgress(100,'игра готова');clearTimeout(initTimer);}
+    clearTimeout(finishTimer);
+    const deadline=Math.min(readyAt+MAX_READY_WAIT,artAt===null?Infinity:artAt+ART_HOLD);
+    if(now>=deadline){done();return;}
+    finishTimer=setTimeout(settle,Math.ceil(deadline-now));
+  }
   function showError(text){
     if(finished||view.dataset.phase==='error')return;
-    if(ready()){done();return;}
-    clearTimeout(initTimer);clearTimeout(artTimer);
+    if(ready()){settle();return;}
+    clearTimeout(initTimer);
     view.dataset.phase='error';
     status.textContent='Не удалось открыть «Колдовство»';
     frame.removeAttribute('data-art');
@@ -87,7 +79,7 @@
     if(event.target===mainScript)showError('Не загрузились файлы игры. Обнови страницу: сохранение останется на месте.');
   }
   function update(){
-    if(ready()){done();return;}
+    if(ready()){settle();return;}
     if(view.dataset.phase==='error')return;
     if(!world.children.length&&/Не удалось загрузить карту/.test(world.textContent||'')){
       showError('Не удалось открыть карту. Обнови страницу, чтобы снова открыть своё сохранение.');
@@ -106,13 +98,19 @@
   retry.addEventListener('click',()=>location.reload());
   window.addEventListener('error',handleError,true);
   initTimer=setTimeout(()=>showError('Загрузка занимает слишком долго. Попробуй снова: сохранение не сбросится.'),LOAD_LIMIT);
-  artTimer=setTimeout(()=>{
-    // This request is decoration only, and is never needed on a fast start.
-    if(finished||view.dataset.phase==='error'||navigator.connection?.saveData)return;
-    art.addEventListener('load',()=>{
-      if(!finished&&view.dataset.phase!=='error'){art.hidden=false;frame.dataset.art='ready';}
+  const revealArt=()=>{
+    if(!finished&&view.dataset.phase!=='error'){
+      art.hidden=false;frame.dataset.art='ready';artAt=performance.now();
+      if(readyAt!==null)settle();
+    }
+  };
+  if(art.complete&&art.naturalWidth)revealArt();
+  else {
+    art.addEventListener('load',revealArt,{once:true});
+    art.addEventListener('error',()=>{
+      artAt=performance.now()-ART_HOLD;
+      if(readyAt!==null)settle();
     },{once:true});
-    art.src='./assets/economy/ui/ugolyok-startup.webp';
-  },ART_DELAY);
+  }
   update();
 })();

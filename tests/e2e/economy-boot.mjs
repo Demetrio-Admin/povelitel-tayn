@@ -46,6 +46,15 @@ async function play(seed, check, {holdOutdoor=false}={}){
   page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
   const read=()=>page.evaluate(k=>JSON.parse(localStorage[k]),key);
   const tap=id=>page.locator('[data-action="'+id+'"]:visible').last().tap();
+  // New games open with Goran's knock (state.hook): close it to reach the hut.
+  const knock=async()=>{
+    const sheet=page.locator('.sheet[data-kind="knock"]');
+    await sheet.waitFor();
+    assert.match(await sheet.innerText(),/месяц и звезда/);
+    assert.equal((await read()).hook,1);
+    await page.locator('#eco-modal [data-action="close"]:visible').last().tap();
+    await sheet.waitFor({state:'detached'});
+  };
   const ready=async(scene=null)=>{
     await page.locator('#eco-world canvas').waitFor();
     await page.waitForFunction(id=>window.economyPhysical.hero?.scene===id,scene);
@@ -55,7 +64,7 @@ async function play(seed, check, {holdOutdoor=false}={}){
   };
   try{
     await page.goto(origin+'/');
-    await check({page,tap,read,requests,ready,releaseOutdoor});
+    await check({page,tap,read,requests,ready,releaseOutdoor,knock});
     for(const [name,value] of Object.entries(protectedSaves))
       assert.equal(await page.evaluate(k=>localStorage[k],name),value,name);
     assert.deepEqual(errors,[]);
@@ -68,7 +77,7 @@ function budget(requests,label){
   console.log(label,requests.length,'requests,',total,'bytes;',images.length,'images,',imageBytes,'bytes');
   return {total,imageBytes};
 }
-async function fresh({page,tap,read,requests,ready}){
+async function fresh({page,tap,read,requests,ready,knock}){
   async function cleanWeb(){
     const before=await read();
     assert.deepEqual(before.cleaned,[]);
@@ -78,7 +87,7 @@ async function fresh({page,tap,read,requests,ready}){
     assert.equal(after.history.length,before.history.length+1);
     assert.equal(after.history.at(-1).type,'CLEAN');
     assert.deepEqual(after.cleaned,['cobweb']);
-    await page.locator('#eco-guide').filter({hasText:'Разбери хлам'}).waitFor();
+    await page.locator('#eco-guide').filter({hasText:'Найди обруч для котла'}).waitFor();
   }
   await page.locator('[data-action="start-story"]').waitFor();
   await page.evaluate(()=>Promise.all([document.fonts.ready,...Array.from(document.querySelectorAll('.hero-choice img'),i=>i.decode())]));
@@ -86,18 +95,21 @@ async function fresh({page,tap,read,requests,ready}){
   await page.waitForTimeout(750);
   const {total}=budget(requests,'Picker');
   assert.equal(await page.locator('#eco-world canvas').count(),0);
+  // The published boot screen adds its cat art and wordmark (~0.13 MB).
   assert.deepEqual(requests.filter(r=>r.type==='image').map(r=>path.basename(r.name)).sort(),
-    ['guild-entry.webp','hero_down.webp','warlock_down.webp']);
-  assert.ok(total<=1_500_000,'Cold picker exceeds 1.5 MB');
+    ['cat-night-start.webp','guild-entry.webp','hero_down.webp','koldovstvo-wordmark-source.webp','warlock_down.webp']);
+  assert.ok(total<=1_650_000,'Cold picker exceeds 1.65 MB');
   await tap('choose-warlock');await tap('choose-witch');
   await page.waitForTimeout(500);
   assert.ok(!requests.some(r=>/\/world[-/]|_walk_|\/audio\/(?!E\/tap\.)/.test(r.name)));
   assert.equal((await read()).history.length,0);
-  await tap('start-story');await tap('skip-cutscene');await ready();
+  await tap('start-story');await tap('skip-cutscene');await ready();await knock();
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForTimeout(500);
   const {imageBytes}=budget(requests,'First actionable hut (direct skip), cumulative');
-  assert.ok(imageBytes<=4_000_000,'Cold hut exceeds 4 MB of images');
+  // The opening knock (Goran's sheet) is the first panel, so the shared parchment,
+  // Goran's portrait and the hurt robin (~0.4 MB) now load here, not at the first chore.
+  assert.ok(imageBytes<=4_400_000,'Cold hut exceeds 4.4 MB of images');
   assert.ok(requests.some(r=>r.name.endsWith('/hut-room.webp')));
   assert.ok(!requests.some(r=>distant.test(r.name)||earlyAtlas.test(r.name)||/\/(?:mercy-witch|moonlit-porch)[.]webp$/.test(r.name)));
   await cleanWeb();
@@ -112,14 +124,14 @@ async function fresh({page,tap,read,requests,ready}){
   await page.locator('[data-action="start-story"]').waitFor();
   assert.equal(await page.locator('#eco-world canvas').count(),0);
   assert.equal((await read()).history.length,0);
-  await tap('choose-warlock');await tap('start-story');await tap('skip-cutscene');await ready();
+  await tap('choose-warlock');await tap('start-story');await tap('skip-cutscene');await ready();await knock();
   assert.equal((await read()).hero,'warlock');
   await cleanWeb();
   assert.ok(requests.some(r=>r.name.includes('/warlock_walk_')));
   console.log('PASS new game, fast skip, cleanup, reload, reset and switch hero');
 }
 
-async function fullIntroAndCrossing({page,tap,read,ready,requests,releaseOutdoor}){
+async function fullIntroAndCrossing({page,tap,read,ready,requests,releaseOutdoor,knock}){
   await tap('choose-warlock');await tap('start-story');
   const movie=page.locator('#eco-exile-animation');
   for(const [step,art] of ['guild-exile','mercy-warlock','guild-entry','moonlit-porch'].entries()){
@@ -132,18 +144,19 @@ async function fullIntroAndCrossing({page,tap,read,ready,requests,releaseOutdoor
     assert.ok(url.endsWith('/'+art+'.webp') && width>=720 && height>=1280);
     await tap('cutscene-next');
   }
-  await ready();
+  await ready();await knock();
   const walk=physicalWalk(page,{read});
-  for(const id of ['cobweb','rubbish','broom']){
+  // The cobweb and the broom are optional now; the hoop in the rubbish ends the hut.
+  for(const id of ['cobweb','broom','rubbish']){
     await walk.interact(id);
     await page.waitForFunction(([k,id])=>JSON.parse(localStorage[k]).cleaned.includes(id),[key,id]);
     await page.waitForTimeout(650);
     // Finishing the last task can start the outdoor preload. It must not
     // be a requirement for using the house or any of the three tasks.
-    if(id!=='broom')assert.ok(!requests.some(r=>distant.test(r.name)));
+    if(id!=='rubbish')assert.ok(!requests.some(r=>distant.test(r.name)));
   }
   const clean=await read();
-  assert.deepEqual(clean.cleaned,['cobweb','rubbish','broom']);
+  assert.deepEqual(clean.cleaned,['cobweb','broom','rubbish']);
   assert.equal(clean.stage,'repair');
   // Keep the large exterior assets unavailable until the movement reaches
   // the edge of the opening crop. The old picture stays drawable and the

@@ -12,6 +12,8 @@ import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herb
 import { applyRegion, regionAt } from './regionalEconomy.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
+// The opening a new game records on its INTRO receipt (see apply()).
+export const OPENING = 'hook1';
 const VERSION = 1;
 const simple = RECIPES.potion_life_small;
 const coating = RECIPES.resin_flask.needs;
@@ -486,20 +488,35 @@ function apply(s, a) {
       if (type === 'SELECT' && ['witch', 'warlock'].includes(a.hero)) return ok('expulsion', '', { hero: a.hero });
       break;
     case 'expulsion':
-      if (type === 'INTRO') return ok('cleanup');
+      // A new game marks its INTRO with the current opening. Old ledgers
+      // carry a bare INTRO and keep replaying the original prologue.
+      if (type === 'INTRO') return a.step === OPENING ? ok('cleanup', '', { hook: 1 }) : ok('cleanup');
       break;
     case 'cleanup':
       if (type === 'CLEAN' && chores.includes(a.id) && !s.cleaned.includes(a.id)) {
         const cleaned = [...s.cleaned, a.id];
         const text = { cobweb: 'Паутина снята.', rubbish: 'В хламе нашёлся медный обруч от котла!', broom: 'Пол чист.' };
-        return ok(cleaned.length === chores.length ? 'repair' : stage, text[a.id], { cleaned });
+        // In the new opening only the copper hoop matters. The cobweb and
+        // the broom stay optional while the hut is the whole map.
+        const done = s.hook ? cleaned.includes('rubbish') : cleaned.length === chores.length;
+        return ok(done ? 'repair' : stage, text[a.id], { cleaned });
       }
       break;
     case 'repair':
+      if (s.hook && type === 'CLEAN' && chores.includes(a.id) && !s.cleaned.includes(a.id)) {
+        return ok(stage, { cobweb: 'Паутина снята.', broom: 'Пол чист.' }[a.id], { cleaned: [...s.cleaned, a.id] });
+      }
       if (type === 'REPAIR' && a.target === 'hearth' && !s.hearthRepaired) {
-        if (!enough(s, { wood: 1, stone: 2 })) return fail('Нужны два камня и одна связка дров.');
-        return ok(stage, 'Камни встали на место. Осталось зажечь огонь.', {
-          hearthRepaired: true, inventory: exchange(s, { wood: -1, stone: -2 }) });
+        const need = s.hook ? { wood: 1 } : { wood: 1, stone: 2 };
+        if (!enough(s, need)) return fail(s.hook ? 'Нужна связка дров.' : 'Нужны два камня и одна связка дров.');
+        return ok(stage, s.hook ? 'Дрова в печке. Осталось зажечь огонь.' : 'Камни встали на место. Осталось зажечь огонь.', {
+          hearthRepaired: true, inventory: exchange(s, Object.fromEntries(Object.entries(need).map(([k, n]) => [k, -n]))) });
+      }
+      if (s.hook && type === 'REPAIR' && a.target === 'cauldron' && s.hearthLit) {
+        // Goran already asked for help in the opening, so brewing starts
+        // at once. The cat tidies whatever chores the player skipped.
+        return ok('first', 'Обруч сел плотно. Котёл готов, вари настой для малиновки!', {
+          potLevel: 1, cleaned: [...s.cleaned, ...chores.filter(id => !s.cleaned.includes(id))] });
       }
       if (type === 'REPAIR' && a.target === 'cauldron' && s.hearthLit && inventory.wood >= 1) {
         return ok('goran', 'Обруч сел плотно. Котёл больше не течёт!', {
@@ -609,6 +626,7 @@ export function getGoal(s) {
     case 'select': return goal('Выбор героя', 'Выбери ведьму или колдуна', 'select');
     case 'expulsion': return goal('Без печати', 'Вернись к старой хижине', 'expulsion');
     case 'cleanup': {
+      if (s.hook) return goal('Котёл течёт', 'Найди медный обруч в хламе', 'rubbish');
       const id = chores.find(id => !cleaned.includes(id));
       return goal(`Уборка · ${cleaned.length}/3`,
         { cobweb: 'Сними паутину', rubbish: 'Разбери хлам', broom: 'Подмети пол' }[id], id);
@@ -616,8 +634,10 @@ export function getGoal(s) {
     case 'repair': {
       const title = s.hearthLit ? 'Почини котёл' : 'Восстанови печку';
       if (s.hearthRepaired && !s.hearthLit) return goal(title, 'Примени Огонь к печке', 'hearth');
+      if (s.hook && s.hearthLit) return goal(title, 'Закрепи медный обруч', 'cauldron');
       if (!inventory.wood) return sourceGoal(s, title, 'wood', 1);
       if (s.hearthLit) return goal(title, 'Закрепи медный обруч', 'cauldron');
+      if (s.hook) return goal(title, 'Сложи дрова в печку', 'hearth');
       if (inventory.stone < 2) return sourceGoal(s, title, 'stone', 2);
       return goal(title, 'Заделай трещины в печке', 'hearth');
     }
@@ -745,6 +765,13 @@ function restore(data) {
     history.push(event);
   }
   return { ...atTime(state, data.now), history };
+}
+
+// Server verification replays a whole ledger with the same rules as loading.
+// Returns the settled state at data.now, or null for any invalid record.
+export const LEDGER_VERSION = VERSION;
+export function replayLedger(data) {
+  return restore(data);
 }
 
 export function loadState(storage, now = Date.now()) {

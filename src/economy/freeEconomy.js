@@ -112,6 +112,9 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legac
   const common = ['P', 'A', 'B', 'PP', 'PPP'].includes(kind);
   const saving = s.free.premium.spoon && common && s.free.spoonUses % 3 === 2;
   if (saving) needs[needs.herb ? 'herb' : 'mushroom']--;
+  // New-opening games keep the first three ordinary brews short, while the
+  // player is still learning the order loop. Older ledgers keep their pace.
+  if (s.hook && common && s.free.brewSeq < 3) seconds = Math.min(seconds, 30);
   if (s.dryer && kind === 'S') seconds = 65;
   if (has(s, 'hearth') && common) seconds *= 0.75;
   if (s.free.oldPot) seconds = Math.min(seconds, common ? kind === 'PPP' ? 100 : kind === 'PP' ? 75 : 45 : kind === 'S' ? 52 : 70);
@@ -339,7 +342,8 @@ export function freeGoal(s) {
     detail:(job.stored?'Забери из сундука: ':'Забери с хранения: ')+freeItems[job.product].title,
     target:job.stored || e.lens.owned ? 'house-chest' : 'board' };
   if (b && (!job || job.product === b.product)) return { title: freeItems[b.product].title,
-    detail: 'Варится · ' + Math.ceil((b.readyAt - s.now) / 1000) + ' с', target: 'cauldron' };
+    detail: (b.tendedAt === undefined ? 'Поймай жар у котла · ' : 'Варится · ') +
+      Math.ceil((b.readyAt - s.now) / 1000) + ' с', target: 'cauldron' };
   if (!job) return { title: 'Своё дело', detail: 'Выбери заказ на доске', target: 'board' };
   const item = job.missing[0];
   if (!item) return { title: job.title, detail: 'Свари: ' + freeItems[job.product].title, target: 'cauldron' };
@@ -408,13 +412,17 @@ function speedPatch(s, patch, hearthOnly) {
   const b = s.brewing;
   if (!b || b.readyAt <= s.now) return patch;
   const current = b.recipe;
-  const next = freeRecipes({ ...s, ...patch }).find(r => r.kind === current.kind);
+  // Recipes depend on the batch number (hook1 keeps the first three short), so
+  // price the running brew with the counter it started with.
+  // Older ledgers are untouched: only hook1 games change pace by batch.
+  const running = x => !x.hook ? x : { ...x, free: { ...x.free, brewSeq: Math.max(0, x.free.brewSeq - 1) } };
+  const next = freeRecipes(running({ ...s, ...patch })).find(r => r.kind === current.kind);
   if (!next || next.ms >= current.ms) return patch;
   let ms=next.ms;
   if (hearthOnly) {
     // The basic hearth can shorten a running brew. A floor installed after
     // that brew began only affects future batches, even when bought first.
-    const before=freeRecipes(s).find(r=>r.kind===current.kind);
+    const before=freeRecipes(running(s)).find(r=>r.kind===current.kind);
     if (!before || next.ms>=before.ms) return patch;
     ms=Math.max(ms,current.ms-(before.ms-next.ms));
   }

@@ -330,8 +330,11 @@ export function entities(state, placing = false, expansion = state.free?.expansi
     ...cleanup.filter(p => !cleaned.includes(p.id)),
   ];
   if (state.bellows) nodes.push(bellows);
-  if (stage === 'repair') nodes.push(...repair.filter(p => !gathered.includes(p.id)));
-  if (state.potLevel) nodes.push({ ...goran, id: 'goran', name: 'Горан', k: 'npc-goran', w: 92, h: 134 });
+  // The new opening needs one bundle of wood and no stones for the hearth.
+  if (stage === 'repair') nodes.push(...repair.filter(p => !gathered.includes(p.id) && (!state.hook || p.id === 'wood1')));
+  // In the new opening Goran waits at the porch with the robin once the hut
+  // is done (the opening crop loads only indoor art; wood1 appears then too).
+  if (state.potLevel || (state.hook && state.bird === 'injured' && stage === 'repair')) nodes.push({ ...goran, id: 'goran', name: 'Горан', k: 'npc-goran', w: 92, h: 134 });
   if (!state.logMoved) nodes.push({ ...blockers.log, spell: state.potLevel ? 'telekinesis' : null });
   if (free || stage === 'first' || stage === 'heal') {
     const sites = [...resources];

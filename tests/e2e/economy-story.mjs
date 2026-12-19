@@ -231,18 +231,23 @@ async function play(browser, origin, width, height, hero) {
       await action('cutscene-next');
     }
     await world.waitFor();
+    // New opening: Goran knocks with the robin before any chore.
+    const knock = el('.sheet[data-kind="knock"]');
+    await knock.waitFor();
+    assert.match(await knock.innerText(), /месяц и звезда/);
+    await shot('02-knock');
     await close();
-    assert.equal((await read()).hero, hero);
+    assert.deepEqual([(await read()).hero, (await read()).hook], [hero, 1]);
     assert.equal(await el('#eco-investment:visible').count(), 0);
     await shot('03-hut');
-    for (const id of ['cobweb', 'rubbish', 'broom']) assert.ok((await goal('CLEAN', 'clean')).cleaned.includes(id));
-    for (const id of ['wood1', 'stone1', 'stone2']) assert.ok((await goal('GATHER')).gathered.includes(id));
+    // Only the copper hoop is required; the cobweb and the broom are optional.
+    assert.deepEqual((await goal('CLEAN', 'clean')).cleaned, ['rubbish']);
+    assert.ok((await goal('GATHER')).gathered.includes('wood1'));
     assert.ok((await goal('REPAIR', 'repair')).hearthRepaired);
     assert.ok((await goal('CAST', 'hint-fire')).hearthLit);
     await page.waitForTimeout(850);
-    assert.ok((await goal('GATHER')).gathered.includes('wood2'));
-    assert.equal((await goal('REPAIR', 'repair')).potLevel, 1);
-    await goal('GORAN', 'goran');
+    const pot = await goal('REPAIR', 'repair');
+    assert.deepEqual([pot.potLevel, pot.stage, pot.inventory.stone], [1, 'first', 0]);
     assert.equal((await goal('GATHER')).inventory.herb, 1);
     assert.ok((await goal('CAST', 'hint-telekinesis')).logMoved);
     assert.equal((await goal('GATHER')).inventory.mushroom, 1);
@@ -406,7 +411,9 @@ async function play(browser, origin, width, height, hero) {
     const s = await transaction('cook-P', 'FREE_BREW');
     assert.equal(s.coins, before.coins);
     assert.equal(s.brewing.count, 2);
-    assert.equal(s.brewing.readyAt - s.brewing.startedAt, s.free.upgrades.hearth ? 45000 : 60000);
+    // New-opening games brew the first three ordinary batches in 30 s.
+    const base = s.free.brewSeq <= 3 ? 30000 : 60000;
+    assert.equal(s.brewing.readyAt - s.brewing.startedAt, s.free.upgrades.hearth ? base * .75 : base);
     assert.ok(await control('collect').isDisabled());
     if (who === 'veda') {
       if (width === 390) {

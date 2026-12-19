@@ -8,7 +8,7 @@ import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets} from './sheets.js';
-import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY} from './state.js';
+import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY,OPENING} from './state.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
 import {springGuide} from './springUI.js';
@@ -23,6 +23,7 @@ import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
 import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudio.js';
 import {createStoryAccount,createStorySync} from './storyAccount.js';
+import {NICK_MIN,NICK_MAX,PASSWORD_MIN,accountNickname,accountPassword} from '../economy-online/accountRules.js';
 import './storyAccount.css';
 import './socialHall.css';
 import {bankPill,communityTabs,dockMarkup,drawOnlineBadges,fitOnlineKeyboard,moreCard} from './mobileNav.js';
@@ -106,9 +107,13 @@ if(onlineNav){
   worldDock.innerHTML=dockMarkup('world',true);$('eco-hud').append(worldDock);
   const old=$('eco-profile');
   old.dataset.action='social-profile';old.setAttribute('aria-label','Профиль игрока');
-  const bank=$('eco-gems');
-  bank.dataset.action='nav-bank';
-  bank.insertAdjacentHTML('beforeend','<span aria-hidden="true">+</span>');
+  // The bank and the upgrades share one compact group beside the wallet.
+  const bank=$('eco-gems'),quick=$('eco-quick-economy');
+  const label=document.createElement('span'),balance=document.createElement('span');
+  label.className='quick-bank-label';label.textContent='Банк';
+  balance.className='quick-bank-balance';balance.append(...bank.children);
+  bank.dataset.action='nav-bank';bank.replaceChildren(label,balance);
+  quick.prepend(bank);quick.hidden=false;
   // Move the existing spell palette control, preserving its game-owned hooks.
   const template=document.querySelector('.controls [data-action="palette"]');
   app.querySelectorAll('.controls [data-hud-icon],.topbar [data-action="book"] [data-hud-icon]').forEach(icon=>delete icon.dataset.hudIcon);
@@ -123,8 +128,9 @@ if(onlineNav){
 
 if(storyAccount&&/(?:^|[&#])(?:access_token|error_description)=/.test(location.hash)){
   const failed=new URLSearchParams(location.hash.slice(1)).has('error_description');
+  params.set('old-account','1');
   history.replaceState(null,'',location.pathname+location.search);
-  storyStatus=failed?'Не получилось подтвердить почту. Можно продолжить как гость.':'Теперь можно войти почтой и паролем.';
+  storyStatus=failed?'Не получилось подтвердить почту старого аккаунта. Можно продолжить как гость.':'Почта подтверждена. Выбери «Вход старого аккаунта по почте».';
 }
 const taleKey=(owner=storyOwner)=>SAVE_KEY+slot+(owner?'.account.'+owner:'');
 let backupChecked=false;
@@ -327,6 +333,7 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
   if(state.free)return expansion.displaySceneGoal(view)||free.screenGoal(g,view);
   if(!tutorial())return g;
   const say=(title,detail)=>({...g,title,detail});
+  if(state.stage==='cleanup'&&state.hook)return say('Найди обруч для котла','В куче досок что-то блестит. Малиновка ждёт.');
   if(state.stage==='cleanup')return say(g.detail,{
     cobweb:'Нажми на паутину над котлом.',
     rubbish:'В куче досок что-то блестит.',
@@ -337,8 +344,8 @@ function screenGoal(view=expView(state,validNow()),g=getGoal(state)){
     if(id.startsWith('stone'))return say('Собери камни для печки','Камни: '+state.inventory.stone+' из 2');
     if(id==='hearth')return state.hearthRepaired
       ?say('Зажги печку','Коснись печки и примени Огонь.')
-      :say('Почини печку','Коснись печки. Всё для ремонта есть.');
-    if(id==='cauldron')return say('Почини котёл','Закрепи медный обруч над огнём.');
+      :state.hook?say('Растопи печку','Сложи дрова в печку.'):say('Почини печку','Коснись печки. Всё для ремонта есть.');
+    if(id==='cauldron')return say('Почини котёл',state.hook?'Закрепи обруч, и можно варить настой.':'Закрепи медный обруч над огнём.');
   }
   if(state.stage==='goran')return say('Поговори с Гораном','Охотник принёс раненую малиновку.');
   if(state.stage==='heal')return say('Дай малиновке настой','Вернись к Горану у крыльца.');
@@ -475,7 +482,7 @@ function drawWork(){
 }
 function renderWorld(){
   const goal=state.free?.adventure?screenGoal():getGoal(state);
-  world?.setTutorialVisible(settings.questVisible&&tutorial());
+  world?.setTutorialVisible(trial7?tutorial():settings.questVisible&&tutorial());
   if(world&&showGuide()!==appliedGuide){appliedGuide=showGuide();world.setGuideVisible(appliedGuide);}
   world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
 }
@@ -528,10 +535,11 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
     'story-profile':'community',premium:'', 'ruble-offer':'','bank-locked':'',
   }[kind];
   const full=onlineNav&&navSection!==undefined;
+  const pill=full&&kind!=='premium'&&kind!=='bank-locked'?bankPill(state.sapphires):'';
   const close=full?`<button class="sheet-close" type="button" data-action="${kind==='social'&&socialBack?'social-back':kind==='journal-orders'?'book':['settings','help'].includes(kind)?'menu':kind==='ruble-offer'?'ruble-back':'close'}" aria-label="${(kind==='social'&&socialBack)||['journal-orders','settings','help','ruble-offer'].includes(kind)?'Назад':'Закрыть'}"><i aria-hidden="true"></i></button>`:
     '<button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>';
   sheets.show(kind,`<section class="sheet${full?' online-section':''}" role="dialog" aria-modal="true" aria-label="${title}">
-      ${full?'':close}<header class="sheet-head">${full?close:''}${!full&&portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${full?bankPill(state.sapphires):''}</header>
+      ${full?'':close}<header class="sheet-head">${full?close:''}${!full&&portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${pill}</header>
       <div class="sheet-body">${content}</div>${full?dockMarkup(navSection):''}</section>`,focus);
   if(full)renderOnlineBadges(true);
   if(tutorial()&&settings.questVisible){
@@ -556,7 +564,7 @@ function showSelection(){
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
-    <div class="intro-start"><p>${trial7?trial7Label:'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${storyAccount?'<button type="button" class="slot-return" data-action="story-profile">Уже есть аккаунт?</button>':trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
+    <div class="intro-start"><p>${trial7?trial7Label:'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${storyAccount?'<button type="button" class="slot-return" data-action="story-profile">Уже играли? Войти</button>':trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
       '<button type="button" class="slot-return" data-action="trial7-profile">'+trial7Label+'</button>'}</div>`;
 }
 function showExile(replay=false){
@@ -568,9 +576,20 @@ function showExile(replay=false){
 function endIntro(){
   cutscene?.cancel();cutscene=null;
   if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
-  if(!dispatch({type:'INTRO'}))return;
+  if(!dispatch({type:'INTRO',step:OPENING}))return;
   intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
-  toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
+  if(state.hook)knockSheet();
+  else toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
+}
+// The new opening: the hunter knocks before the first chore, so every
+// repair in the hut has a reason. The mark on the feather starts the mystery.
+function knockSheet(){
+  const line=storyProfile?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
+    'Не прогоняй. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“';
+  sheet('knock','Стук в дверь','Горан, охотник',`<p>«${line}»</p>
+    <div class="hero-art">${img(art('robin-hurt'))}<span>На крыле у малиновки светлеет перо со знаком: месяц и звезда.</span></div>
+    <p>Уголёк вздрагивает: «Этот знак… я его где-то видел. Но сначала котёл: он течёт, а печь холодная. В хламе был медный обруч, ищи его!»</p>
+    <p>«Подожду у крыльца, — кивает Горан. — У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я помогу','close'))}`,{portrait:portraitFile('goran')});
 }
 const cleanupText={
   cobweb:['Паутина','На старой стене серебрится паутина. Уголёк проводит её взглядом.','Снять паутину'],
@@ -586,8 +605,9 @@ function requirementRows(req){
 }
 function repairSheet(id){
   const isHearth=id==='hearth';
-  const req=isHearth?{wood:1,stone:2}:{wood:1};
-  const description=isHearth?'Камни рассыпались, дымоход осыпался. Сложи камни заново, чтобы огонь больше не гас.':'В хламе нашёлся медный обруч. Закрепи его и установи котёл над огнём. Старый котёл ещё послужит.';
+  const req=state.hook?(isHearth?{wood:1}:{}):isHearth?{wood:1,stone:2}:{wood:1};
+  const description=state.hook?(isHearth?'Печь холодная, но целая. Сложи дрова, а огонь дадут твои руки.':'Медный обруч из хлама как раз по размеру. Закрепи его, и котёл перестанет течь.')
+    :isHearth?'Камни рассыпались, дымоход осыпался. Сложи камни заново, чтобы огонь больше не гас.':'В хламе нашёлся медный обруч. Закрепи его и установи котёл над огнём. Старый котёл ещё послужит.';
   const visuals=isHearth?[art('hearth-broken'),art('hearth-repaired')]:[oldPot(),goodPot()];
   sheet('repair',isHearth?'Восстановление печки':'Починка котла','Первое улучшение дома',
     `<div class="art-compare"><div>${img(visuals[0])}<strong>Сломано</strong></div><b class="arrow">→</b><div>${img(visuals[1])}<strong>Работает</strong></div></div><p>${description}</p>${requirementRows(req)}${actions(btn(isHearth?'Восстановить печку':'Починить котёл','repair',{disabled:!enough(req)||(!isHearth&&!state.hearthLit)}),getGoal(state).target!==id?btn(screenGoal().title,'go',{secondary:true}):'')}`,{data:id});
@@ -599,6 +619,8 @@ function goranSheet(){
     sheet('goran','Горан','Охотник',`<p>«${line}»</p>
       <div class="hero-art">${img(art('robin-hurt'))}<span>Горан бережно поднимает с травы дрожащую малиновку.</span></div>
       <p>«Сумеешь помочь? У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я попробую помочь','goran'))}`,{portrait:portraitFile('goran')});
+  }else if(state.hook&&state.bird==='injured'&&['cleanup','repair','first'].includes(state.stage)){
+    sheet('talk','Горан','Ждёт у крыльца',`<div class="hero-art">${img(art('robin-hurt'))}<span>Малиновка греется у Горана в ладонях.</span></div><p>«Держится, но слабеет. Как сваришь настой, неси сразу сюда».</p>${actions(btn('Иду','close'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='heal'){
     sheet('heal','У Горана','Первый настой',`<p>Горан раскрывает ладонь. Малиновка едва заметно шевелит крылышком.</p><div class="hero-art">${itemImg('potion')}<span>Настой уже готов. Дай ей сделать глоток.</span></div>${reward(coin(TERMS.help),gems(5))}${actions(btn('Дать птице настой','heal'))}`,{portrait:portraitFile('goran')});
   }else if(state.stage==='bird'){
@@ -870,7 +892,7 @@ function changeGuidance(actionName){
   if(route){appliedGuide=showGuide();world.setGuideVisible(appliedGuide);}
   else {
     if(key==='questVisible'&&!settings.questVisible&&hintSubject&&!hintSubject.withinJournal)dismissHint();
-    world.setTutorialVisible(settings.questVisible&&tutorial());
+    world.setTutorialVisible(trial7?tutorial():settings.questVisible&&tutorial());
     drawHUD();
   }
   if(key==='investmentVisible'&&trial7){settings.showSuggestion=settings.investmentVisible;saveSettings();drawHUD();}
@@ -934,7 +956,7 @@ function menuSheet(){
       '<div class="coven-options">'+
       actions(btn('Настройки','nav-settings',{secondary:true}),btn('Помощь','nav-help',{secondary:true}),
         state.free?btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily',{secondary:true}):'',
-        btn('Гримуар','grimoire',{secondary:true}),state.free?btn('Улучшения','homestead',{secondary:true}):'')+
+        btn('Гримуар','grimoire',{secondary:true}))+
       (state.free?regional.link()+late.shortcut():'')+'</div>');
     return;
   }
@@ -999,17 +1021,27 @@ function setStoryStatus(message){
 }
 function storyProfileSheet(mode='login'){
   if(!storyAccount)return;
-  if(storyOwner){
-    openSocial('profile');return;
-  }else{
-    const registration=mode==='signup';
-    sheet('story-profile',registration?'Создать аккаунт':'Войти в аккаунт','Можно продолжить без регистрации',
-      '<p>Гостевой прогресс уже сохраняется в этом браузере. Аккаунт нужен, чтобы продолжить историю на другом устройстве.</p>'+
-      '<form class="story-form" data-story-form="'+mode+'"><label>Почта<input type="email" name="email" autocomplete="username" required></label>'+
-      '<label>Пароль<input type="password" name="password" autocomplete="'+(registration?'new-password':'current-password')+'" required minlength="6"></label>'+
-      '<button class="primary" type="submit">'+(registration?'Зарегистрироваться':'Войти')+'</button></form><p data-story-status role="status"></p>'+
-      actions(btn(registration?'У меня уже есть аккаунт':'Создать аккаунт',registration?'story-profile':'story-signup',{secondary:true}),btn('Продолжить игру','close',{secondary:true})));
-  }
+  if(storyOwner){openSocial('profile');return;}
+  const registration=mode==='signup',legacy=mode==='legacy';
+  const secret=(name,label,again=false)=>'<label><span>'+label+'</span><span class="story-password"><input type="password" name="'+name+
+    '" autocomplete="'+(registration?'new-password':'current-password')+'"'+
+    (registration?' minlength="'+PASSWORD_MIN+'" placeholder="'+(again?'Ещё раз':'От '+PASSWORD_MIN+' символов')+'"':'')+
+    ' required><button type="button" class="quiet" data-story-reveal aria-pressed="false" aria-label="Показать '+label.toLowerCase()+'">Показать</button></span></label>';
+  const login=legacy?'<label>Почта<input type="email" name="email" autocomplete="username" required></label>':
+    '<label>Никнейм<input type="text" name="nickname" autocomplete="username" autocapitalize="off" spellcheck="false" aria-describedby="'+
+    (registration?'story-id-hint':'story-form-info')+'" maxlength="'+NICK_MAX+'" placeholder="Имя персонажа" required></label>';
+  sheet('story-profile',registration?'Создать аккаунт':legacy?'Вход старого аккаунта':'С возвращением',
+    registration?'Ваше имя в мире магии':legacy?'Для аккаунтов, созданных по почте':'Можно продолжить без регистрации',
+    '<p id="story-form-info">'+(registration?'Никнейм будет логином и именем в игре. Гостевой прогресс останется с вами.':
+      legacy?'Этот вход нужен только для старых аккаунтов.':'Гостевая игра сохраняется на этом устройстве. Аккаунт нужен, чтобы продолжить на другом.')+'</p>'+
+    '<form class="story-form" data-story-form="'+mode+'">'+login+
+    (registration?'<small id="story-id-hint">'+NICK_MIN+'–'+NICK_MAX+' символов: буквы одного алфавита, цифры и _.</small>':'')+
+    secret('password','Пароль')+(registration?secret('password2','Повторите пароль',true):'')+
+    (registration?'<small>Сохраните пароль: автоматического восстановления пока нет.</small>':'')+
+    '<button class="primary" type="submit">'+(registration?'Создать аккаунт':'Войти')+'</button></form><p data-story-status role="status"></p>'+
+    actions(registration||legacy?btn('Назад ко входу','story-profile',{secondary:true}):btn('Создать аккаунт','story-signup',{secondary:true}),
+      !legacy&&!registration&&params.get('old-account')==='1'?btn('Вход старого аккаунта по почте','story-legacy-login',{secondary:true}):'',
+      btn('Продолжить игру','close',{secondary:true})));
   setStoryStatus(storyStatus);
 }
 function storedStory(raw){
@@ -1024,16 +1056,23 @@ async function storyLogin(form){
   storyBusy=true;
   const submit=form.querySelector('button[type="submit"]');
   submit.disabled=true;
-  const {email,password}=Object.fromEntries(new FormData(form));
-  form.elements.password.value='';
-  setStoryStatus('Связываюсь с сервером…');
+  const {email,nickname,password,password2}=Object.fromEntries(new FormData(form));
+  const mode=form.dataset.storyForm;
+  setStoryStatus('');
   try{
-    if(form.dataset.storyForm==='signup'){
-      if(!await storyAccount.register(email.trim(),password,location.origin+location.pathname)){
-        setStoryStatus('Подтверди почту по письму, затем вернись в игру и нажми «Войти в аккаунт».');
-        return;
+    if(mode!=='legacy'){
+      if(!accountNickname(nickname))throw new Error('Никнейм: 3–20 символов. Буквы одного алфавита, цифры и _. Нужна хотя бы одна буква.');
+      if(mode==='signup'){
+        if(!accountPassword(password))throw new Error('Пароль: от 8 символов, не больше 72 байт.');
+        if(password!==password2)throw new Error('Пароли не совпадают.');
       }
-    }else await storyAccount.signIn(email.trim(),password);
+    }
+    form.elements.password.value='';
+    if(form.elements.password2)form.elements.password2.value='';
+    setStoryStatus('Связываюсь с сервером…');
+    if(mode==='signup')await storyAccount.register(nickname.trim(),password);
+    else if(mode==='legacy')await storyAccount.signInLegacy(email.trim(),password);
+    else await storyAccount.signIn(nickname.trim(),password);
     const cloud=await storyAccount.read();
     const key=taleKey(storyAccount.owner());
     const previous=localStorage.getItem(key);
@@ -1044,10 +1083,9 @@ async function storyLogin(form){
       if(!previous)localStorage.setItem(key,raw);
     }else if(!previous){
       const guest=localStorage.getItem(taleKey(null));
-      if(storedStory(guest)){
-        await storyAccount.write(0,JSON.parse(guest));
-        localStorage.setItem(key,guest);
-      }
+      // The account continues the guest game; the cloud sync uploads it for
+      // verification after the reload, so a refused move never blocks sign-in.
+      if(storedStory(guest))localStorage.setItem(key,guest);
     }
     location.reload();
   }catch(e){storyAccount.clear();setStoryStatus(e.message);}
@@ -1059,7 +1097,7 @@ async function storyDownload(){
   try{
     const cloud=await storyAccount.read();
     const raw=cloud.snapshot&&JSON.stringify(cloud.snapshot);
-    if(!storedStory(raw)){setStoryStatus('В облаке пока нет подходящего сохранения.');return;}
+    if(!storedStory(raw)){setStoryStatus('Облачного сохранения для этой истории пока нет.');return;}
     const current=localStorage.getItem(taleKey());
     if(current)localStorage.setItem(taleKey()+'.before-cloud',current);
     storySync?.stop();
@@ -1072,6 +1110,9 @@ function startStoryAccount(){
   if(!storyOwner)return;
   storySync=createStorySync({account:storyAccount,getSnapshot:()=>localStorage.getItem(taleKey()),onStatus:setStoryStatus});
   storySync.start().then(result=>{
+    // Another device went further along this same game: take the cloud copy.
+    if(result.behind){storyDownload();return;}
+    if(result.unavailable){setStoryStatus('Облачная проверка ещё не включена. Игра сохраняется в этом браузере.');return;}
     if(result.conflict)setStoryStatus('Есть разные сохранения. Игра на устройстве не перезаписана. В профиле можно загрузить облачное.');
     else if(result.revision)setStoryStatus('Сохранение в облаке подключено.');
     else setStoryStatus('Облако подключено. Гостевой режим по-прежнему доступен.');
@@ -1400,7 +1441,10 @@ function action(actionName){
   if(actionName==='first-fire'||actionName==='first-tk'){
     closeSheet();spell=null;chooseSpell(actionName==='first-fire'?'fire':'telekinesis');return;
   }
-  if(actionName==='story-profile'||actionName==='story-signup'){storyProfileSheet(actionName==='story-signup'?'signup':'login');return;}
+  if(actionName==='story-profile'||actionName==='story-signup'||actionName==='story-legacy-login'){
+    if(actionName==='story-signup')setStoryStatus('');
+    storyProfileSheet(actionName==='story-signup'?'signup':actionName==='story-legacy-login'?'legacy':'login');return;
+  }
   if(actionName==='story-download'){
     sheet('story-profile','Загрузить облачную игру?','Локальная копия останется в этом браузере',
       actions(btn('Загрузить и продолжить','story-download-confirm'),btn('Отмена','story-profile',{secondary:true}))+'<p data-story-status role="status"></p>');
@@ -1542,6 +1586,13 @@ function tick(active=true){
 }
 $('eco-app').addEventListener('submit',e=>{if(e.target.matches('form[data-story-form]')){e.preventDefault();storyLogin(e.target);}});
 $('eco-app').addEventListener('click',e=>{
+  const reveal=e.target.closest('button[data-story-reveal]');
+  if(reveal){
+    const input=reveal.parentElement.querySelector('input'),show=input.type==='password';
+    input.type=show?'text':'password';reveal.setAttribute('aria-pressed',String(show));
+    reveal.setAttribute('aria-label',(show?'Скрыть':'Показать')+' пароль');reveal.textContent=show?'Скрыть':'Показать';
+    return;
+  }
   const el=e.target.closest('button[data-action]');if(!el||el.disabled)return;
   e.preventDefault();if(e.isTrusted)sound?.unlock();
   const before=state;action(el.dataset.action);

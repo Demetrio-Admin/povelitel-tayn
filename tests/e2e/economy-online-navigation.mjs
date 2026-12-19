@@ -74,6 +74,9 @@ async function play(width,height,account,legacy=false){
     }
     const data={
       economy_story_read:{revision:1,snapshot:seed},economy_story_write:2,
+      // Verified progress (migration 006): the cloud already holds this ledger.
+      economy_progress_read:{revision:1,snapshot:seed,verified:{xp:initial.xp,events:seed.history.length}},
+      'economy-progress':{revision:2,count:seed.history.length,verified:{xp:initial.xp}},
       economy_social_mail_unread:unread(),economy_social_mail_v2:{letters,unread:unread()},
       economy_social_mail:letters.map(({counterpart_id,...row})=>row),
       economy_social_mail_read:true,economy_social_mail_reply:true,

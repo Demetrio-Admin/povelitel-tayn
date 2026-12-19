@@ -122,6 +122,8 @@ async function checkUpgradedLegacy(original, instant, both) {
       await button('choose-warlock').waitFor();
       assert.equal(new URL(page.url()).searchParams.get('journey'),'trial5');
       await button('choose-warlock').tap(); await button('start-story').tap(); await button('skip-cutscene').tap();
+      await page.locator('.sheet[data-kind="knock"]').waitFor(); // Goran knocks with the robin
+      await button('close').tap();
       await page.locator('#eco-guide').waitFor();
       await button('hide-quest').tap();
       const trial = await read('.trial5');
@@ -1051,6 +1053,8 @@ async function play(width,height,hero) {
       const text=await investment.innerText();
       if (coins<price) assert.ok(text.includes('Ещё '+(price-coins)),text);
       if (id==='bed') assert.match(text,/2 травы за 90 с/);
+      // The first three hook1 brews last 30 s instead of 60 s.
+      else if ((await read()).free.brewSeq<3) assert.match(text,mobile?/30 → 23 с/:/26 → 20 с/);
       else assert.match(text,mobile?/60 → 45 с/:/51 → 39 с/);
       assert.equal(await el('.dock.has-upgrade[data-action="homestead"]').count(),Number(coins>=35));
     };
@@ -1528,11 +1532,15 @@ async function play(width,height,hero) {
       await action('cutscene-next');
     }
     await el(world).waitFor();
+    // New opening: Goran knocks with the robin before the first chore.
+    await el('.sheet[data-kind="knock"]').waitFor();
+    assert.match(await el('#eco-modal').innerText(),/месяц и звезда/);
     await close();
     await checkpoint('cleanup',0);
+    assert.equal((await read()).hook,1);
     await shot('02-abandoned');
     if (!classic) {
-      await tutorial('cobweb');
+      await tutorial('rubbish');
       assert.equal(await el('#eco-investment:visible').count(),0,'Premature free phase');
       if (width===360 && !realTime) {
         await action('hide-quest');
@@ -1540,7 +1548,7 @@ async function play(width,height,hero) {
         await shot('02-hidden-hints');
         assert.equal(await page.evaluate(()=>window.__qaCamera.arrows.length),0,'Hidden hints still drawn');
         await action('book'); await action('toggle-quest'); await close();
-        await tutorial('cobweb');
+        await tutorial('rubbish');
       }
     }
     assert.ok(await sprite(/^hearth-broken\./),'Missing damaged hearth');
@@ -1554,7 +1562,9 @@ async function play(width,height,hero) {
       await page.setViewportSize({width,height});
       await page.waitForTimeout(200);
     }
-    for (const [i,id] of ['cobweb','rubbish','broom'].entries()) {
+    // Only the copper hoop is required. The cobweb and the broom stay optional
+    // and the cat tidies them once the cauldron is repaired.
+    for (const [i,id] of ['rubbish'].entries()) {
       const drawn = new RegExp(id);
       assert.ok(await sprite(drawn),'Not drawn: '+id);
       const s = await goal(id,'clean',{direct:width===390 ? drawn : null});
@@ -1571,7 +1581,7 @@ async function play(width,height,hero) {
       if (i===0 && !realTime) await reload();
     }
     await checkpoint('repair',0);
-    for (const id of ['wood1','stone1','stone2']) assert.ok((await goal(id)).gathered.includes(id),id);
+    assert.ok((await goal('wood1')).gathered.includes('wood1'));
     assert.ok((await goal('hearth','repair')).hearthRepaired);
     await shot('06-repaired');
     assert.equal(await sprite(/^hearth-broken\./),null);
@@ -1588,16 +1598,17 @@ async function play(width,height,hero) {
     await shot('07-lit');
     assert.ok(await sprite(/^hearth-lit\./),'Lit hearth did not appear');
     assert.equal(await sprite(/^hearth-repaired\./),null);
-    assert.ok((await goal('wood2')).gathered.includes('wood2'));
-    assert.equal((await goal('cauldron','repair')).potLevel,1);
-    await checkpoint('goran',0);
+    const pot=await goal('cauldron','repair');
+    assert.deepEqual([pot.potLevel,pot.inventory.stone],[1,0]);
+    await page.waitForTimeout(900); // the cleaning animation runs for 630 ms
+    for (const id of ['cobweb','broom']) assert.equal(await sprite(new RegExp(id)),null,'Cat left '+id);
+    await checkpoint('first',0);
     if (!realTime) await reload();
     await shot('08-home');
     await checkJournal();
     assert.ok(await sprite(/^pot-good\./),'Repaired cauldron did not persist');
     assert.equal(await sprite(/^pot-old\./),null);
     if (!mobile) await meetCat(true);
-    await goal('Goran','goran');
     assert.ok(await sprite(/^npc-goran\./),'New Goran missing');
     assert.ok(await sprite(/^robin-hurt\./),'Injured bird missing');
     await checkpoint('first',0);

@@ -146,7 +146,7 @@ export function createFreeUI({
   }
   function drawInvestment(placing) {
     const s=read(), list=freeUpgrades(s);
-    const dock=document.querySelector('.dock[data-action="homestead"]');
+    const dock=document.querySelector('#eco-quick-economy:not([hidden]) #eco-quick-upgrades')||document.querySelector('.dock[data-action="homestead"]');
     const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available)||catalogueSapphires(s).some(u=>u.available)||
       !!s.free?.expansion?.swamp?.owl&&late().offers().some(u=>u.available);
     dock.classList.toggle('has-upgrade',available);

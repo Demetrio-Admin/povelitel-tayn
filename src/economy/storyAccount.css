@@ -8,4 +8,8 @@
 }
 .story-form input:focus-visible { outline: 2px solid #efd191; outline-offset: 3px; }
 [data-story-status]:empty { display: none; }
+.story-password { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: .35rem; }
+.story-password button { min-height: 2.75rem; padding-inline: .5rem; }
+.story-form small { color: #dec79e; line-height: 1.35; }
+.story-form input[readonly] { color: #e9d8b8; }
 .modal-root:has(.sheet[data-kind="story-profile"]) { z-index: 16; }

@@ -95,9 +95,10 @@ async function fresh({page,tap,read,requests,ready,knock}){
   await page.waitForTimeout(750);
   const {total}=budget(requests,'Picker');
   assert.equal(await page.locator('#eco-world canvas').count(),0);
+  // The published boot screen adds its cat art and wordmark (~0.13 MB).
   assert.deepEqual(requests.filter(r=>r.type==='image').map(r=>path.basename(r.name)).sort(),
-    ['guild-entry.webp','hero_down.webp','warlock_down.webp']);
-  assert.ok(total<=1_500_000,'Cold picker exceeds 1.5 MB');
+    ['cat-night-start.webp','guild-entry.webp','hero_down.webp','koldovstvo-wordmark-source.webp','warlock_down.webp']);
+  assert.ok(total<=1_650_000,'Cold picker exceeds 1.65 MB');
   await tap('choose-warlock');await tap('choose-witch');
   await page.waitForTimeout(500);
   assert.ok(!requests.some(r=>/\/world[-/]|_walk_|\/audio\/(?!E\/tap\.)/.test(r.name)));

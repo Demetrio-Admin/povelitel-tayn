@@ -6,8 +6,39 @@
   <meta name="theme-color" content="#24191b">
   <title>Колдовство · Своя печать</title>
   <link rel="icon" href="./favicon.ico">
+  <link rel="preload" as="image" href="./assets/economy/ui/cat-night-start.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/economy/ui/old-forest-trails-l.webp" media="(min-width:900px) and (orientation:landscape)" fetchpriority="low">
+  <link rel="preload" as="image" href="./assets/economy/ui/old-forest-trails-r.webp" media="(min-width:900px) and (orientation:landscape)" fetchpriority="low">
+  <!-- Static boot screen, emitted beside the page by vite.economy.config.js. -->
+  <link rel="stylesheet" href="./eco-startup-v4.css">
+  <script defer src="./eco-startup-v4.js"></script>
 </head>
 <body>
+<div class="eco-autumn-wings" aria-hidden="true"><div></div><div></div></div>
+<section id="eco-startup" role="region" aria-label="Загрузка игры" data-phase="boot">
+  <div class="eco-startup-frame">
+    <img class="eco-startup-art" alt="" src="./assets/economy/ui/cat-night-start.webp" width="640" height="1138" fetchpriority="high" decoding="async" hidden>
+    <h1 class="eco-startup-brand"><span>Колдовство</span><svg class="eco-wordmark" aria-hidden="true" viewBox="0 0 540 138">
+      <defs>
+        <filter id="eco-wordmark-ink" color-interpolation-filters="sRGB">
+          <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .68 .45 -.2 0 0"/>
+          <feComponentTransfer><feFuncA type="linear" slope="7" intercept="-3.2"/></feComponentTransfer>
+          <feComposite in="SourceGraphic" operator="in"/>
+        </filter>
+        <clipPath id="eco-wordmark-edge"><path d="M3 43L13 14 105 3 182 9 166 48 488 36 517 24 537 43 539 112 486 109 432 107 342 113 210 104 172 115 147 133 119 133 119 118 46 109 6 94Z"/></clipPath>
+      </defs>
+      <image href="./assets/economy/ui/koldovstvo-wordmark-source.webp" width="540" height="138" filter="url(#eco-wordmark-ink)" clip-path="url(#eco-wordmark-edge)"/>
+    </svg></h1>
+    <div class="eco-startup-info">
+      <p class="eco-startup-status" role="status" aria-live="polite" aria-atomic="true" data-startup-status>Загрузка… <span data-startup-percent>0%</span></p>
+      <progress class="eco-startup-progress" data-startup-progress max="100" value="0" aria-label="Прогресс запуска" aria-valuetext="0%, открываем игру"></progress>
+      <div class="eco-startup-error" data-startup-error hidden>
+        <p id="eco-startup-recovery">Попробуй снова. Сохранение не сбросится.</p>
+        <button type="button" aria-describedby="eco-startup-recovery">Попробовать снова</button>
+      </div>
+    </div>
+  </div>
+</section>
 <main id="eco-app" aria-label="Колдовство · Своя печать">
   <section id="eco-world" class="world" aria-label="Игровой мир"><div class="world-loading"><span>☽</span>Открываем старую тропу…</div></section>
   <div id="eco-hud" hidden>
@@ -55,6 +86,9 @@
       <div class="currency" aria-label="Кошелёк">
         <span class="currency-item"><img data-hud-icon="./assets/sprites/icon_coin.webp" alt="Монеты"><b id="eco-coins">0</b></span>
         <button id="eco-gems" class="currency-item" type="button" data-action="premium" aria-label="Сапфиры и лавка"><img data-hud-icon="./assets/sprites/icon_sapphire.webp" alt=""><b id="eco-sapphires">0</b></button>
+        <div id="eco-quick-economy" class="quick-economy" role="group" aria-label="Банк и улучшения" hidden>
+          <button id="eco-quick-upgrades" type="button" data-action="homestead">Улучшения</button>
+        </div>
       </div>
       <button class="medal hud-button" id="eco-companion" type="button" data-action="exp-familiars" aria-label="Фамильяры" hidden><img alt=""><span></span></button>
       <button class="medal hud-button" type="button" data-action="book" aria-label="Журнал"><img data-hud-icon="./assets/v2/ui/ui_icon_grimoire.webp" alt=""><span>Журнал</span></button>
@@ -93,6 +127,7 @@
   <div id="eco-modal" class="modal-root" hidden></div>
   <div id="eco-intro" class="intro-screen" hidden></div>
 </main>
+<noscript><style>#eco-startup{display:none}</style><p>Чтобы запустить игру, включи JavaScript в браузере.</p></noscript>
 <script type="module" src="/src/economy/main.js"></script>
 </body>
 </html>

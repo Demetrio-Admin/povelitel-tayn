@@ -98,7 +98,9 @@ export function createSocialHall({api,getStory,cloudStatus,go,accountTools,refre
       if(view!==token)return;
       const form=node('form',null,'story-form social-name-form');
       const name=node('input');name.required=true;name.minLength=3;name.maxLength=24;name.autocomplete='nickname';name.value=p?.nickname||'';
-      const named=node('label','Имя игрока');named.append(name);
+      // A nickname account logs in with its name, so the server locks it.
+      if(p?.nickname_locked)name.readOnly=true;
+      const named=node('label',p?.nickname_locked?'Никнейм и логин':'Имя игрока');named.append(name);
       const toggle=(label,checked)=>{
         const e=node('label',label,'social-check');
         const i=node('input');i.type='checkbox';i.checked=!!checked;e.prepend(i);

@@ -11,3 +11,6 @@ tools/ui/dom/stand.bundle.js
 # Isolated economy online spike
 dist-economy-online/
 .env.economy-online.local
+dist-economy/
+dist-economy-preview/
+dist-economy-online-release/

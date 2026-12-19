@@ -3,11 +3,15 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { WORLD_ASSETS } from '../../src/economy/world.js';
 import {PORTRAIT_ASSETS} from '../../src/economy/portraits.js';
-const source=path.resolve('dist-economy');
+// node tools/economy/prepare-preview.mjs [dest] [source]
+const source=path.resolve(process.argv[3]||'dist-economy');
 const dest=path.resolve(process.argv[2]||'dist-economy-preview');
 if(source===dest)throw new Error('Choose a separate output directory');
 await fs.mkdir(dest,{recursive:true});
 await fs.copyFile(path.join(source,'economy.html'),path.join(dest,'index.html'));
+// The boot screen is a plain deferred script and style outside the bundle.
+for(const name of ['eco-startup-v4.js','eco-startup-v4.css'])
+  await fs.copyFile(path.join(source,name),path.join(dest,name));
 // Backward-compatible direct link into the one maintained test profile.
 await fs.writeFile(path.join(dest,'trial7.html'), '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./?journey=trial7"><title>Колдовство · Тестовая игра</title></head><body><a href="./?journey=trial7">Открыть тестовую игру</a></body></html>');
 const assets=await fs.readdir(path.join(source,'assets'),{withFileTypes:true});
@@ -41,4 +45,4 @@ for(const filename of files){
  await fs.mkdir(path.dirname(dst),{recursive:true});
  await fs.copyFile(path.join(source,filename),dst);
 }
-console.log(`Prepared ${files.size+2} files for an isolated preview at ${dest}`);
+console.log(`Prepared ${files.size+4} files for an isolated preview at ${dest}`);

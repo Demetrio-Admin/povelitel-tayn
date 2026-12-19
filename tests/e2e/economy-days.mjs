@@ -228,7 +228,7 @@ async function play(browser, origin, [width,height,hero,school], overflow = fals
       if(alias==='/trial7.html') await page.waitForURL(origin+'/?journey=trial7');
       await el('#eco-app[data-journey="trial7"]').waitFor();
       await canvas.waitFor();
-      assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+      assert.match(await page.title(),/^Колдовство$/);
       assert.equal(await control('start-story').count(),0,'Old save was reset to the hero picker');
       const s=await read();
       assert.equal(s.hero,hero);

@@ -200,7 +200,7 @@ async function play(browser,[width,height]){
     page.on('console',message=>{if(message.type()==='error')issues.push(message.text());});
     await page.goto(origin+'/');
     await el('#eco-app[data-journey="trial7"]').waitFor();await stable();
-    assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+    assert.match(await page.title(),/^Колдовство$/);
     assert.equal(await el('vite-error-overlay, nextjs-portal').count(),0);
     const old=await read(), oldRoad=road(old), oldTrade=trade(old);
     assert.deepEqual(old.history,seed.history,'Cannot replay the genuine v18 profile');

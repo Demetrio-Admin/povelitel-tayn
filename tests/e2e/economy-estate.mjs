@@ -147,7 +147,7 @@ async function play(browser,origin,[width,height]){
     await page.goto(origin+url);
     await el('#eco-app[data-journey="trial7"] #eco-world canvas').waitFor();
     await page.waitForFunction(()=>window.estateProbe.points.length>0);
-    assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+    assert.match(await page.title(),/^Колдовство$/);
     assert.deepEqual(durable(await read()),durable(before),'Save replay changed state');
     assert.deepEqual(await page.evaluate(k=>[localStorage[k],localStorage[k+'.trial6'],
       Object.keys(localStorage).some(id=>/\.trial(8|9|1\d)$/.test(id))],root),['untouched','untouched',false]);

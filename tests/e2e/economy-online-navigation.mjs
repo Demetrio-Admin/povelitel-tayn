@@ -25,7 +25,7 @@ function opts(width,height){return {viewport:{width,height},isMobile:width<600,h
 async function play(width,height,account,legacy=false){
   const page=await browser.newPage(opts(width,height));
   page.setDefaultTimeout(9000);
-  const hits=[], errors=[];
+  const hits=[], errors=[], funnelMarks=[];
   const id='40000000-0000-4000-8000-000000000001';
   const date=new Date(seed.now).toISOString();
   const letters=[
@@ -59,6 +59,15 @@ async function play(width,height,account,legacy=false){
     if(url.origin!==supabase){errors.push('Unexpected request: '+url.origin);return r.abort();}
     const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'apikey,authorization,content-type','access-control-allow-methods':'POST,OPTIONS'};
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
+    // Anonymous funnel (migration 007): publishable key only, never the player's session.
+    if(url.pathname==='/rest/v1/rpc/economy_funnel_mark'){
+      const body=r.request().postDataJSON();
+      assert.equal(r.request().headers().authorization,'Bearer '+r.request().headers().apikey);
+      assert.notEqual(body.p_install,owner);
+      assert.deepEqual(Object.keys(body).sort(),['p_build','p_hero','p_install','p_since_ms','p_step','p_viewport']);
+      funnelMarks.push(body.p_step);
+      return r.fulfill({status:200,headers,json:true});
+    }
     assert.equal(r.request().headers().authorization,'Bearer local-test');
     const rpc=url.pathname.split('/').at(-1), body=r.request().postDataJSON();
     hits.push({rpc,body});
@@ -186,6 +195,11 @@ async function play(width,height,account,legacy=false){
     assert.deepEqual(finish,start,'Menu navigation moved the hero');
     await widthFits();
     assert.deepEqual(errors,[]);
+    // The seed ledger reached the opening steps through the first expansion;
+    // each step is reported once, plus one daily open (and the sign-in).
+    for(const step of ['open','start','intro','first_task','fire','robin','order1','expansion'])assert.ok(funnelMarks.includes(step),'Funnel missed '+step);
+    assert.equal(new Set(funnelMarks).size,funnelMarks.length,'Funnel step reported twice');
+    assert.equal(funnelMarks.includes('account'),account);
     console.log('PASS',width+'×'+height,account?(legacy?'v3 fallback':'online'):'guest');
   }finally{await page.close();}
 }

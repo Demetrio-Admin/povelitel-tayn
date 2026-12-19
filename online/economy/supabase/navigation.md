@@ -12,13 +12,14 @@ select to_regclass('economy_private.players')       as foundation_001,
        to_regclass('economy_private.social_profiles') as social_003,
        to_regclass('economy_private.covens')        as navigation_004,
        to_regclass('economy_private.account_budgets') as nickname_005,
-       to_regclass('economy_private.progress')      as progress_006;
+       to_regclass('economy_private.progress')      as progress_006,
+       to_regclass('economy_private.funnel_marks')  as funnel_007;
 ```
 
 - Если есть только 001: один раз выполните [установщик 002–003](setup/story-and-social-after-foundation.sql), затем [004](migrations/20261217000400_navigation.sql).
 - Если есть 001 и 002 без 003: выполните [003](migrations/20261217000300_social.sql), затем 004.
 - Если есть 001–003: только 004. Если 004 уже существует: не повторяйте её.
-- После 004: [005](migrations/20261218000500_nickname_accounts.sql) (вход по нику, нужна Edge `economy-account`), затем [006](migrations/20261219000600_verified_progress.sql) (проверенный прогресс, нужна Edge `economy-progress` с выключенным «Verify JWT»). Повтор 006 отклоняется сам. Порядок выпуска описан в [паспорте](../../../GAME_SYSTEMS/ECONOMY_ONLINE.md#порядок-выпуска).
+- После 004: [005](migrations/20261218000500_nickname_accounts.sql) (вход по нику, нужна Edge `economy-account`), затем [006](migrations/20261219000600_verified_progress.sql) (проверенный прогресс, нужна Edge `economy-progress` с выключенным «Verify JWT»). Повтор 006 отклоняется сам. Порядок выпуска описан в [паспорте](../../../GAME_SYSTEMS/ECONOMY_ONLINE.md#порядок-выпуска). [007](migrations/20261219000700_funnel.sql) (анонимная воронка прохождения) нужна только 001 и ставится в любой момент; см. [паспорт](../../../GAME_SYSTEMS/ECONOMY_ONLINE.md#воронка-прохождения).
 - Если проект пуст, начните с [001](migrations/20261217000100_foundation.sql); если результат проверки показывает странный порядок, сначала выясните причину, а не переустанавливайте схему.
 - Выполняйте полные файлы по порядку, с тем же владельцем базы. Каждый SQL-файл сам открывает транзакцию; ошибка не должна оставлять половину миграции. Не удаляйте существующие таблицы и не выдавайте клиенту служебный ключ. При ошибке сообщите её текст без паролей/ключей. До 004 старый социальный API продолжает работать.
 

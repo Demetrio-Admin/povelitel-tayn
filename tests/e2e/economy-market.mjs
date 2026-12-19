@@ -132,7 +132,7 @@ async function play(browser,origin,[width,height,seed]) {
     await page.goto(origin+'/');
     await el('#eco-app[data-journey="trial7"] #eco-world canvas').waitFor();
     assert.equal(page.url(),origin+'/');
-    assert.match(await page.title(),/Колдовство.*Тестовая игра/);
+    assert.match(await page.title(),/^Колдовство$/);
     assert.equal(await control('start-story').count(),0);
     const save=await read();
     for(const k of ['hero','orders','xp','inventory','magic','brewing','crop'])assert.deepEqual(save[k],old[k],k);

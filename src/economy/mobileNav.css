@@ -160,3 +160,7 @@
 .online-section .social-pane[data-section="rank"],
 .online-section .social-pane[data-mail-view="thread"]{display:flex;flex-direction:column;flex:1 0 auto}
 .online-section .social-my-rank,.online-section .social-pane[data-mail-view="thread"] .social-composer{margin-top:auto}
+
+/* Before the robin is saved: no bank, upgrades or community on the first screen. */
+#eco-app[data-early] #eco-quick-economy,
+#eco-app[data-early] .coven-dock [data-destination="community"] { display: none !important; }

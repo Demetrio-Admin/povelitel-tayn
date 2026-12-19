@@ -39,6 +39,19 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_LOGIN_EMAIL_DOMAIN: ${{ vars.VITE_LOGIN_EMAIL_DOMAIN }}
+      # Online economy test game: a ready static build kept in its own branch.
+      # It lives in /online/, beside the main game, with separate save keys.
+      - uses: actions/checkout@v4
+        with:
+          ref: economy-online-v10
+          path: economy-online
+          sparse-checkout: online/economy/release
+          sparse-checkout-cone-mode: false
+      - name: Add the online economy game under /online/
+        run: |
+          test -f economy-online/online/economy/release/index.html
+          test ! -e dist/online
+          cp -R economy-online/online/economy/release dist/online
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

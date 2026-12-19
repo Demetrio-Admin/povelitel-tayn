@@ -206,12 +206,6 @@
   color:#e4ffef;border:1px solid #edc17a;
 }
 .slot-return[data-action="trial7-profile"]{width:100%;font-size:clamp(16px,4.6cqw,20px)}
-#eco-alpha{
-  position:absolute;bottom:0;inset-inline:0;padding:2px 0;
-  background:linear-gradient(#1b3836cc,#102522);color:#e6fff6;
-  font:700 clamp(10px,2.85cqw,15px)/1 var(--title);
-  border-top:1px solid #80d5c56b;white-space:nowrap;letter-spacing:-.03em;
-}
 
 /* Place the optional detour beside (not over) production timers. Use a
    two-line timer when both are running on a small portrait screen. */

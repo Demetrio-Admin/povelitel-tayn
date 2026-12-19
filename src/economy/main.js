@@ -24,6 +24,7 @@ import {playExpulsion} from './expulsion.js';
 import {audioSettings,audioCue,actionSound,createEstateAudio} from './estateAudio.js';
 import {createStoryAccount,createStorySync} from './storyAccount.js';
 import {NICK_MIN,NICK_MAX,PASSWORD_MIN,accountNickname,accountPassword} from '../economy-online/accountRules.js';
+import {createFunnel} from '../economy-online/funnel.js';
 import './storyAccount.css';
 import './socialHall.css';
 import {bankPill,communityTabs,dockMarkup,drawOnlineBadges,fitOnlineKeyboard,moreCard} from './mobileNav.js';
@@ -60,12 +61,15 @@ const skyClock=trial7 ? createSkyClock($('eco-sky')) : null;
 if(storyProfile)modal.dataset.journey=journey;
 if(trial7){
   $('eco-app').dataset.journey=journey;
-  $('eco-alpha').hidden=false;
-  document.title='Колдовство · Тестовая игра';
+  document.title='Колдовство';
 }
 const trialProfile=journey==='trial'||journey==='trial5'||storyProfile;
 const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
 let storyAccount=null;
+// Anonymous opening funnel (migration 007): only the online build, never with ?notrack.
+const funnel=trial7?createFunnel({projectRef:import.meta.env.VITE_ECONOMY_ONLINE_PROJECT_REF,
+  publishableKey:import.meta.env.VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY,storage:window.localStorage,search:location.search,
+  viewport:Math.round(innerWidth)+'x'+Math.round(innerHeight),build:'economy-v10'}):null;
 if(trial7&&import.meta.env.VITE_ECONOMY_ONLINE_PROJECT_REF){
   try{storyAccount=createStoryAccount({env:import.meta.env,session:window.sessionStorage});}catch{}
 }
@@ -217,6 +221,7 @@ function enterFree(){
 }
 enterFree();
 persist();
+funnel?.open(state.hero);funnel?.observe(state);
 
 const btn=(label,action,opts={})=>`<button type="button" class="${opts.secondary?'secondary':'primary'}" data-action="${action}" ${opts.event?eventAttrs(opts.event):''} ${opts.disabled?'disabled':''}>${label}</button>`;
 const actions=(...buttons)=>`<div class="actions">${buttons.join('')}</div>`;
@@ -361,6 +366,8 @@ function drawHUD(){
   if(state.stage==='select'){$('eco-hud').hidden=true;return;}
   const now=validNow(),goal=getGoal(state),view=expView(state,now),g=screenGoal(view,goal);
   if(hintSubject&&!sameHint(g))dismissHint();
+  // Until the robin is saved the first screen shows the world, the goal and coins only.
+  if(trial7)$('eco-app').toggleAttribute('data-early',state.stage!=='free');
   if(trial7){
     const sky=skyClock(state,now);
     setLabel($('eco-phase'),sky.label);
@@ -501,6 +508,7 @@ function dispatch(action,{keep=false,silent=false,receipt}={}){
   if(state.bed)placing=false;
   playAction(action,before,state);
   if(!persist())toast('Не удалось сохранить игру. Прогресс этой сессии останется до закрытия страницы.',true);
+  funnel?.observe(state);
   if(before.stage!==state.stage||action.type==='EXP_WALK')near=null;
   if(action.type==='EXP_WALK'){
     clearTimeout(toastTimer);$('eco-toast').hidden=true;
@@ -564,7 +572,7 @@ function showSelection(){
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
   intro.innerHTML=`<div class="intro-title"><div class="moon">☽</div><h1>Колдовство</h1><div class="ornament">СВОЯ ПЕЧАТЬ</div><h2>Выберите героя</h2></div>
     <div class="hero-choices">${['witch','warlock'].map(id=>`<button type="button" class="hero-choice ${chosen===id?'active':''}" aria-pressed="${chosen===id}" data-action="choose-${id}">${img(heroFile(id))}<strong>${id==='witch'?'Ведьма':'Колдун'}</strong></button>`).join('')}</div>
-    <div class="intro-start"><p>${trial7?trial7Label:'Одна судьба. Свой путь.'}</p>${btn('Начать историю','start-story')}${storyAccount?'<button type="button" class="slot-return" data-action="story-profile">Уже играли? Войти</button>':trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
+    <div class="intro-start"><p>Одна судьба. Свой путь.</p>${btn('Начать историю','start-story')}${storyAccount?'<button type="button" class="slot-return" data-action="story-profile">Уже играли? Войти</button>':trialProfile?'<button type="button" class="slot-return" data-action="trial-profile">'+(trial7?'Старое сохранение':'Вернуться к своей игре')+'</button>':
       '<button type="button" class="slot-return" data-action="trial7-profile">'+trial7Label+'</button>'}</div>`;
 }
 function showExile(replay=false){
@@ -583,13 +591,16 @@ function endIntro(){
 }
 // The new opening: the hunter knocks before the first chore, so every
 // repair in the hut has a reason. The mark on the feather starts the mystery.
+let knockPending=false;
 function knockSheet(){
-  const line=storyProfile?'В лавке Гильдии мне сказали: „На птицу зелья не положено“. А я слышал, что ты '+(state.hero==='warlock'?'спас':'спасла')+' того мальчишку у ворот.':
-    'Не прогоняй. В лесу нашёл малиновку в силке. В городской лавке сказали: „Зачем тратить настой на птицу?“';
+  // Three short beats: who asks, the mystery, the first task. Everything else
+  // is said later in the hut, when the player already acts.
+  const line=storyProfile?'В лавке Гильдии птиц не лечат. А ты, говорят, '+(state.hero==='warlock'?'спас':'спасла')+' мальчишку у ворот. Поможешь?':
+    'Малиновка попала в силок. В лавке сказали: «Настой на птицу? Нет». Поможешь?';
   sheet('knock','Стук в дверь','Горан, охотник',`<p>«${line}»</p>
-    <div class="hero-art">${img(art('robin-hurt'))}<span>На крыле у малиновки светлеет перо со знаком: месяц и звезда.</span></div>
-    <p>Уголёк вздрагивает: «Этот знак… я его где-то видел. Но сначала котёл: он течёт, а печь холодная. В хламе был медный обруч, ищи его!»</p>
-    <p>«Подожду у крыльца, — кивает Горан. — У меня всего двадцать монет. Но ведь и ей хочется жить».</p>${reward(coin(TERMS.help))}${actions(btn('Я помогу','close'))}`,{portrait:portraitFile('goran')});
+    <div class="hero-art">${img(art('robin-hurt'))}<span>На пере знак: месяц и звезда.</span></div>
+    <p>Уголёк: «Котёл течёт. В хламе был медный обруч!»</p>${reward(coin(TERMS.help))}${actions(btn('Я помогу','close'))}`,{portrait:portraitFile('goran')});
+  knockPending=true;
 }
 const cleanupText={
   cobweb:['Паутина','На старой стене серебрится паутина. Уголёк проводит её взглядом.','Снять паутину'],
@@ -1108,6 +1119,7 @@ async function storyDownload(){
 }
 function startStoryAccount(){
   if(!storyOwner)return;
+  funnel?.mark('account',state.hero);
   storySync=createStorySync({account:storyAccount,getSnapshot:()=>localStorage.getItem(taleKey()),onStatus:setStoryStatus});
   storySync.start().then(result=>{
     // Another device went further along this same game: take the cloud copy.
@@ -1456,7 +1468,8 @@ function action(actionName){
   if(actionName==='start-story'){if(dispatch({type:'SELECT',hero:chosen},{silent:true})){showExile();playMusic()}return;}
   if(actionName==='cutscene-next'){cutscene?.next();return;}
   if(actionName==='skip-cutscene'){endIntro();return;}
-  if(actionName==='close'){closeSheet();return;}
+  if(actionName==='close'){const knocked=knockPending;knockPending=false;closeSheet();
+    if(knocked)toast('Уголёк: «Этот знак на пере… я его где-то видел».');return;}
   if(actionName==='book'){bookSheet();return;}
   if(['hide-quest','toggle-quest','toggle-route','hide-investment','toggle-investment'].includes(actionName)){changeGuidance(actionName);return;}
   if(actionName==='bag'){bagSheet();return;}
@@ -1618,7 +1631,7 @@ window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pau
 window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){sound?.visible(false);persist();bgm?.pause();}
-  else{tick(false);playMusic();sound?.visible(true);}
+  else{tick(false);playMusic();sound?.visible(true);funnel?.open(state.hero);}
 });
 if(sound){
   const gesture=e=>{if(e.isTrusted)sound.unlock();};

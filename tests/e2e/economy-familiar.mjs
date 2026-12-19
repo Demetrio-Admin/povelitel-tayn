@@ -462,9 +462,8 @@ async function play(browser, origin, width, height, hero) {
   };
   const recognizable = async () => {
     await el('#eco-app[data-journey="trial7"]').waitFor();
-    assert.match(await page.title(), /Колдовство.*Тестовая игра/);
+    assert.match(await page.title(), /^Колдовство$/);
     await world.waitFor();
-    assert.match(await el('#eco-alpha').innerText(), /Тест/);
     await control('exp-familiars').waitFor();
     assert.match(await control('exp-familiars').getAttribute('aria-label'), /Капель/);
     assert.equal(await control('start-story').count(), 0, 'Save fell back to new game');

@@ -109,8 +109,11 @@ node tools/economy/build-online-release.mjs
 2. Создать Edge-функцию `economy-progress` из файла `online/economy/supabase/functions/economy-progress/index.ts`.
    - Выключить «Verify JWT»: функция сама проверяет сессию через `/auth/v1/user`, а CORS-предзапрос приходит без токена.
    - Секреты те же, что у `economy-account`: `ECONOMY_ACCOUNT_PUBLISHABLE_KEY`, `ECONOMY_ACCOUNT_ORIGIN`.
+   - `ECONOMY_ACCOUNT_ORIGIN` может перечислять несколько адресов игры через запятую, каждый только `https://` без пути. Сейчас: `https://koldovstvo-online-lab.tequiero4522.chatgpt.site,https://grimuar.mobi`.
+   - Заново развернуть `economy-account` из `online/economy/supabase/functions/economy-account/index.ts`: прежняя версия принимала только один адрес.
    - `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` подставляет платформа.
-3. Проверить вход и одно сохранение со своего аккаунта, затем опубликовать `online/economy/release`.
+3. Влить этот PR в `economy-online-v10`. Затем запустить «Deploy to GitHub Pages» в `main` (или дождаться следующего выпуска основной игры). Сборка `online/economy/release` из `economy-online-v10` попадает на https://grimuar.mobi/online/ рядом с основной игрой.
+4. Проверить вход и одно сохранение со своего аккаунта на https://grimuar.mobi/online/.
 
 Откат: снять публикацию новой сборки. Таблица `progress` старым клиентам не мешает.
 

@@ -1,6 +1,6 @@
 # Онлайн-версия «Колдовства»
 
-Публичный игровой адрес без входа в ChatGPT: https://koldovstvo-online-lab.tequiero4522.chatgpt.site/
+Адрес игры: https://grimuar.mobi/online/ — GitHub Pages репозитория, рядом с основной игрой. Публикует workflow «Deploy to GitHub Pages» из `main`, он берёт эту папку из ветки `economy-online-v10`. Прежний адрес https://koldovstvo-online-lab.tequiero4522.chatgpt.site/ работает, пока его не отключат.
 
 `release/` — готовая сборка онлайн-версии: регистрация по нику, Банк, чат и почта, новое вступление со стуком Горана (`hook1`), проверка прогресса сервером. Банк тестовый, реальных платежей нет.
 
@@ -18,4 +18,4 @@ CI сверяет `release/` и Edge `economy-progress` с результато�
 python -m http.server 8080 --directory online/economy/release
 ```
 
-Регистрация с другого адреса требует явно разрешить его в `ECONOMY_ACCOUNT_ORIGIN`. База и данные игроков остаются в Supabase, не в GitHub. SQL-миграции и код Edge-функций лежат в `supabase/`. Секреты остаются в настройках Supabase. GitHub Pages и `main` не изменены.
+Вход и регистрация работают только с адресов, перечисленных через запятую в секрете `ECONOMY_ACCOUNT_ORIGIN`. База и данные игроков остаются в Supabase, не в GitHub. SQL-миграции и код Edge-функций лежат в `supabase/`. Секреты остаются в настройках Supabase. Основная игра на GitHub Pages не меняется: онлайн-версия лежит в отдельной папке `/online/`, ключи сохранений у двух игр разные.

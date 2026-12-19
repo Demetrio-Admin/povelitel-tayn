@@ -24,3 +24,18 @@ test('client and Edge agree on passwords and limits', () => {
   assert.deepEqual([client.NICK_MIN, client.NICK_MAX, client.PASSWORD_MIN, client.PASSWORD_MAX_BYTES],
     [edge.NICK_MIN, edge.NICK_MAX, edge.PASSWORD_MIN, edge.PASSWORD_MAX_BYTES]);
 });
+
+test('the account function accepts every listed game site and no other', async () => {
+  const sites = ['https://game.example', 'https://grimuar.example'];
+  const handle = edge.createEconomyAccountHandler({
+    url: 'https://abcdefghijklmnopqrst.supabase.co', serviceKey: 'service', publicKey: 'sb_publishable_test',
+    origin: sites.join(','), fetchFn: () => { throw Error('no upstream in a preflight'); },
+  });
+  const preflight = from => handle(new Request('https://abcdefghijklmnopqrst.supabase.co/functions/v1/economy-account', { method: 'OPTIONS', headers: { origin: from } }));
+  for (const site of sites) {
+    const r = await preflight(site);
+    assert.deepEqual([r.status, r.headers.get('access-control-allow-origin')], [204, site]);
+  }
+  assert.equal((await preflight('https://evil.example')).status, 403);
+  assert.deepEqual(edge.siteOrigins(' https://a.example ,, https://b.example '), ['https://a.example', 'https://b.example']);
+});

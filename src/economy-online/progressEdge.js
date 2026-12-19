@@ -28,11 +28,18 @@ async function input(req, limit) {
   } finally { stream.releaseLock(); }
 }
 
+const ORIGIN = /^https:\/\/[a-z0-9.-]+$/;
+/** ECONOMY_ACCOUNT_ORIGIN may list several sites of the same game, comma-separated. */
+export function siteOrigins(value) {
+  return String(value ?? '').split(',').map(o => o.trim()).filter(Boolean);
+}
+
 /** The HTTP handler is dependency-injected for isolated integration tests. */
 export function createEconomyProgressHandler({ url, serviceKey, publicKey, origin, fetchFn = fetch, now = () => Date.now() } = {}) {
   const base = (url ?? '').replace(/\/$/, '');
+  const origins = siteOrigins(origin);
   const ready = /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(base) &&
-    !!serviceKey && PUBLIC_KEY.test(publicKey ?? '') && /^https:\/\/[a-z0-9.-]+$/.test(origin ?? '');
+    !!serviceKey && PUBLIC_KEY.test(publicKey ?? '') && origins.length > 0 && origins.every(o => ORIGIN.test(o));
   async function upstream(path, { body, token, admin = false, method = 'POST' }) {
     const headers = { 'Content-Type': 'application/json', apikey: admin ? serviceKey : publicKey };
     headers.Authorization = 'Bearer ' + (admin ? serviceKey : token);
@@ -43,9 +50,10 @@ export function createEconomyProgressHandler({ url, serviceKey, publicKey, origi
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
   }
   return async function handle(request) {
-    const allowed = !!origin && request.headers.get('origin') === origin;
+    const from = request.headers.get('origin');
+    const allowed = !!from && origins.includes(from);
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json', Vary: 'Origin' };
-    if (allowed) headers['Access-Control-Allow-Origin'] = origin;
+    if (allowed) headers['Access-Control-Allow-Origin'] = from;
     const reply = (status, body) => new Response(JSON.stringify(body), { status, headers });
     const failure = (status, code, extra = {}) => reply(status, { code, ...extra });
     if (!ready) return failure(503, 'progress_unavailable');

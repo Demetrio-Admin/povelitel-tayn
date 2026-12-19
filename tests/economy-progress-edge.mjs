@@ -102,3 +102,17 @@ test('sessions, stale revisions, forged events and future clocks are refused wit
   const stale = await send(p.token, { version: 1, revision: 0, from: 0, events: road.history.slice(0, 10) });
   assert.deepEqual([stale.status, stale.body.code, stale.body.revision, stale.body.count], [409, 'stale_progress', 1, 10]);
 });
+
+test('several game sites may share the functions; each gets its own CORS answer', async () => {
+  const sites = ['https://game.example', 'https://grimuar.example'];
+  const multi = createEconomyProgressHandler({ url, serviceKey, publicKey, origin: sites.join(', '), fetchFn: fakeSupabase, now: () => clock });
+  const preflight = from => multi(new Request(url + '/functions/v1/economy-progress', { method: 'OPTIONS', headers: { origin: from } }));
+  for (const site of sites) {
+    const r = await preflight(site);
+    assert.deepEqual([r.status, r.headers.get('access-control-allow-origin')], [204, site]);
+  }
+  const denied = await preflight('https://evil.example');
+  assert.deepEqual([denied.status, denied.headers.get('access-control-allow-origin')], [403, null]);
+  const broken = createEconomyProgressHandler({ url, serviceKey, publicKey, origin: 'https://game.example, http://plain.example', fetchFn: fakeSupabase });
+  assert.equal((await broken(new Request(url, { method: 'OPTIONS', headers: { origin: 'https://game.example' } }))).status, 503, 'Every listed site must be https');
+});

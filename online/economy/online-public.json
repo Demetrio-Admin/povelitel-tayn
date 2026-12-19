@@ -1,0 +1,5 @@
+{
+  "_comment": "Public test-project values baked into the online build. Both are visible in every published bundle; the service role key never leaves Supabase.",
+  "projectRef": "anhaosxjhqgthkgmretr",
+  "publishableKey": "sb_publishable_o-hy1ZaJmVOSgAz6CmzILg_m-rqKbsB"
+}

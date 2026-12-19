@@ -10,6 +10,10 @@ on:
       - 'src/economy-online/**'
       - 'vite.economy-online.config.js'
       - 'tests/online-economy-*.mjs'
+      - 'tests/economy-*.mjs'
+      - 'tools/economy/**'
+      - 'public/assets/economy/ui/**'
+      - 'vite.economy.config.js'
       - 'tests/e2e/economy-online.mjs'
       - 'tests/e2e/economy-social-tabs.mjs'
       - 'tests/e2e/economy-coven-view.mjs'
@@ -34,7 +38,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/online-economy-*.mjs tests/economy-story-account.mjs
+      - run: node --test tests/online-economy-*.mjs tests/economy-story-account.mjs tests/economy-account-rules.mjs tests/economy-progress-rules.mjs tests/economy-progress-edge.mjs tests/economy-opening-test.mjs
+      - name: Published release matches the sources (no hand patches)
+        run: node tools/economy/build-online-release.mjs && git diff --exit-code --stat -- online/economy/release online/economy/supabase/functions/economy-progress && test -z "$(git status --porcelain -- online/economy/release)"
       - run: npx vite build --mode economy-online --config vite.economy-online.config.js
       - run: npx playwright install --with-deps chromium
       - run: npx vite build --mode economy-online --config vite.economy-online.config.js

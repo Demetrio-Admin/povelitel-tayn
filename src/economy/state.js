@@ -767,6 +767,13 @@ function restore(data) {
   return { ...atTime(state, data.now), history };
 }
 
+// Server verification replays a whole ledger with the same rules as loading.
+// Returns the settled state at data.now, or null for any invalid record.
+export const LEDGER_VERSION = VERSION;
+export function replayLedger(data) {
+  return restore(data);
+}
+
 export function loadState(storage, now = Date.now()) {
   try {
     const saved = (storage ?? globalThis.localStorage).getItem(SAVE_KEY);

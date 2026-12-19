@@ -1,6 +1,8 @@
 import {readOnlineConfig} from '../economy-online/onlineApi.js';
 
 const sessionKey='koldovstvo.story-account.v1';
+const PROGRESS_BATCH=500;
+const sameEvents=(a,b,n)=>JSON.stringify(a.slice(0,n))===JSON.stringify(b.slice(0,n));
 export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.now}){
   let config;
   try { config=readOnlineConfig(env); } catch { return null; }
@@ -14,16 +16,44 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
     auth=next;
     try{if(next)session.setItem(sessionKey,JSON.stringify(next));else session.removeItem(sessionKey);}catch{}
   }
+  const accountPath='/functions/v1/economy-account', progressPath='/functions/v1/economy-progress';
   async function req(path,body,access){
+    const account=path===accountPath, progress=path===progressPath;
     let r;
     try{
       r=await fetch(config.url+path,{
         method:'POST',headers:{apikey:config.key,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{})},
         body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
       });
-    }catch{throw new Error('Нет связи. Игра остаётся сохранённой в этом браузере.');}
+    }catch{throw new Error(account?'Не удалось связаться со входом по нику. Гостевой прогресс сохранён в этом браузере.':'Нет связи. Игра остаётся сохранённой в этом браузере.');}
     const data=await r.json().catch(()=>null);
     if(!r.ok){
+      if(account){
+        const accountMessages={
+          invalid_nickname:'Никнейм: 3–20 символов. Буквы одного алфавита, цифры и _. Нужна хотя бы одна буква.',
+          weak_password:'Проверь пароль: от 8 символов, не больше 72 байт.',
+          nickname_taken:'Этот никнейм уже занят.',
+          invalid_credentials:'Неверный никнейм или пароль.',
+          too_many_attempts:'Слишком много попыток. Попробуй чуть позже.',
+          account_created:'Аккаунт создан. Нажми «Войти» и укажи никнейм и пароль. Гостевая игра сохранена.',
+        };
+        throw new Error(Object.hasOwn(accountMessages,data?.code)?accountMessages[data.code]:'Вход по нику пока недоступен. Гостевой прогресс сохранён в этом браузере.');
+      }
+      if(progress){
+        // The server replays the ledger; it never trusts a balance from here.
+        const progressMessages={
+          clock_ahead:'Часы устройства спешат. Проверь время: прогресс сохранён в этом браузере.',
+          clock_behind:'Сервер не подтвердил старые ходы. Прогресс сохранён в этом браузере.',
+          invalid_progress:'Сервер не подтвердил ход игры. Прогресс сохранён в этом браузере.',
+          stale_progress:'Облачный прогресс изменился на другом устройстве. Текущая игра сохранена в браузере.',
+          rules_mismatch:'Вышла новая версия игры. Обнови страницу, прогресс сохранён.',
+          progress_too_large:'Сохранение слишком большое для облака. Игра остаётся в этом браузере.',
+          sign_in_required:'Войди снова, чтобы сохранять прогресс в облаке.',
+        };
+        const error=new Error(Object.hasOwn(progressMessages,data?.code)?progressMessages[data.code]:'Облачное сохранение пока недоступно. Игра остаётся в этом браузере.');
+        error.status=r.status;error.code=data?.code||'';error.at=data?.at;error.revision=data?.revision;error.count=data?.count;
+        throw error;
+      }
       const social=/\/rpc\/economy_(?:social|coven)_/.test(path);
       const socialCode=String(data?.message||'').trim();
       const socialMessages={
@@ -33,7 +63,8 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
         mail_rate_limit:'Подожди перед следующим письмом.',
         recipient_unavailable:'Игрок не найден или отключил почту.',
         nickname_taken:'Это имя уже занято.',
-        invalid_nickname:'Имя: от 3 до 24 букв, цифр или пробелов.',
+        invalid_nickname:'Имя: от 3 до 24 букв, цифр, пробелов или _.',
+        nickname_locked:'Никнейм используется для входа. Его нельзя изменить здесь.',
         message_not_found:'Письмо недоступно.',
         invalid_message:'Проверь длину и текст сообщения.',
         invalid_body:'Проверь длину и текст сообщения.',
@@ -60,7 +91,7 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
     return data;
   }
   function accept(d){
-    if(!/^[a-f0-9-]{36}$/i.test(d?.user?.id)||!d.access_token||!d.refresh_token)throw new Error('Сначала подтверди почту по письму, затем войди.');
+    if(!/^[a-f0-9-]{36}$/i.test(d?.user?.id)||!d.access_token||!d.refresh_token)throw new Error('Сервер не подтвердил вход. Игра остаётся сохранённой в этом браузере.');
     remember({id:d.user.id,access:d.access_token,refresh:d.refresh_token,until:now()+(Number(d.expires_in)||3600)*1000});
   }
   async function renew(){
@@ -71,14 +102,15 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
     }
     await refresh;
   }
-  async function rpc(name,body){
+  async function rpc(name,body){return signed('/rest/v1/rpc/'+name,body);}
+  async function signed(path,body){
     if(!auth)throw new Error('Сначала войди в аккаунт.');
     const owner=auth.id;
     if(now()+20000>=auth.until)await renew();
     const used=auth.access;
     let result;
-    try{result=await req('/rest/v1/rpc/'+name,body,used);}
-    catch(e){if(e.status!==401||auth?.id!==owner)throw e;if(auth.access===used)await renew();result=await req('/rest/v1/rpc/'+name,body,auth.access);}
+    try{result=await req(path,body,used);}
+    catch(e){if(e.status!==401||auth?.id!==owner)throw e;if(auth.access===used)await renew();result=await req(path,body,auth.access);}
     if(auth?.id!==owner)throw new Error('Аккаунт изменился.');
     return result;
   }
@@ -107,41 +139,63 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
       rank:()=>rpc('economy_social_rank',{}),
       contract:{read:()=>rpc('economy_get_state',{}),act:payload=>rpc('economy_action',payload)},
     },
-    async signIn(email,password){accept(await req('/auth/v1/token?grant_type=password',{email,password}));},
-    async register(email,password,returnUrl){
-      const data=await req('/auth/v1/signup?redirect_to='+encodeURIComponent(returnUrl),{email,password,code_challenge:null});
-      if(data?.access_token){accept(data);return true;}
-      return false;
-    },
+    // Nickname accounts go through the economy-account Edge function, which
+    // owns the hidden auth address. Email sign-in remains for older accounts.
+    async signIn(nickname,password){accept(await req(accountPath,{action:'login',nickname,password}));},
+    async register(nickname,password){accept(await req(accountPath,{action:'register',nickname,password}));},
+    async signInLegacy(email,password){accept(await req('/auth/v1/token?grant_type=password',{email,password}));},
     clear(){remember(null);},
+    // Verified progress (migration 006). Before the first verified upload the
+    // server may offer an older unverified checkpoint as `legacy`.
     async read(){
-      const d=await rpc('economy_story_read',{});
-      if(!Number.isSafeInteger(d?.revision)||d.revision<0||(d.revision>0&&!d.snapshot))throw new Error('Облако вернуло неполное сохранение.');
+      let d;
+      try{d=await rpc('economy_progress_read',{});}
+      catch(e){
+        // Rollout order: until migration 006 is installed, still offer the old
+        // checkpoint for download, but never write an unverified snapshot.
+        if(e.status!==404&&e.code!=='PGRST202')throw e;
+        const old=await rpc('economy_story_read',{});
+        return {revision:0,snapshot:old?.snapshot??null,legacy:!!old?.snapshot,verified:null,unavailable:true};
+      }
+      if(!Number.isSafeInteger(d?.revision)||d.revision<0||(d.revision>0&&!Array.isArray(d.snapshot?.history)))throw new Error('Облако вернуло неполное сохранение.');
       return d;
     },
-    async write(revision,snapshot){
-      const d=await rpc('economy_story_write',{expected_revision:revision,checkpoint:snapshot});
-      if(d!==revision+1)throw new Error('Сервер не подтвердил сохранение.');
-      return d;
+    // Send the ledger events after the `from` already verified ones. Long
+    // imports go in batches; each accepted batch is one server revision.
+    async write(revision,snapshot,from=0){
+      const history=Array.isArray(snapshot?.history)?snapshot.history:[];
+      if(from<0||from>history.length)throw new Error('Сервер не подтвердил сохранение.');
+      let result={revision,count:from};
+      while(result.count<history.length){
+        const d=await signed(progressPath,{version:snapshot.version,revision:result.revision,from:result.count,
+          events:history.slice(result.count,result.count+PROGRESS_BATCH)});
+        if(d?.revision!==result.revision+1||!Number.isSafeInteger(d.count)||d.count<=result.count)throw new Error('Сервер не подтвердил сохранение.');
+        result={revision:d.revision,count:d.count,verified:d.verified};
+      }
+      return result;
     },
   };
 }
 
 export function createStorySync({account,getSnapshot,onStatus=()=>{},delay=1500}){
-  let revision=null, acknowledged=null, busy=false, timer=null, stopped=false;
+  // revision/count: the server record this device last saw. null = do not write.
+  let revision=null, count=0, acknowledged=null, busy=false, timer=null, stopped=false;
   async function flush(){
     if(stopped||revision===null||busy)return;
     const raw=getSnapshot();
     if(!raw||raw===acknowledged)return;
+    const snapshot=JSON.parse(raw);
+    if(!Array.isArray(snapshot.history)||snapshot.history.length<=count){acknowledged=raw;return;}
     busy=true;
     let saved=false;
     try{
-      revision=await account.write(revision,JSON.parse(raw));
+      ({revision,count}=await account.write(revision,snapshot,count));
       acknowledged=raw;
       saved=true;
-      onStatus('Сохранено в облаке.');
+      onStatus('Сохранено и проверено сервером.');
     }catch(e){
-      if(e.status===409)revision=null;
+      // A competing device or a refused move stops writing until the player decides.
+      if(e.status===409||e.status===422)revision=null;
       onStatus(e.message);
     }finally{
       busy=false;
@@ -156,18 +210,20 @@ export function createStorySync({account,getSnapshot,onStatus=()=>{},delay=1500}
     async start(){
       const d=await account.read();
       if(stopped)return d;
-      revision=d.revision;
+      if(d.unavailable){revision=null;return {...d,behind:false,conflict:false};}
       const raw=getSnapshot();
-      const backup=JSON.parse(raw||'null');
-      // Keep local progress if it differs; never guess which device is newer.
-      // Compare only the append-only action ledger, not volatile clock fields.
-      const same=backup&&d.snapshot&&JSON.stringify(backup.history)===JSON.stringify(d.snapshot.history);
-      if(d.revision&&raw&&!same)revision=null;
-      acknowledged=same?raw:null;
-      if(!d.revision&&raw)changed();
-      return {...d,conflict:!!(d.revision&&raw&&!same)};
+      const local=JSON.parse(raw||'null')?.history||[];
+      const cloud=d.revision?d.snapshot.history:[];
+      // Never guess which device is newer: only a strict extension is safe.
+      const ahead=sameEvents(local,cloud,cloud.length)&&local.length>=cloud.length;
+      const behind=!ahead&&cloud.length>local.length&&sameEvents(cloud,local,local.length);
+      revision=ahead?d.revision:null;
+      count=ahead?cloud.length:0;
+      acknowledged=ahead&&local.length===cloud.length?raw:null;
+      if(ahead&&local.length>cloud.length)changed();
+      return {...d,behind,conflict:!!d.revision&&!ahead&&!behind};
     },
-    adopt(nextRevision, raw){revision=nextRevision;acknowledged=raw;},
+    adopt(nextRevision,raw){revision=nextRevision;acknowledged=raw;count=JSON.parse(raw||'null')?.history?.length||0;},
     changed,flush,
     stop(){stopped=true;clearTimeout(timer);},
   };

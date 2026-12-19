@@ -35,21 +35,33 @@ test('checkpoint migration leaves the existing economy separate and binds every 
   }finally{await db.close();}
 });
 
-test('registration is optional; confirmed sign-in uses separate Supabase project and only keeps a session',async()=>{
+test('registration is optional; nickname accounts use the Edge function and only keep a session',async()=>{
   const id=randomUUID(), map=new Map(), calls=[];
   const storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
   const env={VITE_ECONOMY_ONLINE_PROJECT_REF:'12345678901234567890',VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY:'sb_publishable_fake'};
   const fetch=async(url,o)=>{
-    calls.push({url,headers:o.headers});
-    return Response.json(url.includes('/signup')?{user:{id}}:url.includes('grant_type=password')?
+    const body=JSON.parse(o.body);
+    calls.push({url,headers:o.headers,body});
+    if(url.endsWith('/functions/v1/economy-account'))return body.nickname==='Занято'?
+      Response.json({code:'nickname_taken'},{status:409}):Response.json({user:{id},access_token:'access',refresh_token:'refresh'});
+    return Response.json(url.includes('grant_type=password')?
         {user:{id},access_token:'access',refresh_token:'refresh'}:{revision:1,snapshot:{history:[]}});
   };
   assert.equal(createStoryAccount({env:{},session:storage,fetch}),null);
   const a=createStoryAccount({env,session:storage,fetch});
   assert.equal(calls.length,0);
-  assert.equal(await a.register('test@example.com','a-password','https://game.example/'),false);
+  await assert.rejects(a.register('Занято','a-password'),{message:'Этот никнейм уже занят.'});
   assert.equal(a.owner(),null);
-  await a.signIn('test@example.com','a-password');
+  await a.register('Вереск','a-password');
+  assert.equal(a.owner(),id);
+  assert.deepEqual(calls.at(-1).body,{action:'register',nickname:'Вереск',password:'a-password'});
+  a.clear();
+  await a.signIn('Вереск','a-password');
+  assert.deepEqual(calls.at(-1).body,{action:'login',nickname:'Вереск',password:'a-password'});
+  a.clear();
+  // Older accounts created by email keep the password grant.
+  await a.signInLegacy('test@example.com','a-password');
+  assert.ok(calls.at(-1).url.endsWith('/auth/v1/token?grant_type=password'));
   assert.equal(a.owner(),id);
   assert.equal((await a.read()).revision,1);
   assert.ok(calls.every(c=>c.url.startsWith('https://12345678901234567890.supabase.co/')));
@@ -60,15 +72,73 @@ test('registration is optional; confirmed sign-in uses separate Supabase project
   assert.equal(map.size,0);
 });
 
-test('storage detects competing histories and does not replace the remote save',async()=>{
-  const snapshot={history:[{type:'SELECT'},{type:'INTRO'}]};
-  const changed=JSON.stringify({history:[{type:'SELECT'},{type:'INTRO'},{type:'CLEAN'}]});
-  let written=0;
-  const sync=createStorySync({account:{read:async()=>({revision:2,snapshot}),write:async()=>{written++;}},getSnapshot:()=>changed});
-  assert.equal((await sync.start()).conflict,true);
-  await sync.flush();
-  assert.equal(written,0);
-  sync.stop();
+test('sync uploads only an extension of the verified ledger and never overwrites another device',async()=>{
+  const ev=type=>({type,now:1});
+  const cloud={revision:2,snapshot:{version:1,now:1,history:[ev('SELECT'),ev('INTRO')]}};
+  const run=async local=>{
+    const writes=[];
+    const sync=createStorySync({account:{read:async()=>cloud,write:async(revision,snapshot,from)=>{
+      writes.push({revision,from,events:snapshot.history.slice(from).map(e=>e.type)});
+      return {revision:revision+1,count:snapshot.history.length};
+    }},getSnapshot:()=>JSON.stringify({version:1,now:1,history:local.map(ev)}),delay:0});
+    const result=await sync.start();
+    await sync.flush();
+    sync.stop();
+    return {result,writes};
+  };
+  // Ahead: only the new tail goes up, after the two verified events.
+  const ahead=await run(['SELECT','INTRO','CLEAN']);
+  assert.deepEqual([ahead.result.conflict,ahead.result.behind],[false,false]);
+  assert.deepEqual(ahead.writes,[{revision:2,from:2,events:['CLEAN']}]);
+  // Behind: another device continued this game; nothing is written.
+  const behind=await run(['SELECT']);
+  assert.deepEqual([behind.result.conflict,behind.result.behind,behind.writes.length],[false,true,0]);
+  // Diverged: keep both copies and let the player choose.
+  const split=await run(['SELECT','CLEAN','INTRO']);
+  assert.deepEqual([split.result.conflict,split.result.behind,split.writes.length],[true,false,0]);
+  // Same ledger: nothing to send.
+  assert.equal((await run(['SELECT','INTRO'])).writes.length,0);
+});
+
+test('before migration 006 the old checkpoint is readable and nothing is written',async()=>{
+  const id=randomUUID(), paths=[];
+  const env={VITE_ECONOMY_ONLINE_PROJECT_REF:'12345678901234567890',VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY:'sb_publishable_fake'};
+  const fetch=async url=>{
+    paths.push(new URL(url).pathname);
+    if(url.includes('economy-account'))return Response.json({user:{id},access_token:'access',refresh_token:'refresh'});
+    if(url.endsWith('economy_progress_read'))return Response.json({code:'PGRST202'},{status:404});
+    return Response.json({revision:3,snapshot:{version:1,now:1,history:[{type:'SELECT',now:1}]}});
+  };
+  const a=createStoryAccount({env,session:{getItem:()=>null,setItem(){},removeItem(){}},fetch});
+  await a.signIn('Вереск','a-password');
+  const old=await a.read();
+  assert.deepEqual([old.revision,old.legacy,old.unavailable,old.snapshot.history.length],[0,true,true,1]);
+  let writes=0;
+  const sync=createStorySync({account:{read:()=>a.read(),write:async()=>{writes++;}},
+    getSnapshot:()=>JSON.stringify({version:1,now:2,history:[{type:'SELECT',now:1},{type:'INTRO',now:2}]}),delay:0});
+  assert.equal((await sync.start()).unavailable,true);
+  sync.changed();await sync.flush();sync.stop();
+  assert.equal(writes,0);
+  assert.ok(!paths.some(p=>p.includes('story_write')||p.includes('economy-progress')));
+});
+
+test('long ledgers upload in batches with one revision each',async()=>{
+  const id=randomUUID(), bodies=[];
+  const storage={getItem:()=>null,setItem(){},removeItem(){}};
+  const env={VITE_ECONOMY_ONLINE_PROJECT_REF:'12345678901234567890',VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY:'sb_publishable_fake'};
+  const fetch=async(url,o)=>{
+    if(url.includes('/functions/v1/economy-account'))return Response.json({user:{id},access_token:'access',refresh_token:'refresh'});
+    const body=JSON.parse(o.body);bodies.push(body);
+    if(body.from>=1000)return Response.json({code:'clock_ahead',at:1000},{status:422});
+    return Response.json({revision:body.revision+1,count:body.from+body.events.length,verified:{xp:1}});
+  };
+  const a=createStoryAccount({env,session:storage,fetch});
+  await a.signIn('Вереск','a-password');
+  const history=Array.from({length:1200},(_,i)=>({type:'TICKET',now:i}));
+  await assert.rejects(a.write(0,{version:1,now:1200,history},0),{status:422,code:'clock_ahead',at:1000,
+    message:'Часы устройства спешат. Проверь время: прогресс сохранён в этом браузере.'});
+  assert.deepEqual(bodies.map(b=>[b.revision,b.from,b.events.length]),[[0,0,500],[1,500,500],[2,1000,200]]);
+  assert.ok(bodies.every(b=>b.version===1&&!('coins' in b)&&!('snapshot' in b)));
 });
 
 test('social requests reuse the account session and never expose the account email in mutation bodies',async()=>{
@@ -84,7 +154,7 @@ test('social requests reuse the account session and never expose the account ema
   };
   const a=createStoryAccount({env,session:storage,fetch});
   assert.equal(calls.length,0);
-  await a.signIn('test@example.com','a-password');
+  await a.signInLegacy('test@example.com','a-password');
   await a.social.saveProfile({nickname:'Вереск',visible:true,accept_mail:false});
   await a.social.mailSend('Ива','Приглашение','Привет');
   await a.social.mailRead(id);

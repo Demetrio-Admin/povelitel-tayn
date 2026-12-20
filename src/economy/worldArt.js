@@ -94,10 +94,14 @@ export function createSurfaceArt(trial7, heroId) {
   const full = Object.keys(files);
   Object.assign(files, HUT_BAKED_ART);
   const images = { trial7 }, requests = new Map();
-  async function load(keys = full) {
-    await Promise.all([...new Set(keys)].map(key => {
+  async function load(keys = full, onProgress) {
+    const list = [...new Set(keys)];
+    let done = 0;
+    const tick = () => onProgress?.(++done / list.length);
+    await Promise.all(list.map(key => {
       if (!files[key]) throw new Error('Unknown world art: ' + key);
-      if (requests.has(key)) return requests.get(key);
+      if (images[key]) return tick();
+      if (requests.has(key)) return requests.get(key).then(tick);
       const request = loadOptionalArt(files[key]).then(img => {
         if (!img) throw new Error('Missing world art: ' + files[key]);
         images[key] = img;
@@ -108,7 +112,7 @@ export function createSurfaceArt(trial7, heroId) {
         throw error;
       });
       requests.set(key, request);
-      return request;
+      return request.then(tick);
     }));
     return images;
   }
@@ -1931,17 +1935,97 @@ export function paintFox(c, a, p, t, stage, clue) {
 
 // Scene plates are opened on demand; keep only the current plate alive.
 // No full-size animation texture is needed to move a gate or light a rune.
-export async function loadOptionalArt(file) {
+// With onProgress the file is read as a stream, so a trail can show a real
+// percent; a request that sends nothing for ART_STALL_MS gives up instead of
+// leaving the player on a frozen screen.
+export const ART_STALL_MS = 20000;
+const artFlights = new Map();
+export async function loadOptionalArt(file, onProgress) {
+  if (!file) return null;
+  if (!onProgress && !artFlights.has(file)) {
+    try {
+      const im = new Image();
+      im.src = new URL(file, document.baseURI).href;
+      await im.decode();
+      return im;
+    } catch { return null; }
+  }
+  let flight = artFlights.get(file);
+  if (!flight) {
+    flight = { loaded: 0, total: 0, listeners: new Set() };
+    flight.promise = streamArt(file, flight).catch(() => null).finally(() => artFlights.delete(file));
+    artFlights.set(file, flight);
+  }
+  if (onProgress) {
+    flight.listeners.add(onProgress);
+    onProgress(flight.loaded, flight.total);
+  }
+  const img = await flight.promise;
+  if (onProgress) onProgress(1, 1);
+  return img;
+}
+// Start the download of a trail before the player reaches it. The decoded
+// result is shared with loadOptionalArt while it is still in flight.
+export function warmArt(file) {
+  if (file && !artFlights.has(file)) loadOptionalArt(file, () => {});
+}
+async function streamArt(file, flight) {
+  const abort = new AbortController();
+  let stall;
+  const alive = () => { clearTimeout(stall); stall = setTimeout(() => abort.abort(), ART_STALL_MS); };
+  const tell = () => { for (const f of flight.listeners) f(flight.loaded, flight.total); };
+  alive();
   try {
-    const im = new Image();
-    im.src = new URL(file, document.baseURI).href;
-    await im.decode();
-    return im;
-  } catch { return null; }
+    const response = await fetch(new URL(file, document.baseURI).href, { signal: abort.signal });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    // A compressed body counts decoded bytes against the compressed length.
+    const length = response.headers.get('content-encoding') ? 0 : +response.headers.get('content-length') || 0;
+    flight.total = length;
+    let blob;
+    if (response.body && length) {
+      const reader = response.body.getReader(), chunks = [];
+      for (;;) {
+        alive();
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        flight.loaded = Math.min(length, flight.loaded + value.byteLength);
+        tell();
+      }
+      blob = new Blob(chunks, { type: response.headers.get('content-type') || '' });
+    } else blob = await response.blob();
+    alive();
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = new Image();
+      im.src = url;
+      await im.decode();
+      return im;
+    } finally { URL.revokeObjectURL(url); }
+  } finally { clearTimeout(stall); }
 }
 
-export async function loadScenePlate(id) {
-  const img = await loadOptionalArt(SCENE_ART[id]);
+// Several files of one trail as a single 0..1 value. A file with a known
+// length counts its bytes; one without a length counts when it arrives.
+export function artProgress(onChange) {
+  const parts = [];
+  const value = () => parts.length ? parts.reduce((sum, p) => sum + p(), 0) / parts.length : 0;
+  return {
+    part() {
+      let share = 0;
+      parts.push(() => share);
+      return (loaded, total) => {
+        share = Math.max(share, total ? Math.min(1, loaded / total) : 0);
+        onChange(value());
+      };
+    },
+    value,
+  };
+}
+
+// onProgress receives 0..1, like loadLateMap.
+export async function loadScenePlate(id, onProgress) {
+  const img = await loadOptionalArt(SCENE_ART[id], onProgress && ((loaded, total) => onProgress(total ? loaded / total : 0)));
   if (!img || id==='forest' || id==='swamp') return img;
   const canvas = document.createElement('canvas');
   canvas.width = SCENE_WIDTH; canvas.height = SCENE_HEIGHT;

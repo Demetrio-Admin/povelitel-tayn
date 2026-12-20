@@ -3,13 +3,13 @@ import { findPath } from '../world/nav.js';
 import { walkSheetsFor } from '../config/hero.walk.js';
 import { art, start, bounds, floor, homeEntry, entities, navigation, validBed, plots, approach, blockers, interior, bubble, patient, stockDesk, brewDesk, tradeSites, salesCart, millWheel } from './worldData.js';
 import { createSurfaceArt, HUT_BAKED_ART, hutArt, hutActor, paintBase, paintEntity, paintHero, paintAttunement, paintCast, paintWeather, paintHome, paintRoof, paintEffect, paintVillageLife, paintWorldMarks, paintTutorialHalo, paintShrine, paintRitual, paintFox, paintFoxCache, paintWaterPool,
-  homeVisual, estateAssets, estatePreview, loadScenePlate, loadOptionalArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
+  homeVisual, estateAssets, estatePreview, loadScenePlate, loadOptionalArt, warmArt, paintExpansionPortal, paintExpansionScene, paintSceneCompanion, paintSceneMap,
   paintForestClearing } from './worldArt.js';
 import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
 import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox, resetAlly, clearSegment } from './springWorld.js';
 import { expansionStatus } from './expansionProgress.js';
-import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
+import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
   sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
 import { expandedMovementBonus, hasExpansionUpgrade } from './expansionEconomy.js';
@@ -174,7 +174,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   const trailStatus=document.createElement('span');
   trailStatus.className='world-trail-status';trailStatus.hidden=true;
   trailStatus.setAttribute('role','status');
-  let trailNotice;
+  let trailNotice, outsidePercent = 0;
   const held = new Set();
   const controller = new AbortController();
   const { signal } = controller;
@@ -191,7 +191,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let catRun = null, catReaction = 0;
   let ritual, fox, hintUntil = 0, awakenedAt = null;
   let foxTrail = null;
-  let expansion = null, activeScene = null, scenePlate = null, sceneLoading = false, sceneSerial = 0;
+  let expansion = null, activeScene = null, scenePlate = null, sceneLoading = false, sceneSerial = 0, sceneShare = 0;
   let scenePoints = [], localNav = null, navStamp = '', overworldHero = null, localHint = null, localHintUntil = 0;
   let suggestion = null;
   let pet = null, petId = null, lastGate = null;
@@ -451,11 +451,15 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       canvas.dataset.awaitingTrail='';
       trailNotice=setTimeout(() => {
         if(signal.aborted)return;
-        trailStatus.hidden=false;trailStatus.textContent='Открываем поляну…';
+        trailStatus.hidden=false;trailStatus.textContent='Открываем поляну… '+outsidePercent+' %';
       },320);
     }
     if (outsideLoad) return;
-    outsideLoad=surfaceArt.load().then(() => {
+    outsidePercent=0;
+    outsideLoad=surfaceArt.load(undefined, share => {
+      outsidePercent=Math.min(99, Math.floor(share*100));
+      if (!trailStatus.hidden) trailStatus.textContent='Открываем поляну… '+outsidePercent+' %';
+    }).then(() => {
       if (signal.aborted) return;
       const plate=paintBase(images);
       base=plate;surfaceArea=bounds;terrainTile=null;
@@ -553,18 +557,24 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     clearSuggestion();
     lastGate = null; footprints.length = 0;
     scenePlate = null;
-    sceneLoading = !!id;
+    sceneLoading = !!id; sceneShare = 0;
+    delete canvas.dataset.trailProgress;
     const serial = ++sceneSerial;
+    const share = value => {
+      if (serial !== sceneSerial || !(value > sceneShare)) return;
+      sceneShare = value; stickDirty = true;
+    };
     if (id) {
       Object.assign(hero, back || SCENE_LAYOUT[id].spawn, { facing: back ? 'down' : 'up', flip: false, moving: false, walked: 0 });
       canvas.setAttribute('aria-label', sceneTitle(id) + '. Коснись площадки, чтобы подойти, затем взаимодействуй с предметом.');
       if (id === 'garden' || id === 'mill') for (const [k, file] of Object.entries(EXPANSION_PROPS)) {
         if (id === 'garden' ? !k.startsWith('sluice') : k.startsWith('sluice')) loadOptional('exp-' + k, file);
       }
-      const request=LATE_LAYOUT[id] ? loaded.then(()=>loadLateMap(id,images)) : loadScenePlate(id);
+      const request=LATE_LAYOUT[id] ? loaded.then(()=>loadLateMap(id,images,share)) : loadScenePlate(id,share);
       request.catch(error=>{console.error('Не удалось открыть карту',id,error);return null;}).then(plate => {
         if (signal.aborted || serial !== sceneSerial) return;
         scenePlate = plate; sceneLoading = false; stickDirty = true;
+        delete canvas.dataset.trailProgress;
         if (!plate) {
           // A failed texture mustn't open an invisible, unplayable room.
           if (onExitExpansion) onExitExpansion(id);
@@ -697,6 +707,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     const p = destination(id);
     if (!p) return false;
+    // The walk to an open trail gives its map a head start.
+    if (p.portal && !p.locked && !LATE_LAYOUT[p.kind]) warmArt(SCENE_ART[p.kind]);
     cancel();
     pin = p.id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();
@@ -1139,10 +1151,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       }
     }
     if (!sceneLoading) paintSuggestion(t);
-    if (sceneLoading) {
-      c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
-      c.fillText('Открывается тропа…', width / 2, height * .53);
-    } else if (localHint?.text && localHintUntil > now && !onExpansionHint) {
+    if (sceneLoading) paintTrailLoading(); else if (localHint?.text && localHintUntil > now && !onExpansionHint) {
       const text = localHint.text;
       c.save(); c.textAlign = 'center'; c.font = '14px PT Sans, sans-serif';
       const lines = [''];
@@ -1161,6 +1170,26 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     if (pointer?.moved) drawStick(c, pointer, zoom);
     stickDirty = false;
+  }
+  // The texture is downloaded before the trail opens. Show real progress, so
+  // a slow connection never looks like a frozen game. 100 % appears only
+  // once the map is ready, never while it is still being prepared.
+  function paintTrailLoading() {
+    const percent = Math.min(99, Math.floor(sceneShare * 100));
+    const y = height * .53, w = Math.min(260, width - 80), x = (width - w) / 2;
+    c.save();
+    c.fillStyle = '#f6dfb0'; c.font = 'bold 22px Philosopher, Georgia, serif'; c.textAlign = 'center';
+    c.fillText('Открывается тропа…', width / 2, y);
+    c.fillStyle = '#00000059'; c.strokeStyle = '#bc925d'; c.lineWidth = 1;
+    c.beginPath(); c.roundRect(x, y + 18, w, 12, 6); c.fill(); c.stroke();
+    if (percent > 0) {
+      c.fillStyle = '#e5b45f';
+      c.beginPath(); c.roundRect(x + 2, y + 20, Math.max(8, (w - 4) * percent / 100), 8, 4); c.fill();
+    }
+    c.fillStyle = '#f6dfb0'; c.font = '16px PT Sans, sans-serif';
+    c.fillText(percent + ' %', width / 2, y + 54);
+    c.restore();
+    canvas.dataset.trailProgress = String(percent);
   }
   // Same snapshot as the HUD; no per-frame gradients, time reads or layers.
   function paintDaylight(indoor) {

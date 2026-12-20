@@ -1,3 +1,5 @@
+import {dominionLink} from './dominionUI.js';
+export {createDominionUI} from './dominionUI.js';
 import './freeUI.css';
 import { bankMarkup, bankReady } from './bank.js';
 import { rubleCatalog } from './rubleCatalog.js';
@@ -224,6 +226,7 @@ export function createFreeUI({
         <p>Уголёк: «На доске появилась просьба Агафьи. По-моему, у нас первый покупатель!»</p>
         ${read().free.adventure?'<p class="small">'+(exploring()?'Теперь можно исследовать поляну самому. Если потеряешься, Уголёк подскажет в журнале.':'После первой продажи ищи Спящий родник к юго-востоку от доски.')+'</p>':''}
         ${actions(btn('Просьба Агафьи · +'+money(o.pay),o.id),btn('Посмотреть заказы','village',secondary))}
+        ${read().free.expansion?btn('Что звенит над крыльцом?','pv/rain',secondary):''}
         ${sub('На что копить?')}
         <div class="folio-list first-choices">${choice('hearth')}${choice('bed')}${magicChoice()}</div>
         ${actions(btn('На поляну','close',secondary))}`,{portrait:art('cat')});
@@ -280,6 +283,7 @@ export function createFreeUI({
       sheet('book','Журнал','Тайна Великой Печати',
         `<div class="journal-focus"><span><strong>${goal.title}</strong><small id="eco-journal-detail">${goal.detail}</small></span>
           ${help||btn(onSite?'Намёк':'К цели','go')}</div>${hintBox}
+        ${dominionLink(s)}
         ${onlineNav?actions(btn('Заказы','nav-orders',secondary)):''}
         <div class="journal-options">${optionSwitch('Показывать задание','toggle-quest',settings.questVisible)}</div>
         ${regional.link()}${regional.journalMarkup()}${route}${expansion().journalMarkup(goal)}
@@ -354,6 +358,7 @@ export function createFreeUI({
   }
 
   function itemSheet(item,fromRecipe=null) {
+    if(item==='feather')return sheet('item-feather','Лёгкое перо','Обратный дождь',note('Снимает вес с тяжёлых предметов.')+btn('Применить во дворе','pv/rain'));
     if(item===WATER_ITEM&&!read().free?.adventure)return;
     const s = read(), spec = freeItems[item], stock = s.inventory[item] || 0;
     const back=fromRecipe?btn('К рецепту','recipe-back',secondary):btn('В сумку','bag',secondary);
@@ -631,7 +636,7 @@ export function createFreeUI({
       ${moth?note('Чернильный мотылёк проявил строку: вместо одной лунной травы возьми морозник. Остальной рецепт не меняется.'):''}
       ${note(!r.unlocked&&kind==='S'?'Открой каменную ступку в «Улучшениях».':ready)}
       ${r.useNote?`<p class="recipe-destination" data-recipe-use><b>Кому пригодится</b>${safeText(recipeUse(r))}</p>`:''}
-      ${r.contract?'<p class="small">Получишь ровно указанную сумму. Варить можно заранее.</p>':
+      ${r.kind==='FEATHER'?btn('Образцы дождя и применение','pv/rain',secondary):r.contract?'<p class="small">Получишь ровно указанную сумму. Варить можно заранее.</p>':
         `<p class="small">Тара: ${money(r.fee)}. При сдаче заказа вычтем из оплаты. Варить можно и без заказа.</p>`}
       ${actions(result,moth?btn('Сварить с морозником','cook-moth',{secondary:true,disabled:!moth.available}):'',r.contract?btn('Контракты лавки','late-contracts',secondary):r.expandedChapter?btn('Доска объявлений','village',secondary):'',
         btn('Все рецепты',atPot?'open-recipe':'recipe-book',secondary),!atPot?btn('В сумку','bag',secondary):'')}`,
@@ -994,7 +999,7 @@ export function createFreeUI({
         owned?'is-ready':'');
     };
     sheet('grimoire','Гримуар','Магия и мастерство',
-      progress()+stack(...Object.entries(paths).map(rowSchool))+
+      dominionLink(s)+progress()+stack(...Object.entries(paths).map(rowSchool))+
       (!s.free?note('Спаси малиновку, чтобы открыть испытания и изучать новые ступени.'):'')+sub('Следующие главы')+
       `<div class="folio-preview">${img(sprite('heart'))}<div><b>Жизнь ${s.magic.life?(s.magic.life===2?'II':'I'):'· в лесу'}</b><br>Вернуть силу живым корням.</div></div>
       ${s.magic.life?btn('Развить Жизнь','exp-repair-life',secondary):''}

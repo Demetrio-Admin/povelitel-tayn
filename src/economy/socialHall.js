@@ -227,7 +227,7 @@ export function createSocialHall({api,getStory,cloudStatus,go,accountTools,refre
         });
         return;
       }
-      if(kind==='rank')root.append(node('p','В рейтинге только подтверждённый сервером опыт. Пройди «Контракт», чтобы получить первые очки.','social-rank-note'));
+      if(kind==='rank')root.append(node('p','В зачёте участвуют открытые профили. Сервер проверяет результат при сохранении.','social-rank-note'));
       const slot=node('div');root.append(slot);tabs.mount(slot,kind);
     },
     destroy:cleanup,

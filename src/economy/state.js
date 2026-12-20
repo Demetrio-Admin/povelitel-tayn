@@ -1,5 +1,6 @@
 // Локальная альфа. Рецепты и цена пары настоев из основной игры; сессий,
 // платежей и других ключей хранения этот модуль не читает и не изменяет.
+import { applySeal } from './dominion.js';
 import { RECIPES } from '../config/recipes.js';
 import { applyPackAction } from './packEffects.js';
 import { DAILY_POOL } from '../config/daily.js';
@@ -301,6 +302,7 @@ function apply(s, a) {
     if (['FREE_BREW','COLLECT','BREW_TEND','BREW_ACCELERATE'].includes(type))
       return fail('Котёл дома. Вернись к нему, варка продолжится и без тебя.');
   }
+  if (type === 'SEAL') return applySeal(s,a,ok,fail);
   if (type === 'FREE_START') return beginFree(s, getOrder(s), orders.slice(0, s.orders), ok, fail, a.id);
   // A new explicit ledger boundary preserves the exact replay of all actions
   // in earlier trial7 saves. The regular, trial5 and trial6 profiles cannot
@@ -678,7 +680,7 @@ export function getGoal(s) {
     case 'dryer': return goal('Сушка пропиток', 'Купи стол у Веды · 100', 'veda');
     case 'deliver': return goal(r.title, 'Зажги фонарь Огнём', 'lantern');
     case 'complaint': return goal('Два причала?', 'Выслушай паромщика', 'ferryman');
-    case 'done': return goal('Своя печать', extraOrders(s).some(o => o.available)
+    case 'done': return goal('Печать власти', extraOrders(s).some(o => o.available)
       ? 'Новые заказы у переправы' : 'Итоги у переправы', 'lantern');
     default: return goal('Новый дом', 'Вернись к хижине', 'hearth');
   }

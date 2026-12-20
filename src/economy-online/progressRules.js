@@ -1,6 +1,7 @@
 // Verified online progress. The browser sends only the new tail of its action
 // ledger; the server replays the whole ledger with the game rules and its own
 // clock. No balance, inventory or timer is ever taken from the client.
+import { crestSummary } from '../economy/dominion.js';
 import { LEDGER_VERSION, replayLedger } from '../economy/state.js';
 
 export const PROGRESS_LIMITS = Object.freeze({
@@ -27,6 +28,7 @@ const reject = (code, at) => ({ ok: false, code, ...(at === undefined ? {} : { a
 
 export function summarize(state, history) {
   return {
+    dominion: crestSummary(state),
     coins: state.coins, sapphires: state.sapphires, xp: state.xp, stage: state.stage,
     events: history.length, last_event_at: history.at(-1)?.now ?? null,
     test_bank: history.filter(e => TEST_BANK_EVENTS.includes(e.type)).length,

@@ -119,7 +119,7 @@ export function playExpulsion(host, hero, replay, finish, trial6 = false, deferL
     caption.dataset.step = String(index);
     caption.innerHTML = `<div class="eco-voice"><p>${page.line}</p><span>${page.voice}</span>
       ${page.after ? '<span class="eco-after">'+page.after+'</span>' : ''}</div>
-      ${end ? '<div class="eco-chapter"><strong>Колдовство</strong><span>Глава I · '+(trial6?'Из пепла':'Своя печать')+'</span></div>' : ''}`;
+      ${end ? '<div class="eco-chapter"><strong>Колдовство</strong><span>Глава I · '+(trial6?'Из пепла':'Печать власти')+'</span></div>' : ''}`;
     advance.querySelector('span').textContent = end ? (replay ? 'Вернуться в игру' : 'Войти в хибару') : 'Коснись, чтобы продолжить';
     advance.classList.toggle('is-last',end);
     skip.hidden = end;

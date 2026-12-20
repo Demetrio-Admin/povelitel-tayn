@@ -1,3 +1,4 @@
+import {paintDominion,sealHit} from './dominionWorld.js';
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { walkSheetsFor } from '../config/hero.walk.js';
@@ -1093,6 +1094,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof && origin.x < 1300 && right > 490 && bottom > 4700) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
+    if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
@@ -1344,6 +1346,8 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       distance(pointer, { x, y }) <= CONTROLS.tapMaxMove * zoom;
     resetPointer();
     if (!tap || paused || inactive(state?.stage) || x < 0 || x > width || y < 0 || y > height) return;
+    const sealSite=trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
+    if(sealSite){cancel();onInteract?.('pv/'+sealSite);return;}
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
     else if (activeScene) {

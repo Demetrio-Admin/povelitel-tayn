@@ -4,7 +4,8 @@
 // ?notrack (or the stored flag) turns reporting off on this device.
 
 export const FUNNEL_STEPS = Object.freeze(['open', 'start', 'intro', 'first_task', 'fire', 'robin',
-  'order1', 'story4', 'spring', 'expansion', 'purchase', 'account']);
+  'order1', 'story4', 'spring', 'expansion', 'purchase', 'account',
+  'rain_view','rain_hint','bell_fire','bell_lift','rain_drop','feather_brew','feather_use','feather_again','branch']);
 export const FUNNEL_KEY = 'koldovstvo.economy.funnel.v1';
 export const NOTRACK_KEY = 'koldovstvo.economy.notrack';
 const DAY_MS = 86400000, OFFSET_MS = 5 * 3600000;
@@ -15,7 +16,7 @@ export const funnelDay = now => Math.floor((now + OFFSET_MS) / DAY_MS);
 export function reachedSteps(history = []) {
   const at = new Map();
   const reach = (step, now) => { if (!at.has(step) && Number.isFinite(now)) at.set(step, now); };
-  let story = 0;
+  let story = 0, feather = 0;
   for (const e of history) {
     if (!e || typeof e !== 'object') continue;
     if (e.type === 'SELECT') reach('start', e.now);
@@ -29,6 +30,13 @@ export function reachedSteps(history = []) {
     }
     if (e.type === 'SPRING_AWAKEN') reach('spring', e.now);
     if (e.type === 'EXPANSION_START') reach('expansion', e.now);
+    if(e.type==='SEAL'){
+      if(e.id==='bell')reach(e.spell==='fire'?'bell_fire':'bell_lift',e.now);
+      if(e.choice==='trial')reach('rain_drop',e.now);
+      if(e.choice==='elixir')reach('feather_use',e.now);
+      if(e.id==='deed'&&e.step==='40')reach('branch',e.now);
+    }
+    if(e.type==='FREE_BREW'&&e.kind==='FEATHER')reach(++feather===1?'feather_brew':'feather_again',e.now);
     if (e.type === 'FREE_BUY') reach('purchase', e.now);
   }
   return at;

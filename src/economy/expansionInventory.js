@@ -119,7 +119,7 @@ export function applyExpansionStorage(s,a,ok,fail) {
 function renewable(a,result) {
   // A first use of Telekinesis on the log has a one-off story reward, not
   // a resource cooldown. Keep that puzzle reachable with a full bag.
-  return ['GATHER','EXP_GATHER','FREE_RESTOCK','FOX_WATER_HARVEST'].includes(a.type) ||
+  return (a.type==='SEAL'&&a.id==='event')||['GATHER','EXP_GATHER','FREE_RESTOCK','FOX_WATER_HARVEST'].includes(a.type) ||
     (a.type==='CAST' && /^(?:resin|dust)\d+$/.test(a.target||''));
 }
 

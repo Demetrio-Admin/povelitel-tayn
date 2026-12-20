@@ -109,3 +109,4 @@
 }
 .story-form small{color:#684b33}
 [data-story-status]:empty{display:none}
+.seal-caption{display:block;color:#ffdf91;font:700 clamp(16px,4.8vmin,26px)/1.25 var(--title,Georgia,serif);letter-spacing:.13em;text-transform:uppercase;text-shadow:0 2px 6px #100a07}

@@ -17,7 +17,7 @@ const messages = {
 const titles = {
   chat: ['Общий чат', 'В общем чате пока тихо.'],
   mail: ['Игровая почта', 'Во входящих пока нет писем.'],
-  rank: ['Рейтинг по опыту', 'В рейтинге пока никто не появился.'],
+  rank: ['Рейтинг', 'В рейтинге пока никто не появился.'],
 };
 const stamp = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const integer = new Intl.NumberFormat('ru-RU');
@@ -108,7 +108,7 @@ export function createSocialTabs({ api, afterChange = () => {}, modern=false, on
   }
   function schedule(v, delay = polls[v.tab]) {
     clearTimeout(v.timer);
-    if (connected() && visible(v)) v.timer = setTimeout(() => refresh(v), delay);
+    if (v.tab!=='rank' && connected() && visible(v)) v.timer = setTimeout(() => refresh(v), delay);
   }
   function inputs(v) {
     const busy = writes.has(v.tab);
@@ -128,9 +128,11 @@ export function createSocialTabs({ api, afterChange = () => {}, modern=false, on
     let delay = polls[v.tab];
     const atMailVersion=mailVersion;
     try {
-      const result = await api[v.tab]();
+      const board=v.board;
+      const result = board ? await api.dominionRank(board) : await api[v.tab]();
+      if(board!==v.board)return;
       if (!mounted(v)) return;
-      const source=Array.isArray(result)?result:v.tab==='mail'?result?.letters:v.tab==='rank'?result?.mages:null;
+      const source=board?result?.top:Array.isArray(result)?result:v.tab==='mail'?result?.letters:v.tab==='rank'?result?.mages:null;
       if (!Array.isArray(source)) throw new Error('incomplete');
       v.rows = source.filter(row => row && typeof row === 'object').slice(0,100);
       if(v.tab==='rank')v.ranking=Array.isArray(result)?null:result;
@@ -611,16 +613,33 @@ export function createSocialTabs({ api, afterChange = () => {}, modern=false, on
     categories.hidden=true;v.state.after(categories);
     const mine=node('div','social-my-rank');
     if(modern)v.panel.append(mine);
-    mage.addEventListener('click',()=>{rankClass='mages';v.draw();});
-    coven.addEventListener('click',()=>{rankClass='covens';v.draw();});
+    const choice=node('select');
+    choice.setAttribute('aria-label','Выбрать состязание');
+    if(modern&&api.dominionRank){
+      for(const [key,label] of Object.entries({'':'Опыт',estate:'Сила владений',authority:'Влияние',academy:'Ученики',magic:'Мастерство',collection:'Сокровищница',orders:'Контракты',contest:'Сад · личный зачёт',union:'Сад · ковены'})){
+        const option=node('option','',label);option.value=key;choice.append(option);
+      }
+      categories.append(choice);
+    }
+    function select(board,group){
+      rankClass=group;choice.value=board;
+      if((v.board||'')===board){v.draw();return;}
+      v.board=board;v.mark=null;v.rows=[];v.list.replaceChildren();mine.replaceChildren();
+      v.state.textContent='Обновляем…';
+      if(v.fetching)v.refreshAfter=true;
+      else void refresh(v,true);
+    }
+    choice.addEventListener('change',()=>select(choice.value,'mages'));
+    mage.addEventListener('click',()=>select('','mages'));
+    coven.addEventListener('click',()=>select('','covens'));
     v.draw=()=>{
       categories.hidden=!modern||!v.ranking;
-      mage.setAttribute('aria-pressed',String(rankClass==='mages'));
+      mage.setAttribute('aria-pressed',String(!v.board&&rankClass==='mages'));
       coven.setAttribute('aria-pressed',String(rankClass==='covens'));
       const byCoven=!categories.hidden&&rankClass==='covens';
       const source=byCoven&&Array.isArray(v.ranking.covens)?v.ranking.covens:v.rows;
       const rows=[...source].sort((a,b)=>number(a.rank,1e9)-number(b.rank,1e9));
-      const mark=JSON.stringify([byCoven,rows,v.ranking?.me]);
+      const mark=JSON.stringify([v.board,byCoven,rows,v.ranking?.me]);
       if (mark===v.mark) return;
       const scroll=v.list.scrollTop;
       const table=node('ol','social-ranks');
@@ -628,12 +647,17 @@ export function createSocialTabs({ api, afterChange = () => {}, modern=false, on
         const item=node('li','social-rank');
         const place=number(row.rank,i+1);
         item.append(node('span','social-place',place+'-е'),node('strong','',byCoven?text(row.name,'Ковен'):names(row)),
-          node('span','social-xp',integer.format(number(row.xp))+' опыта'));
+          node('span','social-xp',v.board?integer.format(number(row.score))+' очк.':integer.format(number(row.xp))+' опыта'));
         table.append(item);
       });
       v.list.replaceChildren(rows.length?table:node('p','social-empty',titles.rank[1]));
       if(modern){
-        if(byCoven)mine.replaceChildren(node('span','','Опыт ковена — сумма подтверждённого опыта его текущих участников.'));
+        if(v.board){
+          const me=v.ranking?.me;
+          mine.replaceChildren(node('strong','',v.board==='union'?'Мой ковен':'Моё место'));
+          if(me)mine.append(node('b','',me.rank+'-е'),node('span','',integer.format(number(me.score))+' очк.'));
+          else mine.append(node('span','','Нет результата в открытом зачёте.'));
+        }else if(byCoven)mine.replaceChildren(node('span','','Опыт ковена — сумма подтверждённого опыта его текущих участников.'));
         else{
           const me=v.ranking?.me;
           mine.replaceChildren(node('strong','','Моё место'));

@@ -88,3 +88,17 @@ test('?notrack, a missing build config or migration 007 stop reporting', async (
   g.observe({ hero: 'witch', history: road.history.slice(0, 3) }); await settle();
   assert.equal(down.calls.length, 6, 'Server errors are retried: 3 steps, twice');
 });
+
+test('optional rain steps record one route and a second brew only once',()=>{
+  const steps=reachedSteps([
+    {type:'SEAL',id:'bell',spell:'telekinesis',now:1},
+    {type:'SEAL',id:'barrel',choice:'trial',now:2},
+    {type:'FREE_BREW',kind:'FEATHER',now:3},
+    {type:'SEAL',id:'crate',choice:'elixir',now:4},
+    {type:'FREE_BREW',kind:'FEATHER',now:5},
+    {type:'FREE_BREW',kind:'FEATHER',now:6},
+    {type:'SEAL',id:'deed',step:'40',now:7}
+  ]);
+  assert.deepEqual([...steps.keys()],['bell_lift','rain_drop','feather_brew','feather_use','feather_again','branch']);
+  assert.equal(steps.get('feather_again'),5);
+});

@@ -128,6 +128,7 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
       mailReply:(message_id,subject,body)=>rpc('economy_social_mail_reply',{message_id,subject,body}),
       mailV2:()=>rpc('economy_social_mail_v2',{}),
       rankV2:()=>rpc('economy_social_rank_v2',{}),
+      dominionRank:category=>rpc('economy_dominion_rank',{category}),
       profile:()=>rpc('economy_social_profile',{}),
       saveProfile:({nickname,visible,accept_mail})=>rpc('economy_social_profile_save',{nickname,visible,accept_mail}),
       directory:query=>rpc('economy_social_directory',{query}),

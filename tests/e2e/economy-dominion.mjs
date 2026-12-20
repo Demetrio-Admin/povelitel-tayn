@@ -71,11 +71,15 @@ async function run(width,chapter=false) {
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         await page.waitForTimeout(160);
       };
-      if(width===390)await cast('fire',174,206);
+      assert.equal(await page.locator('[data-charm]:visible').count(),0);
+      if(width===390){
+        await page.locator('.yard-point').tap();
+        await cast('fire',174,206);
+      }
       else {await tap(174,206);await charm('telekinesis').tap();}
       assert.equal((await saved()).seal.bell,width===390?'fire':'telekinesis');
       await page.reload();await page.locator('#eco-startup').waitFor({state:'hidden'});
-      await charm('telekinesis').tap();await tap(58,279);
+      await page.locator('.yard-point').tap();await charm('telekinesis').tap();
       assert.equal((await saved()).seal.trial,true);
       await cast('trial',58,279);await tap(126,268);
       await tap(58,279);await page.locator('[data-back]').tap();
@@ -83,7 +87,7 @@ async function run(width,chapter=false) {
       for(const priceStep of [25,40]){
         await tap(58,279);await page.locator('[data-deed="'+priceStep+'"]').tap();
       }
-      await cast('fire',282,193);
+      await page.locator('.yard-point').tap();await cast('fire',282,193);
       assert.equal((await saved()).seal.bonds[0],50);
       await cast('fire',306,196);
       await tap(58,279);assert.equal((await saved()).seal.stock[0],0);

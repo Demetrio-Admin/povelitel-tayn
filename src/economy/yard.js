@@ -9,17 +9,19 @@ const arts={
 };
 const labels={rain:'Капля',barrel:'Бочка',baker:'Тихон',flowers:'Поляна',oven:'Печь',hive:'Пасека',crate:'Ящик',pool:'Лужа'};
 const clues={
-  rain:'Мой бубенчик застрял в капле над крыльцом. Достанешь?',
-  barrel:'Дзинь! Из бочки ответили стуком. Камень тяжёлый, а эта капля поднимает всё вверх…',
-  baker:'Светлячки на воле! Смотри, лунная трава расцвела. Кажется, пекарь хочет с тобой поговорить.',
-  land:'Без этих цветов у меня нет мёда для пряников. Выкупим поляну слева под свою пасеку?',
-  hive:'Поляна твоя! Здесь, среди цветов, самое место для улья.',
+  rain:'Слышишь звон? Это мой бубенчик! Он застрял в капле. Поможешь его достать?',
+  barrel:'Бубенчик у меня! Из бочки кто-то стучит в ответ. Крышку придавило камнем.',
+  baker:'Вот кто стучал! Светлячки разбудили цветы. А к ним уже спешит пекарь Тихон.',
+  land:'Мне нужен мёд для пряников. Здесь цветёт лунная трава. Заведём пасеку?',
+  hive:'Теперь поляна наша. Осталось поставить на ней улей.',
   ice:'Гильдия заморозила печь! Согрей её сбоку. Внутри живая закваска, ей огонь навредит.',
-  apprentice:'Вот это мёд! Моя племянница Ася хочет работать у тебя. Она ждёт у улья.'
+  apprentice:'Спасибо за мёд! Теперь я снова могу печь пряники. Хочешь взять мою племянницу Асю в ученицы?'
 };
 export function createYard({hud,world,read,dispatch,show,sound,mark}){
   let stage,selected,armed,notice,expanded=false,confirm='',drag,model,root;
-  let missed=0;
+  let missed=0, anchor=null,inspected=false;
+  const prompts={rain:'Коснись капли',barrel:'Осмотри бочку',baker:'Поговори с Тихоном',
+    land:'Осмотри поляну',hive:'Поставь улей',ice:'Осмотри печь',honey:'Забери мёд',apprentice:'Встретиться с Асей'};
   let resetNotice;
   function mount(){
     root=document.createElement('section');
@@ -29,6 +31,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
       <button type="button" data-action="book" aria-label="Журнал"><img src="./assets/v2/ui/ui_icon_grimoire.webp" alt=""></button>
     </div>
     <button type="button" class="yard-return" hidden><span>➜</span> <b></b></button>
+    <button type="button" class="yard-point" hidden></button>
     <div class="yard-bottom">
       <div class="yard-chat"><img alt=""><p aria-live="polite"></p></div>
       <div class="yard-spells"></div>
@@ -36,6 +39,10 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     </div>
     <div class="yard-drag" hidden></div>`;
     hud.append(root);
+    get('.yard-point').onclick=()=>{
+      sound?.unlock();
+      apply(destination[stage]);
+    };
     get('.yard-return').onclick=()=>{clear();world().returnToYard();};
     get('.yard-fold').onclick=()=>{expanded=!expanded;clear();};
     get('.yard-spells').addEventListener('pointerdown',begin);
@@ -53,8 +60,10 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
   }
   const get=sel=>root.querySelector(sel);
   function stop(){
+    const cancelled=!!drag?.target;
     drag=null;
     get('.yard-drag').hidden=true;
+    if(cancelled)sync();
   }
   function begin(e){
     const id=e.target.closest('[data-charm]')?.dataset.charm;
@@ -94,14 +103,37 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     if(!root)mount();
     if(stage!==next){
       if(!stage||!next)expanded=false;
-      stage=next;missed=0;stop();clear();
+      stop();stage=next;anchor=null;inspected=false;missed=0;clear();
       if(stage==='rain')mark('rain_view');
     }else if(stage==='honey')say();
+  }
+  // One short instruction anchored to the object. Its label has the same
+  // action as the object and disappears when the next decision is a spell.
+  function point(){
+    const pin=get('.yard-point');
+    const waiting=stage==='honey'&&production(read(),0).pending>0;
+    pin.hidden=!anchor||!!confirm||!!selected||!!drag?.moved||waiting;
+    if(pin.hidden)return;
+    const {x,y,w}=anchor;
+    let label=prompts[stage];
+    if(armed)label=({rain:'На каплю',barrel:'На камень',ice:'На стенку печи'})[stage]||label;
+    if(pin.textContent!==label)pin.textContent=label;
+    const side=x>w*.68?-1:x<w*.30?1:0;
+    const below=!side&&y<169;
+    const left=side>0?x+41:side<0?x-42:x;
+    const top=side?y-20:below?y+42:y-91;
+    pin.dataset.direction=side>0?'right':side<0?'left':below?'below':'above';
+    const pos='translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
+    if(pin.style.transform!==pos)pin.style.transform=pos;
   }
   function locate(pos,w,h){
     const b=get('.yard-return');
     const off=!pos||pos.x<20||pos.x>w-20||pos.y<51||pos.y>h-Math.min(h*.29,174);
     if(b.hidden===off)b.hidden=!off;
+    if(off){anchor=null;get('.yard-point').hidden=true;}
+    else if(!anchor||anchor.x!==pos.x||anchor.y!==pos.y||anchor.w!==w){
+      anchor={x:pos.x,y:pos.y,w};point();
+    }
     if(!off||!pos)return;
     const text=labels[destination[stage]];
     if(b.lastElementChild.textContent!==text)b.lastElementChild.textContent=text;
@@ -119,6 +151,13 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     model={stage,chosen:drag?.target||selected,armed,locate,apply,clear};
     world()?.setYard(model);
     const s=read(),slots=get('.yard-spells');
+    const hidden=!confirm&&!selected&&!inspected;
+    slots.hidden=hidden;
+    root.dataset.stage=stage;
+    root.dataset.selected=selected||'';
+    const meanings=selected==='rain'?{fire:'Испарить воду',telekinesis:'Вытянуть бубенчик'}:
+      selected==='barrel'?{fire:'Нагреть',telekinesis:'Поднять',trial:'Облегчить'}:
+      selected==='oven'?{fire:'Согреть стенку',telekinesis:'Сдвинуть лёд'}:{};
     let html='';
     if(confirm){
       const buyText=confirm==='25'?'Купить · 30 мон.':'Поставить · 45 мон. и смола';
@@ -126,7 +165,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     }else{
       for(const [id,[name,file,color]] of Object.entries(arts)){
         if(id==='trial'?(!s.seal?.trial||s.seal.barrel):!s.magic[id])continue;
-        html+=`<button type="button" data-charm="${id}" aria-pressed="${armed===id}" style="--tint:${color}"><img draggable="false" alt="" src="./assets/sprites/${file}.webp"><span>${name}</span></button>`;
+        html+=`<button type="button" data-charm="${id}" aria-pressed="${armed===id}" style="--tint:${color}"><img draggable="false" alt="" src="./assets/sprites/${file}.webp"><span>${meanings[id]||name}</span></button>`;
       }
     }
     if(slots.dataset.last!==html&&!drag){slots.innerHTML=html;slots.dataset.last=html;}
@@ -147,9 +186,14 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     if(talk.lastElementChild.textContent!==words){
       talk.lastElementChild.replaceChildren(Object.assign(document.createElement('b'),{textContent:title+'  ·  '}),line);
     }
-    const hint=confirm?'В кошельке '+s.coins+' мон.':selected?labels[selected]+' · выбери чары':armed?arts[armed][0]+' · коснись цели или отмени повторным касанием':
-      ({baker:'Коснись пекаря у цветов',land:'Осмотри цветущую поляну',hive:'Коснись цветов, чтобы поставить улей',apprentice:'Коснись улья',honey:'Мёд можно забрать из улья'}[stage]||'Перетащи чары на предмет или выбери их касанием');
+    const hint=confirm?'В кошельке '+s.coins+' мон.':selected==='rain'?'Выбери один способ':selected==='barrel'?'Капля из флакона делает камень невесомым':
+      selected?'Выбери чары':armed?'Коснись предмета на карте':
+      stage==='barrel'&&inspected?'Во флаконе осталась капля волшебного дождя':
+      stage==='ice'&&inspected?'Приложи огонь к краю печи':
+      stage==='apprentice'?'Первый мёд собран · история пройдена':'';
+    get('small').hidden=!hint;
     if(get('small').textContent!==hint)get('small').textContent=hint;
+    point();
   }
   function play(action,site,kind='light',result=''){
     if(!dispatch({type:'SEAL',...action},{silent:true}))return false;
@@ -210,8 +254,9 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     }
     if(site==='crate')return show('crate');
     if(site==='flowers'||site==='pool')return sync();
+    inspected=true;
     selected=site;
-    tell(site==='rain'?'Можно испарить воду или вытянуть бубенчик из неё.':site==='barrel'?(s.seal?.bell?'На крышке камень. Капля из флакона поднимает всё вверх.':'Кто-то стучит в такт бубенчику. Откуда этот звон?'):stage==='ice'?'По кирпичам ползёт лёд. Чем растопим его?':'Печь уже горит.');
+    tell(site==='rain'?'Огонь испарит воду. А телекинезом можно вытянуть сам бубенчик. Как попробуем?':site==='barrel'?(s.seal?.bell?'Огонь может обжечь того, кто внутри. Как снять камень с крышки?':'Кто-то стучит в такт бубенчику. Откуда этот звон?'):stage==='ice'?'По кирпичам ползёт лёд. Чем растопим его?':'Печь уже горит.');
   }
   return {update};
 }

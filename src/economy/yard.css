@@ -10,6 +10,23 @@
 .yard-expanded .yard-fold,.yard .yard-return,.yard [data-deed],.yard [data-back]{width:auto;border:1px solid #f8d78e;background:#261c17ee;font-size:15px;min-height:44px;border-radius:24px;padding:0 13px}
 .yard .yard-return{position:absolute;top:var(--safe-top);left:50%;transform:translateX(-50%);gap:10px;background:#1a2928dc}
 .yard-return span{display:inline-block;color:#ffc974;font-size:21px}
+.yard .yard-point{
+  position:absolute;top:0;left:0;min-height:40px;padding:5px 13px;
+  background:linear-gradient(#fff0bd,#ffdb8d);border:1px solid #fff4c9;border-radius:22px;
+  color:#42250f;text-shadow:none;font-size:clamp(14px,4cqw,17px);
+  white-space:nowrap;box-shadow:0 2px 6px #241102c9,0 0 0 2px #916029;
+}
+.yard-point::before{content:'';position:absolute;width:11px;height:11px;transform:rotate(45deg);background:#ffe5a7}
+.yard-point[data-direction=right]::before{left:-6px}
+.yard-point[data-direction=left]{translate:-100% 0}
+.yard-point[data-direction=left]::before{right:-6px}
+.yard-point:is([data-direction=above],[data-direction=below]){translate:-50% 0}
+.yard-point[data-direction=above]::before{bottom:-6px;background:#ffdb8d}
+.yard-point[data-direction=below]::before{top:-6px;background:#fff0bd}
+.yard:is([data-selected=rain],[data-selected=oven]) .yard-spells [data-charm]{width:40cqw;max-width:180px}
+.yard[data-selected=barrel] .yard-spells [data-charm]{width:26cqw;max-width:120px}
+.yard[data-selected=barrel] [data-charm=trial] img{outline:2px solid #fff4b7;outline-offset:3px}
+.yard-bottom:has(.yard-spells[hidden]){padding-bottom:calc(26px + env(safe-area-inset-bottom,0px))}
 .yard-bottom{position:absolute;bottom:0;left:0;right:0;display:grid;justify-items:center;gap:7px;padding:32px 12px calc(13px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#140e15a6 26%,#160f19ea 75%,#140d15fa);text-shadow:0 2px 3px #100606}
 .yard-chat{display:flex;align-items:center;gap:9px;min-height:55px;max-width:390px;width:100%;font-size:clamp(15px,4.35cqw,18px);line-height:1.2;color:#fff6e3}
 .yard-chat b{font-family:var(--title);color:#ffd787}

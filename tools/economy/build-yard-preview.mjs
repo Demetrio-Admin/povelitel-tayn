@@ -29,7 +29,66 @@ if(id.endsWith('/src/economy/main.js'))return s.replace("const slot=trialProfile
 }}],build:{outDir:'dist-economy-yard',emptyOutDir:true,cssCodeSplit:false,rollupOptions:{output:{inlineDynamicImports:true,format:'iife'}}}});
 const original=read('dist-economy-yard/economy.html','utf8').replace('type="module" crossorigin','defer').replaceAll(' crossorigin','');
 unlinkSync('dist-economy-yard/economy.html');
-const slot='yard';
-const key=SAVE_KEY+'.trial7.offline.'+slot;
-const init='<script>try{const k='+JSON.stringify(key)+';if(!localStorage.getItem(k))localStorage.setItem(k,JSON.stringify('+JSON.stringify(data)+'))}catch{}</script>';
-write('dist-economy-yard/index.html',original.replace('<html lang="ru">','<html lang="ru" data-slot="'+slot+'">').replace('</head>',init+'</head>'));
+
+// This bootstrap only goes into the file preview. Two dedicated slots allow
+// one-level undo without touching the old demo, account or campaign ledger.
+function preview(saveKey,seed){
+  const suffix='.trial7.offline.',base='courtyard-v2-',current=saveKey+suffix+base+'current';
+  const key=i=>saveKey+suffix+base+i;
+  const checkpoint=JSON.stringify({...seed,familiarRevision:1});
+  let i=0,available=true;
+  try{
+    if(localStorage.getItem(current)==='1')i=1;
+    if(!localStorage.getItem(key(i)))localStorage.setItem(key(i),checkpoint);
+  }catch{available=false;}
+  document.documentElement.dataset.slot=base+i;
+  document.addEventListener('DOMContentLoaded',()=>{
+    const app=document.getElementById('eco-app');
+    const trigger=document.createElement('button');
+    trigger.id='yard-restart';trigger.textContent='↻ Сначала';
+    const modal=document.createElement('dialog');
+    modal.id='yard-replay';modal.setAttribute('aria-labelledby','replay-title');
+    modal.innerHTML=`<h2 id="replay-title">Переиграть историю?</h2>
+      <p>Ты снова окажешься во дворе с Угольком. К текущей попытке можно будет вернуться.</p>
+      <button id="restart-now">Начать с капли</button>
+      <button id="restart-prev">Вернуться к прошлой попытке</button>
+      <button id="restart-cancel" autofocus>Продолжить игру</button>`;
+    app.append(trigger,modal);
+    const other=1-i,prev=modal.querySelector('#restart-prev');
+    trigger.onclick=()=>{
+      prev.hidden=!available||!localStorage.getItem(key(other));
+      if(!prev.hidden)modal.querySelector('p').textContent='Если начать с капли, текущая попытка сохранится вместо предыдущей.';
+      if(!available)modal.querySelector('p').textContent='Браузер запретил сохранение. Попробуй открыть игру в обычном окне.';
+      modal.showModal();
+    };
+    modal.oncancel=e=>e.stopPropagation();
+    modal.onkeydown=e=>e.stopPropagation();
+    modal.querySelector('#restart-cancel').onclick=()=>modal.close();
+    const switchSlot=fresh=>{
+      try{
+        if(fresh){
+          localStorage.setItem(key(other),checkpoint);
+          localStorage.removeItem('koldovstvo.apiary.paused'+suffix+base+other);
+          localStorage.removeItem('koldovstvo.economy.alpha.settings'+suffix+base+other);
+        }
+        localStorage.setItem(current,String(other));
+        location.reload();
+      }catch{modal.querySelector('p').textContent='Не удалось сохранить попытку. Текущая игра остаётся открытой.';}
+    };
+    prev.onclick=()=>switchSlot(false);
+    modal.querySelector('#restart-now').onclick=()=>switchSlot(true);
+  });
+}
+const replayCSS=`
+#yard-restart{position:absolute;z-index:11;left:50%;transform:translateX(-50%);top:env(safe-area-inset-top,0px);padding:3px 13px;border:1px solid #c09e66;border-radius:20px;min-height:26px;color:#ffebc5;background:#21171cea;font:700 14px var(--title)}
+#eco-app:has(.in-yard .yard-return[hidden]):has(#eco-modal[hidden]) #yard-restart{top:calc(var(--sky-height,24px) + 10px + env(safe-area-inset-top,0px));min-height:36px}
+#yard-replay{width:min(90vw,340px);border:1px solid #dfb679;border-radius:17px;background:#271c21;color:#fff4d8;text-align:center;padding:20px;font-family:var(--body)}
+#yard-replay::backdrop{background:#160f19a6}
+#yard-replay h2{margin:0;font:700 23px var(--title)}
+#yard-replay p{margin:12px 0 16px}
+#yard-replay button{display:block;width:100%;margin-top:8px;min-height:45px;padding:7px;background:#41312a;color:#ffedc8;border:1px solid #bd955e;border-radius:12px}
+#yard-replay button[hidden]{display:none}
+#yard-replay #restart-now{background:#164a3e}
+`;
+const init='<style>'+replayCSS+'</style><script>('+preview.toString()+')('+JSON.stringify(SAVE_KEY)+','+JSON.stringify(data)+');</script>';
+write('dist-economy-yard/index.html',original.replace('</head>',init+'</head>'));

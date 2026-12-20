@@ -186,7 +186,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   // Pathfinding for walking works independently of the optional map overlay.
-  let guideVisible = false, tutorialVisible = true, tutorialNode = null;
+  let guideVisible = false, tutorialVisible = true, tutorialNode = null, apiaryFocus=null;
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
@@ -865,6 +865,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function render(next, nextGoal = {}) {
+    if(next.seal?.bonds[0]>=50)loadOptional('villageHive','assets/economy/late/hive.webp');
     if (inactive(next.stage) && state?.stage !== next.stage) {
       cancel(); Object.assign(hero, start, { facing: 'down', flip: false, walked: 0 });
       effect = null; cast = null; spell = null; pin = null;
@@ -1094,7 +1095,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof && origin.x < 1300 && right > 490 && bottom > 4700) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
-    if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t);
+    if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
@@ -1424,6 +1425,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     isReady: () => ready,
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
+    setApiaryFocus(id){if(apiaryFocus!==id){apiaryFocus=id;invalidate();}},
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

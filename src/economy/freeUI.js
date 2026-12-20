@@ -1,3 +1,4 @@
+import {apiaryStep,apiaryLink} from './apiaryStory.js';
 import {dominionLink} from './dominionUI.js';
 export {createDominionUI} from './dominionUI.js';
 import './freeUI.css';
@@ -69,7 +70,7 @@ const pair = (text,status) => `<div class="folio-line"><span>${text}</span><b>${
 export function createFreeUI({
   read, where, now, clock, sheet, closeSheet, btn, actions, dispatch, walk, focus, startPlacement,
   toast, itemImg, name, img, stats, row, coin, gems, reward, note, timerMarkup, optionSwitch,
-  settings, saveSettings, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, estatePreview, trial7, onlineNav=false, late, exploring, regional,
+  settings, saveSettings, storyPaused=()=>false, recipeSheet, cast, useSpell, clientErrand, icon, expansion, worldReady, estatePreview, trial7, onlineNav=false, late, exploring, regional,
 }) {
   const account = () => money(read().coins);
   const product = item => freeItems[item]?.title || name(item);
@@ -132,6 +133,11 @@ export function createFreeUI({
     // The local objective takes precedence while exploring. Back home,
     // a chosen order wins; in idle time show a story lead, not another timer.
     if(view?.scene)return expansion().displaySceneGoal(view);
+    const s=read();
+    if(s.free.expansion&&!storyPaused()&&!s.free.accepted.length&&!s.brewing&&(s.orders||s.seal?.bell)){
+      const step=apiaryStep(s);
+      if(step)return step;
+    }
     if(view?.lead&&view.lead.id!=='board'&&!read().free.accepted.length&&
       (!read().brewing||read().brewing.readyAt>now()))return view.lead;
     if(exploring()){
@@ -219,6 +225,14 @@ export function createFreeUI({
   }
   function welcome() {
     const o=freeBoard(read()).find(q=>q.kind==='P'&&!q.daily);
+    if(o.story&&read().free.expansion){
+      sheet('handoff','Малиновка взлетела!','Глава I · Из пепла',
+        `<div class="folio-bird">${img(art('robin'))}<p>Горан проводил птицу взглядом. «Иди к Агафье. Ей как раз нужен такой же настой».</p></div>
+        ${reward(coin(TERMS.help),gems(5),'+'+TERMS.milestoneXP+' опыта')}
+        <p>На деньги за первый заказ можно разбить грядку. А когда вернёшься, посмотри, что звенит у крыльца.</p>
+        ${actions(btn('Заказ Агафьи · +'+money(o.pay),o.id),btn('Вернуться во двор','close',secondary))}`,{portrait:art('cat')});
+      return;
+    }
     if (o.story) {
       sheet('handoff','Малиновка взлетела!','Глава I · Из пепла',
         `<div class="folio-bird">${img(art('robin'))}<p>Малиновка вспорхнула на крышу. На ладони Горана осталось перо с золотым месяцем и звездой.</p></div>
@@ -273,7 +287,7 @@ export function createFreeUI({
   function journal() {
     const s = read(), goal = screenGoal(getGoal(s)), accepted = freeBoard(s).filter(o => o.accepted);
     const saved = settings.saving && known(settings.saving);
-    const help=exploring()?'<button type="button" class="primary" data-action="go" aria-controls="eco-journal-hint" aria-expanded="false">Подсказка</button>':'';
+    const help=goal.apiary?btn('Продолжить','pv/story'):exploring()?'<button type="button" class="primary" data-action="go" aria-controls="eco-journal-hint" aria-expanded="false">Подсказка</button>':'';
     const hintBox=exploring()?'<div id="eco-journal-hint" class="explore-hint journal-hint" role="region" aria-label="Подсказка Уголька" hidden></div>':'';
     if(s.free.expansion){
       const onSite=s.free.expansion.scene;
@@ -283,13 +297,16 @@ export function createFreeUI({
       sheet('book','Журнал','Тайна Великой Печати',
         `<div class="journal-focus"><span><strong>${goal.title}</strong><small id="eco-journal-detail">${goal.detail}</small></span>
           ${help||btn(onSite?'Намёк':'К цели','go')}</div>${hintBox}
+        ${goal.apiary?'':apiaryLink(s)}
         ${dominionLink(s)}
         ${onlineNav?actions(btn('Заказы','nav-orders',secondary)):''}
         <div class="journal-options">${optionSwitch('Показывать задание','toggle-quest',settings.questVisible)}</div>
-        ${regional.link()}${regional.journalMarkup()}${route}${expansion().journalMarkup(goal)}
+        ${goal.apiary?'<details class="journal-fold"><summary>Другие истории и места</summary>':''}
+        ${regional.link()}${regional.journalMarkup()}${route}${expansion().journalMarkup(goal.apiary?getGoal(s):goal)}
         ${!onSite?springJournal(s):''}
         ${accepted.length?sub('Мои заказы')+stack(...accepted.map(o=>orderRow(o,true))):''}${pendingErrands(s)}
         <details class="journal-fold"><summary>Истории жителей</summary>${chapterJournal(s)}</details>
+        ${goal.apiary?'</details>':''}
         <details class="journal-fold"><summary>Настройки карты</summary>
           ${exploring()?'':optionSwitch('Путь на карте','toggle-route',settings.guideVisible)}
           ${optionSwitch('Цель накопления','toggle-investment',settings.investmentVisible)}

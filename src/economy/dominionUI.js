@@ -2,6 +2,7 @@ import {regions,schools,sealOf,dominion,localTask,production,contract,trialFor,s
   titles,itemNames,relics,specialties,tierNames,artPrice,garden,season,supply,featherBatch} from './dominion.js';
 import {homeInventory} from './expansionInventory.js';
 import {hasExpansionUpgrade as built} from './expansionEconomy.js';
+import {apiaryLink,apiaryStep,createApiary} from './apiaryStory.js';
 import './dominion.css';
 
 const icon=name=>`<img alt="" src="./assets/sprites/icon_${name}.webp">`;
@@ -22,12 +23,17 @@ export function dominionLink(s){
   return `<button class="pv-banner" data-action="pv/home">${seal}<span><b>Печать власти</b><small>${d.title} · ${d.pts} влияния</small></span><i>›</i></button>`;
 }
 
-export function createDominionUI({read,sheet,dispatch,toast,mark}){
+export function createDominionUI({read,sheet,dispatch,toast,mark,track,closeSheet}){
+  const story=createApiary({read,sheet,dispatch,mark,track,closeSheet,show});
   let route='',week=-1;
   function show(key){
     const s=read(),d=dominion(s);if(!d)return;
     const q=sealOf(s),inv=homeInventory(s),away=!!s.free.expansion.scene;
     const [page,id]=key.split('/');
+    if(page==='story'){
+      if(apiaryStep(s))track(true);
+      story.present();return;
+    }
     const open=(title,sub,html)=>sheet('pv-'+page+(page==='land'?id:''),title,sub,'<div class="pv">'+html+'</div>');
     const help=away?note('Сейчас ты в путешествии. Для дел усадьбы вернись в деревню.'):'';
     const contest=()=>more('garden','Сад трёх огней',q.week===season(s.now)?'Рекорд недели · '+q.best:'Состязание без боя','ember');
@@ -35,7 +41,7 @@ export function createDominionUI({read,sheet,dispatch,toast,mark}){
       const [event]=phenomenon(s).facts;
       const next=!q.bell?'Над крыльцом что-то звенит':!q.barrel?'Вода поднимает всё, чего касается':!q.crate?'На старом ящике мелькнул знак':'Записи о чудесах';
       open('Печать власти','Твой орден · '+d.title,
-        `<div class="pv-banner">${seal}<span><b>${d.title}</b><small>${d.next?'Дальше · '+d.next:'Все земли носят печать малиновки'}</small></span></div>
+        apiaryLink(s)+`<div class="pv-banner">${seal}<span><b>${d.title}</b><small>${d.next?'Дальше · '+d.next:'Все земли носят печать малиновки'}</small></span></div>
         <div class="pv-stats"><span>${d.value}<small>Сила владений</small></span><span>${d.pts}<small>Влияние</small></span><span>${d.students}<small>Ученики</small></span></div>`+
         more('rain','Дождь наоборот',next,'drop')+
         more('atlas','Карта влияния','Филиалы · '+d.businesses+' · '+d.count+' из 9 земель под защитой','map')+
@@ -194,6 +200,7 @@ export function createDominionUI({read,sheet,dispatch,toast,mark}){
       else toast('Лимит ходов. Начни заново.');
       show('garden');return;
     }
+    if(id==='chapter')return story.handle(arg);
     if(id==='record'){play({id:'garden',choice:route,step:String(week)},'garden');return;}
     if(id==='bell'){play({id,spell:arg},'rain');return;}
     if(id==='sample'){play({id},'rain');return;}
@@ -217,5 +224,9 @@ export function createDominionUI({read,sheet,dispatch,toast,mark}){
     }
     show(key);
   }
-  return {show,handle};
+  function visit(key){
+    const step=apiaryStep(read());
+    show(step&&(key===step.apiary||key==='hive'||key==='rain'&&step.apiary==='barrel')?'story':key==='hive'?'land/0':key);
+  }
+  return {show,handle,visit,tick:story.tick};
 }

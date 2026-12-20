@@ -32,3 +32,31 @@
 .pv button:active,.pv-banner:active{filter:brightness(.91)}
 #eco-modal .social-rank-categories{flex-wrap:wrap;grid-template-columns:repeat(2,1fr)}
 #eco-modal .social-rank-categories select{max-width:100%;grid-column:1/-1;width:100%;font:inherit;min-height:40px;border-radius:7px;color:#3d271a;background:#ffeac4}
+
+/* The first village commission shares the journal and the existing quest banner. */
+#eco-app[data-journey="trial7"] .pv-tracking .quest-main{
+  background:linear-gradient(112deg,#183f39fa,#15332efa);border-color:#f5ca75;
+  box-shadow:inset 0 0 0 2px #c8994733,0 2px 6px #190e0c88
+}
+#eco-app .pv-tracking .quest-flourish{color:#ffe8b3;border-color:#dfa958}
+#eco-app .pv-tracking .quest-copy strong{color:#ffe4a0}
+.pv-banner>img{width:50px;height:53px;object-fit:contain}
+.pv-chapter-line{display:flex;gap:4px;padding-top:5px}
+.pv-chapter-line i{height:5px;flex:1;background:#70463232;border-radius:4px}
+.pv-chapter-line .done{background:#2b654f}
+.pv-story h3{margin:15px 0 10px;font-size:1.26em}
+.pv-story .pv-talk{display:grid;grid-template-columns:clamp(54px,16cqw,76px) auto;gap:11px;margin:12px 0}
+.pv-talk img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:50%;border:2px solid #9a602b;background:radial-gradient(#deae63,#512c1c);box-shadow:0 2px 4px #723b1966}
+.pv-talk b{color:#215344;font:700 1.07em var(--title)}
+.pv-talk p{margin:3px 0}
+.pv-story details{margin:10px 0;color:#603718}.pv-story summary{cursor:pointer;padding:7px 0}
+.pv-story .pv-pause{border:0;background:transparent;color:#654333;min-height:44px;width:100%;font-size:.92em;box-shadow:none}
+.pv-story .pv-illustration{height:clamp(90px,18dvh,154px);border:1px solid #905e31;border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 80%,#ffc26b55,#1a322fcc),url('/assets/economy/ui/old-forest-trails-l.webp') center 53%/cover}
+.pv-illustration img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #1c120d99)}
+.pv-illustration.glade img{padding:10px;box-sizing:border-box}
+.pv-illustration.frozen{background:radial-gradient(#bce5ef,#265a76);box-shadow:inset 0 0 24px #d4f5ff}
+.pv-illustration.frozen img{filter:grayscale(1) sepia(.75) hue-rotate(148deg) saturate(2) brightness(1.22)}
+.pv-illustration.warm{background:radial-gradient(#ffdf87,#ad571d 75%,#5f3019)}
+.pv-cost{display:flex;align-items:center;gap:5px;font-weight:bold;color:#184134;flex-wrap:wrap;margin:8px 0}
+.pv-cost img{width:25px;height:25px;object-fit:contain}
+.pv-story [data-pv-feedback]:not(:empty){border-radius:8px;background:#ffe7b5;color:#6b301f;padding:9px;margin:7px 0}

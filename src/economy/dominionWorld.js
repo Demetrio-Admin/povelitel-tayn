@@ -4,6 +4,7 @@ export function sealHit(s,p){
   if(!s.free?.expansion||s.free.expansion.scene)return;
   for(const [id,[x,y]] of Object.entries(points)){
     if(id!=='rain'&&!s.seal?.bell)continue;
+    if(id==='barrel'&&s.seal.barrel&&s.seal.bonds[0]>=50&&Math.abs(p.x-x)<48&&Math.abs(p.y-(y-40))<47)return 'hive';
     if(Math.abs(p.x-x)<39&&Math.abs(p.y-(y-29))<44)return id;
   }
 }
@@ -13,7 +14,18 @@ function dot(c,x,y,r,color){
 function oval(c,x,y,rx,ry,color){
   c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();
 }
-export function paintDominion(c,a,s,t){
+function glow(c,x,y,t){
+  c.save();
+  c.strokeStyle='#ffdc87';c.lineWidth=3;c.shadowBlur=9;c.shadowColor='#ffb135';
+  const radius=40+3*Math.sin(t*3);
+  c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.stroke();
+  for(let i=0;i<5;i++){
+    const angle=t*.6+i*Math.PI*.4;
+    dot(c,x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,i%2?2:4,'#fff5b7');
+  }
+  c.restore();
+}
+export function paintDominion(c,a,s,t,focus){
   if(!s.free?.expansion||s.free.expansion.scene)return;
   const q=s.seal;
   c.save();
@@ -31,17 +43,21 @@ export function paintDominion(c,a,s,t){
     c.shadowBlur=0;dot(c,x,cy+10,4,'#ffe899');dot(c,x,cy-10,4,'#ffd869');
     c.fillStyle='#ffcb56';c.beginPath();c.moveTo(x-13,cy+8);c.quadraticCurveTo(x-9,cy+4,x-9,cy-3);
     c.bezierCurveTo(x-9,cy-14,x+9,cy-14,x+9,cy-3);c.quadraticCurveTo(x+9,cy+4,x+13,cy+8);c.fill();
+    if(focus==='rain')glow(c,x,cy,t);
     c.restore();return;
   }
   const [bx,by]=points.barrel,[cx,cy]=points.crate;
-  if(a.city_barrel)c.drawImage(a.city_barrel,bx-35,by-70,70,70);
+  const hive=q.barrel&&q.bonds[0]>=50;
+  if(hive&&a.villageHive)c.drawImage(a.villageHive,bx-51,by-97,102,102);
+  else if(a.city_barrel)c.drawImage(a.city_barrel,bx-35,by-70,70,70);
   else oval(c,bx,by-32,26,32,'#83472a');
   if(!q.barrel){
     oval(c,bx,by-58,21,10,'#63645c');oval(c,bx-3,by-62,17,5,'#999a84');
   }
+  if(focus==='barrel'||hive&&(focus==='honey'||focus==='apprentice'))glow(c,bx,by-36,t);
   c.save();c.shadowColor='#ffd748';c.shadowBlur=10;
   for(let i=0;i<8;i++){
-    const u=q.barrel?945:bx,v=q.barrel?4880:by-35;
+    const u=q.barrel&&!hive?945:bx,v=q.barrel&&!hive?4880:by-35;
     dot(c,u+Math.sin(i*87+t)*25,v+Math.sin(i*7+t*.7)*16,2+Math.cos(i+t),'#fff4a8');
   }
   c.restore();

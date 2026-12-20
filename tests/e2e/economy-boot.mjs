@@ -63,7 +63,7 @@ async function play(seed, check, {holdOutdoor=false}={}){
     await page.locator('#eco-hud:visible').waitFor();
   };
   try{
-    await page.goto(origin+'/?notrack');
+    await page.goto(origin+'/?notrack&opening=classic');
     await check({page,tap,read,requests,ready,releaseOutdoor,knock});
     for(const [name,value] of Object.entries(protectedSaves))
       assert.equal(await page.evaluate(k=>localStorage[k],name),value,name);

@@ -337,7 +337,7 @@ function drawContext(goal){
   }
   setAttr($('eco-guide'),'aria-label',goal.apiary?goal.title+'. '+goal.cta:exploring()?'Подсказка Уголька':near===goal.target?'Взаимодействовать с целью':'К цели');
 }
-const tutorial=()=>state.bird==='injured'&&!state.free&&['cleanup','repair','goran','first','heal'].includes(state.stage);
+const tutorial=()=>!flight?.active()&&state.bird==='injured'&&!state.free&&['cleanup','repair','goran','first','heal'].includes(state.stage);
 const exploring=()=>trial7&&state.bird!=='injured';
 const showGuide=()=>!exploring()&&settings.guideVisible;
 // Keep the ledger's destination, and use the same instruction in the
@@ -406,6 +406,7 @@ function drawHUD(){
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   const hud=$('eco-hud');
   hud.hidden=!world?.isReady()||!playing()||cutsceneReplay;
+  const guided=flight?.update(!hud.hidden&&emberGame()&&!flightOff&&settings.questVisible&&!placing&&!palette&&!spell);
   if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
@@ -418,8 +419,9 @@ function drawHUD(){
   const prog=state.xp;$('eco-xp-bar').style.width=100*prog/nextXP+'%';setAttr($('eco-xp-bar').parentElement,'aria-valuenow',String(prog));
   setLabel($('eco-goal-title'),g.title);setLabel($('eco-goal-detail'),g.detail);
   $('eco-quest-banner').classList.toggle('pv-tracking',!!g.apiary);
-  world?.setApiaryFocus(settings.questVisible?g.apiary:null);
-  yard?.update(trial7&&settings.questVisible&&!placing&&!palette&&!spell?g.apiary:null);
+  world?.setFirstFlight(!!guided);
+  world?.setApiaryFocus(!guided&&settings.questVisible?g.apiary:null);
+  yard?.update(!guided&&trial7&&settings.questVisible&&!placing&&!palette&&!spell?g.apiary:null);
   if(g.apiary){
     $('eco-guide').removeAttribute('aria-controls');$('eco-guide').removeAttribute('aria-expanded');
     setAttr($('eco-guide'),'title',g.cta);
@@ -583,6 +585,16 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
     animateHeat();
   }
 }
+function emberGame(){return trial7&&state.history[0]?.id==='ember1';}
+async function startOpening(){
+  if(!trial7||params.get('opening')==='classic')return showSelection();
+  const {thaw}=await import('./thaw.js');
+  if(state.stage!=='select')return;
+  thaw(intro,{heroFile,account:storyAccount,classic:showSelection,sound,begin(hero){
+    if(!dispatch({type:'SELECT',hero,id:'ember1'},{silent:true}))return;
+    endIntro();
+  }});
+}
 function showSelection(){
   cutscene?.cancel();cutscene=null;cutsceneReplay=false;
   intro.hidden=false;intro.className='intro-screen choose';world?.setPaused(true);drawHUD();
@@ -600,7 +612,16 @@ function showExile(replay=false){
 function endIntro(){
   cutscene?.cancel();cutscene=null;
   if(cutsceneReplay){cutsceneReplay=false;intro.hidden=true;intro.replaceChildren();world?.setPaused(false);render();return;}
-  if(!dispatch({type:'INTRO',step:OPENING}))return;
+  if(!dispatch({type:'INTRO',step:OPENING},{silent:emberGame()}))return;
+  if(emberGame()){
+    const enter=()=>{
+      if(!emberGame()||!world?.isReady())return;
+      intro.hidden=true;intro.replaceChildren();world.setPaused(false);playMusic();render();
+    };
+    if(world?.isReady())enter();
+    else worldRequest?.then(()=>world?.loaded).then(enter).catch(()=>showSelection());
+    return;
+  }
   intro.hidden=true;intro.replaceChildren();world?.setPaused(false);playMusic();render();
   if(state.hook)knockSheet();
   else toast('Уголёк: «Я бы и сам снял паутину. Но к лапам липнет!»');
@@ -1190,7 +1211,7 @@ function walkBase(id,focus=false,description){
 function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
-let free,dominionUI,yard;
+let free,dominionUI,yard,flight,flightOff=false;
 const initFreeUI=createFreeUI=>createFreeUI({trial7,onlineNav,storyPaused:()=>apiaryPaused,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
@@ -1271,6 +1292,7 @@ function foxFindRare(){
 }
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
+  if(flight?.interact(id))return;
   if(palette){palette=false;drawSpells();drawWork();}
   if(id.startsWith('pv/'))return dominionUI.visit(id.slice(3));
   if(id==='bog-herbalist'&&free.encounter(id))return;
@@ -1502,7 +1524,7 @@ function action(actionName){
   if(actionName==='daily-claim'){if(dispatch({type:'DAILY'}))dailySheet();return;}
   if(actionName==='replay-intro'){closeSheet();showExile(true);return;}
   if(actionName==='reset'){confirmReset();return;}
-  if(actionName==='reset-confirm'){if(storyOwner)return;releaseWorld();state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();showSelection();return;}
+  if(actionName==='reset-confirm'){if(storyOwner)return;releaseWorld();state=resetState(storage);placing=palette=false;settings.saving=null;settings.expSaving=null;settings.investmentVisible=!trial7;saveSettings();saveState(state,storage);closeSheet(false);spell=null;chosen='witch';catLine=0;bgm?.pause();render();startOpening();return;}
   if(actionName==='music'||(sound&&actionName==='effects')){
     settings[actionName]=!settings[actionName];saveSettings();
     if(sound){sound.setSettings(settings);sound.unlock();playMusic();
@@ -1694,11 +1716,13 @@ async function startWorld(){
   // Keep the journal, estate and shop sheets out of the hero picker.
   const request=worldRequest=Promise.all([import('./world.js'),import('./freeUI.js')]);
   try{
-    const [{createWorld},{createFreeUI,createDominionUI,createYard}]=await request;
+    const [{createWorld},{createFreeUI,createDominionUI,createYard,createFlight}]=await request;
     if(request!==worldRequest)return;
     free??=initFreeUI(createFreeUI);
     dominionUI??=createDominionUI({read:()=>state,sheet,dispatch,toast,track:trackApiary,closeSheet,mark:key=>funnel?.mark(key,state.hero)});
     yard??=createYard({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,show:key=>dominionUI.show(key),sound,mark:key=>funnel?.mark(key,state.hero)});
+    flight??=createFlight({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,now:validNow,menu:menuSheet,
+      leave:()=>{flightOff=true;render();}});
     const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero,bootState:state});
     // Project the latest state before the first frame, even after a fast skip.
     render();
@@ -1711,6 +1735,7 @@ async function startWorld(){
   }
 }
 function releaseWorld(){
+  flight?.update(false);flightOff=false;
   yard?.update(null);
   worldRequest=null;
   world?.destroy();
@@ -1720,7 +1745,7 @@ function releaseWorld(){
   worldHost.replaceChildren(loadingPanel);
 }
 
-render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
+render();if(state.stage==='select')startOpening();else if(state.stage==='expulsion'){if(emberGame())endIntro();else showExile();}else intro.hidden=true;
 setInterval(tick,350);
 // Don't run a permanent second animation loop on the world map.
 let heatFrame;

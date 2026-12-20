@@ -203,6 +203,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let suggestion = null;
   let pet = null, petId = null, lastGate = null;
   const footprints = [];
+  let firstFlight = false;
   let home = null, movement = PLAYER.speed, plotsStamp = '', daylight = null;
   const optionalArt = new Map(), requestedArt = new Set();
   const loadOptional = (key, file) => {
@@ -1106,7 +1107,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       paintYard(c,images,state,t,yard.stage,yard.chosen,yardEffect,now,hero);
       const [x,y]=yardSites[yardDestination[yard.stage]];
       yard.locate(project({x,y,h:0}),width,height);
-    }else if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
+    }else if(!firstFlight&&trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
@@ -1363,7 +1364,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       if(site||yard.armed){cancel();yard.apply(site);return;}
       yard.clear();
     }
-    const sealSite=!yard&&trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
+    const sealSite=!firstFlight&&!yard&&trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
     if(sealSite){cancel();onInteract?.('pv/'+sealSite);return;}
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
@@ -1441,6 +1442,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     isReady: () => ready,
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
+    setFirstFlight(next){if(firstFlight!==next){firstFlight=next;invalidate();}},
     setYard(next){
       if(!yard&&next)for(const [id,path] of Object.entries(artFiles))loadOptional(id,'assets/'+path+'.webp');
       if(!next)yardEffect=null;

@@ -3,6 +3,7 @@ import {readdirSync,readFileSync as read, writeFileSync as write, unlinkSync} fr
 import {SAVE_KEY,reduce,replayLedger} from '../../src/economy/state.js';
 import road from '../../tests/fixtures/economy-road-f74c7f9.json' with {type:'json'};
 // Replay a real free-play checkpoint, collect the existing brew and deliver to Veda.
+const fresh=process.argv.includes('--new-game');
 const n=110;
 let sample=replayLedger({...road,history:road.history.slice(0,n)});
 if(!n||!sample?.bed||sample.free.expansion.scene)throw Error('Missing checkpoint');
@@ -18,7 +19,7 @@ const audioRoot='public/assets/economy/audio/';
 for(const file of readdirSync(audioRoot,{recursive:true})){
   if(file.endsWith('.mp3'))tracks[file.slice(0,-4).replaceAll('\\','/')]='data:audio/mpeg;base64,'+read(audioRoot+file).toString('base64');
 }
-const data={version:sample.version,now:sample.now,history:sample.history};
+const data=fresh?null:{version:sample.version,now:sample.now,history:sample.history};
 await build({configFile:'vite.economy.config.js',logLevel:'error',plugins:[{name:'offline-slots',enforce:'pre',transform(s,id){
 if(id.endsWith('/src/economy/estateAudio.js')){
   const original="env.fetch(ROOT + path + '.' + codec)";
@@ -33,13 +34,13 @@ unlinkSync('dist-economy-yard/economy.html');
 // This bootstrap only goes into the file preview. Two dedicated slots allow
 // one-level undo without touching the old demo, account or campaign ledger.
 function preview(saveKey,seed){
-  const suffix='.trial7.offline.',base='courtyard-v2-',current=saveKey+suffix+base+'current';
+  const suffix='.trial7.offline.',base=seed?'courtyard-v2-':'first-flight-',current=saveKey+suffix+base+'current';
   const key=i=>saveKey+suffix+base+i;
   const checkpoint=JSON.stringify({...seed,familiarRevision:1});
   let i=0,available=true;
   try{
     if(localStorage.getItem(current)==='1')i=1;
-    if(!localStorage.getItem(key(i)))localStorage.setItem(key(i),checkpoint);
+    if(seed&&!localStorage.getItem(key(i)))localStorage.setItem(key(i),checkpoint);
   }catch{available=false;}
   document.documentElement.dataset.slot=base+i;
   document.addEventListener('DOMContentLoaded',()=>{
@@ -54,10 +55,14 @@ function preview(saveKey,seed){
       <button id="restart-prev">Вернуться к прошлой попытке</button>
       <button id="restart-cancel" autofocus>Продолжить игру</button>`;
     app.append(trigger,modal);
+    if(!seed){
+      modal.querySelector('p').textContent='Вернуться к спасению малиновки? Текущая игра сохранится в соседнем слоте.';
+      modal.querySelector('#restart-now').textContent='Начать с малиновки';
+    }
     const other=1-i,prev=modal.querySelector('#restart-prev');
     trigger.onclick=()=>{
       prev.hidden=!available||!localStorage.getItem(key(other));
-      if(!prev.hidden)modal.querySelector('p').textContent='Если начать с капли, текущая попытка сохранится вместо предыдущей.';
+      if(!prev.hidden)modal.querySelector('p').textContent='При новом старте текущая попытка сохранится вместо предыдущей.';
       if(!available)modal.querySelector('p').textContent='Браузер запретил сохранение. Попробуй открыть игру в обычном окне.';
       modal.showModal();
     };
@@ -67,7 +72,7 @@ function preview(saveKey,seed){
     const switchSlot=fresh=>{
       try{
         if(fresh){
-          localStorage.setItem(key(other),checkpoint);
+          if(seed)localStorage.setItem(key(other),checkpoint);else localStorage.removeItem(key(other));
           localStorage.removeItem('koldovstvo.apiary.paused'+suffix+base+other);
           localStorage.removeItem('koldovstvo.economy.alpha.settings'+suffix+base+other);
         }

@@ -1,3 +1,4 @@
+import {artFiles,paintYard,yardHit,sites as yardSites,destination as yardDestination} from './yardArt.js';
 import {paintDominion,sealHit} from './dominionWorld.js';
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
@@ -187,6 +188,11 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   // Pathfinding for walking works independently of the optional map overlay.
   let guideVisible = false, tutorialVisible = true, tutorialNode = null, apiaryFocus=null;
+  let yard=null, yardEffect=null;
+  function yardTarget(pos){
+    if(!yard||activeScene||placement||!origin||paused||!ready)return null;
+    return yardHit(state,unproject(pos),yard.stage,zoom);
+  }
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
@@ -1095,7 +1101,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof && origin.x < 1300 && right > 490 && bottom > 4700) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
-    if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
+    if(yardEffect&&now-yardEffect.at>=yardEffect.ms)yardEffect=null;
+    if(yard&&!placement&&!crop){
+      paintYard(c,images,state,t,yard.stage,yard.chosen,yardEffect,now,hero);
+      const [x,y]=yardSites[yardDestination[yard.stage]];
+      yard.locate(project({x,y,h:0}),width,height);
+    }else if(trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
@@ -1187,7 +1198,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const walking = held.size || route.length || stickX || stickY || hero.moving;
     const follower = activeScene || petId && petId !== 'kapel' ? pet : fox;
     const busy = walking || follower?.moving || pointer?.hand || pointer?.sceneHand;
-    if (state && (cast || effect || stickDirty || (!paused && (busy || timerTick || (!noMotion && elapsed >= 40))))) {
+    if (state && (cast || effect || yardEffect || stickDirty || (!paused && (busy || timerTick || (!noMotion && elapsed >= 40))))) {
       // A late frame must not slow walking or skip over a barrier. After
       // returning from a background tab never fast-forward through the map.
       if (!paused && !inactive(state.stage)) {
@@ -1287,7 +1298,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (paused || inactive(state?.stage)) return;
     const pos = point(e);
     if (!pointer) {
-      if (e.pointerType === 'mouse') canvas.style.cursor = propAt(pos) ? (practicing() === 'telekinesis' ? 'grab' : 'pointer') : pick(pos.x, pos.y) ? 'pointer' : 'default';
+      if (e.pointerType === 'mouse') canvas.style.cursor = yardTarget(pos)?'pointer':propAt(pos) ? (practicing() === 'telekinesis' ? 'grab' : 'pointer') : pick(pos.x, pos.y) ? 'pointer' : 'default';
       return;
     }
     if (e.pointerId !== pointer.id) return;
@@ -1347,7 +1358,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       distance(pointer, { x, y }) <= CONTROLS.tapMaxMove * zoom;
     resetPointer();
     if (!tap || paused || inactive(state?.stage) || x < 0 || x > width || y < 0 || y > height) return;
-    const sealSite=trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
+    if(yard&&!placement&&!activeScene){
+      const site=yardTarget({x,y});
+      if(site||yard.armed){cancel();yard.apply(site);return;}
+      yard.clear();
+    }
+    const sealSite=!yard&&trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
     if(sealSite){cancel();onInteract?.('pv/'+sealSite);return;}
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
@@ -1425,6 +1441,25 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     isReady: () => ready,
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
+    setYard(next){
+      if(!yard&&next)for(const [id,path] of Object.entries(artFiles))loadOptional(id,'assets/'+path+'.webp');
+      if(!next)yardEffect=null;
+      if(yard!==next)invalidate();
+      yard=next;
+    },
+    yardTarget(e){return yardTarget(point(e));},
+    yardEffect(site,kind,result,color){
+      if(!yard)return;
+      cancel();
+      if(!noMotion)yardEffect={site,kind,result,color,ms:result==='release'?1450:1030,at:performance.now()};
+      invalidate();
+    },
+    returnToYard(){
+      if(!yard||activeScene||paused)return;
+      cancel();
+      route=walkPath(nav,hero,start)?.points||[];
+      invalidate();
+    },
     setApiaryFocus(id){if(apiaryFocus!==id){apiaryFocus=id;invalidate();}},
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;

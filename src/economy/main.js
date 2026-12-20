@@ -419,6 +419,7 @@ function drawHUD(){
   setLabel($('eco-goal-title'),g.title);setLabel($('eco-goal-detail'),g.detail);
   $('eco-quest-banner').classList.toggle('pv-tracking',!!g.apiary);
   world?.setApiaryFocus(settings.questVisible?g.apiary:null);
+  yard?.update(trial7&&settings.questVisible&&!placing&&!palette&&!spell?g.apiary:null);
   if(g.apiary){
     $('eco-guide').removeAttribute('aria-controls');$('eco-guide').removeAttribute('aria-expanded');
     setAttr($('eco-guide'),'title',g.cta);
@@ -1189,7 +1190,7 @@ function walkBase(id,focus=false,description){
 function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
-let free,dominionUI;
+let free,dominionUI,yard;
 const initFreeUI=createFreeUI=>createFreeUI({trial7,onlineNav,storyPaused:()=>apiaryPaused,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
@@ -1693,10 +1694,11 @@ async function startWorld(){
   // Keep the journal, estate and shop sheets out of the hero picker.
   const request=worldRequest=Promise.all([import('./world.js'),import('./freeUI.js')]);
   try{
-    const [{createWorld},{createFreeUI,createDominionUI}]=await request;
+    const [{createWorld},{createFreeUI,createDominionUI,createYard}]=await request;
     if(request!==worldRequest)return;
     free??=initFreeUI(createFreeUI);
     dominionUI??=createDominionUI({read:()=>state,sheet,dispatch,toast,track:trackApiary,closeSheet,mark:key=>funnel?.mark(key,state.hero)});
+    yard??=createYard({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,show:key=>dominionUI.show(key),sound,mark:key=>funnel?.mark(key,state.hero)});
     const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero,bootState:state});
     // Project the latest state before the first frame, even after a fast skip.
     render();
@@ -1709,6 +1711,7 @@ async function startWorld(){
   }
 }
 function releaseWorld(){
+  yard?.update(null);
   worldRequest=null;
   world?.destroy();
   world=position=near=null;

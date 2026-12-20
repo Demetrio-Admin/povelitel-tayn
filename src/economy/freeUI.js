@@ -1,5 +1,6 @@
 import {apiaryStep,apiaryLink} from './apiaryStory.js';
 import {dominionLink} from './dominionUI.js';
+export {createYard} from './yard.js';
 export {createDominionUI} from './dominionUI.js';
 import './freeUI.css';
 import { bankMarkup, bankReady } from './bank.js';

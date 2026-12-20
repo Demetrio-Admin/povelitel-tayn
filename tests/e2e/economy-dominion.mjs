@@ -10,7 +10,7 @@ const root=path.resolve(process.env.ECONOMY_DIST||'online/economy/release');
 const origin='https://dominion.invalid', key=SAVE_KEY+'.trial7';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||process.env.CHROME_PATH});
 async function run(width,chapter=false) {
-  const page=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width,height:chapter==='yard'&&width===320?620:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(7500);
@@ -48,11 +48,57 @@ async function run(width,chapter=false) {
   await page.locator('#eco-startup').waitFor({state:'hidden'});
   if(chapter){
     const step=id=>click('pv/chapter/'+id);
-    const guide=()=>page.locator('#eco-guide').tap();
+    const guide=async()=>{
+      if(await page.locator('#eco-hud.in-yard').count())await page.locator('.yard-fold').tap();
+      await page.locator('#eco-guide').tap();
+    };
     const saved=()=>page.evaluate(k=>JSON.parse(localStorage[k]),key);
     assert.match(await page.locator('#eco-goal-title').innerText(),/звенит/);
-    if(width===390)await page.touchscreen.tap(178,199);
-    else await guide();
+    if(chapter==='yard'){
+      await page.locator('#eco-hud.in-yard').waitFor();
+      assert.equal(await page.locator('.topbar:visible,.controls:visible,#eco-guide:visible').count(),0);
+      const touch=await page.context().newCDPSession(page);
+      const pos=(x,y)=>width===390?{x,y}:{x:Math.round(x*320/390),y:Math.round((y-523)*320/390+384)};
+      const tap=async(x,y)=>{
+        const pt=pos(x,y);await page.touchscreen.tap(pt.x,pt.y);await page.waitForTimeout(100);
+      };
+      const charm=id=>page.locator('[data-charm="'+id+'"]');
+      const cast=async(id,x,y)=>{
+        const box=await charm(id).boundingBox(),at=pos(x,y);
+        const point={x:box.x+box.width/2,y:box.y+21};
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[at]});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await page.waitForTimeout(160);
+      };
+      if(width===390)await cast('fire',174,206);
+      else {await tap(174,206);await charm('telekinesis').tap();}
+      assert.equal((await saved()).seal.bell,width===390?'fire':'telekinesis');
+      await page.reload();await page.locator('#eco-startup').waitFor({state:'hidden'});
+      await charm('telekinesis').tap();await tap(58,279);
+      assert.equal((await saved()).seal.trial,true);
+      await cast('trial',58,279);await tap(126,268);
+      await tap(58,279);await page.locator('[data-back]').tap();
+      assert.equal((await saved()).coins,152);
+      for(const priceStep of [25,40]){
+        await tap(58,279);await page.locator('[data-deed="'+priceStep+'"]').tap();
+      }
+      await cast('fire',282,193);
+      assert.equal((await saved()).seal.bonds[0],50);
+      await cast('fire',306,196);
+      await tap(58,279);assert.equal((await saved()).seal.stock[0],0);
+      await page.clock.setFixedTime(new Date(checkpoint.now+175000));
+      await page.waitForTimeout(750);await tap(58,279);
+      const end=await saved();
+      assert.equal(end.seal.bonds[0],65);assert.equal(end.seal.stock[0],1);assert.equal(end.coins,77);
+      assert.ok(await page.locator('#eco-modal').isHidden());
+      await tap(58,279);assert.match(await page.locator('.pv').innerText(),/Ася/);
+      assert.deepEqual(errors,[]);
+      console.log('Двор без окон',width,'OK');
+      await page.close();
+      return;
+    }
+    await guide();
     await step(width===390?'fire':'lift');
     await step('yard');
     await page.reload();await page.locator('#eco-startup').waitFor({state:'hidden'});
@@ -98,4 +144,4 @@ async function run(width,chapter=false) {
   console.log('Печать власти',width,'OK');
   await page.close();
 }
-try{for(const chapter of [true,false])for(const width of [390,320])await run(width,chapter);}finally{await browser.close();}
+try{for(const chapter of ['yard',true,false])for(const width of [390,320])await run(width,chapter);}finally{await browser.close();}

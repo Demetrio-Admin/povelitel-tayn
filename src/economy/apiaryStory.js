@@ -1,6 +1,6 @@
 // First village story. Its cursor is a projection of the existing ledger.
 // Never grant supplies, replay one-off effects or require a new save version.
-import {sealOf,localTask,production,swarmJob} from './dominion.js';
+import {sealOf,localTask,production,swarmJob,honeyPrice,villageReady,openVillage} from './dominion.js';
 import {homeInventory} from './expansionInventory.js';
 
 export function apiaryStep(s){
@@ -14,7 +14,7 @@ export function apiaryStep(s){
   if(swarmJob(s))
     return q.swarm==='warm'?step('lid',4,'Освободи рой','Подними крышку телекинезом','К крышке'):
       step('swarm',4,'Заказ Тихона','Размягчи смолу на переноске','К пчёлам');
-  if(n===25)return step('land',4,'Своя пасека',!s.bed?'Разбей грядку для лунной травы':s.coins<30?'На участок не хватает '+(30-s.coins)+' мон.':'Выкупи поляну под ульи','Осмотреть поляну');
+  if(n===25)return step('land',4,'Своя пасека',!villageReady(s)?(openVillage(s)?'Улучши хозяйство или магию':'Разбей грядку для лунной травы'):s.coins<30?'На участок не хватает '+(30-s.coins)+' мон.':'Выкупи поляну под ульи','Осмотреть поляну');
   if(n===40)return step('hive',5,'Первый улей',!homeInventory(s).resin?'Найди смолу для улья':s.coins<45?'До постройки не хватает '+(45-s.coins)+' мон.':'Поставь улей на своей поляне','Поставить улей');
   if(n===50)return step('ice',6,'Пекарня во льду','Сними чары Гильдии с печи','Спасти пекарню');
   if(n===100)return step('letter',7,'Восковое письмо','Медная малиновка хранит голос отправителя','Прочитать письмо');
@@ -23,7 +23,7 @@ export function apiaryStep(s){
     return step('lesson',7,'Первый урок Аси','Верни пчёл к улью и собери две порции мёда','На пасеку');
   }
   if(q.waxSale)return step('mentor',7,'Ася и письмо','Возьми Асю в ученицы за 60 монет','Взять Асю в ученицы');
-  if(q.stock[0])return step('apprentice',7,'Ася нашла письмо','Тихон купит первый мёд за 60 монет','Отнести мёд Тихону');
+  if(q.stock[0])return step('apprentice',7,'Ася нашла письмо','Тихон купит первый мёд за '+honeyPrice(s)+' мон.','Отнести мёд Тихону');
   const left=production(s,0).pending;
   return step('honey',7,'Первая партия мёда',left?'Мёд будет готов через '+Math.ceil(left/1000)+' с':'Забери мёд на своей пасеке','На пасеку');
 }
@@ -86,11 +86,11 @@ export function createApiary({read,sheet,dispatch,mark,track,closeSheet,show}){
     if(part==='land'||part==='hive'){
       const land=n===25,task=localTask(s,0),inv=homeInventory(s);
       const cost=`<div class="pv-cost">${img('coin')}${s.coins} / ${task.price} мон.${land?'':img('resin')+(inv.resin||0)+' / 1 смолы'}</div>`;
-      const next=!s.bed?btn('project-bed','Выбрать место для грядки'):s.coins<task.price?btn('village','Заработать на заказах'):
+      const next=!villageReady(s)?(openVillage(s)?btn('homestead','Выбрать улучшение'):btn('project-bed','Выбрать место для грядки')):s.coins<task.price?btn('village','Заработать на заказах'):
         !land&&!inv.resin?btn('item-resin','Где найти смолу?'):
         storyButton(String(n),land?'Выкупить поляну · 30 мон.':'Поставить улей · 45 мон. и смола');
       return dialog(land?'Поляна у дома':'Земля твоя. Пора за дело',scene(land?'robin':'hive',land?'glade':'')+
-        (land?baker('Староста согласен продать поляну рядом с домом. Светлячкам нужны цветы, так что пригодится твоя грядка.'):
+        (land?baker('Староста согласен продать поляну рядом с домом. Зацветёт лунная трава, и пчёлам хватит нектара.'):
         cat('Я нашёл старый улей! Заплатим плотнику за починку, а щели заделаем смолой. Скоро у нас будет свой мёд.'))+
         cost+(task.reason?detail(task.reason):'')+next);
     }
@@ -102,7 +102,7 @@ export function createApiary({read,sheet,dispatch,mark,track,closeSheet,show}){
     if(part==='apprentice'){
       return dialog('Первый мёд в кладовой',scene('hive')+
         baker('Дай-ка попробовать капельку… Да у него вкус липового цвета! Ася, моя племянница, мечтает учиться у тебя. Возьмёшь её на пасеку?')+
-        storyButton('sell','Продать Тихону одну порцию · 60 монет')+
+        storyButton('sell','Продать Тихону одну порцию · '+honeyPrice(s)+' мон.')+
         (s.coins<60?btn('village','Заработать на заказах'):btn('pv/land/0','Встретиться с Асей'))+btn('close','Вернуться домой',true));
     }
     const p=production(s,0);

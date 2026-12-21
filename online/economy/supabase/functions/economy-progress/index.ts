@@ -4670,7 +4670,7 @@ function dominion(s) {
   const feats = [
     [!!s.potLevel, "Почини котёл"],
     [s.orders > 0, "Выполни первый заказ"],
-    [!!s.bed, "Разбей грядку"],
+    [villageReady(s), openVillage(s) ? "Улучши хозяйство или магию" : "Разбей грядку"],
     [businesses > 0, "Открой филиал"],
     [businesses >= 2 && projects >= 4, "2 филиала и 4 улучшения"],
     [students >= 3, "Пригласи трёх учеников"],
@@ -4715,7 +4715,7 @@ function localTask(s, i) {
     title = "Выкупить участок";
     price2 = 30 + i * 20;
     note = "Староста готов продать землю. Здесь можно будет открыть филиал.";
-    if (!s.bed) reason = "Сначала разбей грядку дома";
+    if (i ? !s.bed : !villageReady(s)) reason = !i && openVillage(s) ? "Улучши хозяйство или магию" : "Сначала разбей грядку дома";
   }
   if (n === 40) {
     title = "Открыть филиал";
@@ -4751,12 +4751,24 @@ function localTask(s, i) {
   }
   return { title, price: price2, need, n, reason, note, next: levels[levels.indexOf(n) + 1], reward };
 }
+var openVillage = (s) => s.history[0]?.id === "paths1";
+var villageReady = (s) => !!s.bed || openVillage(s) && ["hearth", "sickle", "mortar", "fire", "tk", "pot"].some((id) => s.free?.upgrades[id]);
+var honeyPrice = (s) => openVillage(s) ? 32 : 60;
+function yardWork(s) {
+  const q = sealOf(s), done = q.errands || {};
+  const hot = s.magic.fire >= 2, light2 = s.magic.telekinesis >= 2;
+  return {
+    spark: { until: done.spark || 0, pay: light2 ? 28 : 22, delay: 15e4 },
+    bloom: { until: done.bloom || 0, pay: hot ? 20 : 14, delay: 12e4 },
+    herbs: { until: done.herbs || 0, pay: 18, delay: 12e4 }
+  };
+}
 function swarmJob(s) {
   const q = sealOf(s), n = q.bonds[0];
-  if (!q.barrel || !s.bed || ![25, 40].includes(n) || q.swarm === "paid") return null;
+  if (!q.barrel || !villageReady(s) || ![25, 40].includes(n) || q.swarm === "paid") return null;
   const fee = n === 25 ? 75 : 45;
   if (!q.swarm && s.coins >= fee && homeInventory(s).resin) return null;
-  return { fee, spell: q.swarm === "warm" ? "telekinesis" : "fire" };
+  return { fee: openVillage(s) ? 20 : fee, spell: q.swarm === "warm" ? "telekinesis" : "fire" };
 }
 function production(s, i) {
   const q = sealOf(s), n = q.bonds[i], level = q.works[i], k = regions[i][3];
@@ -4867,6 +4879,28 @@ function applySeal(s, a, ok, fail) {
   if (a.id === "bell" && !q.bell && ["fire", "telekinesis"].includes(a.spell) && s.magic[a.spell]) {
     return finish("Колокольчик спасён. Пробный флакон у тебя.", { bell: a.spell, trial: true, sample: true });
   }
+  if (a.id === "errand" && openVillage(s)) {
+    const id = a.target;
+    if (!["spark", "bloom", "herbs"].includes(id)) return no();
+    const job = yardWork(s)[id];
+    if (job.until > now || a.step !== String(job.until)) return no();
+    const patch2 = { errands: { ...q.errands, [id]: now + job.delay } };
+    if (id === "spark") patch2.lanternWish = a.choice;
+    if (id === "herbs") {
+      if (a.item !== "herb") return no();
+      return spend({ herb: 2 }, patch2, "Травы для Веды · +18 монет", job.pay);
+    }
+    const flower = id === "bloom", spell = flower ? "fire" : "telekinesis";
+    if (a.spell !== spell || !s.magic[spell]) return no();
+    if (!flower && a.choice === "resin")
+      return finish(
+        "Искра пробудила цветок. +1 смола и 9 монет",
+        patch2,
+        { coins: s.coins + 9, inventory: { ...s.inventory, resin: s.inventory.resin + 1 } }
+      );
+    if (a.choice !== (flower ? "thaw" : "lamp")) return no();
+    return finish((flower ? "Цветок оттаял" : "Фонарь зажёгся") + " · +" + job.pay + " мон.", patch2, { coins: s.coins + job.pay });
+  }
   if (a.id === "swarm") {
     const job = swarmJob(s);
     if (!job || a.spell !== job.spell || !s.magic[job.spell]) return no();
@@ -4886,7 +4920,7 @@ function applySeal(s, a, ok, fail) {
     return finish("Рой вернулся с нектаром!", { [first ? "firstFlight" : "lesson"]: true, ready: set(q.ready, 0, now) });
   }
   if (a.id === "wax-sale" && q.barrel && q.bonds[0] === 65 && !q.waxSale && q.stock[0] > 0) {
-    return finish("Тихон купил первый мёд. +60 монет.", { stock: set(q.stock, 0, q.stock[0] - 1), waxSale: true }, { coins: s.coins + 60 });
+    return finish("Тихон купил первый мёд. +" + honeyPrice(s) + " мон.", { stock: set(q.stock, 0, q.stock[0] - 1), waxSale: true }, { coins: s.coins + honeyPrice(s) });
   }
   if (a.id === "wax-read" && q.waxSale && q.bonds[0] === 100 && !q.waxRead)
     return finish("Медная малиновка указывает на родник.", { waxRead: true });

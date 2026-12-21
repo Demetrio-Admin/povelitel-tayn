@@ -23,7 +23,9 @@ function next(s,now,atSpring){
     if(!a.sensed)return step('fox','kapel','Позвать Капеля','Лисёнок узнал печать из письма. Коснись его, чтобы он взял след.');
     return step('cache','fox-cache','Открыть тайник','Капель нашёл тайник с гербом Гильдии. Что они спрятали у родника?',{type:'FOX_CACHE'});
   }
-  if(f&&(s.harvested||s.planted||s.orders>1||f.expansion?.scene||!f.chapter||
+  const paths=s.history[0]?.id==='paths1';
+  if(paths&&s.orders)return;
+  if(f&&(!paths&&(s.harvested||s.planted||s.orders>1)||f.expansion?.scene||!f.chapter||
     f.accepted.some(id=>id!==agafya)||f.adventure?.started))return;
   if(s.stage==='cleanup')return step('lift','rubbish','Поднять доски','Птице нужен настой. Котёл треснул! Потяни доски вверх — под ними обруч для починки.',{type:'CLEAN',id:'rubbish'});
   if(s.stage==='repair'){
@@ -39,7 +41,7 @@ function next(s,now,atSpring){
     const b=brewStatus(s,now);
     if(b.ready)return step('take','cauldron',f?'Забрать оба настоя':'Забрать настой',f?'Оба флакона готовы. У Агафьи совсем замёрзли руки.':'Настой засветился. Теперь крыло заживёт!',{type:'COLLECT',orderId:b.orderId});
     return step(b.tended?'simmer':'heat','cauldron','К котлу',b.canTend?'Нажми на шкалу, когда искра войдёт в золотую полоску. Настой сварится быстрее.':
-      (b.tendHit?'Жар пойман! ':'Жар ускользнул, настой всё равно получится. ')+(f?'Агафья заплатит за два флакона. На эти деньги посадим траву прямо у дома.':'В пару мерцают три искры.'));
+      (b.tendHit?'Жар пойман! ':'Жар ускользнул, настой всё равно получится. ')+(f?'За оба флакона Агафья заплатит 40 монет. Пока настой варится, можно выйти во двор.':'В пару мерцают три искры.'));
   }
   if(!f){
     if(!inv.mushroom&&!s.logMoved)return step('log','log','Поднять бревно','Для настоя нужны гриб и лунная трава. Подними бревно, как доски в доме. Под ним гриб.',lift);
@@ -57,7 +59,7 @@ function next(s,now,atSpring){
   const q=freeBoard(s).find(row=>row.id===agafya);
   if(!q||s.orders||q.stored||q.reserved)return;
   if(!q.accepted)return step('visit','gardener','Помочь Агафье','Малиновка летит! Горан дал 20 монет. Агафья зовёт вслед. «Руки от холода не слушаются. Сваришь два настоя за 40 монет?»',{type:'FREE_ACCEPT',orderId:agafya});
-  if(q.ready)return step('deliver','gardener','Отдать настои','Отнеси оба флакона Агафье. Заказ оплатит первую грядку.',{type:'FREE_SELL',orderId:agafya,target:'gardener'});
+  if(q.ready)return step('deliver','gardener','Отдать настои','Отнеси оба флакона Агафье. За работу она отдаст 40 монет.',{type:'FREE_SELL',orderId:agafya,target:'gardener'});
   if(!q.missing.length)return step('batch','cauldron','Сварить два настоя','У тебя всё для двух флаконов. Котёл запомнил рецепт, теперь сваришь оба за раз.',{type:'FREE_BREW',kind:'P'});
   const item=q.missing[0], herb=item==='herb';
   const id=(herb?['herb4','herb3','herb2','herb1','herb5']:['mushroom3','mushroom2','mushroom4','mushroom1','mushroom5','mushroom6'])

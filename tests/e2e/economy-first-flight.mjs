@@ -39,9 +39,10 @@ try{
   else await swipe('.thaw-ice');
   await tap(offline?'[data-ember="warlock"]':'[data-ember="witch"]');
   await p.locator('[data-step="lift"]').waitFor();
-  const sequence=['lift','wood1','fuel','flame','ring','log','mushroom1','herb1','herb','mushroom','brew','heat','simmer','take','heal','visit','herb4','herb3','mushroom3','mushroom2','batch','heat','simmer','take','deliver','garden','plant'];
+  const sequence=['lift','wood1','fuel','flame','ring','log','mushroom1','herb1','herb','mushroom','brew','heat','simmer','take','heal','visit','herb4','herb3','mushroom3','mushroom2','batch','heat','simmer','take','deliver'];
   for(const k of sequence){
     console.log(k);
+    if(k==='visit')await tap('.wander-story');
     assert.equal(await p.locator('.flight').getAttribute('data-step'),k);
     assert.ok(await p.locator('.flight section').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().bottom<=innerHeight+1));
     if(k==='heat'){
@@ -63,18 +64,17 @@ try{
         await p.reload();
         await p.locator('[data-step="visit"]').waitFor();
       }
-      if(k==='garden'){
-        assert.equal((await read()).coins,60);
-        await tap('[data-plot="1320"]');
-      }
       if(k==='lift'&&!offline)await swipe('.ff-cast');
       else await tap('.ff-cast');
     }
     await p.waitForFunction(k=>document.querySelector('.flight')?.dataset.step!==k,k);
   }
+  assert.equal((await read()).coins,60);
+  await tap('.wander-plan');await tap('[data-spend=bed]');await tap('[data-plot="1320"]');
+  await tap('.wander-story');
   await p.locator('.in-yard .yard-return:visible, .in-yard .yard-point:visible').waitFor();
   const s=await read();
-  assert.ok(s.crop&&s.bed.x===1320&&s.coins===20&&s.free.chapter.done.includes('agafya'));
+  assert.ok(!s.crop&&s.bed.x===1320&&s.coins===20&&s.free.chapter.done.includes('agafya'));
   const check=verifyProgress({stored:null,request:{from:0,events:s.history},serverNow:s.now});
   assert.ok(check.ok);assert.deepEqual(check.state.bed,s.bed);
   if(offline){

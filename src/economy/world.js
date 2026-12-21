@@ -1437,6 +1437,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
+    yardPosition:(x,y)=>!activeScene&&project({x,y,h:0}),
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
     estatePreview: (...args) => estatePreview(images, ...args),
     isReady: () => ready,
@@ -1457,7 +1458,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       invalidate();
     },
     returnToYard(){
-      if(!yard||activeScene||paused)return;
+      if(activeScene||paused)return;
       cancel();
       route=walkPath(nav,hero,start)?.points||[];
       invalidate();

@@ -1,6 +1,6 @@
 import './yard.css';
 import {createNectar} from './nectar.js';
-import {localTask,production} from './dominion.js';
+import {localTask,production,openVillage,honeyPrice} from './dominion.js';
 import {destination} from './yardArt.js';
 
 const arts={
@@ -23,7 +23,7 @@ const clues={
   ward:'Слышишь хруст? Лёд уже в горшке с зерном. Вспомни, как мы спасли закваску. На защитную печать уйдут две порции мёда.',
   letter:'Деревня под твоей защитой! Из воска выпорхнула медная малиновка. Под крылом письмо с твоей печатью.'
 };
-export function createYard({hud,world,read,dispatch,show,sound,mark}){
+export function createYard({hud,world,read,dispatch,show,sound,mark,leave}){
   let stage,selected,armed,notice,expanded=false,confirm='',drag,model,root;
   let missed=0, anchor=null,inspected=false;
   const prompts={rain:'Коснись капли',barrel:'Осмотри бочку',baker:'Поговори с Тихоном',
@@ -53,7 +53,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
       apply(destination[stage]);
     };
     get('.yard-return').onclick=()=>{clear();world().returnToYard();};
-    get('.yard-fold').onclick=()=>{expanded=!expanded;clear();};
+    get('.yard-fold').onclick=()=>{if(openVillage(read()))return leave();expanded=!expanded;clear();};
     get('.yard-spells').addEventListener('pointerdown',begin);
     get('.yard-spells').addEventListener('pointermove',move);
     get('.yard-spells').addEventListener('pointerup',end);
@@ -65,7 +65,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
       if(b.dataset.charm&&!e.detail)choose(b.dataset.charm);
       if(b.dataset.deed)buy(b.dataset.deed);
       if(b.dataset.wax)decide(b.dataset.wax);
-      if(b.dataset.back)clear();
+      if(b.dataset.back){if(openVillage(read()))leave();else clear();}
     });
   }
   const get=sel=>root.querySelector(sel);
@@ -125,7 +125,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     pin.hidden=!anchor||!!confirm||!!selected||!!drag?.moved||waiting;
     if(pin.hidden)return;
     const {x,y,w}=anchor;
-    let label=prompts[stage];
+    let label=stage==='apprentice'?'Продать мёд · '+honeyPrice(read())+' мон.':prompts[stage];
     if(armed)label=({rain:'На каплю',barrel:'На камень',ice:'На стенку печи'})[stage]||label;
     if(pin.textContent!==label)pin.textContent=label;
     const side=x>w*.68?-1:x<w*.30?1:0;
@@ -155,8 +155,8 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     root.hidden=!stage;
     root.classList.toggle('yard-expanded',expanded);
     const toggle=get('.yard-fold');
-    toggle.textContent=expanded?'К чарам':'☰';
-    toggle.setAttribute('aria-label',expanded?'Вернуться к чарам':'Показать все действия');
+    toggle.textContent=openVillage(read())?'⤺':expanded?'К чарам':'☰';
+    toggle.setAttribute('aria-label',openVillage(read())?'Вернуться во двор':expanded?'Вернуться к чарам':'Показать все действия');
     nectar.update(active?stage:null);
     if(!active){model=null;world()?.setYard(null);return;}
     model={stage,chosen:drag?.target||selected,armed,locate,apply,clear};
@@ -191,14 +191,17 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     const talk=get('.yard-chat'),s=read();
     let line=notice||clues[stage];
     const baker=!notice&&['land','ice','honey','apprentice','mentor','swarm','lid'].includes(stage);
-    if(!notice&&stage==='land'&&s.seal.swarm==='paid')line='Рой спасён! За работу тебе 75 монет и смола. Поляна обойдётся в 30 монет, улей ещё в 45.';
+    if(openVillage(s)&&!notice&&stage==='swarm')line='Пчёлы задыхаются! Освободи рой, дам 20 монет и смолу для улья. Крышка примёрзла.';
+    if(!openVillage(s)&&!notice&&stage==='land'&&s.seal.swarm==='paid')line='Рой спасён! За работу тебе 75 монет и смола. Поляна обойдётся в 30 монет, улей ещё в 45.';
+    if(openVillage(s)&&!notice&&stage==='land')line='Поляну продают за 30 монет. Улей стоит ещё 45. Можешь накопить на всё сразу или выкупить землю сейчас.';
     if(!notice&&stage==='hive')line='Поляна твоя! Скрепим улей смолой. На работу плотника уйдёт 45 монет.';
     if(!notice&&stage==='lesson')line=production(s,0).pending?'Ася впервые ведёт рой. Помоги пчеле добраться до сияющих цветов.':'Получилось! Забери мёд для защиты деревни.';
-    if(!notice&&stage==='mentor')line='Дядя заплатил за мёд 60 монет. Я слышу голос в воске. «Заморозить все посевы!» Научишь меня защищать деревню?';
     if(!notice&&stage==='honey'){
       const left=Math.ceil(production(s,0).pending/1000);
       line=left?'Печь снова греет. Первый мёд поспеет через '+left+' с. Пчёлы уже кружат над ульем.':'Можно собирать мёд! Загляни в улей слева.';
     }
+    if(!notice&&stage==='apprentice')line='Моя племянница Ася услышала в сотах чей-то голос. Куплю мёд за '+honeyPrice(s)+' мон. Или оставь его для контрактов.';
+    if(!notice&&stage==='mentor')line='Дядя купил мёд. В воске приказ заморозить посевы. Научишь меня защищать деревню? За обучение надо внести 60 монет.';
     if(nectar.active())line=(stage==='lesson'?'Мой первый рой! ':'Печь спасена! ')+'Веди пчелу по сияющим цветам. Можно касаться их по очереди.';
     const asya=stage==='mentor'||stage==='lesson';
     const portrait=asya?'economy/expansion/moonflower-bloom':baker?'v2/portraits/portrait_tikhon':'economy/world/cat';
@@ -230,7 +233,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     play({id:'deed',target:'0',step:id},'flowers');
   }
   function decide(id){
-    if(id==='back')return clear();
+    if(id==='back')return openVillage(read())?leave():clear();
     if(confirm==='mentor'&&id==='hire')return play({id:'deed',target:'0',step:'65'},'baker');
     if(confirm==='ward'){
       if(id==='clay')return play({id:'deed',target:'0',step:'80',choice:'0'},'oven','fire');
@@ -284,7 +287,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     if(site==='baker'){
       if(stage==='apprentice')return play({id:'wax-sale'},site);
       if(stage==='mentor'){
-        if(s.coins<60)return show('story');
+        if(s.coins<60)return openVillage(s)?leave():show('story');
         confirm='mentor';return tell('Я поведу второй рой. Будем собирать вдвое больше мёда, а пчёлы вернутся на минуту раньше.');
       }
       if(stage==='letter'){

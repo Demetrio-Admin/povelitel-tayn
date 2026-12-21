@@ -1,5 +1,6 @@
 import {apiaryStep,apiaryLink} from './apiaryStory.js';
 import {dominionLink} from './dominionUI.js';
+export {createRoam} from './roam.js';
 export {createFlight} from './firstFlight.js';
 export {createYard} from './yard.js';
 export {createDominionUI} from './dominionUI.js';

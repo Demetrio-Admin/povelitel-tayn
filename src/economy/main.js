@@ -1,3 +1,4 @@
+import {villageReady} from './dominion.js';
 import './ui.css';
 import './sheets.css';
 import './bank.css';
@@ -142,6 +143,7 @@ let apiaryPaused=false;
 try{apiaryPaused=localStorage.getItem(apiaryKey)==='1';}catch{}
 function trackApiary(active){
   apiaryPaused=!active;
+  if(newVillage())setMode(active?'story':'roam',false);
   try{localStorage.setItem(apiaryKey,active?'0':'1');}catch{}
   if(active&&!settings.questVisible){settings.questVisible=true;saveSettings();}
   render();
@@ -406,7 +408,9 @@ function drawHUD(){
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   const hud=$('eco-hud');
   hud.hidden=!world?.isReady()||!playing()||cutsceneReplay;
-  const guided=flight?.update(!hud.hidden&&(emberGame()||state.seal?.waxRead)&&!flightOff&&settings.questVisible&&!placing&&!palette&&!spell,position?.atShrine);
+  const viewMode=villageMode(),room=!hud.hidden&&!placing&&!palette&&!spell;
+  const follow=!viewMode||viewMode==='story';
+  const guided=flight?.update(follow&&!hud.hidden&&(emberGame()||state.seal?.waxRead)&&!flightOff&&settings.questVisible&&!placing&&!palette&&!spell,position?.atShrine);
   if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
@@ -420,8 +424,10 @@ function drawHUD(){
   setLabel($('eco-goal-title'),g.title);setLabel($('eco-goal-detail'),g.detail);
   $('eco-quest-banner').classList.toggle('pv-tracking',!!g.apiary);
   world?.setFirstFlight(!!guided);
-  world?.setApiaryFocus(!guided&&settings.questVisible?g.apiary:null);
-  yard?.update(!guided&&trial7&&settings.questVisible&&!placing&&!palette&&!spell?g.apiary:null);
+  world?.setApiaryFocus(follow&&!guided&&settings.questVisible?g.apiary:null);
+  const scene=follow&&!guided&&trial7&&settings.questVisible&&room?g.apiary:null;
+  yard?.update(scene);
+  roam?.update(!!(room&&viewMode&&viewMode!=='all'&&!scene&&!guided),!!(room&&viewMode==='all'));
   if(g.apiary){
     $('eco-guide').removeAttribute('aria-controls');$('eco-guide').removeAttribute('aria-expanded');
     setAttr($('eco-guide'),'title',g.cta);
@@ -523,6 +529,13 @@ function dispatch(action,{keep=false,silent=false,receipt}={}){
   state=result.state;
   if(hintSubject)dismissHint();
   if(action.type==='HEAL')enterFree();
+  if(newVillage()&&state.free){
+    const a=action;
+    if(a.type==='HEAL'||a.type==='FREE_SELL'||a.type==='FOX_CACHE'||
+      a.type==='SEAL'&&(a.id==='swarm'&&a.spell==='telekinesis'||a.id==='wax-sale'||a.id==='deed'&&a.target==='0'&&
+        ((a.step==='25'&&(state.coins<45||!state.inventory.resin))||(a.step==='10'&&!villageReady(state)))))
+      setMode('roam',false);
+  }
   if(state.bed)placing=false;
   playAction(action,before,state);
   if(!persist())toast('Не удалось сохранить игру. Прогресс этой сессии останется до закрытия страницы.',true);
@@ -534,6 +547,13 @@ function dispatch(action,{keep=false,silent=false,receipt}={}){
   }
   if(!keep)closeSheet(false);
   render();
+  if(newVillage()&&villageMode()==='roam'){
+    if(action.type==='HEAL')roam?.tell('Горан дал 20 монет. Здесь можно колдовать, брать заказы или просто гулять.',3800);
+    if(action.type==='FREE_SELL')roam?.tell('Заказ выполнен. +'+(state.coins-before.coins)+' монет. Теперь решай, во что вложить заработок.');
+    if(action.type==='SEAL'&&action.id==='swarm'&&state.seal.swarm==='paid')roam?.tell('Рой спасён. Тихон заплатил 20 монет и отдал смолу. На что потратишь?');
+    if(action.type==='SEAL'&&action.id==='deed'&&action.step==='10')roam?.tell('Тихон ищет напарника. Хватит одного улучшения на выбор — хозяйство или магия.',6500);
+    if(action.type==='SEAL'&&action.id==='wax-sale')roam?.tell('За первый мёд ты получил 32 монеты. Ася хочет в ученицы. На обучение нужно 60.');
+  }
   if(action.type==='EXP_WALK'&&action.target!=='village'&&!before.free.expansion[action.target]?.entered&&!before.free.expansion.late?.[action.target]?.entered){
     const q=expView(state,validNow())?.scenes?.[action.target];
     if(q?.intro&&q.intro!==q.detail)toast(q.intro);
@@ -585,13 +605,28 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
     animateHeat();
   }
 }
-function emberGame(){return trial7&&state.history[0]?.id==='ember1';}
+function newVillage(){return trial7&&state.history[0]?.id==='paths1';}
+function emberGame(){return newVillage()||trial7&&state.history[0]?.id==='ember1';}
+function villageMode(){
+  if(!newVillage()||!state.free?.expansion||state.free.expansion.scene)return null;
+  return settings.visitStart===state.history[0].now?settings.visitMode||'roam':'roam';
+}
+function setMode(mode,redraw=true){
+  if(!newVillage())return;
+  settings.visitStart=state.history[0].now;settings.visitMode=mode;
+  if(mode==='story'){
+    apiaryPaused=false;settings.questVisible=true;
+    try{localStorage.setItem(apiaryKey,'0');}catch{}
+  }
+  saveSettings();
+  if(redraw)render();
+}
 async function startOpening(){
   if(!trial7||params.get('opening')==='classic')return showSelection();
   const {thaw}=await import('./thaw.js');
   if(state.stage!=='select')return;
   thaw(intro,{heroFile,account:storyAccount,classic:showSelection,sound,begin(hero){
-    if(!dispatch({type:'SELECT',hero,id:'ember1'},{silent:true}))return;
+    if(!dispatch({type:'SELECT',hero,id:'paths1'},{silent:true}))return;
     endIntro();
   }});
 }
@@ -1211,7 +1246,7 @@ function walkBase(id,focus=false,description){
 function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
-let free,dominionUI,yard,flight,flightOff=false;
+let free,dominionUI,yard,flight,roam,flightOff=false;
 const initFreeUI=createFreeUI=>createFreeUI({trial7,onlineNav,storyPaused:()=>apiaryPaused,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
@@ -1294,6 +1329,7 @@ function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
   if(flight?.interact(id))return;
   if(palette){palette=false;drawSpells();drawWork();}
+  if(id.startsWith('pv/')&&villageMode()==='roam'&&state.orders)return roam.story();
   if(id.startsWith('pv/'))return dominionUI.visit(id.slice(3));
   if(id==='bog-herbalist'&&free.encounter(id))return;
   if(regional.encounter(id)||late.encounter(id)||expansion.encounter(id))return;
@@ -1716,13 +1752,14 @@ async function startWorld(){
   // Keep the journal, estate and shop sheets out of the hero picker.
   const request=worldRequest=Promise.all([import('./world.js'),import('./freeUI.js')]);
   try{
-    const [{createWorld},{createFreeUI,createDominionUI,createYard,createFlight}]=await request;
+    const [{createWorld},{createFreeUI,createDominionUI,createYard,createFlight,createRoam}]=await request;
     if(request!==worldRequest)return;
     free??=initFreeUI(createFreeUI);
     dominionUI??=createDominionUI({read:()=>state,sheet,dispatch,toast,track:trackApiary,closeSheet,mark:key=>funnel?.mark(key,state.hero)});
-    yard??=createYard({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,show:key=>dominionUI.show(key),sound,mark:key=>funnel?.mark(key,state.hero)});
+    roam??=createRoam({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,settings,saveSettings,mode:setMode,now:validNow,sound,toast,act:action});
+    yard??=createYard({leave:()=>setMode('roam'),hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,show:key=>dominionUI.show(key),sound,mark:key=>funnel?.mark(key,state.hero)});
     flight??=createFlight({hud:$('eco-hud'),world:()=>world,read:()=>state,dispatch,now:validNow,menu:menuSheet,
-      leave:()=>{flightOff=true;render();}});
+      leave:()=>{if(newVillage())return setMode('roam');flightOff=true;render();}});
     const game=world=createWorld(worldHost,{...worldEvents,heroId:state.hero,bootState:state});
     // Project the latest state before the first frame, even after a fast skip.
     render();
@@ -1735,7 +1772,7 @@ async function startWorld(){
   }
 }
 function releaseWorld(){
-  flight?.update(false);flightOff=false;
+  roam?.update(false,false);flight?.update(false);flightOff=false;
   yard?.update(null);
   worldRequest=null;
   world?.destroy();

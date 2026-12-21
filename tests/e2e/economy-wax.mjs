@@ -7,6 +7,7 @@ import {firstBed} from '../../tools/economy/first-bed.mjs';
 import {SAVE_KEY,replayLedger} from '../../src/economy/state.js';
 import {verifyProgress} from '../../src/economy-online/progressRules.js';
 
+const paths=process.argv.includes('--paths');
 const offline=process.argv.includes('--offline'),width=offline?320:390;
 const root=path.resolve(offline?'dist-economy-yard':process.env.ECONOMY_DIST||'online/economy/release');
 const origin='https://wax.invalid',key=SAVE_KEY+'.trial7'+(offline?'.offline.wax-letter-0':'');
@@ -24,6 +25,7 @@ try{
       return route.fulfill({path:file});
     });
     const {version,now,history}=firstBed();
+    if(paths)history[0]={...history[0],id:'paths1'};
     await p.addInitScript(([k,save])=>{if(!localStorage[k])localStorage[k]=JSON.stringify(save);},[key,{version,now,history}]);
   }
   await p.clock.setFixedTime(new Date());
@@ -51,19 +53,42 @@ try{
     assert.ok(await p.locator('.nectar').isHidden());
     await tap('.yard-point');
   }
+  async function work(){
+    await p.locator('.wandering').waitFor();
+    if(await p.locator('.wander-home').isVisible())await tap('.wander-home');
+    await tap('[data-site=spark]');await tap('[data-site=lamp]');
+    const r=await p.locator('[data-site=bloom]').boundingBox();
+    await p.mouse.move(r.x+6,r.y+30);await p.mouse.down();
+    for(let i=0;i<4;i++)await p.mouse.move(r.x+(i%2?6:56),r.y+30,{steps:5});
+    await p.mouse.up();
+    await tap('.wander-story');
+  }
   try{
     await p.goto(offline?pathToFileURL(path.join(root,'index.html')).href:origin+'/?notrack');
+    if(paths)await tap('.wander-story');
     await point('rain');await spell(offline?'fire':'telekinesis');
     await point('barrel');await spell('trial');await point('baker');
     await point('swarm');await spell('telekinesis');
     assert.equal((await read()).coins,20);
     await tap('.yard-point');await spell('fire');
     await stage('lid');await p.reload();await point('lid');await spell('telekinesis');
-    await point('land');assert.equal((await read()).coins,95);await tap('[data-deed="25"]');
+    if(paths)await tap('.wander-story');
+    await point('land');assert.equal((await read()).coins,paths?40:95);await tap('[data-deed="25"]');
+    if(paths){
+      await tap('.wander-story');
+      assert.match(await p.locator('.wander-speech').innerText(),/10 из 45/);
+      await work();
+    }
     await point('hive');await tap('[data-deed="40"]');
     await point('ice');await spell('fire');await lead('honey');
-    await point('apprentice');await stage('mentor');
-    assert.equal((await read()).coins,80);
+    await point('apprentice');
+    if(paths){
+      assert.equal((await read()).coins,33);
+      await p.clock.setFixedTime(new Date((await read()).seal.errands.spark+1));
+      await work();
+    }
+    await stage('mentor');
+    assert.equal((await read()).coins,paths?69:80);
     await p.reload();await point('mentor');await choice('hire');
     await lead('lesson');await point('ward');await choice('grain');
     assert.equal((await read()).seal.stock[0],2);await choice('clay');
@@ -89,7 +114,7 @@ try{
       await p.waitForTimeout(500);await snap(k);await tap('.ff-cast');
     }
     await p.waitForFunction(k=>JSON.parse(localStorage[k]).history.at(-1)?.type==='FOX_CACHE',key);
-    const s=await read();assert.equal(s.coins,20);
+    const s=await read();assert.equal(s.coins,paths?9:20);
     assert.ok(s.seal.waxRead&&s.seal.bonds[0]===100&&s.seal.stock[0]===0);
     const check=verifyProgress({stored:null,request:{from:0,events:s.history},serverNow:s.now});
     assert.ok(check.ok);assert.deepEqual(check.state.seal,s.seal);

@@ -40,7 +40,7 @@ export function dominion(s){
   const research=Object.values(q.mastery).reduce((a,b)=>a+b,0);
   const charters=Math.floor(q.deliveries/5);
   const value=charters*200+projects*100+pts*10+q.art*150+research*125+q.works.reduce((a,b)=>a+b,0)*90+q.relics.length*50+q.variants.length*75;
-  const feats=[[!!s.potLevel,'Почини котёл'],[s.orders>0,'Выполни первый заказ'],[!!s.bed,'Разбей грядку'],
+  const feats=[[!!s.potLevel,'Почини котёл'],[s.orders>0,'Выполни первый заказ'],[villageReady(s),openVillage(s)?'Улучши хозяйство или магию':'Разбей грядку'],
     [businesses>0,'Открой филиал'],[businesses>=2&&projects>=4,'2 филиала и 4 улучшения'],[students>=3,'Пригласи трёх учеников'],
     [count>=4,'Защити 4 региона'],[count>=6,'Защити 6 регионов'],[count===regions.length,'Защити все земли']];
   const stop=feats.findIndex(([ok])=>!ok),tier=stop<0?9:stop;
@@ -77,7 +77,7 @@ export function localTask(s,i){
     if(!i){if(!s.orders)reason='Выполни заказ на доске';else if(!q.bell)reason='Разгадай тайну дождя';}
     else need={[r[2]]:1};
   }
-  if(n===25){title='Выкупить участок';price=30+i*20;note='Староста готов продать землю. Здесь можно будет открыть филиал.';if(!s.bed)reason='Сначала разбей грядку дома';}
+  if(n===25){title='Выкупить участок';price=30+i*20;note='Староста готов продать землю. Здесь можно будет открыть филиал.';if(i?!s.bed:!villageReady(s))reason=!i&&openVillage(s)?'Улучши хозяйство или магию':'Сначала разбей грядку дома';}
   if(n===40){title='Открыть филиал';price=45+25*i;need={resin:1};note='Участок твой. Оснасти мастерскую, чтобы начать местный промысел.';}
   if(n===50){title='Сорвать замысел Гильдии';note=r[5];if(!s.magic[k])reason='Нужна сила «'+schools[k]+'»';}
   if(n===65){title='Принять в ученики · '+r[6];price=60+30*i;note='После твоего вмешательства у Гильдии стало на одного ученика меньше. Подмастерье ускорит производство и возьмёт вторую смену.';if(!q.stock[i]&&(i!==0||!q.waxSale))reason='Забери первую партию филиала';}
@@ -87,12 +87,27 @@ export function localTask(s,i){
   if(!reason)for(const id in need)if(!(inv[id]>=need[id]))reason='Нужно принести · '+itemNames[id];
   return {title,price,need,n,reason,note,next:levels[levels.indexOf(n)+1],reward};
 }
+// The marker belongs to the first SELECT. Old accounts must replay the
+// original village payments byte-for-byte, even if they resume mid-quest.
+export const openVillage=s=>s.history[0]?.id==='paths1';
+export const villageReady=s=>!!s.bed||openVillage(s)&&
+  ['hearth','sickle','mortar','fire','tk','pot'].some(id=>s.free?.upgrades[id]);
+export const honeyPrice=s=>openVillage(s)?32:60;
+export function yardWork(s){
+  const q=sealOf(s),done=q.errands||{};
+  const hot=s.magic.fire>=2,light=s.magic.telekinesis>=2;
+  return {
+    spark:{until:done.spark||0,pay:light?28:22,delay:150000},
+    bloom:{until:done.bloom||0,pay:hot?20:14,delay:120000},
+    herbs:{until:done.herbs||0,pay:18,delay:120000},
+  };
+}
 export function swarmJob(s){
   const q=sealOf(s),n=q.bonds[0];
-  if(!q.barrel||!s.bed||![25,40].includes(n)||q.swarm==='paid')return null;
+  if(!q.barrel||!villageReady(s)||![25,40].includes(n)||q.swarm==='paid')return null;
   const fee=n===25?75:45;
   if(!q.swarm&&s.coins>=fee&&homeInventory(s).resin)return null;
-  return {fee,spell:q.swarm==='warm'?'telekinesis':'fire'};
+  return {fee:openVillage(s)?20:fee,spell:q.swarm==='warm'?'telekinesis':'fire'};
 }
 export function production(s,i){
   const q=sealOf(s),n=q.bonds[i],level=q.works[i],k=regions[i][3];
@@ -193,8 +208,26 @@ export function applySeal(s,a,ok,fail){
   if(a.id==='bell'&&!q.bell&&['fire','telekinesis'].includes(a.spell)&&s.magic[a.spell]){
     return finish('Колокольчик спасён. Пробный флакон у тебя.',{bell:a.spell,trial:true,sample:true});
   }
-  // One village commission. Recover the beekeeper's swarm for the price
-  // of the missing infrastructure. The client cannot specify its reward.
+  // Last deadline identifies the round. Both spark destinations share it.
+  if(a.id==='errand'&&openVillage(s)){
+    const id=a.target;
+    if(!['spark','bloom','herbs'].includes(id))return no();
+    const job=yardWork(s)[id];
+    if(job.until>now||a.step!==String(job.until))return no();
+    const patch={errands:{...q.errands,[id]:now+job.delay}};
+    if(id==='spark')patch.lanternWish=a.choice;
+    if(id==='herbs'){
+      if(a.item!=='herb')return no();
+      return spend({herb:2},patch,'Травы для Веды · +18 монет',job.pay);
+    }
+    const flower=id==='bloom',spell=flower?'fire':'telekinesis';
+    if(a.spell!==spell||!s.magic[spell])return no();
+    if(!flower&&a.choice==='resin')
+      return finish('Искра пробудила цветок. +1 смола и 9 монет',patch,
+        {coins:s.coins+9,inventory:{...s.inventory,resin:s.inventory.resin+1}});
+    if(a.choice!==(flower?'thaw':'lamp'))return no();
+    return finish((flower?'Цветок оттаял':'Фонарь зажёгся')+' · +'+job.pay+' мон.',patch,{coins:s.coins+job.pay});
+  }
   if(a.id==='swarm'){
     const job=swarmJob(s);
     if(!job||a.spell!==job.spell||!s.magic[job.spell])return no();
@@ -211,7 +244,7 @@ export function applySeal(s,a,ok,fail){
     return finish('Рой вернулся с нектаром!',{[first?'firstFlight':'lesson']:true,ready:set(q.ready,0,now)});
   }
   if(a.id==='wax-sale'&&q.barrel&&q.bonds[0]===65&&!q.waxSale&&q.stock[0]>0){
-    return finish('Тихон купил первый мёд. +60 монет.',{stock:set(q.stock,0,q.stock[0]-1),waxSale:true},{coins:s.coins+60});
+    return finish('Тихон купил первый мёд. +'+honeyPrice(s)+' мон.',{stock:set(q.stock,0,q.stock[0]-1),waxSale:true},{coins:s.coins+honeyPrice(s)});
   }
   if(a.id==='wax-read'&&q.waxSale&&q.bonds[0]===100&&!q.waxRead)
     return finish('Медная малиновка указывает на родник.',{waxRead:true});

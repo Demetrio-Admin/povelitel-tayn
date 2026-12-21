@@ -1,4 +1,5 @@
 import './yard.css';
+import {createNectar} from './nectar.js';
 import {localTask,production} from './dominion.js';
 import {destination} from './yardArt.js';
 
@@ -7,7 +8,7 @@ const arts={
   telekinesis:['Телекинез','icon_telekinesis','#c3a3ff'],
   trial:['Капля','icon_potion_mana','#78efff']
 };
-const labels={rain:'Капля',barrel:'Бочка',baker:'Тихон',flowers:'Поляна',oven:'Печь',hive:'Пасека',crate:'Ящик',pool:'Лужа'};
+const labels={basket:'Переноска',rain:'Капля',barrel:'Бочка',baker:'Тихон',flowers:'Поляна',oven:'Печь',hive:'Пасека',crate:'Ящик',pool:'Лужа'};
 const clues={
   rain:'Слышишь звон? Это мой бубенчик! Он застрял в капле. Поможешь его достать?',
   barrel:'Бубенчик у меня! Из бочки кто-то стучит в ответ. Крышку придавило камнем.',
@@ -15,14 +16,19 @@ const clues={
   land:'Мне нужен мёд для пряников. Здесь цветёт лунная трава. Заведём пасеку?',
   hive:'Теперь поляна наша. Осталось поставить на ней улей.',
   ice:'Гильдия заморозила печь! Согрей её сбоку. Внутри живая закваска, ей огонь навредит.',
-  apprentice:'Спасибо за мёд! Теперь я снова могу печь пряники. Хочешь взять мою племянницу Асю в ученицы?'
+  swarm:'В переноске заперт последний рой. Освободи пчёл, и я оплачу пасеку. Крышку склеила ледяная смола.',
+  lid:'Смола поддалась! Тихонько подними крышку. Жар пчёлам навредит.',
+  apprentice:'Моя племянница Ася услышала в сотах чей-то голос. Принеси мне первый мёд за 60 монет, посмотрим, что там внутри.',
+  mentor:'В воске спрятан приказ заморозить все посевы. Моя племянница Ася умеет слышать пчёл. Возьмёшь её в ученицы?',
+  ward:'Слышишь хруст? Лёд уже в горшке с зерном. Вспомни, как мы спасли закваску. На защитную печать уйдут две порции мёда.',
+  letter:'Деревня под твоей защитой! Из воска выпорхнула медная малиновка. Под крылом письмо с твоей печатью.'
 };
 export function createYard({hud,world,read,dispatch,show,sound,mark}){
   let stage,selected,armed,notice,expanded=false,confirm='',drag,model,root;
   let missed=0, anchor=null,inspected=false;
   const prompts={rain:'Коснись капли',barrel:'Осмотри бочку',baker:'Поговори с Тихоном',
-    land:'Осмотри поляну',hive:'Поставь улей',ice:'Осмотри печь',honey:'Забери мёд',apprentice:'Встретиться с Асей'};
-  let resetNotice;
+    land:'Осмотри поляну',hive:'Поставь улей',ice:'Осмотри печь',honey:'Забери мёд',swarm:'Осмотреть переноску',lid:'Снять крышку',apprentice:'Продать мёд · 60 мон.',mentor:'Встретиться с Асей',lesson:'Взять мёд с Асей',ward:'Защитить зерно',letter:'Открыть письмо'};
+  let resetNotice,nectar;
   function mount(){
     root=document.createElement('section');
     root.className='yard';root.setAttribute('aria-label','Волшебство во дворе');
@@ -32,6 +38,8 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     </div>
     <button type="button" class="yard-return" hidden><span>➜</span> <b></b></button>
     <button type="button" class="yard-point" hidden></button>
+    <article class="wax-paper" hidden><small>Распоряжение Гильдии</small><strong>До рассвета заморозить все посевы в деревне.</strong>
+      <span>Исполнить завтра</span><i><img alt="Печать малиновки" src="./assets/economy/world/robin.webp"></i></article>
     <div class="yard-bottom">
       <div class="yard-chat"><img alt=""><p aria-live="polite"></p></div>
       <div class="yard-spells"></div>
@@ -39,6 +47,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     </div>
     <div class="yard-drag" hidden></div>`;
     hud.append(root);
+    nectar=createNectar(root,read,choice=>play({id:'nectar',step:String(read().seal.bonds[0]),choice},'hive','trial'),sound);
     get('.yard-point').onclick=()=>{
       sound?.unlock();
       apply(destination[stage]);
@@ -55,6 +64,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
       if(!b)return;
       if(b.dataset.charm&&!e.detail)choose(b.dataset.charm);
       if(b.dataset.deed)buy(b.dataset.deed);
+      if(b.dataset.wax)decide(b.dataset.wax);
       if(b.dataset.back)clear();
     });
   }
@@ -105,13 +115,13 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
       if(!stage||!next)expanded=false;
       stop();stage=next;anchor=null;inspected=false;missed=0;clear();
       if(stage==='rain')mark('rain_view');
-    }else if(stage==='honey')say();
+    }else if(stage==='honey'||stage==='lesson'){nectar.update(expanded?null:stage);say();}
   }
   // One short instruction anchored to the object. Its label has the same
   // action as the object and disappears when the next decision is a spell.
   function point(){
     const pin=get('.yard-point');
-    const waiting=stage==='honey'&&production(read(),0).pending>0;
+    const waiting=(stage==='honey'||stage==='lesson')&&production(read(),0).pending>0;
     pin.hidden=!anchor||!!confirm||!!selected||!!drag?.moved||waiting;
     if(pin.hidden)return;
     const {x,y,w}=anchor;
@@ -121,7 +131,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     const side=x>w*.68?-1:x<w*.30?1:0;
     const below=!side&&y<169;
     const left=side>0?x+41:side<0?x-42:x;
-    const top=side?y-20:below?y+42:y-91;
+    const top=Math.max(84,side?y-20:below?y+42:y-91);
     pin.dataset.direction=side>0?'right':side<0?'left':below?'below':'above';
     const pos='translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
     if(pin.style.transform!==pos)pin.style.transform=pos;
@@ -147,19 +157,25 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     const toggle=get('.yard-fold');
     toggle.textContent=expanded?'К чарам':'☰';
     toggle.setAttribute('aria-label',expanded?'Вернуться к чарам':'Показать все действия');
+    nectar.update(active?stage:null);
     if(!active){model=null;world()?.setYard(null);return;}
     model={stage,chosen:drag?.target||selected,armed,locate,apply,clear};
     world()?.setYard(model);
     const s=read(),slots=get('.yard-spells');
+    get('.wax-paper').hidden=confirm!=='letter';
     const hidden=!confirm&&!selected&&!inspected;
     slots.hidden=hidden;
     root.dataset.stage=stage;
     root.dataset.selected=selected||'';
-    const meanings=selected==='rain'?{fire:'Испарить воду',telekinesis:'Вытянуть бубенчик'}:
+    const meanings=selected==='basket'?{fire:'Согреть смолу',telekinesis:'Поднять крышку'}:selected==='rain'?{fire:'Испарить воду',telekinesis:'Вытянуть бубенчик'}:
       selected==='barrel'?{fire:'Нагреть',telekinesis:'Поднять',trial:'Облегчить'}:
       selected==='oven'?{fire:'Согреть стенку',telekinesis:'Сдвинуть лёд'}:{};
     let html='';
-    if(confirm){
+    const option=(id,text)=>'<button data-wax="'+id+'">'+text+'</button>';
+    if(confirm==='mentor')html=option('hire','Обучить Асю · 60 мон.')+option('back','Позже');
+    else if(confirm==='ward')html=option('grain','Нагреть зерно')+option('clay','Согреть глину');
+    else if(confirm==='letter')html=option('spring','Идти к роднику')+option('back','Остаться');
+    else if(confirm){
       const buyText=confirm==='25'?'Купить · 30 мон.':'Поставить · 45 мон. и смола';
       html=`<button data-deed="${confirm}">${buyText}</button><button data-back="1">Позже</button>`;
     }else{
@@ -174,25 +190,32 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
   function say(){
     const talk=get('.yard-chat'),s=read();
     let line=notice||clues[stage];
-    const baker=!notice&&['land','ice','honey','apprentice'].includes(stage);
+    const baker=!notice&&['land','ice','honey','apprentice','mentor','swarm','lid'].includes(stage);
+    if(!notice&&stage==='land'&&s.seal.swarm==='paid')line='Рой спасён! За работу тебе 75 монет и смола. Поляна обойдётся в 30 монет, улей ещё в 45.';
+    if(!notice&&stage==='hive')line='Поляна твоя! Скрепим улей смолой. На работу плотника уйдёт 45 монет.';
+    if(!notice&&stage==='lesson')line=production(s,0).pending?'Ася впервые ведёт рой. Помоги пчеле добраться до сияющих цветов.':'Получилось! Забери мёд для защиты деревни.';
+    if(!notice&&stage==='mentor')line='Дядя заплатил за мёд 60 монет. Я слышу голос в воске. «Заморозить все посевы!» Научишь меня защищать деревню?';
     if(!notice&&stage==='honey'){
       const left=Math.ceil(production(s,0).pending/1000);
       line=left?'Печь снова греет. Первый мёд поспеет через '+left+' с. Пчёлы уже кружат над ульем.':'Можно собирать мёд! Загляни в улей слева.';
     }
-    const portrait=baker?'v2/portraits/portrait_tikhon':'economy/world/cat';
+    if(nectar.active())line=(stage==='lesson'?'Мой первый рой! ':'Печь спасена! ')+'Веди пчелу по сияющим цветам. Можно касаться их по очереди.';
+    const asya=stage==='mentor'||stage==='lesson';
+    const portrait=asya?'economy/expansion/moonflower-bloom':baker?'v2/portraits/portrait_tikhon':'economy/world/cat';
     if(talk.dataset.face!==portrait){talk.dataset.face=portrait;talk.firstElementChild.src='./assets/'+portrait+'.webp';}
-    const title=baker?'Тихон':'Уголёк';
+    const title=asya?'Ася':baker?'Тихон':'Уголёк';
     const words=title+'  ·  '+line;
     if(talk.lastElementChild.textContent!==words){
       talk.lastElementChild.replaceChildren(Object.assign(document.createElement('b'),{textContent:title+'  ·  '}),line);
     }
-    const hint=confirm?'В кошельке '+s.coins+' мон.':selected==='rain'?'Выбери один способ':selected==='barrel'?'Капля из флакона делает камень невесомым':
+    const hint=nectar.active()?'Цветы · '+nectar.progress()+' · Без помощи ещё '+Math.ceil(production(s,0).pending/1000)+' с':
+      confirm==='letter'?'Медная малиновка · влияние в деревне 100%':confirm==='ward'?'Если обжечь семена, они не взойдут':confirm?'В кошельке '+s.coins+' мон.':selected==='rain'?'Выбери один способ':selected==='barrel'?'Капля из флакона делает камень невесомым':
       selected?'Выбери чары':armed?'Коснись предмета на карте':
       stage==='barrel'&&inspected?'Во флаконе осталась капля волшебного дождя':
       stage==='ice'&&inspected?'Приложи огонь к краю печи':
-      stage==='apprentice'?'Первый мёд собран · история пройдена':'';
-    get('small').hidden=!hint;
-    if(get('small').textContent!==hint)get('small').textContent=hint;
+      stage==='apprentice'?'Первый мёд собран · влияние 65%':stage==='lesson'?'Ася на пасеке · влияние 80%':'';
+    get('.yard-bottom small').hidden=!hint;
+    if(get('.yard-bottom small').textContent!==hint)get('.yard-bottom small').textContent=hint;
     point();
   }
   function play(action,site,kind='light',result=''){
@@ -206,8 +229,18 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     if(localTask(read(),0).reason){clear();show('story');return;}
     play({id:'deed',target:'0',step:id},'flowers');
   }
+  function decide(id){
+    if(id==='back')return clear();
+    if(confirm==='mentor'&&id==='hire')return play({id:'deed',target:'0',step:'65'},'baker');
+    if(confirm==='ward'){
+      if(id==='clay')return play({id:'deed',target:'0',step:'80',choice:'0'},'oven','fire');
+      notice='Ростки свернулись от жара! Я отвёл пламя. Пусть тепло пройдёт сквозь стенки горшка.';return sync();
+    }
+    if(confirm==='letter'&&id==='spring'&&play({id:'wax-read'},'baker'))
+      world().interact('shrine');
+  }
   function apply(site,key=armed){
-    if(!stage||expanded)return;
+    if(!stage||expanded||nectar.active())return;
     const s=read();
     const tell=line=>{notice=line;sync();};
     clearTimeout(resetNotice);
@@ -220,6 +253,11 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
         resetNotice=setTimeout(()=>{if(stage&&!armed&&!selected&&!confirm&&!drag){notice='';say();}},5400);
         missed++;world().yardEffect(site,key,'miss',arts[key][2]);sound?.play('cast');tell(line);
       };
+      if(site==='basket'){
+        if(stage==='swarm'&&key!=='fire')return miss('Крышка не сдвинулась. Сначала растопи ледяную смолу.');
+        if(stage==='lid'&&key!=='telekinesis')return miss('Довольно огня, там живые пчёлы! Попробуй поднять крышку.');
+        return play({id:'swarm',spell:key},site,key);
+      }
       if(site==='rain'&&key!=='trial')return play({id:'bell',spell:key},site,key,'bell');
       if(site==='barrel'){
         if(!s.seal?.bell)return miss('Слышишь звон над лужей? Это мой бубенчик, он застрял в капле.');
@@ -236,7 +274,22 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
         return play({id:'crate',choice:'lift'},site,key);
       return miss(({pool:'Вода снова собирается в лужу и летит вверх.',crate:'Тяжёлый ящик. Пригодится Телекинез II или зелье лёгкости.',hive:'Тише, разбудишь пчёл! К улью лучше подойти без чар.',flowers:'Цветы тянутся к светлячкам. Тут можно поставить улей.',baker:'Тихон в испуге уронил пряник. Давай просто поговорим?',oven:'Печь уже горит. Пахнет свежим хлебом.'})[site]);
     }
+    if(site==='basket'){
+      inspected=true;selected=site;
+      return tell(stage==='swarm'?'Смола на крышке застыла. Как её размягчить?':'Пчёлы зажужжали. Теперь крышку можно поднять.');
+    }
+    if(stage==='ward'&&site==='oven'){
+      confirm='ward';return tell('В глиняном горшке замёрзло последнее зерно. Куда направишь огонь?');
+    }
     if(site==='baker'){
+      if(stage==='apprentice')return play({id:'wax-sale'},site);
+      if(stage==='mentor'){
+        if(s.coins<60)return show('story');
+        confirm='mentor';return tell('Я поведу второй рой. Будем собирать вдвое больше мёда, а пчёлы вернутся на минуту раньше.');
+      }
+      if(stage==='letter'){
+        confirm='letter';return tell('Здесь твоя печать. Приказ от твоего имени, а дата… завтрашняя! Малиновка зовёт к роднику.');
+      }
       if(stage==='baker'&&s.orders)return play({id:'deed',target:'0',step:'10'},site);
       if(stage==='baker')return show('story');
       return sync();
@@ -249,7 +302,7 @@ export function createYard({hud,world,read,dispatch,show,sound,mark}){
     }
     if(site==='hive'){
       if(stage==='apprentice')return show('land/0');
-      if(stage==='honey'&&!production(s,0).pending)return play({id:'collect',target:'0'},site);
+      if((stage==='honey'||stage==='lesson')&&!production(s,0).pending)return play({id:'collect',target:'0'},site);
       return sync();
     }
     if(site==='crate')return show('crate');

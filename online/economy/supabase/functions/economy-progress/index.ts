@@ -4732,7 +4732,7 @@ function localTask(s, i) {
     title = "Принять в ученики · " + r[6];
     price2 = 60 + 30 * i;
     note = "После твоего вмешательства у Гильдии стало на одного ученика меньше. Подмастерье ускорит производство и возьмёт вторую смену.";
-    if (!q.stock[i]) reason = "Забери первую партию филиала";
+    if (!q.stock[i] && (i !== 0 || !q.waxSale)) reason = "Забери первую партию филиала";
   }
   if (n === 80) {
     title = "Поставить печать";
@@ -4750,6 +4750,13 @@ function localTask(s, i) {
     for (const id in need) if (!(inv[id] >= need[id])) reason = "Нужно принести · " + itemNames[id];
   }
   return { title, price: price2, need, n, reason, note, next: levels[levels.indexOf(n) + 1], reward };
+}
+function swarmJob(s) {
+  const q = sealOf(s), n = q.bonds[0];
+  if (!q.barrel || !s.bed || ![25, 40].includes(n) || q.swarm === "paid") return null;
+  const fee = n === 25 ? 75 : 45;
+  if (!q.swarm && s.coins >= fee && homeInventory(s).resin) return null;
+  return { fee, spell: q.swarm === "warm" ? "telekinesis" : "fire" };
 }
 function production(s, i) {
   const q = sealOf(s), n = q.bonds[i], level = q.works[i], k = regions[i][3];
@@ -4812,6 +4819,10 @@ function rainDelay(s) {
   const q = sealOf(s);
   return (q.spec === "Вечность" ? 1 : Math.max(2, 8 - Math.floor(q.art / 2) - q.mastery.astral)) * minute;
 }
+function nectarPath(s) {
+  const q = sealOf(s), left = q.bell === "fire";
+  return q.bonds[0] === 80 ? left ? "2010" : "0212" : left ? "102" : "120";
+}
 function trialFor(i) {
   return [
     ["Замёрзшее зерно нужно сохранить живым. Что согреем первым?", "Глиняные стенки", "Сами зёрна", 0],
@@ -4856,6 +4867,29 @@ function applySeal(s, a, ok, fail) {
   if (a.id === "bell" && !q.bell && ["fire", "telekinesis"].includes(a.spell) && s.magic[a.spell]) {
     return finish("Колокольчик спасён. Пробный флакон у тебя.", { bell: a.spell, trial: true, sample: true });
   }
+  if (a.id === "swarm") {
+    const job = swarmJob(s);
+    if (!job || a.spell !== job.spell || !s.magic[job.spell]) return no();
+    const { fee } = job;
+    if (a.spell === "fire")
+      return finish("Смола размягчилась. Приподними крышку.", { swarm: "warm" });
+    return finish(
+      "Рой на свободе! +" + fee + " монет и смола.",
+      { swarm: "paid" },
+      { coins: s.coins + fee, inventory: { ...s.inventory, resin: s.inventory.resin + 1 } }
+    );
+  }
+  if (a.id === "nectar" && q.barrel) {
+    const first = a.step === "65" && q.bonds[0] === 65 && !q.firstFlight && !q.waxSale && !q.stock[0];
+    const lesson = a.step === "80" && q.bonds[0] === 80 && q.waxSale && !q.lesson && q.stock[0] < 2;
+    if (!(first || lesson) || q.ready[0] <= now || a.choice !== nectarPath(s)) return no();
+    return finish("Рой вернулся с нектаром!", { [first ? "firstFlight" : "lesson"]: true, ready: set(q.ready, 0, now) });
+  }
+  if (a.id === "wax-sale" && q.barrel && q.bonds[0] === 65 && !q.waxSale && q.stock[0] > 0) {
+    return finish("Тихон купил первый мёд. +60 монет.", { stock: set(q.stock, 0, q.stock[0] - 1), waxSale: true }, { coins: s.coins + 60 });
+  }
+  if (a.id === "wax-read" && q.waxSale && q.bonds[0] === 100 && !q.waxRead)
+    return finish("Медная малиновка указывает на родник.", { waxRead: true });
   if (a.id === "sample" && q.bell && !supply(s) && now >= q.rainAt) return finish("Собран образец обратного дождя.", { sample: true });
   if (["crate", "barrel"].includes(a.id) && q.bell && !q[a.id]) {
     const isBox = a.id === "crate", msg = isBox ? "Под ящиком обнаружился знак малиновки." : "Светлячки поселились у крыльца.";

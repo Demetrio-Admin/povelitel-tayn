@@ -1,20 +1,29 @@
 // First village story. Its cursor is a projection of the existing ledger.
 // Never grant supplies, replay one-off effects or require a new save version.
-import {sealOf,localTask,production} from './dominion.js';
+import {sealOf,localTask,production,swarmJob} from './dominion.js';
 import {homeInventory} from './expansionInventory.js';
 
 export function apiaryStep(s){
   if(!s.free?.expansion||s.free.expansion.scene)return null;
   const q=sealOf(s),n=q.bonds[0]||10;
-  if(n>65)return null;
+  if((n>65&&!q.waxSale)||q.waxRead)return null;
   const step=(id,num,title,detail,cta)=>({id:'apiary-'+id,apiary:id,num,title,detail,cta});
   if(!q.bell)return step('rain',1,'Что звенит у крыльца?','Коснись капли с колокольчиком','Осмотреть каплю');
   if(!q.barrel)return step('barrel',2,'Кто стучит в бочке?','Открой бочку слева от крыльца','Осмотреть бочку');
   if(n===10)return step('baker',3,'Светлячки на свободе','Поговори с пекарем Тихоном','Поговорить с Тихоном');
+  if(swarmJob(s))
+    return q.swarm==='warm'?step('lid',4,'Освободи рой','Подними крышку телекинезом','К крышке'):
+      step('swarm',4,'Заказ Тихона','Размягчи смолу на переноске','К пчёлам');
   if(n===25)return step('land',4,'Своя пасека',!s.bed?'Разбей грядку для лунной травы':s.coins<30?'На участок не хватает '+(30-s.coins)+' мон.':'Выкупи поляну под ульи','Осмотреть поляну');
   if(n===40)return step('hive',5,'Первый улей',!homeInventory(s).resin?'Найди смолу для улья':s.coins<45?'До постройки не хватает '+(45-s.coins)+' мон.':'Поставь улей на своей поляне','Поставить улей');
   if(n===50)return step('ice',6,'Пекарня во льду','Сними чары Гильдии с печи','Спасти пекарню');
-  if(q.stock[0])return step('apprentice',7,'Ася хочет учиться',s.coins<60?'До найма не хватает '+(60-s.coins)+' мон.':'Пригласи Асю на пасеку за 60 мон.','Встретиться с Асей');
+  if(n===100)return step('letter',7,'Восковое письмо','Медная малиновка хранит голос отправителя','Прочитать письмо');
+  if(n===80){
+    if(q.stock[0]>=2)return step('ward',7,'Защита деревни','Отогрей зерно, сохранив ростки','К печи');
+    return step('lesson',7,'Первый урок Аси','Верни пчёл к улью и собери две порции мёда','На пасеку');
+  }
+  if(q.waxSale)return step('mentor',7,'Ася и письмо','Возьми Асю в ученицы за 60 монет','Взять Асю в ученицы');
+  if(q.stock[0])return step('apprentice',7,'Ася нашла письмо','Тихон купит первый мёд за 60 монет','Отнести мёд Тихону');
   const left=production(s,0).pending;
   return step('honey',7,'Первая партия мёда',left?'Мёд будет готов через '+Math.ceil(left/1000)+' с':'Забери мёд на своей пасеке','На пасеку');
 }
@@ -49,6 +58,10 @@ export function createApiary({read,sheet,dispatch,mark,track,closeSheet,show}){
     if(!step)return show('home');
     const q=sealOf(s),n=q.bonds[0]||10,part=step.apiary;
     const dialog=(title,body)=>open(step.num,title,body);
+    if(['swarm','lid','lesson','ward','letter'].includes(part))
+      return dialog(step.title,cat(step.detail+'.')+storyButton('map','Продолжить во дворе'));
+    if(part==='mentor')return dialog('Восковое письмо',baker('Ася слышит голоса в воске. Возьмёшь её в ученицы?')+
+      (s.coins<60?btn('village','Заработать на заказах'):storyButton('mentor','Взять Асю в ученицы · 60 монет')));
     if(part==='rain'){
       mark?.('rain_view');
       return dialog('Дождь летит вверх',cat('Пекарю Тихону нужен мёд для пряников. А лунная трава не цветёт без светлячков! Я пошёл их искать и потерял колокольчик.')+
@@ -89,7 +102,7 @@ export function createApiary({read,sheet,dispatch,mark,track,closeSheet,show}){
     if(part==='apprentice'){
       return dialog('Первый мёд в кладовой',scene('hive')+
         baker('Дай-ка попробовать капельку… Да у него вкус липового цвета! Ася, моя племянница, мечтает учиться у тебя. Возьмёшь её на пасеку?')+
-        detail('Ася возьмёт вторую смену, и мёд будет готов быстрее. Обучение стоит 60 монет.')+
+        storyButton('sell','Продать Тихону одну порцию · 60 монет')+
         (s.coins<60?btn('village','Заработать на заказах'):btn('pv/land/0','Встретиться с Асей'))+btn('close','Вернуться домой',true));
     }
     const p=production(s,0);
@@ -104,6 +117,9 @@ export function createApiary({read,sheet,dispatch,mark,track,closeSheet,show}){
     if(!stage)return show('home');
     const tell=text=>{const el=document.querySelector('[data-pv-feedback]');if(el)el.textContent=text;};
     const play=data=>dispatch({type:'SEAL',...data},{keep:true,silent:true});
+    if(id==='map'){track(true);closeSheet();return;}
+    if(stage==='apprentice'&&id==='sell'&&play({id:'wax-sale'}))return present();
+    if(stage==='mentor'&&id==='mentor'&&play({id:'deed',target:'0',step:'65'}))return present();
     if(stage==='rain'&&['fire','lift'].includes(id)){
       if(!play({id:'bell',spell:id==='fire'?'fire':'telekinesis'}))return;
       open(1,'Дзинь! Колокольчик у кота',cat((id==='fire'?'Вода обратилась в пар, а колокольчик упал мне в лапы.':'Колокольчик выскользнул прямо из капли.')+' Слышишь стук у крыльца?')+

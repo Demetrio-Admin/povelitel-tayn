@@ -3,7 +3,8 @@ import {readdirSync,readFileSync as read, writeFileSync as write, unlinkSync} fr
 import {SAVE_KEY,reduce,replayLedger} from '../../src/economy/state.js';
 import road from '../../tests/fixtures/economy-road-f74c7f9.json' with {type:'json'};
 // Replay a real free-play checkpoint, collect the existing brew and deliver to Veda.
-const fresh=process.argv.includes('--new-game');
+import {firstBed} from './first-bed.mjs';
+const fresh=process.argv.includes('--new-game'),wax=process.argv.includes('--apiary');
 const n=110;
 let sample=replayLedger({...road,history:road.history.slice(0,n)});
 if(!n||!sample?.bed||sample.free.expansion.scene)throw Error('Missing checkpoint');
@@ -19,6 +20,7 @@ const audioRoot='public/assets/economy/audio/';
 for(const file of readdirSync(audioRoot,{recursive:true})){
   if(file.endsWith('.mp3'))tracks[file.slice(0,-4).replaceAll('\\','/')]='data:audio/mpeg;base64,'+read(audioRoot+file).toString('base64');
 }
+if(wax)sample=firstBed();
 const data=fresh?null:{version:sample.version,now:sample.now,history:sample.history};
 await build({configFile:'vite.economy.config.js',logLevel:'error',plugins:[{name:'offline-slots',enforce:'pre',transform(s,id){
 if(id.endsWith('/src/economy/estateAudio.js')){
@@ -33,14 +35,14 @@ unlinkSync('dist-economy-yard/economy.html');
 
 // This bootstrap only goes into the file preview. Two dedicated slots allow
 // one-level undo without touching the old demo, account or campaign ledger.
-function preview(saveKey,seed){
-  const suffix='.trial7.offline.',base=seed?'courtyard-v2-':'first-flight-',current=saveKey+suffix+base+'current';
+function preview(saveKey,seed,wax){
+  const suffix='.trial7.offline.',base=wax?'wax-letter-':seed?'courtyard-v2-':'first-flight-',current=saveKey+suffix+base+'current';
   const key=i=>saveKey+suffix+base+i;
   const checkpoint=JSON.stringify({...seed,familiarRevision:1});
   let i=0,available=true;
   try{
     if(localStorage.getItem(current)==='1')i=1;
-    if(seed&&!localStorage.getItem(key(i)))localStorage.setItem(key(i),checkpoint);
+    if(seed&&!localStorage.getItem(key(i))&&(!wax||!localStorage.getItem(key(i)+'.new')))localStorage.setItem(key(i),checkpoint);
   }catch{available=false;}
   document.documentElement.dataset.slot=base+i;
   document.addEventListener('DOMContentLoaded',()=>{
@@ -55,6 +57,12 @@ function preview(saveKey,seed){
       <button id="restart-prev">Вернуться к прошлой попытке</button>
       <button id="restart-cancel" autofocus>Продолжить игру</button>`;
     app.append(trigger,modal);
+    if(wax){
+      modal.querySelector('p').textContent='Вернуться во двор после первого посева или начать с малиновки? Текущая игра сохранится в соседнем слоте.';
+      modal.querySelector('#restart-now').textContent='Начать с первой грядки';
+      modal.querySelector('#restart-now').insertAdjacentHTML('afterend','<button id="restart-bird">Начать с малиновки</button>');
+      modal.querySelector('#restart-bird').onclick=()=>switchSlot('bird');
+    }
     if(!seed){
       modal.querySelector('p').textContent='Вернуться к спасению малиновки? Текущая игра сохранится в соседнем слоте.';
       modal.querySelector('#restart-now').textContent='Начать с малиновки';
@@ -72,7 +80,9 @@ function preview(saveKey,seed){
     const switchSlot=fresh=>{
       try{
         if(fresh){
-          if(seed)localStorage.setItem(key(other),checkpoint);else localStorage.removeItem(key(other));
+          if(wax&&fresh==='bird')localStorage.setItem(key(other)+'.new','1');
+          else if(wax)localStorage.removeItem(key(other)+'.new');
+          if(seed&&fresh!=='bird')localStorage.setItem(key(other),checkpoint);else localStorage.removeItem(key(other));
           localStorage.removeItem('koldovstvo.apiary.paused'+suffix+base+other);
           localStorage.removeItem('koldovstvo.economy.alpha.settings'+suffix+base+other);
         }
@@ -86,7 +96,7 @@ function preview(saveKey,seed){
 }
 const replayCSS=`
 #yard-restart{position:absolute;z-index:11;left:50%;transform:translateX(-50%);top:env(safe-area-inset-top,0px);padding:3px 13px;border:1px solid #c09e66;border-radius:20px;min-height:26px;color:#ffebc5;background:#21171cea;font:700 14px var(--title)}
-#eco-app:has(.in-yard .yard-return[hidden]):has(#eco-modal[hidden]) #yard-restart{top:calc(var(--sky-height,24px) + 10px + env(safe-area-inset-top,0px));min-height:36px}
+#eco-app:has(.in-yard .yard-return[hidden]):has(#eco-modal[hidden]) #yard-restart{top:calc(var(--sky-height,24px) + 5px + env(safe-area-inset-top,0px));min-height:32px}
 #yard-replay{width:min(90vw,340px);border:1px solid #dfb679;border-radius:17px;background:#271c21;color:#fff4d8;text-align:center;padding:20px;font-family:var(--body)}
 #yard-replay::backdrop{background:#160f19a6}
 #yard-replay h2{margin:0;font:700 23px var(--title)}
@@ -95,5 +105,5 @@ const replayCSS=`
 #yard-replay button[hidden]{display:none}
 #yard-replay #restart-now{background:#164a3e}
 `;
-const init='<style>'+replayCSS+'</style><script>('+preview.toString()+')('+JSON.stringify(SAVE_KEY)+','+JSON.stringify(data)+');</script>';
+const init='<style>'+replayCSS+'</style><script>('+preview.toString()+')('+JSON.stringify(SAVE_KEY)+','+JSON.stringify(data)+','+JSON.stringify(wax)+');</script>';
 write('dist-economy-yard/index.html',original.replace('</head>',init+'</head>'));

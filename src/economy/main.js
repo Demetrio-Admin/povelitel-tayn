@@ -287,7 +287,7 @@ function requiredSpell(id){
 }
 // A nearby ritual attunes the hand temporarily. Walking away restores
 // the spell the player was using elsewhere; ordinary magic stays manual.
-const ritualSpell=()=>!exploring()&&position?.atShrine&&!placing&&springGuide(state)?.spell;
+const ritualSpell=()=>(!exploring()||flight?.active()&&state.seal?.waxRead)&&position?.atShrine&&!placing&&springGuide(state)?.spell;
 function drawSpells(goal=getGoal(state)){
   const needed=!exploring()&&requiredSpell(goal.target);
   const selected=ritualSpell()||spell;
@@ -406,7 +406,7 @@ function drawHUD(){
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   const hud=$('eco-hud');
   hud.hidden=!world?.isReady()||!playing()||cutsceneReplay;
-  const guided=flight?.update(!hud.hidden&&emberGame()&&!flightOff&&settings.questVisible&&!placing&&!palette&&!spell);
+  const guided=flight?.update(!hud.hidden&&(emberGame()||state.seal?.waxRead)&&!flightOff&&settings.questVisible&&!placing&&!palette&&!spell,position?.atShrine);
   if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);

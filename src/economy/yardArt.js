@@ -1,11 +1,12 @@
 // Positions of the visible centres in the same space as the walkable map.
 export const sites={
   rain:[862,4619], barrel:[648,4751], flowers:[648,4751], hive:[648,4751],
+  basket:[867,4542],
   baker:[772,4736], oven:[1060,4576], crate:[1193,4796], pool:[862,4671]
 };
 export const destination={
   rain:'rain',barrel:'barrel',baker:'baker',land:'flowers',hive:'flowers',
-  ice:'oven',honey:'hive',apprentice:'hive'
+  swarm:'basket',lid:'basket',ice:'oven',honey:'hive',apprentice:'baker',mentor:'baker',lesson:'hive',ward:'oven',letter:'baker'
 };
 export const artFiles={
   yardWilt:'economy/expansion/moonflower-wilt',yardBloom:'economy/expansion/moonflower-bloom',
@@ -17,6 +18,7 @@ export function yardHit(s,pt,stage,zoom){
   const q=s.seal;
   if(stage==='ice'&&Math.abs(pt.x-sites.oven[0])<24&&Math.abs(pt.y-sites.oven[1]-17)<25)return 'mouth';
   const list=[!q?.bell?'rain':'pool',q?.barrel?(q.bonds[0]>=50?'hive':'flowers'):'barrel'];
+  if(stage==='swarm'||stage==='lid')list.push('basket');
   if(q?.barrel)list.push('baker');
   if(q?.bell)list.push('crate');
   if(q?.bonds[0]>=50)list.push('oven');
@@ -109,6 +111,28 @@ export function paintYard(c,a,s,t,stage,chosen,fx,now,hero){
       dot(c,bx,by-82,23,'#ffe5ae',15);
       for(const i of [-1,0,1])dot(c,bx+i*10,by-82,3,'#65310e');
     }
+  }
+  if(stage==='swarm'||stage==='lid'){
+    const [u,v]=sites.basket;
+    aura(c,u,v,76,stage==='lid'?'#ffcd49ee':'#a0eaffbb');
+    sprite(c,a.yardBox,u,v,96,88);
+    c.lineCap='round';c.lineWidth=7;c.strokeStyle=stage==='lid'?'#ffb32a':'#a9eeff';
+    c.beginPath();c.moveTo(u-34,v-17);c.lineTo(u+35,v-17);c.stroke();
+    if(stage==='swarm')for(const [dx,dy] of [[-25,12],[-5,24],[9,9],[26,15]]){
+      c.beginPath();c.moveTo(u+dx,v-17);c.lineTo(u+dx,v-17+dy);c.stroke();
+    }
+  }
+  if(n>=50||stage==='swarm'||stage==='lid'||q?.swarm==='paid'){
+    const [u,v]=stage==='swarm'||stage==='lid'?sites.basket:sites.hive;
+    for(let i=0;i<6;i++){
+      const angle=t*1.6+i*2.7;
+      const xx=u+Math.sin(angle)*(30+7*i),yy=v-41+Math.cos(angle*1.48+i)*23;
+      dot(c,xx-3,yy-5,4,'#e3ffffce',6);dot(c,xx+3,yy-5,4,'#e3ffffce',6);
+      dot(c,xx,yy,7,'#3b1a0e',5);dot(c,xx+1,yy,4,'#ffb928',4);
+    }
+  }
+  if(stage==='letter'&&a.robin){
+    aura(c,772,4650,64,'#ffd966ee');sprite(c,a.robin,772,4650,79,64);
   }
   if(q?.bell){
     const [cx,cy]=sites.crate;

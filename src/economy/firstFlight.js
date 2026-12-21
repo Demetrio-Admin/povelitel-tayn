@@ -10,8 +10,19 @@ const lift={type:'CAST',spell:'telekinesis',target:'log'};
 
 // Reconstruct the guidance from the real save. No tutorial counter, separate
 // wallet, free materials, or timer that could get out of sync after a reload.
-function next(s,now){
+function next(s,now,atSpring){
   const inv=s.inventory, f=s.free;
+  if(s.seal?.waxRead){
+    const a=f?.adventure;
+    if(!a||a.claimed||f.expansion?.scene||f.accepted.length||s.brewing)return;
+    if(!a.started||!atSpring&&!a.fox)
+      return step('spring','shrine','К Спящему роднику','Медная малиновка зовёт к воде. Слышишь? Подо льдом кто-то скулит.',a.started?null:{type:'SPRING_START'});
+    if(a.stones.length<3)return step('stones','shrine','','Перетащи камни к таким же знакам у воды. На месте '+a.stones.length+' из 3.');
+    if(a.flames.length<3)return step('flamepots','shrine','','Удерживай жаровню и отпусти в зелёной зоне. Горят '+a.flames.length+' из 3.');
+    if(!a.fox)return step('wake','shrine','Пробудить родник','Лёд треснул! Коснись воды, чтобы выпустить зверька.',{type:'SPRING_AWAKEN'});
+    if(!a.sensed)return step('fox','kapel','Позвать Капеля','Лисёнок узнал печать из письма. Коснись его, чтобы он взял след.');
+    return step('cache','fox-cache','Открыть тайник','Капель нашёл тайник с гербом Гильдии. Что они спрятали у родника?',{type:'FOX_CACHE'});
+  }
   if(f&&(s.harvested||s.planted||s.orders>1||f.expansion?.scene||!f.chapter||
     f.accepted.some(id=>id!==agafya)||f.adventure?.started))return;
   if(s.stage==='cleanup')return step('lift','rubbish','Поднять доски','Птице нужен настой. Котёл треснул! Потяни доски вверх — под ними обруч для починки.',{type:'CLEAN',id:'rubbish'});
@@ -111,8 +122,8 @@ export function createFlight({hud,world,read,dispatch,now,menu,leave}){
       return el;
     });
   }
-  function update(enabled){
-    const s=read(),q=enabled&&next(s,now());
+  function update(enabled,atSpring){
+    const s=read(),q=enabled&&next(s,now(),atSpring);
     if(!q){
       if(current){at('.ff-sparks')?.remove();current=null;cancelAnimationFrame(frame);root.hidden=true;root.dataset.step='';hud.classList.remove('flying');}
       return false;
@@ -123,7 +134,7 @@ export function createFlight({hud,world,read,dispatch,now,menu,leave}){
       root.hidden=false;hud.classList.add('flying');root.dataset.step=q.key;
       at('.ff-exit').hidden=!s.free;
       marker.firstChild.textContent=q.verb;
-      marker.hidden=['heat','simmer'].includes(q.key);
+      marker.hidden=!q.verb||['heat','simmer'].includes(q.key);
       extra.replaceChildren();
       at('.ff-sparks')?.remove();clue='';
       if(q.key==='simmer')sparks(!!s.free);
@@ -161,7 +172,7 @@ export function createFlight({hud,world,read,dispatch,now,menu,leave}){
   function interact(id){
     const q=current;if(!q)return false;
     if(id===q.target){
-      if(!q.action)return true;
+      if(!q.action)return q.key!=='fox';
       const p=world().getTarget(id);
       if(q.key==='garden')q.action.position.x=plot;
       if(dispatch(q.action,{silent:q.key!=='plant'}))flash(q,p);

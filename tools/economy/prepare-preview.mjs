@@ -13,7 +13,7 @@ await fs.copyFile(path.join(source,'economy.html'),path.join(dest,'index.html'))
 for(const name of ['eco-startup-v4.js','eco-startup-v4.css'])
   await fs.copyFile(path.join(source,name),path.join(dest,name));
 // Backward-compatible direct link into the one maintained test profile.
-await fs.writeFile(path.join(dest,'trial7.html'), '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./?journey=trial7"><title>Колдовство · Тестовая игра</title></head><body><a href="./?journey=trial7">Открыть тестовую игру</a></body></html>');
+await fs.writeFile(path.join(dest,'trial7.html'), '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=./?journey=trial7"><title>Колдовство. Печать власти</title></head><body><a href="./?journey=trial7">Открыть тестовую игру</a></body></html>');
 const assets=await fs.readdir(path.join(source,'assets'),{withFileTypes:true});
 const uiArt=await fs.readdir(path.join(source,'assets/economy/ui'),{withFileTypes:true});
 const files=new Set([...assets.filter(e=>e.isFile()).map(e=>'assets/'+e.name),...WORLD_ASSETS,...PORTRAIT_ASSETS,

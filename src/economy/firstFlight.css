@@ -1,0 +1,28 @@
+#eco-hud.flying>:not(#eco-sky):not(.flight){display:none!important}
+.flight{position:absolute;inset:0;pointer-events:none;color:#fff4db;font:16px/1.26 var(--title);text-align:center}
+.flight button{border:1px solid #e8bb78;border-radius:20px;background:#221825ef;box-shadow:0 2px 6px #130a14a6;color:#ffebbe;font:700 15px var(--title);padding:6px 12px;min-height:39px}
+.flight button:active,.flight button[aria-pressed=true]{background:#835427;color:white}
+.flight .ff-menu,.flight .ff-exit{position:absolute;top:calc(30px + env(safe-area-inset-top,0px));right:8px;font-size:14px}
+.flight .ff-menu{left:8px;right:auto;font:20px sans-serif}
+.flight section{position:absolute;inset:auto 9px max(11px,env(safe-area-inset-bottom,0px));padding:13px 15px;border:1px solid #c29967;border-radius:17px;background:linear-gradient(120deg,#312030f7,#161424f5);box-shadow:0 3px 15px #110c19a6,inset 0 0 0 3px #201623}
+.flight p{margin:0;text-wrap:pretty;font-size:clamp(15px,4.35cqw,19px)}
+.flight p:before{content:"";float:left;width:48px;height:50px;margin:-6px 9px 0 -7px;background:url('/assets/economy/world/cat.webp') center / contain no-repeat;filter:drop-shadow(0 0 6px #efa95199)}
+.flight .ff-cast{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;touch-action:none;user-select:none;min-height:40px;border-color:#ffe8a8;box-shadow:0 1px 5px #160824,0 0 14px #ffcd73aa}
+.ff-cast:not(.ff-away):after{content:"";position:absolute;left:calc(50% + var(--pin));top:calc(100% + 40px);width:62px;height:62px;border:2px solid #fff3bd;border-radius:50%;box-shadow:0 0 18px #ffb539,inset 0 0 10px #ffe773;transform:translate(-50%,-50%);animation:ff-glow 1.6s ease infinite}
+.ff-cast.ff-away:before{content:"➤ ";color:#ffc474}
+.ff-extra{clear:both;display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.ff-extra:not(:empty){padding-top:9px}
+.ff-extra strong{color:#ffd994;font-size:15px}
+.ff-extra button{padding:5px 9px}
+.flight .ff-dial{position:relative;width:100%;height:44px;background:linear-gradient(#2c1819,#682815)}
+.ff-dial span,.ff-dial i{position:absolute;top:4px;bottom:4px;border-radius:10px;background:#ecac37;box-shadow:0 0 10px #ffb93d}
+.ff-dial i{background:white;width:6px;transform:translateX(-50%);box-shadow:0 0 10px white}
+.ff-flash{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;background:radial-gradient(#fff9c9,#ffac3880 36%,transparent 71%);border:1px solid #fff4bc;border-radius:50%;box-shadow:0 0 20px #ffc14a}
+.ff-flash img{width:100%;height:100%;object-fit:contain}
+@keyframes ff-glow{50%{box-shadow:0 0 6px #ffb539,inset 0 0 20px #ffe773}}
+@media(prefers-reduced-motion:reduce){.ff-cast:not(.ff-away):after{animation:none}}
+.ff-sparks{position:absolute;inset:30% 6% 37%;background:radial-gradient(ellipse,#19142edd,transparent 71%)}
+.flight .ff-sparks button{position:absolute;line-height:1;width:65px;height:68px;transform:translate(-50%,-50%);border:0;box-shadow:none;padding:0;background:radial-gradient(#ffbd4555,transparent 69%);color:#fff7ce;text-shadow:0 0 7px #ff8e1c,0 0 15px #ff8e1c,0 0 22px #ffc341;touch-action:manipulation}
+.flight .ff-sparks button:disabled{opacity:.9;color:#b5edff;text-shadow:0 0 10px #24c7ff,0 0 25px #18efff}
+.flight .ff-sparks .ff-next{outline:2px solid #fff4bb;border-radius:50%}
+.ff-solved:before{content:'☽';position:absolute;inset:0;display:grid;place-items:center;color:#fff4bb;font:70px var(--title);text-shadow:0 0 20px #ffc141}

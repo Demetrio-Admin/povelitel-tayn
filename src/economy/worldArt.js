@@ -1291,7 +1291,11 @@ export function paintEntity(c, a, p, state, t) {
     c.restore();
     return;
   }
-  if (id === 'cat') return paintCat(c, a, p, t);
+  if (id === 'cat') {
+    paintCat(c,a,p,t);
+    if(state.seal?.bell){c.save();c.fillStyle='#ffcf68';c.beginPath();c.arc(p.x+(p.left?-10:10),p.y-34,4,0,Math.PI*2);c.fill();c.restore();}
+    return;
+  }
   const alive = t && a.trial7 && (p.resident || id === 'goran' || id === 'veda');
   if (p.resident) {
     const breath = Math.sin(t * 2.3 + x) * 1.6;

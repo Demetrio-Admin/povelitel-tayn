@@ -1,3 +1,5 @@
+import {artFiles,paintYard,yardHit,sites as yardSites,destination as yardDestination} from './yardArt.js';
+import {paintDominion,sealHit} from './dominionWorld.js';
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { walkSheetsFor } from '../config/hero.walk.js';
@@ -185,7 +187,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let spell = null, cast = null, effect = null, pin = null;
   let nodes = [], nav = navigation(), route = [], pending = null, guidePath = [];
   // Pathfinding for walking works independently of the optional map overlay.
-  let guideVisible = false, tutorialVisible = true, tutorialNode = null;
+  let guideVisible = false, tutorialVisible = true, tutorialNode = null, apiaryFocus=null;
+  let yard=null, yardEffect=null;
+  function yardTarget(pos){
+    if(!yard||activeScene||placement||!origin||paused||!ready)return null;
+    return yardHit(state,unproject(pos),yard.stage,zoom);
+  }
   let width, height, zoom, dpr, origin, stickX = 0, stickY = 0;
   let pointer = null, stickDirty = false;
   let catRun = null, catReaction = 0;
@@ -196,6 +203,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   let suggestion = null;
   let pet = null, petId = null, lastGate = null;
   const footprints = [];
+  let firstFlight = false;
   let home = null, movement = PLAYER.speed, plotsStamp = '', daylight = null;
   const optionalArt = new Map(), requestedArt = new Set();
   const loadOptional = (key, file) => {
@@ -864,6 +872,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function render(next, nextGoal = {}) {
+    if(next.seal?.bonds[0]>=50)loadOptional('villageHive','assets/economy/late/hive.webp');
     if (inactive(next.stage) && state?.stage !== next.stage) {
       cancel(); Object.assign(hero, start, { facing: 'down', flip: false, walked: 0 });
       effect = null; cast = null; spell = null; pin = null;
@@ -1093,6 +1102,12 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (effect) paintEffect(c, images, effect, (now - effect.start) / effect.duration);
     if (roof && origin.x < 1300 && right > 490 && bottom > 4700) paintRoof(c, images, roof, home);
     paintWeather(c, images, t, hero);
+    if(yardEffect&&now-yardEffect.at>=yardEffect.ms)yardEffect=null;
+    if(yard&&!placement&&!crop){
+      paintYard(c,images,state,t,yard.stage,yard.chosen,yardEffect,now,hero);
+      const [x,y]=yardSites[yardDestination[yard.stage]];
+      yard.locate(project({x,y,h:0}),width,height);
+    }else if(!firstFlight&&trial7&&!placement&&!crop)paintDominion(c,images,state,noMotion?0:t,apiaryFocus);
     if (hasSources(state.stage) && !placement) paintWorldMarks(c, images, visible, state, t, hero, guided() ? goalNode : null);
     if (practicing()) paintRitual(c, images, ritual, t, pointer?.hand, now, hintUntil > now, hero, exploration());
     c.restore();
@@ -1184,7 +1199,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const walking = held.size || route.length || stickX || stickY || hero.moving;
     const follower = activeScene || petId && petId !== 'kapel' ? pet : fox;
     const busy = walking || follower?.moving || pointer?.hand || pointer?.sceneHand;
-    if (state && (cast || effect || stickDirty || (!paused && (busy || timerTick || (!noMotion && elapsed >= 40))))) {
+    if (state && (cast || effect || yardEffect || stickDirty || (!paused && (busy || timerTick || (!noMotion && elapsed >= 40))))) {
       // A late frame must not slow walking or skip over a barrier. After
       // returning from a background tab never fast-forward through the map.
       if (!paused && !inactive(state.stage)) {
@@ -1284,7 +1299,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (paused || inactive(state?.stage)) return;
     const pos = point(e);
     if (!pointer) {
-      if (e.pointerType === 'mouse') canvas.style.cursor = propAt(pos) ? (practicing() === 'telekinesis' ? 'grab' : 'pointer') : pick(pos.x, pos.y) ? 'pointer' : 'default';
+      if (e.pointerType === 'mouse') canvas.style.cursor = yardTarget(pos)?'pointer':propAt(pos) ? (practicing() === 'telekinesis' ? 'grab' : 'pointer') : pick(pos.x, pos.y) ? 'pointer' : 'default';
       return;
     }
     if (e.pointerId !== pointer.id) return;
@@ -1344,6 +1359,13 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       distance(pointer, { x, y }) <= CONTROLS.tapMaxMove * zoom;
     resetPointer();
     if (!tap || paused || inactive(state?.stage) || x < 0 || x > width || y < 0 || y > height) return;
+    if(yard&&!placement&&!activeScene){
+      const site=yardTarget({x,y});
+      if(site||yard.armed){cancel();yard.apply(site);return;}
+      yard.clear();
+    }
+    const sealSite=!firstFlight&&!yard&&trial7&&!placement&&!activeScene&&sealHit(state,unproject({x,y}));
+    if(sealSite){cancel();onInteract?.('pv/'+sealSite);return;}
     const hit = pick(x, y);
     if (hit) visit(hit.id, !hit.focusOnly);
     else if (activeScene) {
@@ -1415,11 +1437,33 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     container.textContent = 'Не удалось загрузить карту. Обнови страницу.';
   });
   return {
+    yardPosition:(x,y)=>!activeScene&&project({x,y,h:0}),
     render, target, getTarget: target, loaded, visit, setDirection, reactCat, hintAdventure, hintScene, markSuggestion,
     estatePreview: (...args) => estatePreview(images, ...args),
     isReady: () => ready,
     getScene: () => activeScene, regionalReach, inForestClearing, inSwampOutpost,
     setLight(value) { daylight = value; },
+    setFirstFlight(next){if(firstFlight!==next){firstFlight=next;invalidate();}},
+    setYard(next){
+      if(!yard&&next)for(const [id,path] of Object.entries(artFiles))loadOptional(id,'assets/'+path+'.webp');
+      if(!next)yardEffect=null;
+      if(yard!==next)invalidate();
+      yard=next;
+    },
+    yardTarget(e){return yardTarget(point(e));},
+    yardEffect(site,kind,result,color){
+      if(!yard)return;
+      cancel();
+      if(!noMotion)yardEffect={site,kind,result,color,ms:result==='release'?1450:1030,at:performance.now()};
+      invalidate();
+    },
+    returnToYard(){
+      if(activeScene||paused)return;
+      cancel();
+      route=walkPath(nav,hero,start)?.points||[];
+      invalidate();
+    },
+    setApiaryFocus(id){if(apiaryFocus!==id){apiaryFocus=id;invalidate();}},
     setTutorialVisible(value) {
       if (tutorialVisible === Boolean(value)) return;
       tutorialVisible = Boolean(value);

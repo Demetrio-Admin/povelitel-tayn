@@ -25,6 +25,7 @@ export function actionSound(action, before, after) {
   const {type, id = '', choice, target} = action;
   if (['SELECT','INTRO','FREE_START','EXPANSION_START','TICK'].includes(type)) return null;
   if (after.coins > before.coins || after.sapphires > before.sapphires) return 'coins';
+  if(type==='SEAL')return ['art','deed','study','expand'].includes(id)?'upgrade':id==='sample'?'water':'cast';
   if (type==='REGION_BUY') return 'upgrade';
   if (type==='REGION_EVENT'&&target==='forest') {
     if (choice==='private'||choice==='public') return 'water';

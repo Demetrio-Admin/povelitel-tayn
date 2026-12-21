@@ -1,3 +1,5 @@
+import { storageStatus } from './expansionInventory.js';
+import { supply, featherBatch, rainDelay } from './dominion.js';
 import { mothRecipe } from './sapphireFamiliars.js';
 // Первая свободная сессия. Только локальные сделки и явные действия игрока.
 // Часы берём из журнала, не из Date.now(): один журнал всегда даёт один результат.
@@ -16,6 +18,7 @@ const raw = (title, sell, buy, source, ids, delay, spell = null) =>
   ({ title, sell, buy, source, ids, delay: delay * 1000, spell });
 
 export const freeItems = {
+  feather:{title:'Лёгкое перо'},
   herb: raw('Лунная трава', 5, 18, 'Поляна или грядка', ids('herb', 5), 180),
   mushroom: raw('Лесной гриб', 6, 20, 'Под деревьями и бревном', ids('mushroom', 6), 150),
   resin: raw('Смола', 5, 20, 'Сосны · Огонь I', ids('resin', 2), 150, 'fire'),
@@ -130,7 +133,7 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legac
     : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : s.free.expansion ? (EE.expandedRecipeLock?.(s, kind) || '') : '';
   const stock = s.free.expansion ? homeInventory(s) : s.inventory;
   const missing = Object.keys(needs).filter(k => (stock[k] ?? 0) < needs[k]);
-  const reason = lock || (!legacy && s.free.expansion?.scene ? 'Вернись к котлу в усадьбе.'
+  const reason = lock || (kind==='FEATHER'&&!supply(s)?'Набери образец у лужи в «Печати власти».':'') || (!legacy && s.free.expansion?.scene ? 'Вернись к котлу в усадьбе.'
     : s.brewing ? 'Котёл занят.' : missing.length ?
     'Не хватает: ' + missing.map(k => freeItems[k].title + ' × ' + (needs[k] - (stock[k] ?? 0))).join(', ') : '');
   const title = kind === 'PPP' ? 'Три партии настоев' : kind === 'PP' ? 'Две партии настоев' : freeItems[product].title;
@@ -140,7 +143,7 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legac
 export function freeRecipes(s,legacy=false) {
   if (!s.free) return [];
   const extra = s.free.expansion ? EE.expandedRecipes(s) : [];
-  return [...batches, ...extra].filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b, legacy));
+  return [...batches, ...extra, ...(s.seal?.bell?[featherBatch(s)]:[])].filter(b => b[0] !== 'PP' || has(s, 'pot')).map(b => recipe(s, b, legacy));
 }
 
 // У каждой карточки своя очередь. При продаже или отказе меняется только её
@@ -625,6 +628,7 @@ export function applyFree(s, a, ok, fail) {
     // Тара предоставляется заказчиком. Её стоимость удерживается из
     // выручки только в момент передачи, в том числе при нулевом балансе.
     return ok('free', r.fee?'Варка началась. Тару оплатит заказчик из выручки.':'Варка началась.', {
+      ...(r.kind==='FEATHER'?{seal:{...s.seal,sample:false,rainAt:s.now+rainDelay(s)}}:{}),
       inventory: sourced.inventory, brew: [], free: { ...sourced.free, cut: false, brewSeq,...counters,
         spoonUses: f.spoonUses + Number(r.common && !!f.premium.spoon) },
       brewing: { recipe: recipeSnapshot, orderId: 'pot-' + brewSeq, startedAt: now, readyAt: now + r.ms, count: r.count, product: r.product },
@@ -633,6 +637,7 @@ export function applyFree(s, a, ok, fail) {
   if (type === 'COLLECT') {
     const b = s.brewing;
     if (!b || a.orderId !== b.orderId) return fail('Эта варка уже закончилась.');
+    if (b.product==='feather' && storageStatus(s).bagFree<b.count) return fail('Освободи место в сумке. Зелье останется в котле.');
     if (now < b.readyAt) return fail('До готовности ' + Math.ceil((b.readyAt - now) / 1000) + ' с.');
     return ok('free', freeItems[b.product].title + ' +' + b.count, {
       brewing: null, inventory: inventory(s, { [b.product]: b.count }),

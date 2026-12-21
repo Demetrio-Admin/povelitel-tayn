@@ -63,7 +63,7 @@ async function play(seed, check, {holdOutdoor=false}={}){
     await page.locator('#eco-hud:visible').waitFor();
   };
   try{
-    await page.goto(origin+'/');
+    await page.goto(origin+'/?notrack&opening=classic');
     await check({page,tap,read,requests,ready,releaseOutdoor,knock});
     for(const [name,value] of Object.entries(protectedSaves))
       assert.equal(await page.evaluate(k=>localStorage[k],name),value,name);
@@ -120,7 +120,9 @@ async function fresh({page,tap,read,requests,ready,knock}){
   assert.equal(first.hero,'witch');
   await page.reload();await ready();
   assert.deepEqual((await read()).history,first.history);
-  await tap('menu');await tap('reset');await tap('reset-confirm');
+  await tap('menu');
+  if(await page.locator('[data-action="nav-settings"]:visible').count())await tap('nav-settings');
+  await tap('reset');await tap('reset-confirm');
   await page.locator('[data-action="start-story"]').waitFor();
   assert.equal(await page.locator('#eco-world canvas').count(),0);
   assert.equal((await read()).history.length,0);

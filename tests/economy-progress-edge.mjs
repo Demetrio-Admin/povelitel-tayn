@@ -116,3 +116,38 @@ test('several game sites may share the functions; each gets its own CORS answer'
   const broken = createEconomyProgressHandler({ url, serviceKey, publicKey, origin: 'https://game.example, http://plain.example', fetchFn: fakeSupabase });
   assert.equal((await broken(new Request(url, { method: 'OPTIONS', headers: { origin: 'https://game.example' } }))).status, 503, 'Every listed site must be https');
 });
+
+test('008 ranks use verified ledgers, a single weekly best and public profiles only',async()=>{
+  await db.exec(migration('20261219000700_funnel'));
+  await db.exec(migration('20261220000800_dominion'));
+  const install=randomUUID();
+  const mark=()=>db.query("select public.economy_funnel_mark($1,'rain_view') as sent",[install]);
+  assert.equal((await mark()).rows[0].sent,true);
+  assert.equal((await mark()).rows[0].sent,false);
+  const p=await player();
+  const ranking=(visible,category='contest')=>db.transaction(async tx=>{
+    await tx.exec('set local role authenticated');
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[p.id]);
+    await tx.query("select public.economy_social_profile_save('Росинка',$1,true)",[visible]);
+    return (await tx.query('select public.economy_dominion_rank($1) as scores',[category])).rows[0].scores;
+  });
+  clock=Date.now();
+  const week=Math.floor((clock+277200000)/604800000);
+  const events=road.history.slice(0,road.history.findIndex(a=>a.type==='EXPANSION_START')+1);
+  const attempt={type:'SEAL',id:'garden',rules:'walk1',now:clock,choice:'ab'+((week%3+1)%3),step:String(week)};
+  const first=await send(p.token,{version:1,revision:0,from:0,events:[...events,attempt]});
+  assert.equal(first.status,200,JSON.stringify(first.body));
+  assert.deepEqual(await ranking(false),{top:[],me:null});
+  const result={top:[{rank:1,nickname:'Росинка',score:997}],me:{rank:1,score:997}};
+  assert.deepEqual(await ranking(true),result);
+  assert.equal((await ranking(true,'authority')).me.score,10);
+  assert.deepEqual(await ranking(true,'union'),{top:[],me:null});
+  await db.query("insert into economy_private.coven_members(user_id,coven_id) values($1,'d05128a1-c10a-441f-9f41-d085cbf26401')",[p.id]);
+  assert.deepEqual(await ranking(true,'union'),{top:[{rank:1,nickname:'Лунный круг',score:997}],me:{rank:1,score:997}});
+  assert.deepEqual(await ranking(false,'union'),{top:[],me:null});
+  await assert.rejects(ranking(true,'fake'),/invalid_category/);
+  const duplicate=await send(p.token,{version:1,revision:1,from:events.length+1,events:[attempt]});
+  assert.notEqual(duplicate.status,200);
+  assert.deepEqual(await ranking(true),result);
+  assert.deepEqual(await ranking(false),{top:[],me:null});
+});

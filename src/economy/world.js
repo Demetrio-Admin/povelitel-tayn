@@ -1,3 +1,4 @@
+import {motionOff} from './motion.js';
 import { VIEW, PLAYER, CAMERA, CONTROLS } from '../config/game.config.js';
 import { findPath } from '../world/nav.js';
 import { walkSheetsFor } from '../config/hero.walk.js';
@@ -178,7 +179,6 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   const held = new Set();
   const controller = new AbortController();
   const { signal } = controller;
-  const noMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hero = { ...start, facing: 'down', flip: false, walked: 0, moving: false };
   const surfaceArt = createSurfaceArt(trial7,heroId);
   let images, base, surfaceArea = bounds, outsideLoad, stepArt, state, goal, goalNode, badge;
@@ -254,7 +254,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     }
     return cat;
   };
-  function reactCat() { if (!noMotion) catReaction = 1; }
+  function reactCat() { if (!motionOff()) catReaction = 1; }
   const project = p => {
     if (!p || !origin) return null;
     const x = (p.x - origin.x) * zoom, y = (p.y - (p.flightHeight ?? p.h / 2) - origin.y) * zoom;
@@ -761,7 +761,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     else arrive(here);
   }
   function follow(ally, dt, cache = null) {
-    followFox(ally, hero, cache, dt, noMotion, walkable, ally.waypoint, footprints);
+    followFox(ally, hero, cache, dt, motionOff(), walkable, ally.waypoint, footprints);
   }
   // Keep the shadow on the same safe path as other companions. Only the
   // bird rises, including when it crosses above the mage on a tight turn.
@@ -776,7 +776,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       const dy=bird.y-p.y;
       if (dy>=0 && dy<205) headroom=Math.max(headroom,dy+132);
     }
-    if (noMotion) { bird.flightHeight = headroom; return; }
+    if (motionOff()) { bird.flightHeight = headroom; return; }
     const crossing = Math.max(0, 1 - sideGap / 92);
     const height = Math.max(headroom,120 + 18 * bird.pace + crossing * clamp(bird.y - hero.y + 48, 0, 114));
     const from = bird.altitude ?? height;
@@ -869,7 +869,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
       effect = null; cast = null; spell = null; pin = null;
       catRun = null; catReaction = 0;
     }
-    if (state && !activeScene && !noMotion && ready && !inactive(next.stage)) {
+    if (state && !activeScene && !motionOff() && ready && !inactive(next.stage)) {
       if (!state.potLevel && next.potLevel) catRun = { ...node('cat'), phase: 0 };
       if (['talked', 'petted', 'heat'].some(key => next.cat?.[key] && !state.cat?.[key])) reactCat();
       const upgrades = next.free?.upgrades;
@@ -921,7 +921,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
         if (pointer?.hand) resetPointer();
       }
       if (current?.fox && !fox) {
-        const emerging = ritual?.stage === 'awaken' && !noMotion && nearby(shrine);
+        const emerging = ritual?.stage === 'awaken' && !motionOff() && nearby(shrine);
         awakenedAt = emerging ? performance.now() : null;
         fox = { id: 'kapel', name: 'Капель', w: 108, h: 90, x: emerging ? shrine.x : hero.x - 90,
           y: emerging ? shrine.y - 100 : hero.y + 23, side: -1, idle: 0 };
@@ -1017,7 +1017,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
   }
 
   function draw(now) {
-    const t = noMotion ? 0 : now * .001;
+    const t = motionOff() ? 0 : now * .001;
     if (activeScene) { drawLocal(now, t); return; }
     const progress = cast ? Math.max(0, (now - cast.start) / cast.duration) : 1;
     if (progress >= 1) cast = null;
@@ -1184,7 +1184,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const walking = held.size || route.length || stickX || stickY || hero.moving;
     const follower = activeScene || petId && petId !== 'kapel' ? pet : fox;
     const busy = walking || follower?.moving || pointer?.hand || pointer?.sceneHand;
-    if (state && (cast || effect || stickDirty || (!paused && (busy || timerTick || (!noMotion && elapsed >= 40))))) {
+    if (state && (cast || effect || stickDirty || (!paused && (busy || timerTick || (!motionOff() && elapsed >= 40))))) {
       // A late frame must not slow walking or skip over a barrier. After
       // returning from a background tab never fast-forward through the map.
       if (!paused && !inactive(state.stage)) {

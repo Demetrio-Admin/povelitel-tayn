@@ -102,10 +102,8 @@
 .lesson-progress{display:flex;gap:5px;margin:6px 0}
 .lesson-progress i{height:5px;flex:1;border-radius:6px;background:#c59a68}
 .lesson-progress .done{background:#617e3f}
-@media (prefers-reduced-motion:no-preference){
-  #eco-spells:not([hidden]),.magic-lesson img{animation:spell-raise .17s ease-out}
+#eco-spells:not([hidden]),.magic-lesson img{animation:spell-raise .17s ease-out}
   @keyframes spell-raise{from{opacity:0;translate:0 5px}}
-}
 @container(max-width:335px){
   .controls .dock{font-size:10px}
   .sheet .folio-row{gap:4px}
@@ -130,10 +128,8 @@
 }
 .sheet .ingredient.tutorial-action:enabled{color:#fff7d1;background:linear-gradient(#785331,#492820)}
 .ingredient.tutorial-action b{color:#fae3a8}
-@media (prefers-reduced-motion:no-preference){
-  .tutorial-action:enabled{animation:next-action 1.9s ease-in-out infinite alternate}
+.tutorial-action:enabled{animation:next-action 1.9s ease-in-out infinite alternate}
   @keyframes next-action{to{box-shadow:inset 0 0 0 2px #ffdc72,0 0 12px #fb971aaa}}
-}
 .controls .dock.has-upgrade:before{
   content:'↑';position:absolute;right:9%;top:5%;z-index:1;
   width:16px;height:16px;border:1px solid #ffe7a7;border-radius:50%;

@@ -1,6 +1,12 @@
 /* Visual boot companion for the published economy game. It does not own saves,
    authentication, the game loop, or asset readiness. */
 (() => {
+  // Read before the main module loads so the splash uses the same setting.
+  try {
+    const mode=localStorage.getItem('koldovstvo.economy.motion');
+    document.documentElement.dataset.motion=mode==='off'||(mode==='auto'&&
+      window.matchMedia('(prefers-reduced-motion:reduce)').matches)?'off':'on';
+  } catch {}
   const view=document.getElementById('eco-startup');
   const app=document.getElementById('eco-app');
   const intro=document.getElementById('eco-intro');
@@ -44,7 +50,7 @@
     window.removeEventListener('error',handleError,true);
     setProgress(100,'игра готова');
     view.dataset.phase='ready';app.inert=inertBefore;
-    if(window.matchMedia('(prefers-reduced-motion:reduce)').matches) view.hidden=true;
+    if(document.documentElement.dataset.motion==='off') view.hidden=true;
     else {
       const hide=()=>{view.hidden=true;};
       view.addEventListener('transitionend',hide,{once:true});

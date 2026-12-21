@@ -98,9 +98,7 @@
   100% {transform:translate(4cqw,-92dvh);opacity:0}
 }
 @keyframes eco-candle {from{opacity:.45}to{opacity:.85;transform:scale(1.16)}}
-@media (prefers-reduced-motion:reduce) {
-  #eco-intro.eco-cinematic,#eco-intro.eco-cinematic *,#eco-cutscene-card[data-step="3"] .eco-voice {animation:none;transition:none}
-  .eco-mist {display:none}
-  .eco-chapter {position:static; margin-top:10px}
-  .eco-chapter strong {display:none}
-}
+html[data-motion="off"] #eco-intro.eco-cinematic,html[data-motion="off"] #eco-intro.eco-cinematic *,html[data-motion="off"] #eco-cutscene-card[data-step="3"] .eco-voice {animation:none;transition:none}
+  html[data-motion="off"] .eco-mist {display:none}
+  html[data-motion="off"] .eco-chapter {position:static; margin-top:10px}
+  html[data-motion="off"] .eco-chapter strong {display:none}

@@ -23,6 +23,8 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTA
 async function play(seed, check, {holdOutdoor=false}={}){
   const storage={...protectedSaves,...(seed?{[key]:JSON.stringify(seed)}:{})};
   const localStorage=Object.entries(storage).map(([name,value])=>({name,value}));
+  // The player's default ignores the system; «Как на устройстве» follows reducedMotion.
+  localStorage.push({name:'koldovstvo.economy.motion',value:'auto'});
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ru-RU',reducedMotion:'reduce',
     storageState:{cookies:[],origins:[{origin,localStorage}]}});
   const requests=[], errors=[];

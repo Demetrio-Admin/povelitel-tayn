@@ -37,6 +37,8 @@ async function play(browser,origin,[width,height,seed]){
   const mobile = width<600, reduced = width===390, old = JSON.parse(seed[saveKey]);
   const guard = {[root]:'legacy-untouched',[root+'.trial6']:'trial6-untouched'};
   const localStorage = Object.entries({...guard,...seed}).map(([name,value])=>({name,value}));
+  // The player's default ignores the system; «Как на устройстве» follows reducedMotion.
+  localStorage.push({name:'koldovstvo.economy.motion',value:'auto'});
   const context = await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile,locale:'ru-RU',
     reducedMotion:reduced?'reduce':'no-preference',storageState:{cookies:[],origins:[{origin,localStorage}]}});
   const page = await context.newPage(), errors=[];

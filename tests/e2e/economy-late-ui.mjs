@@ -19,6 +19,7 @@ const errors=[];
 try {
   const page=await browser.newPage({viewport:{width:320,height:568},hasTouch:true,isMobile:true,
     reducedMotion:'reduce',locale:'ru-RU',storageState:{cookies:[],origins:[{origin,localStorage:[
+      {name:'koldovstvo.economy.motion',value:'auto'},
       {name:key,value:JSON.stringify(fixture)},
     ]}]}});
   await page.addInitScript(watchPhysicalWorld);

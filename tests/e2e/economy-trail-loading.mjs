@@ -48,7 +48,7 @@ const browser=await chromium.launch();
 const issues=[];
 try{
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'ru-RU',reducedMotion:'reduce',
-    storageState:{cookies:[],origins:[{origin,localStorage:[{name:save,value:JSON.stringify(seed)},
+    storageState:{cookies:[],origins:[{origin,localStorage:[{name:save,value:JSON.stringify(seed)},{name:'koldovstvo.economy.motion',value:'auto'},
       {name:'koldovstvo.economy.alpha.settings.trial7',value:JSON.stringify({music:false,questVisible:false})}]}]}});
   page.setDefaultTimeout(30000);
   page.on('pageerror',e=>issues.push(e.message));

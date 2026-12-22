@@ -58,7 +58,7 @@ function watchSwamp(){
 async function play(browser,[width,height]){
   const mobile=width<600, branch=width===390?'safe':'niche', issues=[];
   const sentinels={'koldovstvo_next_save_v1':'untouched-next',[root]:'untouched-legacy'};
-  const localStorage=Object.entries({...sentinels,[save]:JSON.stringify(seed),
+  const localStorage=Object.entries({...sentinels,[save]:JSON.stringify(seed),'koldovstvo.economy.motion':'auto',
     'koldovstvo.economy.alpha.settings.trial7':JSON.stringify({music:false,questVisible:false})})
     .map(([name,value])=>({name,value}));
   const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,

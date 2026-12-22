@@ -305,6 +305,8 @@ async function play(width,height,hero) {
   const old = mobile ? {} : Object.fromEntries([
     'witch_rpg_auth_v2','koldovstvo_next_save_v1',...['v1','v2','v3'].map(v=>'koldovstvo.economy.prologue.'+v)
   ].map(name => [name,'untouched-'+name]));
+  // The player's default ignores the system; «Как на устройстве» follows reducedMotion.
+  old['koldovstvo.economy.motion'] = 'auto';
   const storageState = {cookies:[],origins:[{origin, localStorage:Object.entries(old).map(([name,value])=>({name,value}))}]};
   const context = await browser.newContext({viewport:{width,height}, hasTouch:mobile, isMobile:mobile, locale:'ru-RU', storageState});
   const errors = [];

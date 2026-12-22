@@ -47,10 +47,8 @@
 }
 .journal-switch[aria-checked=true] i { background:#36633e }
 .journal-switch[aria-checked=true] i::after { transform:translateX(20px) }
-@media(prefers-reduced-motion:no-preference) {
-  .journal-switch i { transition:background-color .16s ease }
+.journal-switch i { transition:background-color .16s ease }
   .journal-switch i::after { transition:transform .16s ease }
-}
 
 /* A scrolling body under a stationary header keeps the close button in reach
    and prevents the backdrop from jumping as pages change height. */
@@ -79,3 +77,18 @@
 .audio-volume{display:grid;grid-template-columns:minmax(0,1fr) minmax(74px,1fr) 37px;gap:7px;align-items:center;margin:0 10px 6px;min-height:44px;font:400 clamp(13px,3.8cqw,17px)/1.1 var(--body);color:#553821}
 .audio-volume input{width:100%;margin:0;min-width:0;accent-color:#395749;min-height:36px}
 .audio-volume b{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+
+.motion-option {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:6px; margin:10px 0; font-weight:700;
+}
+.motion-option select {
+  max-width:100%; min-height:44px; padding:6px 8px; border-radius:10px;
+  font:inherit; font-size:16px; background:#fff0ce; color:#442719; border:1px solid #ad7947;
+}
+html[data-motion="off"] #eco-app *,
+html[data-motion="off"] #eco-app *::before,
+html[data-motion="off"] #eco-app *::after { animation:none!important; transition:none!important; }
+html[data-motion="off"] .late-demand progress::-webkit-progress-value {
+  animation:none!important; transition:none!important;
+}

@@ -28,7 +28,5 @@
 @container (max-width:365px){
   #eco-app.is-exploring #eco-guide{padding-inline-start:6px;gap:5px}
 }
-@media (prefers-reduced-motion:no-preference){
-  .explore-hint:not([hidden]){animation:explore-show .16s ease-out}
+.explore-hint:not([hidden]){animation:explore-show .16s ease-out}
   @keyframes explore-show{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
-}

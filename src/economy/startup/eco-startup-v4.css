@@ -78,10 +78,8 @@
   background:#382014;box-shadow:0 1px 3px #241308;
 }
 .eco-startup-frame[data-art="ready"] .eco-startup-progress::-webkit-progress-bar{background:#382014}
-@media (prefers-reduced-motion:reduce){
-  .eco-startup-art{animation:none}
-  .eco-startup-progress::-webkit-progress-value{transition:none}
-}
+html[data-motion="off"] .eco-startup-art{animation:none}
+  html[data-motion="off"] .eco-startup-progress::-webkit-progress-value{transition:none}
 
 #eco-startup{transition:opacity .16s ease-out}
 #eco-startup[data-phase="ready"]{opacity:0;pointer-events:none}
@@ -97,7 +95,7 @@
   #eco-app{z-index:1}
   #eco-startup{background:transparent}
 }
-@media(prefers-reduced-motion:reduce){#eco-startup{transition:none}}
+html[data-motion="off"] #eco-startup{transition:none}
 
 /* Keep the password visibility control in the same visual language as the form. */
 .story-password button[data-story-reveal]{

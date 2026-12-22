@@ -39,8 +39,7 @@
   opacity:.75;
 }
 #eco-hud[inert] #eco-sky { visibility:hidden }
-@media (prefers-reduced-motion:no-preference) {
-  #eco-sky::after,#eco-sky::before,.sky-clouds,.sky-stars { transition:opacity 1.6s }
+#eco-sky::after,#eco-sky::before,.sky-clouds,.sky-stars { transition:opacity 1.6s }
   .sky-sun,.sky-moon { transition:opacity .7s }
   .sky-course .glide { transition:opacity .7s,transform .35s linear }
   #eco-sky:not([data-phase="night"]) .sky-sun svg { animation:sky-turn 24s linear infinite }
@@ -48,4 +47,3 @@
   #eco-sky[data-phase="night"] .sky-moon::before { animation:sky-glow 4.5s ease-in-out infinite alternate }
   @keyframes sky-turn { to { transform:translateX(-50%) rotate(1turn) } }
   @keyframes sky-glow { from { opacity:.57; transform:scale(.88) } to { opacity:.88; transform:scale(1.09) } }
-}

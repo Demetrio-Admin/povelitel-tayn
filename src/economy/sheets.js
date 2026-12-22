@@ -1,12 +1,12 @@
+import {motionOff} from './motion.js';
 // One backdrop per visit. Switching pages or updating a timer/ingredient must
 // not replay the entrance animation or move the player's scroll position.
 export function createSheets(root, background) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   const pages = new Map();
   let trigger, fade;
 
   const animate = (element, frames, duration) => {
-    if (!reduce.matches && element.animate) {
+    if (!motionOff() && element.animate) {
       return element.animate(frames, { duration, easing: 'cubic-bezier(.22,.75,.22,1)' });
     }
   };

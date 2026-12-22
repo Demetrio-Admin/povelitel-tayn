@@ -85,10 +85,8 @@
   #eco-app[data-journey="trial7"][data-scene="forest"] .quest-banner{margin-right:20%}
   #eco-app[data-journey="trial7"][data-scene="forest"] .quest-flourish{display:none}
 }
-@media (prefers-reduced-motion:no-preference){
-  .late-demand progress::-webkit-progress-value{transition:width .25s ease}
+.late-demand progress::-webkit-progress-value{transition:width .25s ease}
   .late-receipt{animation:late-receipt .24s ease-out}
   .late-visitor>div:first-of-type img{animation:guest-shadow .95s ease-out}
   @keyframes guest-shadow{from{opacity:1;transform:translateX(6px)}to{opacity:.74;transform:none}}
   @keyframes late-receipt{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
-}

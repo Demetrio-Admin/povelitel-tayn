@@ -1,3 +1,4 @@
+import {initMotion, motionOptions, setMotion} from './motion.js';
 import './ui.css';
 import './sheets.css';
 import './bank.css';
@@ -64,6 +65,7 @@ if(trial7){
   document.title='Колдовство';
 }
 const trialProfile=journey==='trial'||journey==='trial5'||storyProfile;
+initMotion();
 const slot=trialProfile?'.'+journey:'', settingsKey='koldovstvo.economy.alpha.settings'+slot;
 let storyAccount=null;
 // Anonymous opening funnel (migration 007): only the online build, never with ?notrack.
@@ -975,7 +977,7 @@ function menuSheet(){
     (storyAccount?actions(btn('Общество · профиль, чат и почта','social-profile')):'')+
     (state.free?actions(btn(d.claimable?'Лунный календарь · +'+d.reward+' сапф.':'Лунный календарь','daily')):'')+
     (bankReady(state)?actions(btn('Ведьмина лавка','shop-store-open',{secondary:true})):'')+
-    regional.link()+late.shortcut()+audioOptions()+
+    regional.link()+late.shortcut()+audioOptions()+motionOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       storyAccount?'':btn('Старое сохранение','trial-profile',{secondary:true}),
       storyOwner?'':btn('Начать заново','reset',{secondary:true})));
@@ -1011,7 +1013,7 @@ async function openSocial(kind='profile'){
   }
 }
 function onlineSettings(){
-  sheet('settings','Настройки','',audioOptions()+
+  sheet('settings','Настройки','',audioOptions()+motionOptions()+
     actions(btn('Посмотреть вступление','replay-intro',{secondary:true}),
       storyOwner?'':btn('Начать заново','reset',{secondary:true}),btn('Назад','menu',{secondary:true})));
 }
@@ -1619,7 +1621,10 @@ $('eco-app').addEventListener('input',e=>{
   el.nextElementSibling.textContent=settings[key]+'%';sound.setSettings(settings);if(e.isTrusted)sound.unlock();
 });
 $('eco-guide').addEventListener('click',goToGoal);
-$('eco-app').addEventListener('change',e=>{if(e.target.matches('[data-audio-volume]')&&sound)saveSettings();});
+$('eco-app').addEventListener('change',e=>{
+  if(e.target.matches('[data-motion-mode]')) setMotion(e.target.value);
+  if(e.target.matches('[data-audio-volume]')&&sound)saveSettings();
+});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){if(cutsceneReplay||state.stage==='expulsion'){e.preventDefault();endIntro();return;}if(dismissHint(true))return;if(panel)closeSheet();else if(palette){palette=false;drawSpells();drawWork();}else if(placing){placing=false;render();}else if(spell){spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}else if(playing()&&world)menuSheet();}});
 if(storyOwner){
   window.setInterval(refreshUnread,60_000);

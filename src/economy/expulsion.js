@@ -1,3 +1,4 @@
+import {motionOff} from './motion.js';
 /**
  * A sequence of living illustrations, following next/dom/story/coldOpen.js:
  * a slow drift towards the focal point, light and fog, one line at a time.
@@ -55,7 +56,7 @@ function effects({light, tint}) {
 
 export function playExpulsion(host, hero, replay, finish, trial6 = false, deferLater = false) {
   const pages = story(hero, trial6);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = motionOff();
   const last = pages.length - 1;
   host.innerHTML = `
     <div id="eco-exile-animation" data-hero="${hero}" data-reduced="${still}">

@@ -1998,7 +1998,8 @@ async function streamArt(file, flight) {
     const url = URL.createObjectURL(blob);
     try {
       const im = new Image();
-      im.src = url;
+      // The fragment keeps the file name readable in dev tools and draw probes.
+      im.src = url + '#' + file;
       await im.decode();
       return im;
     } finally { URL.revokeObjectURL(url); }

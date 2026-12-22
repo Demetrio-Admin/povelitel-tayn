@@ -74,6 +74,7 @@ async function play(which,[width,height],seed,test){
   const oldSettings={questVisible:true,music:false};
   const page=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,
     locale:'ru-RU',reducedMotion:'reduce',storageState:{cookies:[],origins:[{origin,localStorage:[
+      {name:'koldovstvo.economy.motion',value:'auto'},
       {name:key,value:JSON.stringify(seed)},{name:settings,value:JSON.stringify(oldSettings)},
       {name:'koldovstvo.economy.alpha.v1',value:'untouched-legacy'},
     ]}]}});

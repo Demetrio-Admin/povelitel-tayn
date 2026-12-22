@@ -103,7 +103,8 @@ async function play(browser,origin,[width,height,hero]){
   const storage={...keep,[saveKey]:JSON.stringify(original)};
   const context=await browser.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile,
     locale:'ru-RU',reducedMotion:width===390?'reduce':'no-preference',
-    storageState:{cookies:[],origins:[{origin,localStorage:Object.entries(storage).map(([name,value])=>({name,value}))}]}});
+    storageState:{cookies:[],origins:[{origin,localStorage:[...Object.entries(storage).map(([name,value])=>({name,value})),
+      {name:'koldovstvo.economy.motion',value:'auto'}]}]}});
   const page=await context.newPage(), cdp=await context.newCDPSession(page);
   let at='boot', scene='village', skipped=0, heroHeight;
   const start=Date.now();

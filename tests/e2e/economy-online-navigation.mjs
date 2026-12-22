@@ -45,6 +45,8 @@ async function play(width,height,account,legacy=false){
     if(account&&!sessionStorage.getItem('koldovstvo.story-account.v1'))
       sessionStorage.setItem('koldovstvo.story-account.v1',JSON.stringify({id:owner,access:'local-test',refresh:'local-refresh',until:seed.now+10_000_000}));
     localStorage.setItem('koldovstvo.economy.alpha.settings.trial7',JSON.stringify({music:false,effects:false}));
+    // Follow reducedMotion above: a fading sheet keeps its own dock for a moment.
+    localStorage.setItem('koldovstvo.economy.motion','auto');
   },{account,key,seed,owner});
   await page.clock.setFixedTime(new Date(seed.now));
   await page.route('**/*',async r=>{

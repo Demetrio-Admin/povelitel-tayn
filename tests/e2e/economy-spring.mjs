@@ -95,6 +95,8 @@ async function play(browser, origin, width, height, hero) {
   const mobile = width < 600;
   const url = origin + '/' + (entry === 'index.html' ? '' : entry) + '?journey=trial7';
   const sentinels = Object.fromEntries(protectedKeys.map(k => [k, 'untouched:' + k]));
+  // The player's default ignores the system; «Как на устройстве» follows reducedMotion.
+  sentinels['koldovstvo.economy.motion'] = 'auto';
   const storageState = { cookies: [], origins: [{ origin,
     localStorage: Object.entries(sentinels).map(([name, value]) => ({ name, value })) }] };
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile, locale: 'ru-RU', reducedMotion, storageState });

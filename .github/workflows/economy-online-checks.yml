@@ -53,6 +53,7 @@ jobs:
       - run: npx vite build --config vite.economy.config.js
       - run: node tools/economy/prepare-preview.mjs
       - run: node tests/e2e/economy-boot.mjs
+      - run: node tests/e2e/economy-trail-loading.mjs
       - run: npx vite build --config vite.economy.config.js
         env:
           VITE_ECONOMY_ONLINE_PROJECT_REF: abcdefghijklmnopqrst

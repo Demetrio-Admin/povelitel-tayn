@@ -3,7 +3,7 @@
 // live. The 3600+ pixel concept sheets are never shipped as game textures.
 import { LATE_ART, latePlan, ROAD_WORKS, inRoadHouse } from './lateWorld.js';
 import { glow, sprite, oval, smallRing, fingerpost, drawSceneSources, drawSceneHand, paintResident,
-  seamless, paintHero, paintSceneCompanion, loadOptionalArt } from './worldArt.js';
+  seamless, paintHero, paintSceneCompanion, loadOptionalArt, artProgress } from './worldArt.js';
 import { mulberry32 } from '../world/geometry.js';
 
 const tau=Math.PI*2;
@@ -19,7 +19,8 @@ const fallback={
   'road-cottage':'cottage','road-interior':'interior','road-mint':'bed','road-stall':'stall','road-caravan':'city_walk_cart',
 };
 
-export async function loadLateMap(id,images) {
+export async function loadLateMap(id,images,onProgress) {
+  const progress=artProgress(value=>onProgress?.(value));
   const plan=latePlan(id), art=Object.create(images);
   const keys=new Set([...plan.props.map(p=>p.k),...Object.values(plan.controls).map(p=>p.key||p.actor)]);
   if(id==='road')for(const key of ['road-cottage','road-interior','road-stall','road-mint','road-mint-empty','road-caravan',
@@ -35,7 +36,7 @@ export async function loadLateMap(id,images) {
   }
   for(const key of id==='road'?['lamp','wagon','campfire']:id==='town'?['drinks','paving','shop','wheel','trel-step']:['paving','wheel','rocks','kryazh-step'])keys.add(key);
   await Promise.all([...keys].filter(k=>Object.hasOwn(LATE_ART,k)).map(async k=>{
-    const img=images['late-'+k] || await loadOptionalArt(LATE_ART[k]);
+    const img=images['late-'+k] || await loadOptionalArt(LATE_ART[k],progress.part());
     if(img || images[fallback[k]])art[k]=img || images[fallback[k]];
   }));
   if(id==='station' && art.guildHall && art.shelf && art.pillar && art.light)art.archive=archiveFront(art);

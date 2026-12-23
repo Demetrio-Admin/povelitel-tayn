@@ -165,3 +165,34 @@ test('social requests reuse the account session and never expose the account ema
   assert.deepEqual(calls[3].body,{message_id:id});
   assert.ok(calls.slice(1).every(c=>c.headers.Authorization==='Bearer access'));
 });
+
+test('a shortened cloud ledger keeps devices in step without guessing',async()=>{
+  const ev=n=>({type:'E'+n,now:n}), events=(a,b)=>Array.from({length:b-a},(_,i)=>ev(a+i));
+  const save=(start,end)=>({version:1,now:end,history:events(start,end),...(start?{base:{count:start,state:{version:1}}}:{})});
+  const run=async(local,cloud,{synced=null,folded=0}={})=>{
+    let raw=local&&JSON.stringify(local),mark=synced;const writes=[],folds=[];
+    const sync=createStorySync({account:{read:async()=>({revision:7,snapshot:cloud}),write:async(revision,snapshot,from)=>{
+      writes.push([from,snapshot.history.at(-1).type]);
+      return {revision:revision+1,count:(snapshot.base?.count||0)+snapshot.history.length,folded};
+    }},getSnapshot:()=>raw,delay:0,getSynced:()=>mark,setSynced:n=>{mark=n;},
+      onFolded:n=>{folds.push(n);const s=JSON.parse(raw);raw=JSON.stringify({...save(n,(s.base?.count||0)+s.history.length)});}});
+    const r=await sync.start();await sync.flush();sync.stop();
+    return {behind:r.behind,conflict:r.conflict,writes,folds,mark,raw:JSON.parse(raw)};
+  };
+  // The full local game continues a cloud game that starts later.
+  const ahead=await run(save(0,12),save(5,10),{folded:9});
+  assert.deepEqual([ahead.behind,ahead.conflict,ahead.writes,ahead.folds,ahead.mark],[false,false,[[10,'E11']],[5,9],12]);
+  assert.equal(ahead.raw.base.count,9);
+  // Same events: only the shorter form is adopted.
+  const equal=await run(save(0,10),save(5,10));
+  assert.deepEqual([equal.writes,equal.folds,equal.behind,equal.conflict],[[],[5],false,false]);
+  // Slightly behind: the shared events agree.
+  assert.deepEqual((({behind,conflict,writes})=>[behind,conflict,writes])(await run(save(0,7),save(5,10))),[true,false,[]]);
+  // Far behind: safe only when everything here was already confirmed.
+  assert.equal((await run(save(0,4),save(5,10),{synced:4})).behind,true);
+  assert.deepEqual((({behind,conflict})=>[behind,conflict])(await run(save(0,4),save(5,10),{synced:3})),[false,true]);
+  assert.equal((await run(null,save(5,10)).catch(e=>e)).behind,true);
+  // A different game with the same length is never replaced.
+  const other={...save(0,10),history:events(100,110)};
+  assert.deepEqual((({behind,conflict,writes})=>[behind,conflict,writes])(await run(other,save(5,10))),[false,true,[]]);
+});

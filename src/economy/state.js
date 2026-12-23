@@ -11,6 +11,7 @@ import { settleExpansionInventory } from './expansionInventory.js';
 import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herbPerks } from './lateEconomy.js';
 import { applyRegion, regionAt } from './regionalEconomy.js';
 import { applyWilds, isWildAction } from './wilds.js';
+import { rememberLedger } from './ledgerMemory.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 // The opening a new game records on its INTRO receipt (see apply()).
@@ -753,20 +754,42 @@ export function reduce(s, action) {
   return result;
 }
 
-function restore(data) {
-  if (data?.version !== VERSION || !validTime(data.now) || !Array.isArray(data.history)) return null;
-  let state = initialState(0);
-  // TRADE_OPEN recognises completed manual recipes in the original journal.
-  const history = state.history;
-  for (const action of data.history) {
+// Длинный журнал. `base` — снимок состояния после первых count событий: его
+// делает сервер, когда сам проверил эти события, поэтому журнал может начинаться
+// заново. В памяти history = память снимка + новые события; в сохранении и на
+// сервере рядом со снимком лежат только новые события.
+const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const ledgerCount = data => (data?.base?.count ?? 0) + (data?.history?.length ?? 0);
+export function packLedger(state) {
+  if (!state.base) return state;
+  return { ...state, history: state.history.slice(state.base.state.history.length) };
+}
+
+function validBase(base) {
+  return isRecord(base) && Number.isSafeInteger(base.count) && base.count > 0 && isRecord(base.state) &&
+    base.state.version === VERSION && validTime(base.state.now) && Array.isArray(base.state.history) && !base.state.base;
+}
+
+function replay(state, events, until) {
+  const history = [...state.history];
+  for (const action of events) {
     const event = eventFor(action, action?.now);
-    if (!event || !validTime(event.now) || event.now < state.now || event.now > data.now) return null;
-    const result = applyLedger(atTime(state, event.now), event);
+    if (!event || !validTime(event.now) || event.now < state.now || event.now > until) return null;
+    // Rules may ask the journal about events before the current one.
+    state = atTime(state, event.now);
+    const result = applyLedger(state.history === history ? state : { ...state, history }, event);
     if (!result.ok) return null;
     state = result.state;
     history.push(event);
   }
-  return { ...atTime(state, data.now), history };
+  return state.history === history ? state : { ...state, history };
+}
+
+function restore(data) {
+  if (data?.version !== VERSION || !validTime(data.now) || !Array.isArray(data.history)) return null;
+  if (data.base !== undefined && !(validBase(data.base) && data.base.state.now <= data.now)) return null;
+  const settled = replay(data.base ? { ...data.base.state, base: data.base } : initialState(0), data.history, data.now);
+  return settled && atTime(settled, data.now);
 }
 
 // Server verification replays a whole ledger with the same rules as loading.
@@ -774,6 +797,18 @@ function restore(data) {
 export const LEDGER_VERSION = VERSION;
 export function replayLedger(data) {
   return restore(data);
+}
+
+// Свернуть первые count событий всей игры в снимок. Клиент и сервер получают
+// один и тот же снимок, потому что считают его по одним правилам.
+export function foldLedger(state, count) {
+  const data = packLedger(state), done = data.base?.count ?? 0, fresh = count - done;
+  if (!Number.isSafeInteger(count) || fresh < 1 || fresh > data.history.length) return null;
+  const settled = replay(data.base ? { ...data.base.state, base: data.base } : initialState(0), data.history.slice(0, fresh), data.history[fresh - 1].now);
+  if (!settled) return null;
+  const { base: _, ...plain } = settled;
+  const base = { count, state: JSON.parse(JSON.stringify({ ...plain, history: rememberLedger(settled) })) };
+  return restore({ version: VERSION, now: state.now, base, history: data.history.slice(fresh) });
 }
 
 export function loadState(storage, now = Date.now()) {
@@ -789,11 +824,25 @@ export function loadState(storage, now = Date.now()) {
   return initialState(now);
 }
 
+// Сохранение не верит состоянию на экране и переигрывает журнал. Уже
+// проверенное начало не считается заново: за часы игры журнал длинный.
+let checked = null;
+function recheck(state) {
+  const { history, base } = state, n = checked?.length ?? 0;
+  if (state.version !== VERSION || !validTime(state.now) || !Array.isArray(history) || (base && !validBase(base))) return null;
+  const known = checked && checked.base === base && history.length >= n && history[n - 1] === checked.last && checked.state.now <= state.now;
+  const settled = known ? replay(checked.state, history.slice(n), state.now)
+    : replay(base ? { ...base.state, base } : initialState(0), packLedger(state).history, state.now);
+  if (!settled) return null;
+  checked = history.length ? { state: settled, base, length: history.length, last: history.at(-1) } : null;
+  return atTime(settled, state.now);
+}
+
 export function saveState(state, storage) {
   try {
-    const clean = restore(state);
+    const clean = recheck(state);
     if (!clean) return false;
-    (storage ?? globalThis.localStorage).setItem(SAVE_KEY, JSON.stringify(clean));
+    (storage ?? globalThis.localStorage).setItem(SAVE_KEY, JSON.stringify(packLedger(clean)));
     return true;
   } catch {
     return false;

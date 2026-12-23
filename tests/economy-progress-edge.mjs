@@ -1,6 +1,6 @@
 // node --test tests/economy-progress-edge.mjs
 // The generated economy-progress Edge file, wired to PGlite with migrations
-// 001–004 and 006. Auth is a stub: one token per synthetic user. No request
+// 001–004, 006 and 008. Auth is a stub: one token per synthetic user. No request
 // reaches hosted Supabase; this does not check Deno, PostgREST or real JWTs.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { PGlite } from '@electric-sql/pglite';
+import { replayLedger } from '../src/economy/state.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const migration = p => read('online/economy/supabase/migrations/' + p + '.sql');
@@ -26,7 +27,7 @@ async function rpc(name, args) {
     await tx.exec('set local role service_role');
     const keys = Object.keys(args);
     const { rows } = await tx.query(`select public.${name}(${keys.map((k, i) => `${k} => $${i + 1}`).join(',')}) as result`,
-      keys.map(k => typeof args[k] === 'object' ? JSON.stringify(args[k]) : args[k]));
+      keys.map(k => args[k] !== null && typeof args[k] === 'object' ? JSON.stringify(args[k]) : args[k]));
     return rows[0].result;
   });
 }
@@ -40,7 +41,7 @@ async function fakeSupabase(target, init) {
   assert.equal(init.headers.apikey, serviceKey, 'Database writes must use the service role');
   assert.equal(auth, 'Bearer ' + serviceKey);
   const name = path.replace('/rest/v1/rpc/', '');
-  if (name === 'economy_progress_commit') commits++;
+  if (name === 'economy_progress_commit_v2') commits++;
   try { return Response.json(await rpc(name, JSON.parse(init.body))); }
   catch (e) { return Response.json({ code: e.code, message: e.message }, { status: e.code === 'PT409' ? 409 : 400 }); }
 }
@@ -63,7 +64,7 @@ before(async () => {
   await db.exec(`alter default privileges grant execute on functions to anon, authenticated, service_role;
                  alter default privileges grant all on tables to anon, authenticated, service_role;`);
   for (const m of ['20261217000100_foundation', '20261217000200_private_story_save', '20261217000300_social',
-    '20261217000400_navigation', '20261219000600_verified_progress']) await db.exec(migration(m));
+    '20261217000400_navigation', '20261219000600_verified_progress', '20261223000800_progress_snapshots']) await db.exec(migration(m));
 });
 after(() => db.close());
 
@@ -82,6 +83,29 @@ test('a guest import and later batches are verified and stored', async () => {
   assert.deepEqual({ ...rows[0], revision: Number(rows[0].revision) }, { revision: 2, events: road.history.length, coins: rest.body.verified.coins, xp: rest.body.verified.xp, stage: rest.body.verified.stage });
   const rank = await db.query('select xp from economy_private.players where user_id=$1', [p.id]);
   assert.equal(rank.rows[0].xp, rest.body.verified.xp);
+});
+
+test('hours of play never fill the ledger: the server folds it and goes on', async () => {
+  const p = await player(), walk = i => ({ type: 'EXP_WALK', rules: 'walk1', now: end + i * 100, ...(i % 2 ? { id: 'road', target: 'village' } : { id: 'village', target: 'road' }) });
+  const events = [...road.history, ...Array.from({ length: 3000 }, (_, i) => walk(i + 1))];
+  clock = Math.max(clock, events.at(-1).now + 1000);
+  let revision = 0, count = 0, folded = 0;
+  while (count < events.length) {
+    const r = await send(p.token, { version: 1, revision, from: count, events: events.slice(count, count + 500) });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    ({ revision, count, folded } = r.body);
+  }
+  assert.ok(folded > 1500, String(folded));
+  const { rows: [row] } = await db.query('select events, base_events, history, base, coins from economy_private.progress where owner_id=$1', [p.id]);
+  const { rows: archive } = await db.query('select history from economy_private.progress_archive where owner_id=$1 order by from_event', [p.id]);
+  assert.deepEqual([row.events, row.base_events], [events.length, folded]);
+  assert.deepEqual([...archive.flatMap(a => a.history), ...row.history].map(e => e.now), events.map(e => e.now), 'every event is kept');
+  const whole = replayLedger({ version: 1, now: events.at(-1).now, history: events });
+  assert.equal(row.coins, whole.coins);
+  // The next move continues from the snapshot; a forged one is still found by its number.
+  const next = walk(3001), bad = await send(p.token, { version: 1, revision, from: count, events: [next, { type: 'HEAL', now: next.now }] });
+  assert.deepEqual([bad.status, bad.body.code, bad.body.at, bad.body.count], [422, 'invalid_progress', count + 1, count]);
+  assert.equal((await send(p.token, { version: 1, revision, from: count, events: [next] })).body.count, count + 1);
 });
 
 test('sessions, stale revisions, forged events and future clocks are refused without writing', async () => {

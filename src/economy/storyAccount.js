@@ -2,7 +2,15 @@ import {readOnlineConfig} from '../economy-online/onlineApi.js';
 
 const sessionKey='koldovstvo.story-account.v1';
 const PROGRESS_BATCH=500;
-const sameEvents=(a,b,n)=>JSON.stringify(a.slice(0,n))===JSON.stringify(b.slice(0,n));
+// A ledger may start after a verified snapshot, so events are compared by their
+// number in the whole game. Returns null when nothing overlaps.
+const startOf=s=>s?.base?.count||0, totalOf=s=>startOf(s)+(s?.history?.length||0);
+function overlap(a,b){
+  const lo=Math.max(startOf(a),startOf(b)), hi=Math.min(totalOf(a),totalOf(b));
+  if(hi<lo||(hi===lo&&hi>0))return null;
+  const cut=s=>JSON.stringify((s?.history||[]).slice(lo-startOf(s),hi-startOf(s)));
+  return cut(a)===cut(b);
+}
 export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.now}){
   let config;
   try { config=readOnlineConfig(env); } catch { return null; }
@@ -158,41 +166,64 @@ export function createStoryAccount({env,session,fetch=globalThis.fetch,now=Date.
         return {revision:0,snapshot:old?.snapshot??null,legacy:!!old?.snapshot,verified:null,unavailable:true};
       }
       if(!Number.isSafeInteger(d?.revision)||d.revision<0||(d.revision>0&&!Array.isArray(d.snapshot?.history)))throw new Error('Облако вернуло неполное сохранение.');
+      // Migration 008: a long game comes as the server's own snapshot plus the
+      // newest events. The text is parsed here, untouched by the database.
+      if(typeof d.base==='string'){
+        let state=null;
+        try{state=JSON.parse(d.base);}catch{}
+        if(!state||!Number.isSafeInteger(d.base_events)||d.base_events<1)throw new Error('Облако вернуло неполное сохранение.');
+        d.snapshot={...d.snapshot,base:{count:d.base_events,state}};
+      }
       return d;
     },
-    // Send the ledger events after the `from` already verified ones. Long
-    // imports go in batches; each accepted batch is one server revision.
+    // Send the ledger events after the `from` already verified ones, counted
+    // from the first event of the game. Long imports go in batches; each
+    // accepted batch is one server revision. `folded` tells how many of the
+    // oldest events the server has replaced with its own snapshot.
     async write(revision,snapshot,from=0){
-      const history=Array.isArray(snapshot?.history)?snapshot.history:[];
-      if(from<0||from>history.length)throw new Error('Сервер не подтвердил сохранение.');
+      const history=Array.isArray(snapshot?.history)?snapshot.history:[], start=startOf(snapshot), total=totalOf(snapshot);
+      if(from<start||from>total)throw new Error('Сервер не подтвердил сохранение.');
       let result={revision,count:from};
-      while(result.count<history.length){
+      while(result.count<total){
+        const at=result.count-start;
         const d=await signed(progressPath,{version:snapshot.version,revision:result.revision,from:result.count,
-          events:history.slice(result.count,result.count+PROGRESS_BATCH)});
+          events:history.slice(at,at+PROGRESS_BATCH)});
         if(d?.revision!==result.revision+1||!Number.isSafeInteger(d.count)||d.count<=result.count)throw new Error('Сервер не подтвердил сохранение.');
-        result={revision:d.revision,count:d.count,verified:d.verified};
+        result={revision:d.revision,count:d.count,verified:d.verified,folded:Number.isSafeInteger(d.folded)?d.folded:0};
       }
       return result;
     },
   };
 }
 
-export function createStorySync({account,getSnapshot,onStatus=()=>{},delay=1500}){
+// getSynced/setSynced remember how many events of this device the server has
+// confirmed. onFolded(count) asks the game to fold the same verified events.
+export function createStorySync({account,getSnapshot,onStatus=()=>{},delay=1500,getSynced=()=>null,setSynced=()=>{},onFolded=()=>{}}){
   // revision/count: the server record this device last saw. null = do not write.
   let revision=null, count=0, acknowledged=null, busy=false, timer=null, stopped=false;
+  function shorten(folded){
+    if(!folded||folded<=startOf(JSON.parse(getSnapshot()||'null')))return;
+    const before=getSnapshot();
+    onFolded(folded);
+    // The shorter save holds the same events; there is nothing new to send.
+    if(acknowledged===before)acknowledged=getSnapshot();
+  }
   async function flush(){
     if(stopped||revision===null||busy)return;
     const raw=getSnapshot();
     if(!raw||raw===acknowledged)return;
     const snapshot=JSON.parse(raw);
-    if(!Array.isArray(snapshot.history)||snapshot.history.length<=count){acknowledged=raw;return;}
+    if(!Array.isArray(snapshot.history)||totalOf(snapshot)<=count){acknowledged=raw;return;}
     busy=true;
     let saved=false;
     try{
-      ({revision,count}=await account.write(revision,snapshot,count));
+      const result=await account.write(revision,snapshot,count);
+      ({revision,count}=result);
       acknowledged=raw;
       saved=true;
+      setSynced(count);
       onStatus('Сохранено и проверено сервером.');
+      if(!stopped)shorten(result.folded);
     }catch(e){
       // A competing device or a refused move stops writing until the player decides.
       if(e.status===409||e.status===422)revision=null;
@@ -212,18 +243,22 @@ export function createStorySync({account,getSnapshot,onStatus=()=>{},delay=1500}
       if(stopped)return d;
       if(d.unavailable){revision=null;return {...d,behind:false,conflict:false};}
       const raw=getSnapshot();
-      const local=JSON.parse(raw||'null')?.history||[];
-      const cloud=d.revision?d.snapshot.history:[];
+      const local=JSON.parse(raw||'null'), cloud=d.revision?d.snapshot:null;
+      const mine=totalOf(local), theirs=totalOf(cloud);
       // Never guess which device is newer: only a strict extension is safe.
-      const ahead=sameEvents(local,cloud,cloud.length)&&local.length>=cloud.length;
-      const behind=!ahead&&cloud.length>local.length&&sameEvents(cloud,local,local.length);
+      const same=overlap(local,cloud);
+      const ahead=same===true&&mine>=theirs;
+      // A device far behind shares no events with the shortened cloud ledger.
+      // It may move forward only if everything it has was already confirmed.
+      const behind=theirs>mine&&(same===true||(same===null&&(!mine||getSynced()===mine)));
       revision=ahead?d.revision:null;
-      count=ahead?cloud.length:0;
-      acknowledged=ahead&&local.length===cloud.length?raw:null;
-      if(ahead&&local.length>cloud.length)changed();
+      count=ahead?theirs:0;
+      acknowledged=ahead&&mine===theirs?raw:null;
+      if(ahead&&d.revision){setSynced(theirs);shorten(startOf(cloud));}
+      if(ahead&&mine>theirs)changed();
       return {...d,behind,conflict:!!d.revision&&!ahead&&!behind};
     },
-    adopt(nextRevision,raw){revision=nextRevision;acknowledged=raw;count=JSON.parse(raw||'null')?.history?.length||0;},
+    adopt(nextRevision,raw){revision=nextRevision;acknowledged=raw;count=totalOf(JSON.parse(raw||'null'));},
     changed,flush,
     stop(){stopped=true;clearTimeout(timer);},
   };

@@ -1,8 +1,9 @@
 // economy-progress Edge function. Built into a single Dashboard file by
 // tools/economy/build-progress-edge.mjs; do not edit the generated copy.
 // The browser sends the new tail of its action ledger. The function checks the
-// session, replays the whole ledger with the game rules and the server clock,
-// and stores the verified result. Balances are never read from the request.
+// session, replays the ledger from its last verified snapshot with the game rules
+// and the server clock, and stores the result. Balances are never read from the
+// request, and neither are snapshots: only this function makes them.
 import { LEDGER_VERSION } from '../economy/state.js';
 import { verifyProgress, PROGRESS_LIMITS } from './progressRules.js';
 
@@ -79,20 +80,25 @@ export function createEconomyProgressHandler({ url, serviceKey, publicKey, origi
       const who = await upstream('/auth/v1/user', { token, method: 'GET' });
       const owner = who.data?.id;
       if (!who.ok || !UUID.test(owner ?? '') || who.data?.is_anonymous === true) return failure(401, 'sign_in_required');
-      const loaded = await upstream('/rest/v1/rpc/economy_progress_load', { body: { p_owner: owner }, admin: true });
+      const loaded = await upstream('/rest/v1/rpc/economy_progress_load_v2', { body: { p_owner: owner }, admin: true });
       const record = loaded.data;
       if (!loaded.ok || !Number.isSafeInteger(record?.revision) || !Array.isArray(record.history)) return failure(503, 'progress_unavailable');
-      if (body.revision !== record.revision) return failure(409, 'stale_progress', { revision: record.revision, count: record.history.length });
-      const stored = record.revision ? { history: record.history, committedAt: record.committed_at, importUntil: record.import_until ?? null } : null;
+      // The snapshot travels as text: jsonb would reorder its keys.
+      const base = typeof record.base === 'string' ? { count: record.base_events, state: JSON.parse(record.base) } : null;
+      const count = (base?.count ?? 0) + record.history.length;
+      if (body.revision !== record.revision) return failure(409, 'stale_progress', { revision: record.revision, count });
+      const stored = record.revision ? { history: record.history, base, testBank: record.test_bank,
+        committedAt: record.committed_at, importUntil: record.import_until ?? null } : null;
       const serverNow = now();
       const result = verifyProgress({ stored, request: { from: body.from, events: body.events }, serverNow });
       if (!result.ok) {
         const status = result.code === 'stale_progress' ? 409 : result.code === 'progress_too_large' ? 413 : 422;
-        return failure(status, result.code, { revision: record.revision, count: record.history.length,
+        return failure(status, result.code, { revision: record.revision, count,
           ...(result.at === undefined ? {} : { at: result.at }), server_now: serverNow });
       }
-      const saved = await upstream('/rest/v1/rpc/economy_progress_commit', { admin: true, body: {
-        p_owner: owner, p_expected: record.revision, p_version: LEDGER_VERSION, p_history: result.history,
+      const saved = await upstream('/rest/v1/rpc/economy_progress_commit_v2', { admin: true, body: {
+        p_owner: owner, p_expected: record.revision, p_version: LEDGER_VERSION, p_added: result.added,
+        p_folded: result.folded, p_base: result.folded ? JSON.stringify(result.base.state) : null,
         p_summary: { ...result.summary, import_until: result.importUntil },
       } });
       if (!saved.ok) {
@@ -102,7 +108,7 @@ export function createEconomyProgressHandler({ url, serviceKey, publicKey, origi
       const revision = Number(saved.data);
       if (revision !== record.revision + 1) return failure(503, 'progress_unavailable');
       const { coins, sapphires, xp, stage, events, test_bank } = result.summary;
-      return reply(200, { revision, count: result.history.length, verified: { coins, sapphires, xp, stage, events, test_bank } });
+      return reply(200, { revision, count: events, folded: result.base?.count ?? 0, verified: { coins, sapphires, xp, stage, events, test_bank } });
     } catch {
       // Do not log the ledger, the session or the upstream response.
       return failure(503, 'progress_unavailable');

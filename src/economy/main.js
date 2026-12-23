@@ -9,7 +9,7 @@ import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
 import {createSheets,soften} from './sheets.js';
-import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY,OPENING} from './state.js';
+import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY,OPENING,ledgerCount,foldLedger} from './state.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
 import {springGuide} from './springUI.js';
@@ -160,7 +160,7 @@ const storage={
     const previous=localStorage.getItem(k+ledgerSuffix);
     localStorage.setItem(k+ledgerSuffix,v);
     if(storySync&&k===SAVE_KEY&&previous!==v){
-      try{if(JSON.parse(previous||'{}').history?.length!==JSON.parse(v).history?.length)storySync.changed();}
+      try{if(ledgerCount(JSON.parse(previous||'{}'))!==ledgerCount(JSON.parse(v)))storySync.changed();}
       catch{storySync.changed();}
     }
   },
@@ -1131,7 +1131,10 @@ async function storyDownload(){
 function startStoryAccount(){
   if(!storyOwner)return;
   funnel?.mark('account',state.hero);
-  storySync=createStorySync({account:storyAccount,getSnapshot:()=>localStorage.getItem(taleKey()),onStatus:setStoryStatus});
+  storySync=createStorySync({account:storyAccount,getSnapshot:()=>localStorage.getItem(taleKey()),onStatus:setStoryStatus,
+    getSynced:()=>Number(localStorage.getItem(taleKey()+'.synced'))||null,
+    setSynced:n=>{try{localStorage.setItem(taleKey()+'.synced',String(n));}catch{ /* only a hint for the next visit */ }},
+    onFolded:n=>{const short=foldLedger(state,n);if(short){state=short;persist();}}});
   storySync.start().then(result=>{
     // Another device went further along this same game: take the cloud copy.
     if(result.behind){storyDownload();return;}

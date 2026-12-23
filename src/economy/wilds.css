@@ -29,7 +29,7 @@
 #eco-wilds-open[hidden]{display:none}
 #eco-wilds-open img{width:34px;height:38px;object-fit:contain}
 #eco-wilds-open small{display:block;margin-top:3px;font:400 13px/1 var(--body);color:#d9e8c0}
-#eco-wilds-open.dot::after{content:'';position:absolute;right:-4px;top:-4px;width:13px;height:13px;border-radius:50%;background:#ffae5c;border:2px solid #2a1722}
+#eco-wilds-open.dot::after{content:'';position:absolute;right:0;top:-4px;width:13px;height:13px;border-radius:50%;background:#ffae5c;border:2px solid #2a1722}
 
 /* Окна */
 .wild-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 11px;position:sticky;top:-6px;z-index:2;background:#f7dfaf;padding:4px 0}

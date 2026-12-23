@@ -10,6 +10,7 @@ import { newExpansionEconomy, applyExpansionEconomy, expansionAfterAction, expan
 import { settleExpansionInventory } from './expansionInventory.js';
 import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herbPerks } from './lateEconomy.js';
 import { applyRegion, regionAt } from './regionalEconomy.js';
+import { applyWilds, isWildAction } from './wilds.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
 // The opening a new game records on its INTRO receipt (see apply()).
@@ -317,6 +318,7 @@ function apply(s, a) {
   }
   if (type.startsWith('PACK_')) return applyPackAction(s,a,ok,fail);
   if (type.startsWith('REGION_')) return applyRegion(s,a,ok,fail);
+  if (isWildAction(type)) return applyWilds(s,a,ok,fail);
   if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansionEconomy(s, a, ok, fail);

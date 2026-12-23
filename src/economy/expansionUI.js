@@ -7,6 +7,7 @@ import * as economy from './expansionEconomy.js';
 import * as inventory from './expansionInventory.js';
 import * as pets from './expansionFamiliars.js';
 import { freePremium } from './freeEconomy.js';
+import { wildsLock } from './wilds.js';
 
 // The journal describes geography, never a list of teleport destinations.
 // All links point at the first *physical* landmark on the way.
@@ -308,7 +309,7 @@ export function createExpansionUI({read,now,clock,btn,actions,img,note,sheet,clo
         </div>`;
     }).join('');
     sheet('exp-familiars','Фамильяры','1 активный спутник · смена бесплатна',
-      actions(btn('Премиум-фамильяры в лавке ›','premium',secondary))+
+      actions(btn('Премиум-фамильяры в лавке ›','premium',secondary),wildsLock(read())?'':btn('Звёзды и обереги ›','wild:tab:fams',secondary))+
       `<p class="small">Спутники помогают разными способами. Уголёк остаётся рядом и не занимает слот.</p>${visual}`+
       actions(btn('Закрыть','close',secondary)));
   }

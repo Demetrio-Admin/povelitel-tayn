@@ -42,6 +42,9 @@ const supplyLock = (s, item) => item === 'rare' && !s.trailOpen ? 'Подним�
   : item === 'frost' && !s.springOpen ? 'Отогрей источник Огнём II.'
   : item === WATER_ITEM ? waterStatus(s).lock
   : Object.hasOwn(EE.expansionItemDefinitions, item) ? (EE.expandedSupplyLock?.(s, item) || '') : '';
+// Находка из дальней чащи открывает рецепт и заказы на него раньше, чем
+// игрок поднимет валун или отогреет источник. Сами места остаются закрытыми.
+const recipeSupplyLock = (s, item) => s.wilds?.known[item] ? '' : supplyLock(s, item);
 export function freeSource(s, id, now = s.now) {
   const item = sourceMap.get(id);
   if (!item || (item === WATER_ITEM && !s.free?.adventure)) return null;
@@ -126,7 +129,7 @@ function recipe(s, [kind, product, count, input, seconds, gross, fee, xp], legac
   }
   for (const k of Object.keys(needs)) if (needs[k]===0) delete needs[k];
   const lock = kind === 'S' && !s.mortar ? 'Купи ступку в хозяйстве.'
-    : kind === 'F' ? supplyLock(s, 'rare') : kind === 'T' ? supplyLock(s, 'frost')
+    : kind === 'F' ? recipeSupplyLock(s, 'rare') : kind === 'T' ? recipeSupplyLock(s, 'frost')
     : kind === 'PP' && !has(s, 'pot') ? 'Нужен широкий котёл.' : s.free.expansion ? (EE.expandedRecipeLock?.(s, kind) || '') : '';
   const stock = s.free.expansion ? homeInventory(s) : s.inventory;
   const missing = Object.keys(needs).filter(k => (stock[k] ?? 0) < needs[k]);
@@ -369,6 +372,7 @@ export function freeGoal(s) {
     .sort((a, b) => a.remainingMs - b.remainingMs)[0];
   const stock = s.free.expansion ? homeInventory(s) : s.inventory;
   const detail = freeItems[item].title + ' · ' + (stock[item] || 0) + '/' + job.needs[item];
+  if (!node && s.wilds?.known[item]) return { title: job.title, detail: detail + ' · в дальней чаще', target: 'wilds' };
   return { title: job.title, detail: node?.remainingMs ? detail + ' · ' + Math.ceil(node.remainingMs / 1000) + ' с' : detail,
     target: node?.id || (s.free.expansion && EE.expandedSourceTarget ? EE.expandedSourceTarget(item) : null) || 'board' };
 }

@@ -2761,6 +2761,10 @@ export function paintExpansionPortal(c, a, p, t) {
   } else if (kind === 'garden') {
     sprite(c, a.flora, x - 65, y+35, 101, 69);
     sprite(c, a.flora, x - 46, y-22, 75, 73, true);
+  } else if (kind === 'wilds') {
+    if (!p.locked) glow(c, x, y - 50, 150, '#8fd8ff80');
+    sprite(c, a.flora, x + 62, y - 18, 78, 62, true);
+    sprite(c, a.flora, x - 66, y + 10, 84, 64);
   }
   fingerpost(c,x+p.signOffset[0],y+p.signOffset[1],p.sign,kind==='garden'?'left':'up',p.locked,t);
 }

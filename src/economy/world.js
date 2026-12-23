@@ -10,6 +10,7 @@ import { freeBoard, freeUpgrades } from './freeEconomy.js';
 import { springStatus } from './springAdventure.js';
 import { shrine, foxCache, foxCache2, waterPool, springArt, springSpell, springHit, springGesture, followFox, resetAlly, clearSegment } from './springWorld.js';
 import { expansionStatus } from './expansionProgress.js';
+import { wildsLock } from './wilds.js';
 import { COMPANION_ART, EXPANSION_ASSETS, EXPANSION_PROPS, EXTRA_ACTOR_ART, SCENE_ART, SCENE_LAYOUT, SCENE_WIDTH, SCENE_HEIGHT, EXPANSION_PORTALS,
   sceneTitle, sceneApproach, sceneNav, sceneTargets, sceneWithinReach, isThreshold, sceneHit, gestureKind,
   createSceneHand, updateSceneHand, finishSceneHand } from './expansionWorld.js';
@@ -676,7 +677,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     if (p.portal) {
       lastGate = p.id;
       if (p.locked) {
-        onExpansionHint?.(expansion.scenes[p.kind].reason);
+        onExpansionHint?.(expansion.scenes[p.kind]?.reason || wildsLock(state));
         return;
       }
     }
@@ -708,7 +709,7 @@ export function createWorld(container, { onInteract, onPosition, onPlaceBed, tri
     const p = destination(id);
     if (!p) return false;
     // The walk to an open trail gives its map a head start.
-    if (p.portal && !p.locked && !LATE_LAYOUT[p.kind]) warmArt(SCENE_ART[p.kind]);
+    if (p.portal && !p.locked && SCENE_ART[p.kind] && !LATE_LAYOUT[p.kind]) warmArt(SCENE_ART[p.kind]);
     cancel();
     pin = p.id === goal.target ? null : p.id;
     goalNode = p; updateGuide(); report();

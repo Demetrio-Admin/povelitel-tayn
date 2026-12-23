@@ -11,6 +11,7 @@ import { neighbours } from './village.js';
 import { sealSpell } from './firstOrders.js';
 import { shrine, foxCache, foxCache2, waterPool } from './springWorld.js';
 import { EXPANSION_PORTALS, PORCH_ART } from './expansionWorld.js';
+import { wildsLock } from './wilds.js';
 import { expansionStatus } from './expansionProgress.js';
 import { greenhousePoint, hasExpansionUpgrade } from './expansionEconomy.js';
 
@@ -234,6 +235,10 @@ export function greenhouseNode(s, built = hasExpansionUpgrade(s, 'greenhouse'), 
     crop: built ? q?.plots?.greenhouse?.crop : null };
 }
 
+// Просвет в опушке слева от Спящего родника: дорога в дальнюю чащу.
+export const wildGate = { id: 'wilds', kind: 'wilds', name: 'Дальняя чаща', sign: 'Дальняя чаща', signOffset: [-6, -152], x: 1166, y: 3904,
+  w: 146, h: 110, approach: [0, 0], portal: true };
+
 export function navigation(bed, state = {}) {
   const { logMoved, trailOpen, free } = state;
   const log = logMoved ? blockers.log.to : blockers.log;
@@ -372,6 +377,7 @@ export function entities(state, placing = false, expansion = state.free?.expansi
           if (id==='road' && !state.free.expansion.swamp.owl) continue;
           nodes.push({ ...p, kind: id, locked: !expansion.scenes[id]?.available });
         }
+        nodes.push({ ...wildGate, locked: !!wildsLock(state) });
         nodes.push({ id: 'marfa', name: 'Марфа', k: 'npc-marfa', x: 1507, y: 4322, w: 97, h: 137,
           approach: [-60, 54], resident: true });
         if (expansion.lens.owned) nodes.push({ id: 'house-chest', name: 'Домашний сундук',
@@ -417,7 +423,7 @@ export function entities(state, placing = false, expansion = state.free?.expansi
 // resource patches and road entrances clear of generated trees and stones.
 export const keptClear = [...repair, ...resources, ...pocket, ...plots, ...clearings, spring, frost,
   cart,{x:cart.x+cart.wagon[0],y:cart.y+cart.wagon[1]},veda,goran,bird,lantern,blockers.log.to,
-  ...docks,board,well,...Object.values(estateSites),...Object.values(EXPANSION_PORTALS)];
+  ...docks,board,well,...Object.values(estateSites),...Object.values(EXPANSION_PORTALS),wildGate];
 export const props = map.props.filter(p =>
   p.x < glade.w && p.y >= 3450 && p.y <= 5430 &&
   !(p.x >= 1425 && p.y < 4880) &&

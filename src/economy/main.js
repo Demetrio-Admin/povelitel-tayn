@@ -19,6 +19,7 @@ import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
 import {createRegionalUI,isRegionalSite,regionalLabel} from './regionalUI.js';
+import {createWildsUI} from './wildsUI.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -49,7 +50,7 @@ const SPELL={
 };
 const NAMES={seal:'Камень под золой',cat:'Уголёк',bellows:'Печные мехи',cobweb:'Паутина',rubbish:'Старый хлам',broom:'Пол',hearth:'Печка',cauldron:'Котёл',goran:'Горан',cart:'Лекарь',veda:'Веда',bird:'Малиновка',bed:'Грядка',log:'Бревно',trail:'Валун',lantern:'Переправа',rare:'Светящийся гриб',spring:'Замёрзший родник',dust1:'Рунный камень',dust2:'Рунный камень',resin1:'Янтарная смола',resin2:'Янтарная смола'};
 const modal=$('eco-modal'),intro=$('eco-intro');
-const sheets=createSheets(modal,[$('eco-world'),$('eco-hud'),intro]);
+const backdrop=[$('eco-world'),$('eco-hud'),intro],sheets=createSheets(modal,backdrop);
 // A replay has its own ledger, controls and URL. Switching slots never resets either game.
 const params=new URL(location.href).searchParams;
 // The standalone Site is indexed at /. The build's local economy.html entry
@@ -181,7 +182,7 @@ const bgm=trial7?null:new Audio('./next/audio/home.mp3');
 if(bgm){bgm.loop=true;bgm.volume=.28;bgm.preload='none';}
 let currentCue=null,stepAt=0;
 function playMusic(){
-  if(sound){currentCue=audioCue(state,position,currentCue,cutsceneReplay);sound.setCue(currentCue);}
+  if(sound){currentCue=wilds.active()?'forest':audioCue(state,position,currentCue,cutsceneReplay);sound.setCue(currentCue);}
   else if(settings.music&&state.stage!=='select'&&!document.hidden)bgm.play().catch(()=>{});
 }
 function playAction(action,before,after){
@@ -324,7 +325,7 @@ function drawContext(goal){
   const id=near;
   const contextual=$('eco-context');contextual.hidden=palette||(id==='shrine' && position?.atShrine && state.free?.adventure?.started)||!playing()||!id||!!panel||placing||state.stage==='place'||(tutorial()&&settings.questVisible&&id!==goal.target&&id!=='cat');
   if(!contextual.hidden){
-    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({'trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',runeBed:'Рунная грядка',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
+    const need=requiredSpell(id),node=freeSource(state,id,validNow()),label=node?.remainingMs?'Когда снова?':need?(spell===need?'Применить':'Магия'):({wilds:'В чащу','trade-road':'На тракт','late-shop':'Лавка','trade-log':'Грибница','trade-still':'Куб','trade-annex':'Амбар','trade-hive':'Опылители',shrine:'Родник','fox-cache':'Открыть',[CACHE2_TARGET]:'Открыть',[WATER_TARGET]:'Заводь',kapel:state.free?.adventure?.claimed?'Капель':'Чутьё',cat:'Поговорить',bellows:'Мехи',cobweb:'Снять',rubbish:'Разобрать',broom:'Подмести',bed:'Грядка','bed-site':'Грядка','house-chest':'Сундук','veda-garden':'В сад',mill:'К мельнице',chamber:'В комнату','forest-gate':'В лес','swamp-gate':'На болота',familiar:'Фамильяр',greenhouse:'Теплица',runeBed:'Рунная грядка',bed2:'Грядка II',bed3:'Грядка III',hearth:state.free?'Улучшения':'Печка',goran:state.stage==='heal'?'Помочь':'Горан',cauldron:'Котёл',board:'Заказы'}[id]||(node?.ready||/^(wood|stone|herb|mushroom)/.test(id)?'Собрать':'Действовать'));
     setLabel($('eco-interact-label'),label);
     loadVisibleIcons(contextual);
   }
@@ -399,6 +400,7 @@ function drawHUD(){
   if(trial7)$('eco-app').classList.toggle('at-shrine',!!(position?.atShrine && state.free?.adventure?.started && !state.free.adventure.fox));
   const hud=$('eco-hud');
   hud.hidden=!world?.isReady()||!playing()||cutsceneReplay;
+  drawWilds();
   if($('eco-avatar').getAttribute('src')!==heroFile())$('eco-avatar').src=heroFile();
   setLabel($('eco-coins'),String(state.coins));setLabel($('eco-sapphires'),String(state.sapphires));
   const {level,nextXP}=freeLevel(state);
@@ -430,6 +432,13 @@ function drawHUD(){
   drawWork();drawSpells(goal);drawContext(goal);
   renderOnlineBadges();
   if(!hud.hidden)loadVisibleIcons(hud);
+}
+function drawWilds(){
+  const el=$('eco-wilds-open'),info=trial7&&state.free&&!wilds.active()&&!palette&&!placing&&!position?.atShrine&&!state.free.expansion?.scene?wilds.badge():null;
+  el.hidden=!info;
+  if(!info)return;
+  setLabel(el.querySelector('small'),info.fresh?'Савва просит помочь':info.rich?'Богатых вылазок: '+info.rich:'Рекорд: '+info.best);
+  el.classList.toggle('dot',info.fresh||info.grow);
 }
 function springControl(){
   const pet=!state.free?.expansion&&familiarHUD(state,validNow());
@@ -493,7 +502,7 @@ function renderWorld(){
   const goal=state.free?.adventure?screenGoal():getGoal(state);
   world?.setTutorialVisible(trial7?tutorial():settings.questVisible&&tutorial());
   if(world&&showGuide()!==appliedGuide){appliedGuide=showGuide();world.setGuideVisible(appliedGuide);}
-  world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay);
+  world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay||wilds.active());
 }
 function render(){
   if(!world&&!worldRequest&&state.stage!=='select')startWorld();
@@ -529,7 +538,7 @@ function closeSheet(renderAgain=true){
   if(!panel)return;
   if(panel==='social'){socialHall?.destroy();socialSelection++;socialBack=null;}
   if(hintSubject?.withinJournal)dismissHint();
-  panel=null;panelData=null;world?.setPaused(!playing());
+  panel=null;panelData=null;world?.setPaused(!playing()||wilds.active());wilds.closed();
   world?.setPlacement(placing||state.stage==='place');drawContext();
   if(renderAgain){drawHUD();renderWorld();}
   sheets.hide();
@@ -1176,7 +1185,7 @@ function walkBase(id,focus=false,description){
 function focusBase(id){return walkBase(id,true);}
 const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
   activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
-const free=createFreeUI({trial7,onlineNav,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,
+const free=createFreeUI({trial7,onlineNav,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,wilds:()=>wilds,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
   toast,itemImg,name,img,stats,row,coin,gems,reward,note,timerMarkup,optionSwitch,settings,saveSettings,recipeSheet,
@@ -1188,6 +1197,11 @@ const familiar=createFamiliarUI({read:()=>state,now:validNow,clock,sheet,btn,act
   collection:()=>expansion.collection(), getActive:()=>expansion.active()});
 const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions,img,note,sheet,close:closeSheet,dispatch,late:()=>late,exploring,suggestPlace,
   walk:walkBase,world:()=>world,toast,itemImg,name,settings,workTasks,openProject:free.openProject,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
+const wilds=createWildsUI({app,read:()=>state,dispatch,sheet,close:closeSheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),petImage,person:free.personPic,
+  draftKey:'koldovstvo.economy.wilds'+ledgerSuffix,changed:()=>{app.toggleAttribute('data-wilds',wilds.active());render();}});
+backdrop.push($('eco-wilds'));
+// Только для сборок проверки: в выпуске переменной нет, и строка исчезает.
+if(import.meta.env.VITE_WILDS_DEBUG)window.__wilds={state:()=>state,...wilds};
 const late=createLateUI({read:()=>state,clock,btn,actions,img,sheet,dispatch,modal,
   openCalendar:dailySheet,openGear:expansion.equipment,openProject:free.openProject});
 function springHint(highlight=true){
@@ -1256,6 +1270,7 @@ function foxFindRare(){
 }
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
+  if(id==='wilds'){wilds.show('prep');return;}
   if(palette){palette=false;drawSpells();drawWork();}
   if(id==='bog-herbalist'&&free.encounter(id))return;
   if(regional.encounter(id)||late.encounter(id)||expansion.encounter(id))return;
@@ -1443,6 +1458,7 @@ function action(actionName){
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
   if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
+  if(trial7&&playing()&&!cutsceneReplay&&wilds.action(actionName))return;
   if(playing()&&!cutsceneReplay&&(regional.action(actionName,panel,data)||late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
@@ -1695,7 +1711,7 @@ function releaseWorld(){
   worldHost.replaceChildren(loadingPanel);
 }
 
-render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
+render();wilds.resume();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
 setInterval(tick,350);
 // Don't run a permanent second animation loop on the world map.
 let heatFrame;

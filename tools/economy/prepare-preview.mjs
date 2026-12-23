@@ -40,6 +40,7 @@ async function addExpansionAssets(dir) {
 await addExpansionAssets('assets/economy/expansion');
 await addExpansionAssets('assets/economy/late');
 await addExpansionAssets('assets/economy/audio');
+await addExpansionAssets('assets/economy/wilds');
 for(const filename of files){
  const dst=path.join(dest,filename);
  await fs.mkdir(path.dirname(dst),{recursive:true});

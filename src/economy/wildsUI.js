@@ -2,7 +2,7 @@
 // Все правила живут в wilds.js. Здесь только показываем их и собираем строку
 // действий поляны, которая одним событием уходит в общий журнал игры.
 import './wilds.css';
-import { CAMP, KINDS, SCHOOLS, WILD_FAMS, GEAR, RANKS, STAR_COST, RICH_RUNS, POTION_GAIN, NPC_DEALS, biomeAt, isCamp, strengthAt, errandNow, wildsOf, wildsLock,
+import { CAMP, KINDS, SCHOOLS, WILD_FAMS, GEAR, RANKS, STAR_COST, RICH_RUNS, potionGain, NPC_DEALS, biomeAt, isCamp, strengthAt, errandNow, wildsOf, wildsLock,
   wildFam, ownedWildFams, powerParts, heroPower, schoolBonus, famBonus, manaMax, wildTheme, wildGlade, wildOdds, schoolHelper, playGlade, dealState,
   exitReward, lootEmpty, lootCount, half, gearCost, charmCost, mastery, nextMastery, richLeft } from './wilds.js';
 

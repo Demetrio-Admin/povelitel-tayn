@@ -156,7 +156,7 @@ test('осколки и сундуки дают три вылазки в сут�
   assert.equal(W.richLeft(next).left, 3);
   for (let i = 0; i < 40; i++) {
     const poor = enter({ ...s, wilds: { ...s.wilds, runs: 10 + i } }), g = W.wildGlade(poor);
-    for (const gift of [...g.exits.map(e => e.reward), ...g.things.map(t => t.gift)].filter(Boolean)) assert.ok(['items', 'mana', 'errand'].includes(gift.type), gift.type);
+    for (const gift of [...g.exits.map(e => e.reward), ...g.things.map(t => t.gift)].filter(Boolean)) assert.ok(['items', 'mana', 'treats', 'errand'].includes(gift.type), gift.type);
   }
 });
 
@@ -170,11 +170,80 @@ test('светящийся гриб из чащи открывает рецеп�
   assert.ok(run(found, { type: 'FREE_BREW', kind: 'F' }).brewing);
 });
 
-test('дома Сила растёт за монеты и находки', () => {
-  const rich = { ...start, coins: 1000, inventory: { ...start.inventory, resin: 20, herb: 20, mushroom: 20, dust: 20 } };
-  const s = run(rich, { type: 'WILD_GEAR', id: 'staff' }, { type: 'WILD_GEAR', id: 'staff' });
-  assert.equal(W.heroPower(s) - W.heroPower(rich), 20);
-  assert.equal(rich.coins - s.coins, 60 + 150);
-  const star = run({ ...s, wilds: { ...s.wilds, fams: { robin: { ...W.wildFam(s, 'robin'), shards: 9 } } } }, { type: 'WILD_STAR', id: 'robin' });
+test('дома Сила растёт за монеты и находки, но не выше дома', () => {
+  const rich = { ...start, coins: 1000, treats: 50, inventory: { ...start.inventory, resin: 20, herb: 20, mushroom: 20, dust: 20 } };
+  const s = run(rich, { type: 'WILD_GEAR', id: 'staff' });
+  assert.equal(W.heroPower(s) - W.heroPower(rich), W.gearPower('staff', 2));
+  assert.equal(rich.coins - s.coins, W.gearCost('staff', 1).coins);
+  refuse(s, { type: 'WILD_GEAR', id: 'staff' });
+  const star = run({ ...s, wilds: { ...s.wilds, fams: { robin: { ...W.wildFam(s, 'robin'), shards: 11 } } } }, { type: 'WILD_STAR', id: 'robin' });
   assert.deepEqual([star.wilds.fams.robin.stars, star.wilds.fams.robin.shards], [2, 1]);
+  const feed = step => ({ type: 'WILD_FEED', id: 'robin', step: String(step) });
+  refuse(s, feed(1), feed(3), { ...feed(2), id: 'owl' });
+  const fed = run(s, feed(2), feed(3));
+  assert.equal(fed.treats, 50 - W.feedCost(1) - W.feedCost(2));
+  assert.equal(W.famCap(fed), 3);
+  refuse(fed, feed(4));
+  assert.ok(W.famPower(fed, 'robin') > W.famPower(s, 'robin'));
+});
+
+test('находки, что не поместились в сумку, тоже идут в дело', () => {
+  const e = start.free.expansion, box = { ...e.storage, overflow: { resin: 9 } };
+  const s = { ...start, coins: 100, inventory: { ...start.inventory, resin: 1 }, free: { ...start.free, expansion: { ...e, storage: box } } };
+  const done = run(s, { type: 'WILD_GEAR', id: 'staff' }), need = W.gearCost('staff', 1).qty;
+  assert.equal(done.inventory.resin, 0);
+  assert.equal(done.free.expansion.storage.overflow.resin, 10 - need);
+  refuse({ ...s, free: start.free }, { type: 'WILD_GEAR', id: 'staff' });
+});
+
+test('новый ранг ждёт своей глубины', () => {
+  const herbs = Object.fromEntries(['mushroom', 'resin', 'herb', 'dust', 'rare', 'frost'].map(id => [id, 60]));
+  let s = { ...start, inventory: { ...start.inventory, ...herbs } };
+  for (let i = 0; i < 6; i++) s = run(s, { type: 'WILD_CHARM', id: 'robin', choice: String(i) });
+  assert.deepEqual([s.wilds.fams.robin.rank, s.wilds.fams.robin.charms], [1, [0, 0, 0, 0, 0, 0]]);
+  refuse(s, { type: 'WILD_CHARM', id: 'robin', choice: '0' });
+  run({ ...s, wilds: { ...s.wilds, best: 8 } }, { type: 'WILD_CHARM', id: 'robin', choice: '0' });
+});
+
+const at = (n, patch = {}, team = ['robin']) => { const s = enter(start); return { ...s, wilds: { ...s.wilds, runs: 9, run: { ...s.wilds.run, n, team, mana: 12, ...patch } } }; };
+test('у каждого пояса своё правило, после 25-й поляны их два', () => {
+  assert.deepEqual([1, 6, 11, 16, 21].map(W.rulesAt), [['double'], ['veil'], ['tide'], ['cold'], ['mirror']]);
+  for (let n = 26; n < 400; n++) assert.equal(new Set(W.rulesAt(n)).size, 2, n);
+  let seen = 0, mirrors = 0;
+  for (let seed = 1; seed < 80; seed++) {
+    // Опушка: первый куст вдвое.
+    let s = at(2, { seed: seed * 7919 }), g = W.wildGlade(s);
+    const [a, b] = g.things.filter(t => t.type === 'bush'), id = t => t.id.toString(36);
+    assert.equal(W.playGlade(s, id(a), g).last.gift.qty, a.qty * 2);
+    assert.equal(W.playGlade(s, id(a) + id(b), g).last.gift.qty, b.qty);
+    // Лунная чаща: спрятанную дорогу видит только сова.
+    s = at(7, { seed: seed * 7919 }); g = W.wildGlade(s);
+    const owl = W.wildGlade(at(7, { seed: seed * 7919 }, ['robin', 'owl']));
+    if (g.veiled) { seen++; assert.ok(owl.exits.some(e => e.veil)); assert.equal(new Set(owl.exits.map(e => e.slot)).size, owl.exits.length); }
+    // Затонувший бор: четыре дела и не больше.
+    s = at(12, { seed: seed * 7919 }); g = W.wildGlade(s);
+    const deeds = g.things.filter(t => t.type === 'bush' || t.type === 'wisp').map(id);
+    if (deeds.length > W.TIDE) { assert.ok(W.playGlade(s, deeds.slice(0, W.TIDE).join(''), g)); assert.equal(W.playGlade(s, deeds.join(''), g), null); }
+    // Стеклянная роща: за отражением пусто.
+    s = at(22, { seed: seed * 7919 }); g = W.wildGlade(s);
+    const fake = g.exits.find(e => e.fake);
+    if (fake) { mirrors++; assert.equal(g.exits.filter(e => e.mirror).length, 2); assert.ok(g.exits.some(e => e.mirror && !e.fake && JSON.stringify(e.reward) === JSON.stringify(fake.reward))); }
+  }
+  assert.ok(seen > 10 && mirrors > 10, seen + ' ' + mirrors);
+});
+
+test('мороз забирает чару, огонь и тоник согревают', () => {
+  let cold = 0, warm = 0;
+  for (let seed = 1; seed < 200 && (!cold || !warm); seed++) {
+    const s = { ...at(17, { seed: seed * 7919, mana: 30 }), coins: 99, xp: 90000 }, g = W.wildGlade(s);
+    for (const e of g.exits) {
+      const v = W.playGlade(s, e.slot, g);
+      if (!v) continue;
+      const next = run(s, { type: 'WILD_GLADE', id: e.slot, choice: e.slot, step: '17' });
+      const fire = W.KINDS[e.kind].school === 'fire';
+      assert.equal(next.wilds.run.mana, v.mana - Number(!fire));
+      if (fire) warm++; else cold++;
+    }
+  }
+  assert.ok(cold && warm);
 });

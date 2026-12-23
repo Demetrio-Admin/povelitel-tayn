@@ -11,6 +11,7 @@ import { settleExpansionInventory } from './expansionInventory.js';
 import { TRADE_DAILY, tradeAt, tradeAfterAction, tickTrade, carryTradeTime, herbPerks } from './lateEconomy.js';
 import { applyRegion, regionAt } from './regionalEconomy.js';
 import { applyWilds, isWildAction } from './wilds.js';
+import { applyHome, isHomeAction } from './home.js';
 import { rememberLedger } from './ledgerMemory.js';
 
 export const SAVE_KEY = 'koldovstvo.economy.alpha.v1';
@@ -320,6 +321,7 @@ function apply(s, a) {
   if (type.startsWith('PACK_')) return applyPackAction(s,a,ok,fail);
   if (type.startsWith('REGION_')) return applyRegion(s,a,ok,fail);
   if (isWildAction(type)) return applyWilds(s,a,ok,fail);
+  if (isHomeAction(type)) return applyHome(s,a,ok,fail);
   if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail('Сначала открой свободную игру.');
     return applyExpansionEconomy(s, a, ok, fail);

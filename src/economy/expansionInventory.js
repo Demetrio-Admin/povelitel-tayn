@@ -51,6 +51,29 @@ export function homeInventory(s) {
   return all;
 }
 
+// Для дома и чащи хозяйка берёт отовсюду: из сумки, сундука и с хранения.
+// Лесные находки часто не помещаются в сумку и сразу ложатся на хранение.
+export function pantry(s) {
+  const all = { ...s.inventory }, st = s.free?.expansion?.storage;
+  for (const box of [st?.chest, st?.overflow]) for (const [k,v] of Object.entries(box || {})) all[k] = own(all,k) + v;
+  return all;
+}
+export function fromPantry(s, item, qty) {
+  if (!safeItem(item) || !safeCount(qty) || own(pantry(s),item) < qty) return null;
+  const bag = { ...s.inventory }, e = s.free?.expansion, storage = { ...e?.storage };
+  let left = qty - Math.min(own(bag,item),qty);
+  bag[item] = own(bag,item) - (qty-left);
+  if (!left) return { inventory: bag };
+  for (const name of ['chest','overflow']) {
+    const box = { ...storage[name] }, n = Math.min(own(box,item),left);
+    if (!n) continue;
+    box[item] -= n; left -= n;
+    if (!box[item]) delete box[item];
+    storage[name] = box;
+  }
+  return { inventory: bag, free: { ...s.free, expansion: { ...e, storage } } };
+}
+
 const safeItem = key => typeof key === 'string' && /^[a-z][A-Za-z0-9]{0,31}$/.test(key) &&
   !Object.hasOwn(Object.prototype,key);
 const safeCount = n => Number.isSafeInteger(n) && n >= 1;

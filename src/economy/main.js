@@ -18,9 +18,7 @@ import {CACHE2_TARGET,WATER_TARGET,WATER_ITEM,familiarStatus} from './familiarPr
 import {createFamiliarUI, familiarHUD, WATER_LILY_ART} from './familiarUI.js';
 import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
-import {createRegionalUI,isRegionalSite,regionalLabel} from './regionalUI.js';
-import {createWildsUI} from './wildsUI.js';
-import {createHomeUI} from './homeUI.js';
+import {isRegionalSite,regionalLabel} from './regionalSites.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -183,7 +181,7 @@ const bgm=trial7?null:new Audio('./next/audio/home.mp3');
 if(bgm){bgm.loop=true;bgm.volume=.28;bgm.preload='none';}
 let currentCue=null,stepAt=0;
 function playMusic(){
-  if(sound){currentCue=wilds.active()?'forest':audioCue(state,position,currentCue,cutsceneReplay);sound.setCue(currentCue);}
+  if(sound){currentCue=wilds?.active()?'forest':audioCue(state,position,currentCue,cutsceneReplay);sound.setCue(currentCue);}
   else if(settings.music&&state.stage!=='select'&&!document.hidden)bgm.play().catch(()=>{});
 }
 function playAction(action,before,after){
@@ -436,7 +434,8 @@ function drawHUD(){
 }
 // Кнопка «Улучшения» в шапке становится домом, как только дом готов ожить.
 function drawHome(){
-  const el=$('eco-quick-upgrades'),info=trial7&&state.free&&!state.free.expansion?.scene?home.badge():null;
+  if(!home&&trial7&&state.free?.expansion)loadHome();
+  const el=$('eco-quick-upgrades'),info=trial7&&state.free&&!state.free.expansion?.scene?home?.badge():null;
   const key=info?'home':'homestead';
   if(el.dataset.action!==key)el.dataset.action=key;
   el.classList.toggle('is-home',!!info);
@@ -448,7 +447,7 @@ function drawHome(){
   if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
 }
 function drawWilds(){
-  const el=$('eco-wilds-open'),info=trial7&&state.free&&!wilds.active()&&!palette&&!placing&&!position?.atShrine&&!state.free.expansion?.scene?wilds.badge():null;
+  const el=$('eco-wilds-open'),info=trial7&&state.free&&wilds&&!wilds.active()&&!palette&&!placing&&!position?.atShrine&&!state.free.expansion?.scene?wilds.badge():null;
   el.hidden=!info;
   if(!info)return;
   setLabel(el.querySelector('small'),info.fresh?'Савва просит помочь':info.rich?'Богатых вылазок: '+info.rich:'Рекорд: '+info.best);
@@ -516,7 +515,7 @@ function renderWorld(){
   const goal=state.free?.adventure?screenGoal():getGoal(state);
   world?.setTutorialVisible(trial7?tutorial():settings.questVisible&&tutorial());
   if(world&&showGuide()!==appliedGuide){appliedGuide=showGuide();world.setGuideVisible(appliedGuide);}
-  world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay||wilds.active());
+  world?.render(state,exploring()?{}:goal);world?.setSpell(ritualSpell()||spell);world?.setPlacement((placing||state.stage==='place')&&!panel);world?.setPaused(!playing()||!!panel||cutsceneReplay||!!wilds?.active());
 }
 function render(){
   if(!world&&!worldRequest&&state.stage!=='select')startWorld();
@@ -552,7 +551,7 @@ function closeSheet(renderAgain=true){
   if(!panel)return;
   if(panel==='social'){socialHall?.destroy();socialSelection++;socialBack=null;}
   if(hintSubject?.withinJournal)dismissHint();
-  panel=null;panelData=null;world?.setPaused(!playing()||wilds.active());wilds.closed();
+  panel=null;panelData=null;world?.setPaused(!playing()||!!wilds?.active());wilds?.closed();
   world?.setPlacement(placing||state.stage==='place');drawContext();
   if(renderAgain){drawHUD();renderWorld();}
   sheets.hide();
@@ -1200,8 +1199,10 @@ function walkBase(id,focus=false,description){
   return focus?world?.focus(id):world?.interact(id);
 }
 function focusBase(id){return walkBase(id,true);}
-const regional=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
-  activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
+// Окна краёв приходят вместе с домом. До этого у них нечего показать: края закрыты.
+let regionalUI=null;
+const regional=Object.fromEntries(Object.entries({link:'',journalMarkup:'',localOrders:'',estateLinks:'',herbalist:null,premium:[],
+  encounter:false,action:false,tick:null,markSite:null}).map(([key,none])=>[key,(...args)=>regionalUI?regionalUI[key](...args):none]));
 const free=createFreeUI({trial7,onlineNav,read:()=>state,where:()=>position,now:validNow,clock,sheet,closeSheet,btn,actions,dispatch,regional,wilds:()=>wilds,
   walk:walkBase,focus:focusBase,exploring,expansion:()=>expansion,late:()=>late,worldReady:()=>world?.loaded,
   estatePreview:(...args)=>world?.estatePreview(...args),startPlacement:()=>{if(state.free?.expansion?.scene){expansion.guide('village');return;}placing=true;closeSheet();if(!exploring())world.focus('place');toast('Коснись свободного участка у дома.');},
@@ -1214,13 +1215,23 @@ const familiar=createFamiliarUI({read:()=>state,now:validNow,clock,sheet,btn,act
   collection:()=>expansion.collection(), getActive:()=>expansion.active()});
 const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions,img,note,sheet,close:closeSheet,dispatch,late:()=>late,exploring,suggestPlace,
   walk:walkBase,world:()=>world,toast,itemImg,name,settings,workTasks,openProject:free.openProject,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
-const wilds=createWildsUI({app,read:()=>state,dispatch,sheet,close:closeSheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),petImage,person:free.personPic,
-  draftKey:'koldovstvo.economy.wilds'+ledgerSuffix,changed:()=>{app.toggleAttribute('data-wilds',wilds.active());render();}});
-const home=createHomeUI({read:()=>state,now:validNow,dispatch,sheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),person:free.personPic,panel:()=>panel,openWilds:()=>wilds.show('prep')});
-home.onShelf(group=>free.catalogue(group,{reset:true}));
-backdrop.push($('eco-wilds'));
-// Только для сборок проверки: в выпуске переменной нет, и строка исчезает.
-if(import.meta.env.VITE_WILDS_DEBUG)window.__wilds={state:()=>state,...wilds};
+// Окна дома, чащи и дальних краёв приходят отдельными файлами, когда за малиновкой открылся
+// край. На первом экране их нет, и он не становится тяжелее.
+let wilds=null,home=null,homeLoad=null;
+function loadHome(){
+  homeLoad??=Promise.all([import('./regionalUI.js'),import('./wildsUI.js'),import('./homeUI.js')]).then(([{createRegionalUI},{createWildsUI},{createHomeUI}])=>{
+    regionalUI=createRegionalUI({read:()=>state,sheet,btn,img,modal,world:()=>world,dispatch,close:closeSheet,suggestPlace,toast,
+      activeMagic:()=>spell,clearMagic:()=>{spell=null;drawSpells();world?.setSpell(ritualSpell()||null);}});
+    wilds=createWildsUI({app,read:()=>state,dispatch,sheet,close:closeSheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),petImage,person:free.personPic,
+      draftKey:'koldovstvo.economy.wilds'+ledgerSuffix,changed:()=>{app.toggleAttribute('data-wilds',wilds.active());render();}});
+    home=createHomeUI({read:()=>state,now:validNow,dispatch,sheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),person:free.personPic,panel:()=>panel,openWilds:()=>wilds.show('prep')});
+    home.onShelf(group=>free.catalogue(group,{reset:true}));
+    backdrop.push($('eco-wilds'));
+    // Только для сборок проверки: в выпуске переменной нет, и строка исчезает.
+    if(import.meta.env.VITE_WILDS_DEBUG)window.__wilds={state:()=>state,...wilds};
+    render();wilds.resume();
+  }).catch(error=>{console.error('Дом не загрузился',error);setTimeout(()=>{homeLoad=null;},10000);});
+}
 const late=createLateUI({read:()=>state,clock,btn,actions,img,sheet,dispatch,modal,
   openCalendar:dailySheet,openGear:expansion.equipment,openProject:free.openProject});
 function springHint(highlight=true){
@@ -1289,7 +1300,7 @@ function foxFindRare(){
 }
 function onInteract(id){
   if(panel||!playing()||cutsceneReplay||!id)return;
-  if(id==='wilds'){wilds.show('prep');return;}
+  if(id==='wilds'){wilds?.show('prep');return;}
   if(palette){palette=false;drawSpells();drawWork();}
   if(id==='bog-herbalist'&&free.encounter(id))return;
   if(regional.encounter(id)||late.encounter(id)||expansion.encounter(id))return;
@@ -1477,7 +1488,7 @@ function action(actionName){
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
   if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
-  if(trial7&&playing()&&!cutsceneReplay&&(home.action(actionName)||wilds.action(actionName)))return;
+  if(trial7&&home&&playing()&&!cutsceneReplay&&(home.action(actionName)||wilds.action(actionName)))return;
   if(playing()&&!cutsceneReplay&&(regional.action(actionName,panel,data)||late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
@@ -1593,7 +1604,7 @@ function tick(active=true){
   const now=validNow();
   if(!playing())return;
   // После перерыва дом первым делом показывает, что заработал.
-  if(!greeted&&trial7&&world?.isReady()&&intro.hidden&&!panel&&!wilds.active()){greeted=true;home.greet();}
+  if(!greeted&&home&&world?.isReady()&&intro.hidden&&!panel&&!wilds.active()){greeted=true;home.greet();}
   // A suspended device may never fire visibilitychange. A pause is not a
   // personal sale. Hired sellers still use the full elapsed wall time.
   const present=active&&!document.hidden&&now-state.now<=2500;
@@ -1625,7 +1636,7 @@ function tick(active=true){
   if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
   if(traded||regionalChanged||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
-  if(panel){home.tick(modal);free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);regional.tick(panel,panelData);}
+  if(panel){home?.tick(modal);free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);regional.tick(panel,panelData);}
   if(panel==='brew-rush'||(panel==='recipe'&&!heatFrame))refreshBrewUI();
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
@@ -1733,7 +1744,7 @@ function releaseWorld(){
   worldHost.replaceChildren(loadingPanel);
 }
 
-render();wilds.resume();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
+render();if(state.stage==='select')showSelection();else if(state.stage==='expulsion')showExile();else intro.hidden=true;
 setInterval(tick,350);
 // Don't run a permanent second animation loop on the world map.
 let heatFrame;

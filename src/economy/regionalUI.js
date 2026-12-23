@@ -4,6 +4,7 @@ import {SCENES, expView, iconFile, waypoint} from './expansionUI.js';
 import {purchasedSection, purchasedIsOpen} from './catalogueUI.js';
 import {freeBoard} from './freeEconomy.js';
 import {eventAttrs} from './lateUI.js';
+import {REGIONS,siteOf} from './regionalSites.js';
 
 const art=key=>'./assets/economy/late/'+key+'.webp';
 const home=key=>'./assets/economy/world/'+key+'.webp';
@@ -18,62 +19,37 @@ const roadFeatures={
   glass:extra('greenhouse'),gemglass:extra('glassframe'),rack:art('seedrack'),shelf:art('shop-shelf'),
   gemshelf:art('shop'),seller:art('worker-seller'),gardener:art('worker-gardener'),courier:art('wagon'),
 };
-const roadLabels={house:'Домик',brew:'Котёл',stock:'Склад',stall:'Лавка',plot:'Мята',
-  contracts:'Заказы',caravan:'Обоз',rain:'Груз',exit:'Наружу',host:'Настасья'};
 const forestArt=id=>art('forest-'+id);
-const forestLabels={house:'Лесной дом',brew:'Котёл',stock:'Кладовая',stall:'Лавка',plot:'Питомник',plot2:'Грядка II',
-  contracts:'Заказы',irrigation:'Поливальня',roots:'Корни',lever:'Рычаг',seeds:'Семена',clearing:'Поляна',trail:'К дубу',exit:'Наружу',
-  caretaker:'Лесничая','seed-fern':'Папоротник','seed-heather':'Куст вереска','seed-bell':'Колокольчик'};
 const forestFeatures={...roadFeatures,house:forestArt('cottage'),stall:forestArt('stall'),plot:forestArt('nursery'),
   plot2:forestArt('nursery'),gemplot2:extra('glassframe'),irrigation:forestArt('sluice'),roots:sprite('life_leaf'),
   lever:forestArt('lever'),seeds:forestArt('seeds'),caretaker:forestArt('caretaker-portrait'),
   'seed-heather':sprite('flower_purple_01'),'seed-bell':sprite('flower_white_01'),
   shelf:forestArt('display'),gemshelf:forestArt('display'),hearth:forestArt('hearth'),gemhearth:forestArt('hearth')};
 const swampArt=id=>art('swamp-'+id);
-const swampLabels={house:'Дом на сваях',brew:'Котёл',stock:'Кладовая',stall:'Лавка',plot:'Камыш',
-  contracts:'Заказы',outpost:'Заводь',trail:'К травнице',exit:'Наружу',
-  'view-lower':'Нижний берег','view-upper':'Верхние мостки','lantern-ring':'Кольцо','lantern-notch':'Насечка',
-  'false-light':'Огонёк',channel:'Канал',niche:'Ниша','basket-current':'Следы течения','basket-ring':'Корзина'};
 const swampFeatures={...roadFeatures,house:swampArt('cottage'),stall:swampArt('stall'),plot:swampArt('reedbed'),
   rack:swampArt('rack'),glass:swampArt('reinforced-bed'),gemglass:swampArt('reinforced-bed'),
   hearth:swampArt('wax-hearth'),gemhearth:swampArt('wax-hearth-premium'),
   'lantern-ring':swampArt('lantern'),'lantern-notch':swampArt('lantern'),'false-light':swampArt('lantern-false'),niche:swampArt('niche'),
   'basket-ring':swampArt('basket')};
 const districts={
-  road:{id:'road',prefix:'reg-',labels:roadLabels,features:roadFeatures,view:regionView,label:'Торговый тракт',
-    where:'На тракте',home:'Подворье на тракте',events:['caravan','rain'],person:'host',personAt:'Хозяйка постоялого двора',
-    stateKey:'regional',locked:'Заказы и стройка откроются, когда раскроешь тайну Печати на тракте.'},
-  forest:{id:'forest',prefix:'forest-',labels:forestLabels,features:forestFeatures,view:forestView,label:'Лесная поляна',
+  road:{id:'road',...REGIONS.road,features:roadFeatures,view:regionView,label:'Торговый тракт',
+    where:'На тракте',home:'Подворье на тракте',events:['caravan','rain'],person:'host',personAt:'Хозяйка постоялого двора',locked:'Заказы и стройка откроются, когда раскроешь тайну Печати на тракте.'},
+  forest:{id:'forest',...REGIONS.forest,features:forestFeatures,view:forestView,label:'Лесная поляна',
     where:'На поляне травника',home:'Лесное хозяйство',events:['irrigation','roots','lever','seeds','seed-fern','seed-heather','seed-bell'],
-    person:'caretaker',personAt:'Лесничая',stateKey:'forestRegion',
+    person:'caretaker',personAt:'Лесничая',
     approach:{id:'clearing',where:'Поляна травника',entered:'inForestClearing',button:'Отметить лесное хозяйство',
       text:'Хозяйство слева от ожившего дуба. Иди через травяную поляну.',mark:'Вход на поляну травника'},
     locked:'Поляна травника откроется после того, как оживишь старый дуб.'},
-  swamp:{id:'swamp',prefix:'swamp-',labels:swampLabels,features:swampFeatures,view:swampView,label:'Заводь на сваях',
+  swamp:{id:'swamp',...REGIONS.swamp,features:swampFeatures,view:swampView,label:'Заводь на сваях',
     where:'На заводи',home:'Заводь на сваях',
     events:['view-lower','view-upper','lantern-ring','lantern-notch','false-light','channel','niche','basket-current','basket-ring'],
     atlasFeatures:{'view-lower':swampArt('lantern'),'basket-current':swampArt('basket')},
-    stateKey:'swampRegion',
     approach:{id:'outpost',where:'Заводь на сваях',entered:'inSwampOutpost',button:'Отметить настил к заводи',
       text:'У травницы один мост. За ним, на правом берегу, заводь.',mark:'Настил к заводи'},
     locked:'Травница предложит обустроить заводь после спасения Лунной совы.'},
 };
 const site=(d,id)=>d.prefix+id;
-function location(id){
-  if(typeof id!=='string')return null;
-  for(const d of Object.values(districts)){
-    const key=id.slice(d.prefix.length);
-    if(id.startsWith(d.prefix)&&Object.hasOwn(d.labels,key))return {d,key};
-  }
-  return null;
-}
-export const isRegionalSite=id=>!!location(id);
-export function regionalLabel(id,s){
-  const spot=location(id);
-  if(!spot)return '';
-  const {d,key}=spot;
-  return key==='house'&&s?.free?.expansion?.[d.stateKey]?.owned.house?'Войти':d.labels[key];
-}
+const location=id=>{const spot=siteOf(id);return spot&&{d:districts[spot.region],key:spot.key};};
 
 // All exits form a tree rooted in the original village. Only the illustration
 // uses these coordinates; gameplay still uses the real waypoint/door IDs.

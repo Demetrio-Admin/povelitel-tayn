@@ -74,4 +74,4 @@
 .wild-who{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:end}.wild-who img{width:92px;max-height:124px;object-fit:contain;object-position:bottom}
 .sheet .wild-who p{align-self:center;font-size:16px}
 @media(prefers-reduced-motion:reduce){.wild-tools .bump{animation:none}}
-#eco-app[data-wilds][data-journey] #eco-toast.toast{top:auto;bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+#eco-app[data-wilds][data-journey] #eco-toast.toast{top:auto;bottom:calc(104px + env(safe-area-inset-bottom,0px))!important}

@@ -15,7 +15,7 @@ const POT = { tonic: '+', essence: '*' };
 const CAST = { fire: 'Поджечь', telekinesis: 'Сдвинуть', life: 'Вырастить мост', astral: 'Развеять' };
 const GESTURE = { fire: 'Прижми палец и держи, пока огонь не разгорится', telekinesis: 'Возьми валун и оттащи в сторону',
   life: 'Проведи корень с берега на берег', astral: 'Сотри морок пальцем' };
-const MANY = { fire: 'терновника и льда', telekinesis: 'завалов', life: 'ручьёв', astral: 'морока' };
+const MANY = { fire: 'терновника, льда', telekinesis: 'завалов', life: 'ручьёв', astral: 'морока' };
 const CHARM_ART = ['icon_amulet_forest', 'icon_amulet_lunar', 'icon_amulet_frost', 'icon_amulet_focus', 'icon_amulet_forest', 'icon_amulet_lunar'];
 const SCHOOL_ART = { fire: 'icon_fire', telekinesis: 'icon_telekinesis', life: 'icon_heart', astral: 'icon_astral_lens' };
 const FINDS = {
@@ -112,7 +112,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
     const pots = Object.keys(POT).filter(id => s().inventory[id]).map(id => chip(itemIcon(id), `${name(id)}: ${s().inventory[id]}`));
     const paid = !rich.left && rich.price !== null;
     return `${errandCard()}
-      <h3>Кто пойдёт с тобой</h3><p>Сегодня в чаще больше всего <b>${theme.map(id => MANY[id]).join('</b> и <b>')}</b>.</p>
+      <h3>Кто пойдёт с тобой</h3><p>Сегодня в чаще больше всего <b>${theme.map(id => MANY[id]).join(', ').replace(/, ([^,]+)$/, ' и $1')}</b>.</p>
       <div class="wild-pick">${own.map(id => `<button type="button" data-action="wild:pick:${id}" aria-pressed="${team.includes(id)}">${img(famArt(id))}<b>${WILD_FAMS[id].title}</b>
         <em>${'★'.repeat(wildFam(s(), id).stars)}</em><span>${famLine(id)}</span></button>`).join('')}
         ${own.length < 3 ? `<div class="wild-free">${own.length === 1 ? 'Ещё двое могут пойти с тобой: Капель живёт у Спящего родника, Вереск в Старом лесу.' : 'Есть место ещё для одного фамильяра.'}</div>` : ''}</div>

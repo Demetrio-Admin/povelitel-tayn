@@ -24,7 +24,7 @@ const files=new Set([...assets.filter(e=>e.isFile()).map(e=>'assets/'+e.name),..
   ...uiArt.filter(e=>e.isFile()&&e.name.endsWith('.webp')).map(e=>'assets/economy/ui/'+e.name),
   ...['hearth-broken','hearth-repaired','hearth-lit','pot-old','pot-good','pot-upgrade','cobweb','rubbish','broom','bed','mortar','dryer','cat','cat-play','robin','robin-hurt','bellows','npc-goran','npc-veda'].map(k=>'assets/economy/world/'+k+'.webp'),
   ...['herb_bundle_01','rock_small_01','rune_sigil_01','icon_moon_herb','icon_mushroom','icon_resin','icon_dust','mushroom_blue_01','icon_potion_life','icon_reinforced_resin','icon_potion_mana','icon_coin','icon_sapphire','icon_fire','icon_telekinesis','icon_journal','icon_menu','icon_hand','portrait_goran','portrait_veda',
-    'icon_potion_warm','icon_potion_guard','icon_potion_brittle','icon_frost_herb','icon_amulet_lunar','icon_astral_lens','icon_gather','icon_alchemy','icon_heart','icon_seal','icon_bundle','icon_city','icon_bank','icon_wick','icon_ember','icon_compound','icon_map','icon_drop','icon_potion_stable','life_leaf'].map(k=>'assets/sprites/'+k+'.webp')]);
+    'icon_potion_warm','icon_potion_guard','icon_potion_brittle','icon_frost_herb','icon_amulet_lunar','icon_amulet_focus','icon_amulet_forest','icon_amulet_frost','icon_astral_lens','icon_gather','icon_alchemy','icon_heart','icon_seal','icon_bundle','icon_city','icon_bank','icon_wick','icon_ember','icon_compound','icon_map','icon_drop','icon_potion_stable','life_leaf'].map(k=>'assets/sprites/'+k+'.webp')]);
 // New areas are lazily decoded by the game. Include the bounded, separately
 // optimized expansion asset directory in the same private build.
 async function addExpansionAssets(dir) {

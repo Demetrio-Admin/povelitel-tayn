@@ -567,7 +567,7 @@ export function createWildWorld(cv) {
       if (!active) return;
       cv.setPointerCapture(e.pointerId);
       const p = toWorld(e);
-      down = { t: T, sx: e.clientX, sy: e.clientY, ...p, follow: false, at: 0 };
+      down = { t: T, sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, ...p, follow: false, at: 0 };
       if (cast) grip(p, true);
       else tap(p.x, p.y);
     });
@@ -669,8 +669,10 @@ export function createWildWorld(cv) {
   }
   function castTick(dt) {
     const o = cast.ob;
+    // Камера ещё подъезжает к преграде, а палец уже держит её на экране.
+    if (down) Object.assign(down, toWorld({ clientX: down.cx, clientY: down.cy }));
     if (cast.spell === 'fire') {
-      const hot = down && hyp(down.x - o.ox, down.y - o.oy + 14) < 104;
+      const hot = down && hyp(down.x - o.ox, down.y - o.oy + 14) < 128;
       o.heat = clamp(o.heat + (hot ? dt / cast.need : -dt * 0.35), 0, 1);
       cast.prog = o.heat;
       if (o.heat > 0)

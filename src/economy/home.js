@@ -13,8 +13,6 @@ export const HOME_ROOMS = {
   pot: { title: 'Зельеварня', opens: 1 }, garden: { title: 'Оранжерея', opens: 2 },
   shop: { title: 'Лавка', opens: 3 }, craft: { title: 'Мастерская', opens: 4 },
 };
-// Эти комнаты уже видны в разрезе, но ещё не построены.
-export const HOME_LATER = { clinic: ['Лечебница', 5], tower: ['Башня', 6], nest: ['Гнездо', 8], cellar: ['Погреб', 10] };
 export const HOME_MAX = 12;
 
 // Индекс — текущий уровень: ROOM_COST[3] переводит комнату с третьего на четвёртый.
@@ -26,7 +24,7 @@ const BUILD_COST = [0, 60, 90, 135, 220, 340, 530, 800, 1200, 1700, 2400, 3300, 
 const BUILD_MIN = [0, 0, 0, 0, 30, 43, 59, 77, 97, 120, 145, 173];
 const NEED_GLADE = [0, 0, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26];
 const BOTTLE = [24, 32, 44, 59, 80, 108, 145, 196];
-export const GUEST_TIERS = ['Соседи', 'Мастера', 'Купцы тракта', 'Лесничие', 'Люди городка', 'Маги Гильдии', 'Столичная знать', 'Совет магов'];
+export const GUEST_TIERS = ['Соседи', 'Мастера', 'Купцы', 'Лесничие', 'Люди городка', 'Маги Гильдии', 'Столичная знать', 'Совет магов'];
 export const roomCost = level => ROOM_COST[level];
 export const homeTier = H => Math.min(7, Math.floor((H - 1) / 5));
 export const bottlePrice = H => BOTTLE[homeTier(H)];
@@ -96,7 +94,7 @@ function earned(s, now) {
 }
 export function homeShift(s, now = s.now) {
   const { acc } = earned(s, now), base = Math.floor(acc / 1000);
-  return { coins: Math.floor(acc * (s.home.rare ? RARE_GAIN : 100) / 100000), base, rare: s.home.rare, treats: Math.floor(Math.min(SHIFT, Math.max(0, now - s.home.at)) / TREAT_MS),
+  return { coins: Math.floor(acc * (s.home.rare ? RARE_GAIN : 100) / 100000), base, rare: s.home.rare, worked: Math.min(SHIFT, Math.max(0, now - s.home.at)), treats: Math.floor(Math.min(SHIFT, Math.max(0, now - s.home.at)) / TREAT_MS),
     full: now >= s.home.at + SHIFT, endsAt: s.home.at + SHIFT };
 }
 

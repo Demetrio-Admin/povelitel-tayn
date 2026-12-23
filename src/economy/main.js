@@ -20,6 +20,7 @@ import {freeLevel,freeSource,freeBoard} from './freeEconomy.js';
 import {createLateUI,eventAttrs,portraitFor} from './lateUI.js';
 import {createRegionalUI,isRegionalSite,regionalLabel} from './regionalUI.js';
 import {createWildsUI} from './wildsUI.js';
+import {createHomeUI} from './homeUI.js';
 import {createExpansionUI,expItem,iconFile,expView,SCENES,FAMILIARS,petImage} from './expansionUI.js';
 import {sealSpell, sealMemory} from './firstOrders.js';
 import {playExpulsion} from './expulsion.js';
@@ -429,9 +430,22 @@ function drawHUD(){
     if(detail&&detail.textContent!==g.detail)detail.textContent=g.detail;
   }
   document.querySelector('.menu-button')?.classList.toggle('has-daily',playing()&&(!trial7||!!state.free)&&dailyStatus(state,validNow()).claimable);
-  drawWork();drawSpells(goal);drawContext(goal);
+  drawWork();drawSpells(goal);drawContext(goal);drawHome();
   renderOnlineBadges();
   if(!hud.hidden)loadVisibleIcons(hud);
+}
+// Кнопка «Улучшения» в шапке становится домом, как только дом готов ожить.
+function drawHome(){
+  const el=$('eco-quick-upgrades'),info=trial7&&state.free&&!state.free.expansion?.scene?home.badge():null;
+  const key=info?'home':'homestead';
+  if(el.dataset.action!==key)el.dataset.action=key;
+  el.classList.toggle('is-home',!!info);
+  if(!info){if(el.childElementCount)el.textContent='Улучшения';return;}
+  const markup=info.title+(info.sub?`<small>${info.sub}</small>`:'');
+  if(el.dataset.shown!==markup||!el.childElementCount&&info.sub){el.dataset.shown=markup;el.innerHTML=markup;}
+  el.classList.toggle('has-upgrade',info.dot);
+  const label=info.title+(info.sub?' · '+info.sub:'');
+  if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
 }
 function drawWilds(){
   const el=$('eco-wilds-open'),info=trial7&&state.free&&!wilds.active()&&!palette&&!placing&&!position?.atShrine&&!state.free.expansion?.scene?wilds.badge():null;
@@ -1202,6 +1216,8 @@ const expansion=createExpansionUI({read:()=>state,now:validNow,clock,btn,actions
   walk:walkBase,world:()=>world,toast,itemImg,name,settings,workTasks,openProject:free.openProject,openBag:free.bag,openKapel:familiar.open,openMainGarden:bedSheet,openRecipe:recipeSheet});
 const wilds=createWildsUI({app,read:()=>state,dispatch,sheet,close:closeSheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),petImage,person:free.personPic,
   draftKey:'koldovstvo.economy.wilds'+ledgerSuffix,changed:()=>{app.toggleAttribute('data-wilds',wilds.active());render();}});
+const home=createHomeUI({read:()=>state,now:validNow,dispatch,sheet,btn,actions,img,note,itemIcon,name,toast,play:cue=>sound?.play(cue),person:free.personPic,panel:()=>panel,openWilds:()=>wilds.show('prep')});
+home.onShelf(group=>free.catalogue(group,{reset:true}));
 backdrop.push($('eco-wilds'));
 // Только для сборок проверки: в выпуске переменной нет, и строка исчезает.
 if(import.meta.env.VITE_WILDS_DEBUG)window.__wilds={state:()=>state,...wilds};
@@ -1461,7 +1477,7 @@ function action(actionName){
   if(actionName==='cancel-place'){placing=false;render();return;}
   if(placing&&!panel&&actionName!=='place'){placing=false;render();}
   if(actionName==='bank'||actionName.startsWith('bank-'))return bankAction(actionName,data);
-  if(trial7&&playing()&&!cutsceneReplay&&wilds.action(actionName))return;
+  if(trial7&&playing()&&!cutsceneReplay&&(home.action(actionName)||wilds.action(actionName)))return;
   if(playing()&&!cutsceneReplay&&(regional.action(actionName,panel,data)||late.action(actionName,panel,data)||expansion.action(actionName,panel,data)))return;
   if(state.free?.adventure && !cutsceneReplay){
     if(actionName==='spring-go'){closeSheet();followSpring();return;}
@@ -1572,9 +1588,12 @@ function action(actionName){
     return;
   }
 }
+let greeted=false,hiddenAt=0;
 function tick(active=true){
   const now=validNow();
   if(!playing())return;
+  // После перерыва дом первым делом показывает, что заработал.
+  if(!greeted&&trial7&&world?.isReady()&&intro.hidden&&!panel&&!wilds.active()){greeted=true;home.greet();}
   // A suspended device may never fire visibilitychange. A pause is not a
   // personal sale. Hired sellers still use the full elapsed wall time.
   const present=active&&!document.hidden&&now-state.now<=2500;
@@ -1606,7 +1625,7 @@ function tick(active=true){
   if(panel==='homestead'&&traded&&!finished.length&&panelData?.category)free.catalogue(panelData.category,panelData);
   if(traded||regionalChanged||finished.length||JSON.stringify(old.gathered)!==JSON.stringify(state.gathered)||JSON.stringify(old.daily)!==JSON.stringify(state.daily)){render();persist();}
   else drawHUD();
-  if(panel){free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);regional.tick(panel,panelData);}
+  if(panel){home.tick(modal);free.tick(modal);familiar.tick(modal);expansion.tick(modal);late.tick(panel,panelData,traded);regional.tick(panel,panelData);}
   if(panel==='brew-rush'||(panel==='recipe'&&!heatFrame))refreshBrewUI();
   for(const node of modal.querySelectorAll('[data-timer]')){
     const t=node.dataset.timer==='brew'?state.brewing:state.crop;if(!t)continue;
@@ -1654,8 +1673,8 @@ if(storyOwner){
 window.addEventListener('pagehide',()=>{persist();sound?.visible(false);bgm?.pause();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden)sound?.visible(true);});
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){sound?.visible(false);persist();bgm?.pause();}
-  else{tick(false);playMusic();sound?.visible(true);funnel?.open(state.hero);}
+  if(document.hidden){hiddenAt=Date.now();sound?.visible(false);persist();bgm?.pause();}
+  else{if(hiddenAt&&Date.now()-hiddenAt>3600000)greeted=false;tick(false);playMusic();sound?.visible(true);funnel?.open(state.hero);}
 });
 if(sound){
   const gesture=e=>{if(e.isTrusted)sound.unlock();};

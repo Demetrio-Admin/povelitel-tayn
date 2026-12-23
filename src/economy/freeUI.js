@@ -150,9 +150,11 @@ export function createFreeUI({
     const dock=document.querySelector('#eco-quick-economy:not([hidden]) #eco-quick-upgrades')||document.querySelector('.dock[data-action="homestead"]');
     const available=list.some(u=>u.available)||!!expHouse(s)?.offers?.some(u=>u.available)||catalogueSapphires(s).some(u=>u.available)||
       !!s.free?.expansion?.swamp?.owl&&late().offers().some(u=>u.available);
-    dock.classList.toggle('has-upgrade',available);
-    const aria=available?'Улучшения · можно купить':'Улучшения';
-    if(dock.getAttribute('aria-label')!==aria)dock.setAttribute('aria-label',aria);
+    if(dock.dataset.action!=='home'){
+      dock.classList.toggle('has-upgrade',available);
+      const aria=available?'Улучшения · можно купить':'Улучшения';
+      if(dock.getAttribute('aria-label')!==aria)dock.setAttribute('aria-label',aria);
+    }
     const box=document.getElementById('eco-investment');
     const extra=expansion()?.shopPinned(), saved=savingGoal(list)||extra, u=extra||suggested(list);
     // In trial7 the player can compare an investment during a job or

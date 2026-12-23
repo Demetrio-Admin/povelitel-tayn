@@ -1,4 +1,7 @@
 import {motionOff} from './motion.js';
+// Длинное слово на узком экране переносится по слогам, а не рвётся где попало.
+export const soften = (text, from = 9) => text.replace(/[а-яё]+/gi, word => word.length < from ? word : word.replace(/([аеёиоуыэюя])(?=[бвгджзклмнпрстфхцчшщ][аеёиоуыэюя])/gi,
+  (vowel, _, at) => at > 1 && at < word.length - 3 ? vowel + '\u00AD' : vowel));
 // One backdrop per visit. Switching pages or updating a timer/ingredient must
 // not replay the entrance animation or move the player's scroll position.
 export function createSheets(root, background) {

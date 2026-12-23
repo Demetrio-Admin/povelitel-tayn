@@ -9,6 +9,7 @@ import { neighbours, villageStatus } from './village.js';
 import { money } from './villageUI.js';
 import { getGoal, growthStatus, TERMS } from './state.js';
 import { springGuide } from './springUI.js';
+import { soften } from './sheets.js';
 import {purchasedSection,purchasedIsOpen} from './catalogueUI.js';
 import { familiarStatus, WATER_ITEM } from './familiarProgress.js';
 import { gardenBlessing } from './familiarUI.js';
@@ -333,7 +334,7 @@ export function createFreeUI({
     const s = read();
     const grid = ids => `<div class="bag-grid">${ids.map(item =>
       `<button type="button" class="bag-item" data-action="item-${item}">
-        ${itemImg(item)}<span>${product(item)}</span><b>${s.inventory[item] || 0}</b></button>`).join('')}</div>`;
+        ${itemImg(item)}<span>${soften(product(item))}</span><b>${s.inventory[item] || 0}</b></button>`).join('')}</div>`;
     const supplies = ['herb','mushroom','resin','dust','rare','frost'];
     if(showWaterLily(s))supplies.push(WATER_ITEM);
     const recipes = [...new Set(freeRecipes(s).map(o=>o.product))];

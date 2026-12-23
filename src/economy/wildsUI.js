@@ -114,7 +114,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
     return `${errandCard()}
       <h3>Кто пойдёт с тобой</h3><p>Сегодня в чаще больше всего <b>${theme.map(id => MANY[id]).join(', ').replace(/, ([^,]+)$/, ' и $1')}</b>.</p>
       <div class="wild-pick">${own.map(id => `<button type="button" data-action="wild:pick:${id}" aria-pressed="${team.includes(id)}">${img(famArt(id))}<b>${WILD_FAMS[id].title}</b>
-        <em>${'★'.repeat(wildFam(s(), id).stars)}</em><span>${famLine(id)}</span></button>`).join('')}
+        <em>${wildFam(s(), id).stars} ★</em><span>${famLine(id)}</span></button>`).join('')}
         ${own.length < 3 ? `<div class="wild-free">${own.length === 1 ? 'Ещё двое могут пойти с тобой: Капель живёт у Спящего родника, Вереск в Старом лесу.' : 'Есть место ещё для одного фамильяра.'}</div>` : ''}</div>
       ${w.camp ? `<h3>Откуда начать</h3><div class="wild-from">${[0, ...Array.from({ length: w.camp / CAMP }, (_, i) => (i + 1) * CAMP).slice(-3)].map(n =>
         `<button type="button" data-action="wild:from:${n}" aria-pressed="${from === n}">${n ? 'Привал ' + n : 'Опушка'}<small>${n ? biomeAt(n + 1).title : 'больше находок'}</small></button>`).join('')}</div>` : ''}

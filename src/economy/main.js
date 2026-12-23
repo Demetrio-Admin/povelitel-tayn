@@ -8,7 +8,7 @@ import './portraits.css';
 import {portraitMarkup} from './portraits.js';
 import {createSkyClock} from './sky.js';
 import {bankReady} from './bank.js';
-import {createSheets} from './sheets.js';
+import {createSheets,soften} from './sheets.js';
 import {initialState,loadState,saveState,resetState,reduce,getGoal,getOrder,dailyStatus,potUpgradeStatus,extraOrders,speedStatus,brewStatus,growthStatus,TERMS,SAVE_KEY,OPENING} from './state.js';
 import {villageUI, money} from './villageUI.js';
 import {createFreeUI} from './freeUI.js';
@@ -558,7 +558,7 @@ function sheet(kind,title,sub,content,{portrait=null,data=null,focus=true}={}){
   const close=full?`<button class="sheet-close" type="button" data-action="${kind==='social'&&socialBack?'social-back':kind==='journal-orders'?'book':['settings','help'].includes(kind)?'menu':kind==='ruble-offer'?'ruble-back':'close'}" aria-label="${(kind==='social'&&socialBack)||['journal-orders','settings','help','ruble-offer'].includes(kind)?'Назад':'Закрыть'}"><i aria-hidden="true"></i></button>`:
     '<button class="sheet-close" type="button" data-action="close" aria-label="Закрыть">×</button>';
   sheets.show(kind,`<section class="sheet${full?' online-section':''}" role="dialog" aria-modal="true" aria-label="${title}">
-      ${full?'':close}<header class="sheet-head">${full?close:''}${!full&&portrait?portraitMarkup(portrait):''}<div><h2>${title}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${pill}</header>
+      ${full?'':close}<header class="sheet-head">${full?close:''}${!full&&portrait?portraitMarkup(portrait):''}<div><h2>${soften(title,14)}</h2>${sub?`<p class="sub">${sub}</p>`:''}</div>${pill}</header>
       <div class="sheet-body">${content}</div>${full?dockMarkup(navSection):''}</section>`,focus);
   if(full)renderOnlineBadges(true);
   if(tutorial()&&settings.questVisible){

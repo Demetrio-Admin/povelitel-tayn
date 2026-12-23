@@ -38,7 +38,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node --test tests/online-economy-*.mjs tests/economy-story-account.mjs tests/economy-account-rules.mjs tests/economy-progress-rules.mjs tests/economy-progress-edge.mjs tests/economy-opening-test.mjs tests/economy-funnel.mjs
+      - run: node --test tests/online-economy-*.mjs tests/economy-story-account.mjs tests/economy-account-rules.mjs tests/economy-progress-rules.mjs tests/economy-progress-edge.mjs tests/economy-opening-test.mjs tests/economy-funnel.mjs tests/economy-ledger-test.mjs tests/economy-home-test.mjs tests/economy-wilds-test.mjs
       - name: Published release matches the sources (no hand patches)
         run: node tools/economy/build-online-release.mjs && git diff --exit-code --stat -- online/economy/release online/economy/supabase/functions/economy-progress && test -z "$(git status --porcelain -- online/economy/release)"
       - run: npx vite build --mode economy-online --config vite.economy-online.config.js
@@ -60,5 +60,8 @@ jobs:
           VITE_ECONOMY_ONLINE_PUBLISHABLE_KEY: sb_publishable_spike_TEST
       - run: node tools/economy/prepare-preview.mjs dist-economy-navigation-preview
       - run: node tests/e2e/economy-online-navigation.mjs
+        env:
+          ECONOMY_DIST: dist-economy-navigation-preview
+      - run: node tests/e2e/economy-home.mjs
         env:
           ECONOMY_DIST: dist-economy-navigation-preview

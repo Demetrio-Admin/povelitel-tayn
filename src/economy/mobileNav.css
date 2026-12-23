@@ -29,7 +29,7 @@
 .coven-dock button{
   position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;
   min-width:0;min-height:44px;padding:2px 0 4px;gap:0;border:1px solid transparent;border-radius:9px;
-  background:none;color:#fff0c8;text-shadow:0 1px 2px #120d08;font:700 clamp(10px,3.3cqw,16px)/1.08 var(--title);
+  background:none;color:#fff0c8;text-shadow:0 1px 2px #120d08;font:700 clamp(11px,3.3cqw,16px)/1.08 var(--title);
 }
 .coven-dock button:active,.coven-dock [aria-current="page"]{
   border-color:#ffd078;background:radial-gradient(ellipse at 50% 25%,#8d743c56,#322b1c56);

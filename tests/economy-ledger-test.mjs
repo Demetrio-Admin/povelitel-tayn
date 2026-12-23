@@ -11,7 +11,7 @@ import { sapphireOffer } from '../src/economy/sapphireFamiliars.js';
 import { rubleCatalog } from '../src/economy/rubleCatalog.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL('./fixtures/economy-' + name + '.json', import.meta.url), 'utf8'));
-const saves = ['estate-6a6898e', 'forest-bb89b61', 'owl-7d7a535', 'road-f74c7f9'].map(n => [n, fixture(n).history]);
+const saves = ['estate-6a6898e', 'forest-bb89b61', 'owl-7d7a535', 'road-f74c7f9', 'home-7'].map(n => [n, fixture(n).history]);
 const full = (history, now = history.at(-1).now) => replayLedger({ version: LEDGER_VERSION, now, history });
 const plain = s => { const { history, base, ...rest } = JSON.parse(JSON.stringify(s)); return rest; };
 const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(freeze); } return o; };

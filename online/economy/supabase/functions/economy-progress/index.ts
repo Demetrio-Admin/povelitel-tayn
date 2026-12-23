@@ -344,6 +344,27 @@ function homeInventory(s) {
   for (const [k, v] of Object.entries(e.storage.chest)) all[k] = own(all, k) + v;
   return all;
 }
+function pantry(s) {
+  const all = { ...s.inventory }, st = s.free?.expansion?.storage;
+  for (const box of [st?.chest, st?.overflow]) for (const [k, v] of Object.entries(box || {})) all[k] = own(all, k) + v;
+  return all;
+}
+function fromPantry(s, item, qty) {
+  if (!safeItem(item) || !safeCount(qty) || own(pantry(s), item) < qty) return null;
+  const bag = { ...s.inventory }, e = s.free?.expansion, storage2 = { ...e?.storage };
+  let left = qty - Math.min(own(bag, item), qty);
+  bag[item] = own(bag, item) - (qty - left);
+  if (!left) return { inventory: bag };
+  for (const name2 of ["chest", "overflow"]) {
+    const box = { ...storage2[name2] }, n = Math.min(own(box, item), left);
+    if (!n) continue;
+    box[item] -= n;
+    left -= n;
+    if (!box[item]) delete box[item];
+    storage2[name2] = box;
+  }
+  return { inventory: bag, free: { ...s.free, expansion: { ...e, storage: storage2 } } };
+}
 var safeItem = (key) => typeof key === "string" && /^[a-z][A-Za-z0-9]{0,31}$/.test(key) && !Object.hasOwn(Object.prototype, key);
 var safeCount = (n) => Number.isSafeInteger(n) && n >= 1;
 function consumeHome(s, needs) {
@@ -791,9 +812,9 @@ function villageStatus(s, id, order2, resetAt) {
     } : {}
   };
   const receipt = s.village?.[id];
-  const count3 = receipt?.count || 0;
+  const count2 = receipt?.count || 0;
   const accepted = Boolean(receipt?.accepted);
-  const completed = count3 > 0 && !accepted && (!job.repeat || !s.free && !s.settlement || receipt.resetAt > s.now);
+  const completed = count2 > 0 && !accepted && (!job.repeat || !s.free && !s.settlement || receipt.resetAt > s.now);
   const locked = !s.potLevel || s.bird === "injured" ? "Сначала помоги Горану с малиновкой." : !s.free && !job.repeat && !s.trailOpen ? "Сначала открой Грибную тропу." : "";
   const paid = s.brewing || ["sell", "deliver", "complaint"].includes(s.stage);
   const goods = job.items.map((item) => {
@@ -804,13 +825,13 @@ function villageStatus(s, id, order2, resetAt) {
   return {
     ...job,
     pay: s.free ? freePay[id] : job.pay,
-    count: count3,
+    count: count2,
     accepted,
     completed,
     locked,
     goods,
     ready: goods.every((g) => g.enough),
-    orderId: "v-" + id + "-" + (count3 + 1),
+    orderId: "v-" + id + "-" + (count2 + 1),
     resetAt
   };
 }
@@ -1734,8 +1755,8 @@ function lightTargets(s, layer, focus, controls2) {
   const lamp = trade?.slots?.research;
   const bonus = lamp === "moonlamp" ? 2 : lamp === "waylamp" ? 1 : 0;
   if (!bonus || layer !== s.free.expansion.scene) return [];
-  const count3 = bonus + ((trade.tiers?.[lamp] || 1) - 1);
-  return lampClues[layer].filter((id) => id !== focus && controls2.some((c) => c.id === id)).slice(0, count3);
+  const count2 = bonus + ((trade.tiers?.[lamp] || 1) - 1);
+  return lampClues[layer].filter((id) => id !== focus && controls2.some((c) => c.id === id)).slice(0, count2);
 }
 function lateScene(s, id, familiar2, reason) {
   if (reason) return {
@@ -3044,8 +3065,8 @@ function applyExpansionPet(s, a, ok, fail) {
   const usage = id === "dragon" ? "call" + b.level : id === "kryazh" && key === "cache" ? ability.step : key;
   const accelerated = key === "cover" ? "treesap" : key === "patience" ? "mistmint" : null;
   let next = { ...p, progress: { ...p.progress, [usage]: accelerated ? String(e.nodes[accelerated] - ability.savedMs) : true } };
-  const [earned, xp] = award(next, "ability-" + usage, 5);
-  next = earned;
+  const [earned2, xp] = award(next, "ability-" + usage, 5);
+  next = earned2;
   const suffix = xp ? " · Связь +" + xp + " опыта." : "";
   const inv = (k, n) => ({ ...s.inventory, [k]: (s.inventory[k] || 0) + n });
   if (id === "salamander") return commit(
@@ -3100,10 +3121,10 @@ function expansionAfterPets(before, result, a) {
   const gathered = a.type === "EXP_GATHER" ? a.id : a.type === "FOX_WATER_HARVEST" ? "waterlily" : a.type === "GATHER" && rareIDs.has(a.id) ? a.id : a.type === "CAST" && /^(?:dust|resin)[12]$/.test(a.target || "") ? a.target : null;
   if (gathered && rareIDs.has(gathered) && (id === "griffin" || id === "owl" && gathered === "astraldust" && familiarSkill(next, "owl", "stars") === 2)) {
     const k = id === "owl" ? "stars" : "favor", limit = id === "owl" || familiarSkill(next, "griffin", "favor") === 2 ? 3 : 4;
-    const count3 = (n.progress[k] || 0) + 1;
-    n = { ...n, progress: { ...n.progress, [k]: count3 % limit } };
+    const count2 = (n.progress[k] || 0) + 1;
+    n = { ...n, progress: { ...n.progress, [k]: count2 % limit } };
     override = n;
-    if (count3 >= limit) bonus = gathered;
+    if (count2 >= limit) bonus = gathered;
   }
   if (!b.forest?.veresk && e.forest?.veresk) {
     id = "veresk";
@@ -3147,13 +3168,13 @@ function expansionAfterPets(before, result, a) {
   }
   if (!id || !mark && !override) return result;
   const p = override || entryOf(next, id);
-  const [earned, xp] = mark ? award(p, mark, amount, boostOnly) : [p, 0];
+  const [earned2, xp] = mark ? award(p, mark, amount, boostOnly) : [p, 0];
   if (!xp && !override) return result;
   const spec = expansionPetStatus(next, id);
   return {
     ...result,
     message: result.message + (xp ? " · " + spec.name + ": связь +" + xp + " опыта" : "") + (bonus ? " · " + spec.name + " нашёл ещё 1: " + (items[bonus] || bonus) + "." : ""),
-    state: { ...next, free: patchEntry(next, id, earned), inventory: bonus ? { ...next.inventory, [bonus]: (next.inventory[bonus] || 0) + 1 } : next.inventory }
+    state: { ...next, free: patchEntry(next, id, earned2), inventory: bonus ? { ...next.inventory, [bonus]: (next.inventory[bonus] || 0) + 1 } : next.inventory }
   };
 }
 
@@ -5388,7 +5409,7 @@ var batches = [
   ["T", "essence", 1, { frost: 1, herb: 1, mushroom: 1 }, 90, 100, 10, 20],
   ["PP", "potion", 4, { herb: 4, mushroom: 4 }, 100, 88, 8, 20]
 ];
-function recipe(s, [kind, product2, count3, input2, seconds, gross, fee, xp], legacy = false) {
+function recipe(s, [kind, product2, count2, input2, seconds, gross, fee, xp], legacy = false) {
   let needs = { ...input2 };
   const common = ["P", "A", "B", "PP", "PPP"].includes(kind);
   const saving = s.free.premium.spoon && common && s.free.spoonUses % 3 === 2;
@@ -5416,7 +5437,7 @@ function recipe(s, [kind, product2, count3, input2, seconds, gross, fee, xp], le
     kind,
     title,
     product: product2,
-    count: count3,
+    count: count2,
     needs,
     ms,
     baseMs,
@@ -7192,16 +7213,300 @@ function applyRegion(s, a, ok, fail) {
   }
 }
 
+// src/economy/home.js
+var isHomeAction = (type) => type.startsWith("HOME_");
+var HOUR = 36e5;
+var MINUTE2 = 6e4;
+var HOME_ROOMS = {
+  pot: { title: "Зельеварня", opens: 1 },
+  garden: { title: "Оранжерея", opens: 2 },
+  shop: { title: "Лавка", opens: 3 },
+  craft: { title: "Мастерская", opens: 4 }
+};
+var HOME_MAX = 12;
+var ROOM_COST = [
+  0,
+  25,
+  35,
+  55,
+  90,
+  145,
+  220,
+  340,
+  500,
+  720,
+  1e3,
+  1400,
+  1900,
+  2500,
+  3300,
+  4300,
+  5500,
+  7e3,
+  8900,
+  11100,
+  13800,
+  17e3,
+  21e3,
+  25500,
+  30500,
+  37e3,
+  44500,
+  59e3,
+  84e3,
+  121e3,
+  172500,
+  242500,
+  336e3,
+  458500,
+  617e3,
+  819500,
+  1076e3,
+  1398e3,
+  1799e3,
+  2295500
+];
+var BUILD_COST = [
+  0,
+  60,
+  90,
+  135,
+  220,
+  340,
+  530,
+  800,
+  1200,
+  1700,
+  2400,
+  3300,
+  4500,
+  6e3,
+  7900,
+  10200,
+  13100,
+  16700,
+  21e3,
+  26500,
+  32500,
+  4e4,
+  49e3,
+  6e4,
+  72500,
+  87500,
+  105e3,
+  140500,
+  199500,
+  287e3,
+  409e3,
+  575e3,
+  796500,
+  1086500,
+  1462e3,
+  1942e3,
+  255e4,
+  3313500,
+  4264e3,
+  5441e3
+];
+var BUILD_MIN = [0, 0, 0, 0, 30, 43, 59, 77, 97, 120, 145, 173];
+var NEED_GLADE = [0, 0, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26];
+var BOTTLE = [24, 32, 44, 59, 80, 108, 145, 196];
+var roomCost = (level) => ROOM_COST[level];
+var homeTier = (H) => Math.min(7, Math.floor((H - 1) / 5));
+var bottlePrice = (H) => BOTTLE[homeTier(H)];
+var SHIFT = 4 * HOUR;
+var RARE_ITEMS = ["rare", "frost"];
+var RARE_GAIN = 130;
+var GUEST_EVERY = 3 * MINUTE2;
+var TAKE_MIN = 5;
+var TREAT_MS = 50 * MINUTE2;
+var WORKS = {
+  pot: ["hearth", "pot", "capacity", "alchemy", "runeburner", "window", "enchantedhearth", "gemwindow", "still", "gemstill", "apprentice", "alchemist"],
+  garden: ["bed", "bed2", "growth", "yield", "roof", "seeds", "land", "greenhouse", "irrigation", "seedrack", "gemroof", "gemglass", "glassseedbed", "log", "gemlog", "pollinators", "gardener"],
+  shop: ["showcase", "facade", "stocktable", "shelf", "showcaseplus", "portfolio", "desk", "seller", "clerk", "stall"],
+  craft: ["mortar", "dryer", "workshop", "lens", "artifact", "sieve", "goldsieve", "bowl", "mechanic"]
+};
+var CREDIT_MAX = 10;
+var hasWork = (s, id) => !!(s.free?.upgrades?.[id] || s.free?.expansion?.trade?.owned?.[id] || hasExpansionUpgrade(s, id));
+var roomWorks = (s, room) => WORKS[room].filter((id) => hasWork(s, id));
+function homeLock(s) {
+  if (!s.free?.expansion) return "Сначала спаси малиновку.";
+  return s.orders ? "" : "Сдай один заказ с доски. Тогда соседи потянутся к дому.";
+}
+var openRooms = (H) => Object.keys(HOME_ROOMS).filter((id) => HOME_ROOMS[id].opens <= H);
+var dayAt = (now) => Math.floor((now + 5 * HOUR) / (24 * HOUR));
+var homeLevel = (s, now = s.now) => !s.home ? 1 : s.home.build && s.home.build.readyAt <= now ? s.home.build.to : s.home.level;
+function homeRooms(s, now = s.now) {
+  const H = homeLevel(s, now);
+  return Object.fromEntries(openRooms(H).map((id) => [id, Math.max(1, s.home?.rooms[id] || 1)]));
+}
+function homeCredit(s) {
+  const have = Object.fromEntries(Object.keys(WORKS).map((id) => [id, 1 + roomWorks(s, id).length]));
+  let level = 1;
+  while (level < CREDIT_MAX && openRooms(level).every((id) => have[id] > level)) level++;
+  return { level, rooms: Object.fromEntries(Object.keys(HOME_ROOMS).map((id) => [id, HOME_ROOMS[id].opens <= level ? Math.min(level, have[id]) : 0])) };
+}
+var familiars = (s) => 1 + Object.values(expansionFamiliars(s).owned).filter(Boolean).length;
+var homeHelpers = (s) => Math.min(3, Math.max(0, familiars(s) - 3));
+function hourMilli(s, now) {
+  const H = homeLevel(s, now), rooms = homeRooms(s, now);
+  const slow = Math.min(...["pot", "garden", "shop"].filter((id) => rooms[id]).map((id) => rooms[id]));
+  return (30 + 6 * (slow - 1)) * bottlePrice(H) * (10 + homeHelpers(s)) * 10;
+}
+var homeHour = (s, now = s.now) => Math.floor(hourMilli(s, now) / 1e3);
+function earned(s, now) {
+  const h = s.home, end = Math.min(now, h.at + SHIFT);
+  let { from, acc } = h;
+  const grow = (to, at) => {
+    if (to > from) {
+      acc += Math.round(hourMilli(s, at) * (to - from) / HOUR);
+      from = to;
+    }
+  };
+  if (h.build && h.build.readyAt > from && h.build.readyAt < end) grow(h.build.readyAt, h.build.readyAt - 1);
+  grow(end, end);
+  return { from: Math.max(from, h.from), acc };
+}
+function homeShift(s, now = s.now) {
+  const { acc } = earned(s, now), base = Math.floor(acc / 1e3);
+  return {
+    coins: Math.floor(acc * (s.home.rare ? RARE_GAIN : 100) / 1e5),
+    base,
+    rare: s.home.rare,
+    worked: Math.min(SHIFT, Math.max(0, now - s.home.at)),
+    treats: Math.floor(Math.min(SHIFT, Math.max(0, now - s.home.at)) / TREAT_MS),
+    full: now >= s.home.at + SHIFT,
+    endsAt: s.home.at + SHIFT
+  };
+}
+function homeNext(s, now = s.now) {
+  const H = homeLevel(s, now), h = s.home, rooms = homeRooms(s, now), best = s.wilds?.best || 0;
+  if (h?.build && h.build.readyAt > now) return { to: h.build.to, building: true, readyAt: h.build.readyAt, needs: [], can: false };
+  if (H >= HOME_MAX) return { to: null, max: true, needs: [], can: false };
+  const coins = BUILD_COST[H], glade = NEED_GLADE[H], ms = BUILD_MIN[H] * MINUTE2;
+  const needs = [
+    ...Object.keys(rooms).filter((id) => rooms[id] < H).map((id) => ({ id: "room", room: id, level: H, done: false })),
+    ...glade ? [{ id: "glade", glade, best, done: best >= glade }] : [],
+    { id: "coins", coins, done: s.coins >= coins }
+  ];
+  return { to: H + 1, coins, glade, ms, needs, can: needs.every((n) => n.done), opens: Object.keys(HOME_ROOMS).find((id) => HOME_ROOMS[id].opens === H + 1) || null };
+}
+var rng = (seed) => {
+  let a = seed >>> 0;
+  return () => {
+    a = a + 1831565813 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+};
+var guestRoom = (H) => 3 + Math.floor(H / 5);
+var guestShare = (served) => served < 24 ? 1 : served < 60 ? 0.5 : 0.25;
+function guestsWaiting(s, now = s.now) {
+  const h = s.home, max = guestRoom(homeLevel(s, now)), n = Math.min(max, Math.floor((now - h.guestAt) / GUEST_EVERY));
+  return { n, max, nextAt: n >= max ? null : h.guestAt + (n + 1) * GUEST_EVERY };
+}
+var servedToday = (h, now) => h.day === dayAt(now) ? h.dayGuests : 0;
+var SCHOOLS = ["fire", "telekinesis", "life", "astral"];
+function homeGuest(s, now = s.now) {
+  const h = s.home, n = h.guests, H = homeLevel(s, now), r = rng(Math.imul(n + 1, 48271) ^ h.seed % 2147483647), x = r(), y = r(), look = Math.floor(r() * 1e6);
+  const share = guestShare(servedToday(h, now)), pay = Math.max(45, 30 + Math.floor(homeHour(s, now) / 4)), xp = Math.round((10 + 2 * homeTier(H)) * share);
+  const recipes2 = freeRecipes(s).filter((q) => q.unlocked && q.kind !== "PP" && q.kind !== "PPP" && q.product && q.pay);
+  if (n > 1 && x < 0.3 && recipes2.length) {
+    const q = recipes2[Math.floor(y * recipes2.length)];
+    return { n, look, tier: homeTier(H), kind: "potion", item: q.product, qty: q.count, recipe: q.kind, coins: Math.round(pay * share) + q.pay, xp };
+  }
+  const known = SCHOOLS.filter((id) => s.magic[id]);
+  return { n, look, tier: homeTier(H), kind: "cast", school: known[n < 2 ? n % known.length : Math.floor(y * known.length)], coins: Math.round(pay * share), xp };
+}
+function applyHome(s, a, ok, fail) {
+  const lock = homeLock(s);
+  if (lock) return fail(lock);
+  const h = s.home, now = s.now;
+  if (a.type === "HOME_OPEN") {
+    if (h) return fail("Дом уже открыт.");
+    const { level: level2, rooms } = homeCredit(s);
+    return ok("free", "Дом ожил", { home: {
+      level: level2,
+      rooms,
+      build: null,
+      at: now,
+      from: now,
+      acc: 0,
+      rare: false,
+      seed: now,
+      guestAt: now - 2 * GUEST_EVERY,
+      guests: 0,
+      day: dayAt(now),
+      dayGuests: 0,
+      total: 0
+    } });
+  }
+  if (!h) return fail("Сначала загляни в дом.");
+  if (s.free.expansion.scene) return fail("Вернись домой.");
+  if (s.wilds?.run) return fail("Сначала вернись из чащи.");
+  const level = homeLevel(s), kept = Object.fromEntries(Object.keys(HOME_ROOMS).map((id) => [id, HOME_ROOMS[id].opens <= level ? Math.max(1, h.rooms[id] || 0) : 0]));
+  const settled = { ...h, ...earned(s, now), level, rooms: kept, build: h.build && h.build.readyAt > now ? h.build : null };
+  const save = (patch2, message = "", extra = {}) => ok("free", message, { ...extra, home: { ...settled, ...patch2 } });
+  if (a.type === "HOME_TAKE") {
+    const { coins, treats } = homeShift(s);
+    if (coins < TAKE_MIN) return fail("Дом только начал работать.");
+    return save({ at: now, from: now, acc: 0, rare: false, total: h.total + coins }, "Дом заработал +" + coins, { coins: s.coins + coins, treats: (s.treats || 0) + treats });
+  }
+  if (a.type === "HOME_RARE") {
+    if (!RARE_ITEMS.includes(a.item)) return fail("В котёл просится редкая трава из чащи.");
+    if (h.rare) return fail("В этой смене уже варится дорогое зелье.");
+    const spent = fromPantry(s, a.item, 1);
+    if (!spent) return fail("Редкая трава растёт в чаще.");
+    return save({ rare: true }, "Дорогое зелье: +30% к смене", spent);
+  }
+  if (a.type === "HOME_ROOM") {
+    if (!Object.hasOwn(HOME_ROOMS, a.id) || !kept[a.id]) return fail("Этой комнаты ещё нет.");
+    const from = kept[a.id];
+    if (a.step !== String(from + 1)) return fail("Комната уже изменилась.");
+    if (from >= level) return fail("Сначала подними весь дом до уровня " + (from + 1) + ".");
+    const coins = roomCost(from);
+    if (s.coins < coins) return fail("Не хватает монет: " + (coins - s.coins) + ".");
+    return save({ rooms: { ...kept, [a.id]: from + 1 } }, HOME_ROOMS[a.id].title + " · " + (from + 1), { coins: s.coins - coins });
+  }
+  if (a.type === "HOME_BUILD") {
+    const next = homeNext(s);
+    if (next.building) return fail("Стройка уже идёт.");
+    if (next.max) return fail("Выше дом пока не растёт.");
+    if (a.step !== String(next.to)) return fail("Дом уже изменился.");
+    const lack2 = next.needs.find((n) => !n.done);
+    if (lack2) return fail(lack2.id === "room" ? HOME_ROOMS[lack2.room].title + ": нужен уровень " + lack2.level + "." : lack2.id === "glade" ? "Дойди в чаще до поляны " + lack2.glade + "." : "Не хватает монет: " + (lack2.coins - s.coins) + ".");
+    if (next.ms) return save({ build: { to: next.to, readyAt: now + next.ms } }, "Стройка началась", { coins: s.coins - next.coins });
+    return save({ level: next.to, rooms: { ...kept, ...next.opens ? { [next.opens]: 1 } : {} } }, "Дом " + next.to, { coins: s.coins - next.coins });
+  }
+  if (a.type === "HOME_GUEST") {
+    const wait = guestsWaiting(s);
+    if (!wait.n) return fail("На крыльце пока пусто.");
+    if (a.step !== String(h.guests)) return fail("Этот гость уже ушёл.");
+    const g = homeGuest(s), left = { guests: h.guests + 1, guestAt: wait.n >= wait.max ? now - (wait.max - 1) * GUEST_EVERY : h.guestAt + GUEST_EVERY };
+    if (a.choice === "skip") return save(left, "Гость зайдёт в другой раз");
+    if (a.choice !== (g.kind === "potion" ? "give" : "cast")) return fail("Гость просит о другом.");
+    const day2 = { ...left, day: dayAt(now), dayGuests: servedToday(h, now) + 1 }, gain = { coins: s.coins + g.coins, xp: s.xp + g.xp };
+    if (g.kind === "potion") {
+      const spent = fromPantry(s, g.item, g.qty);
+      if (!spent) return fail("Такого зелья пока нет.");
+      return save(day2, "Гость доволен · +" + g.coins, { ...gain, ...spent });
+    }
+    return save({ ...day2, casts: { ...h.casts, [g.school]: (h.casts?.[g.school] || 0) + 1 } }, "Гость доволен · +" + g.coins, gain);
+  }
+  return fail("Дома так не делают.");
+}
+
 // src/economy/wilds.js
 var isWildAction = (type) => type.startsWith("WILD_");
-var ACTIONS2 = /* @__PURE__ */ new Set(["WILD_START", "WILD_GLADE", "WILD_HOME", "WILD_GEAR", "WILD_STAR", "WILD_CHARM"]);
+var ACTIONS2 = /* @__PURE__ */ new Set(["WILD_START", "WILD_GLADE", "WILD_HOME", "WILD_GEAR", "WILD_STAR", "WILD_CHARM", "WILD_FEED"]);
 var CAMP = 5;
 var RICH_RUNS = 3;
 var EXTRA_RUNS = 3;
 var extraPrice = (n) => 15 + 10 * n;
 var POTIONS = { "+": ["tonic", 20], "*": ["essence", 35] };
-var POTION_GAIN = { tonic: 20, essence: 35 };
-var SCHOOLS = {
+var potionGain = (s, id) => Math.max({ tonic: 20, essence: 35 }[id] || 0, Math.floor(heroPower(s) * ({ tonic: 5, essence: 9 }[id] || 0) / 100));
+var SCHOOLS2 = {
   fire: { title: "Огонь", of: "Огню" },
   telekinesis: { title: "Телекинез", of: "Телекинезу" },
   life: { title: "Жизнь", of: "Жизни", teacher: "Её подарит Вереск из старого леса." },
@@ -7224,20 +7529,25 @@ var WILD_FAMS = {
   hedgehog: { title: "Моховой ёж", of: "Ежа", trait: "+1 с каждого куста", solo: "ещё +1 с каждого куста", bush: 1 },
   magpie: { title: "Янтарная сорока", of: "Сороки", trait: "монет в сундуках больше на 25%", solo: "монет больше на 50%", coins: 25 },
   hare: { title: "Туманный заяц", of: "Зайца", trait: "+3 чары в запас", solo: "ещё +3 чары", mana: 3 },
-  moth: { title: "Чернильный мотылёк", of: "Мотылька", trait: "+1 осколок в каждой находке", solo: "ещё +1 осколок", shards: 1 },
+  moth: { title: "Чернильный мотылёк", of: "Мотылька", trait: "+1 осколок с каждой дороги", solo: "ещё +1 осколок", shards: 1 },
   griffin: { title: "Серебряный грифон", of: "Грифона", trait: "помогает с любой преградой", solo: "ещё +10 к любой преграде", all: 15 },
   dragon: { title: "Астральный дракон", of: "Дракона", trait: "помогает с любой преградой", solo: "ещё +10 к любой преграде", all: 25 }
 };
 var BIOMES = [
-  { id: "autumn", title: "Осенний лес", kinds: ["thorn", "rock", "stream", "mist"], items: ["mushroom", "resin", "herb"], rare: "dust" },
-  { id: "moon", title: "Лунная чаща", kinds: ["thorn", "rock", "stream", "mist"], items: ["herb", "mushroom", "dust"], rare: "rare" },
-  { id: "swamp", title: "Топь", kinds: ["thorn", "rock", "stream", "mist"], items: ["resin", "mushroom", "marshreed"], rare: "rare" },
-  { id: "frost", title: "Морозный бор", kinds: ["ice", "rock", "stream", "mist"], items: ["frost", "resin", "dust"], rare: "frost" },
-  { id: "glass", title: "Стеклянная роща", kinds: ["ice", "rock", "stream", "mist"], items: ["frost", "dust", "herb"], rare: "astraldust" }
+  { id: "autumn", title: "Рыжая опушка", rule: "double", kinds: ["thorn", "rock", "stream", "mist"], items: ["mushroom", "resin", "herb"], rare: "dust" },
+  { id: "moon", title: "Лунная чаща", rule: "veil", kinds: ["thorn", "rock", "stream", "mist"], items: ["herb", "mushroom", "dust"], rare: "rare" },
+  { id: "swamp", title: "Затонувший бор", rule: "tide", kinds: ["thorn", "rock", "stream", "mist"], items: ["resin", "mushroom", "marshreed"], rare: "rare" },
+  { id: "frost", title: "Морозный бор", rule: "cold", kinds: ["ice", "rock", "stream", "mist"], items: ["frost", "resin", "dust"], rare: "frost" },
+  { id: "glass", title: "Стеклянная роща", rule: "mirror", kinds: ["ice", "rock", "stream", "mist"], items: ["frost", "dust", "herb"], rare: "astraldust" }
 ];
+var TIDE = 4;
 var biomeAt = (n) => BIOMES[Math.floor((n - 1) / CAMP) % BIOMES.length];
+function rulesAt(n) {
+  const lap = Math.floor((n - 1) / 25), i = Math.floor((n - 1) / CAMP) % 5;
+  return lap ? [BIOMES[i].rule, BIOMES[(i + 1 + (lap - 1) % 4) % 5].rule] : [BIOMES[i].rule];
+}
 var isCamp = (n) => n % CAMP === 0;
-var strengthAt = (n) => 60 + 10 * n + Math.max(0, n - 15) * 4;
+var strengthAt = (n) => 60 + 10 * n + Math.round(9 * Math.max(0, n - 10) ** 2 / 5);
 var ERRANDS = [
   {
     id: "sleep",
@@ -7280,30 +7590,66 @@ var ERRANDS = [
     art: "heart",
     ask: "Чернила замёрзли прямо в чернильнице, и часы встали. А из Гильдии прислали письмо: велят молчать.",
     thanks: "Часы пошли! Лёд сошёл, и в письме проступила вторая строка: «Соберите тепло со всех земель»."
+  },
+  {
+    id: "mirror",
+    client: "Веда",
+    role: "травница",
+    target: "veda",
+    item: "Зеркальная роса",
+    at: 21,
+    coins: 320,
+    sapphires: 10,
+    xp: 120,
+    art: "drop",
+    ask: "По ночам в саду расцветает иней, а утром из каждого лепестка смотрит чужое лицо. Мои ученицы боятся выходить.",
+    thanks: "Лица ушли. На последнем лепестке остались дверь и пять замков. Кажется, Гильдия запирает за ней тепло."
+  },
+  {
+    id: "inn",
+    client: "Настасья",
+    role: "трактирщица",
+    target: "innkeeper",
+    item: "Тлеющий корень",
+    at: 26,
+    coins: 480,
+    sapphires: 12,
+    xp: 160,
+    art: "root",
+    ask: "Топим третий день, а на стенах иней. И всем постояльцам снится одна дверь.",
+    thanks: "Печь взялась с одной щепки! А дверь они мне нарисовали. Говорят, стоит она в чаще, куда люди не доходят."
   }
 ];
 var GEAR = {
-  staff: { title: "Посох", gain: 10, coins: 60, item: "resin", qty: 3 },
-  hat: { title: "Шляпа", gain: 5, coins: 30, item: "mushroom", qty: 3 },
-  cloak: { title: "Плащ", gain: 5, coins: 30, item: "herb", qty: 3 },
-  amulet: { title: "Амулет", gain: 7, coins: 45, item: "dust", qty: 1 }
+  staff: { title: "Посох", gain: 10, share: 140, item: "resin", qty: 3 },
+  hat: { title: "Шляпа", gain: 5, share: 75, item: "mushroom", qty: 3 },
+  cloak: { title: "Плащ", gain: 5, share: 75, item: "herb", qty: 3 },
+  amulet: { title: "Амулет", gain: 7, share: 110, item: "dust", qty: 1 }
 };
+var GEAR_COST = [0, 15, 25, 40, 60, 95, 150, 230, 330, 480, 670, 930, 1250, 1700];
 var gearCost = (id, level) => ({
-  coins: Math.round(GEAR[id].coins * level * (level + 3) / 20) * 5,
+  coins: Math.max(10, Math.round((GEAR_COST[level] || Infinity) * GEAR[id].share / 500) * 5),
   item: GEAR[id].item,
-  qty: GEAR[id].qty + (level - 1) * (id === "amulet" ? 1 : 2)
+  qty: GEAR[id].qty + Math.floor((level - 1) / 3)
 });
-var STAR_COST = [0, 8, 20, 40, 75, 130];
-var RANKS = ["лесной", "лунный", "морозный", "звёздный"];
-var CHARMS = [["mushroom", 3], ["resin", 3], ["herb", 3], ["mushroom", 4], ["resin", 4], ["dust", 1]];
-var charmCost = (rank, i) => ({
-  item: rank > 1 && i % 3 === 2 ? "frost" : rank > 0 && i === 2 ? "rare" : CHARMS[i][0],
-  qty: i === 5 ? 1 + rank : CHARMS[i][1] + rank * 2 - (rank === 1 && i === 2 ? 3 : 0)
-});
+var gearPower = (id, level) => Math.floor(GEAR[id].gain * (level - 1) * (1e3 + 45 * (level - 1)) / 1e3);
+function gearCap(s) {
+  const craft = homeRooms(s).craft;
+  return craft ? Math.max(4, craft + 1) : homeLevel(s) + 1;
+}
+var STAR_COST = [0, 10, 30, 80, 180, 350, 600];
+var RANKS = ["лесной", "луговой", "лунный", "болотный", "морозный", "стеклянный", "грозовой", "огненный", "звёздный", "астральный", "древний"];
+var RANK_GLADES = 8;
+var CHARM_RARE = [1, 4, 6, 10, 14, 20, 26, 34, 44, 56];
+var charmCost = (rank, i) => i % 2 === 0 ? { item: ["mushroom", "resin", "herb"][i / 2], qty: Math.min(15, 3 + 2 * rank) } : { item: rank ? ["dust", "rare", rank > 1 ? "frost" : "rare"][(i - 1) / 2] : "dust", qty: CHARM_RARE[rank] };
+var rankLock = (s, rank) => wildsOf(s).best < RANK_GLADES * rank ? RANK_GLADES * rank : 0;
+var FEED = [0, 1, 3, 4, 6, 8, 10, 12, 15, 17, 19, 21, 24, 26, 28, 31, 33, 36, 39, 41, 44, 46, 49, 52, 54, 57, 60, 63, 65, 68, 71, 74, 77, 80, 83, 85];
+var feedCost = (level) => FEED[level];
+var famCap = (s) => Math.min(FEED.length, 3 * homeLevel(s));
 var LEVELS = [0, 5, 15, 30, 50, 75, 105, 140, 180, 225];
 var mastery = (casts) => LEVELS.filter((n) => casts >= n).length;
-var freshFam = () => ({ shards: 0, stars: 1, rank: 0, charms: [0, 0, 0, 0, 0, 0] });
-var freshLoot = () => ({ coins: 0, items: {}, shards: {} });
+var freshFam = () => ({ level: 1, shards: 0, stars: 1, rank: 0, charms: [0, 0, 0, 0, 0, 0] });
+var freshLoot = () => ({ coins: 0, treats: 0, items: {}, shards: {} });
 var FRESH = {
   best: 0,
   camp: 0,
@@ -7321,7 +7667,7 @@ var FRESH = {
 };
 var wildsOf = (s) => s.wilds || FRESH;
 var wildFam = (s, id) => wildsOf(s).fams[id] || freshFam();
-var dayAt = (now) => Math.floor((now + 5 * 36e5) / 864e5);
+var dayAt2 = (now) => Math.floor((now + 5 * 36e5) / 864e5);
 function wildsLock(s) {
   if (!s.free?.expansion) return "Сначала спаси малиновку.";
   return s.orders ? "" : "Сдай один заказ с доски. Тогда Савва позовёт в чащу.";
@@ -7331,37 +7677,36 @@ function ownedWildFams(s) {
   return Object.keys(WILD_FAMS).filter((id) => id === "robin" || owned[id]);
 }
 var errandNow = (s) => ERRANDS[wildsOf(s).order] || null;
-var count2 = (o) => Object.values(o || {}).filter(Boolean).length;
-function homeWorks(s) {
-  const e = s.free?.expansion;
-  if (!e) return 0;
-  return count2(s.free.upgrades) + Object.keys(e.economy?.upgrades || {}).filter((id) => id !== "dryer" && hasExpansionUpgrade(s, id)).length + count2(e.trade?.owned) + count2(e.regional?.owned) + count2(e.forestRegion?.owned) + count2(e.swampRegion?.owned);
+function famPower(s, id, f = wildFam(s, id)) {
+  return Math.floor((1e4 + 1500 * f.level + 15 * f.level * f.level) * (100 + 15 * f.rank) * (10 + 2 * (f.stars - 1)) / 1e6);
 }
+var topFams = (s) => ownedWildFams(s).map((id) => ({ id, power: famPower(s, id) })).sort((a, b) => b.power - a.power).slice(0, 3);
 function powerParts(s) {
-  const w = wildsOf(s), { level } = freeLevel(s), works = homeWorks(s);
-  const gear = Object.keys(GEAR).reduce((sum2, id) => sum2 + GEAR[id].gain * (w.gear[id] - 1), 0);
-  const stars = ownedWildFams(s).reduce((sum2, id) => sum2 + wildFam(s, id).stars - 1, 0);
+  const w = wildsOf(s), { level } = freeLevel(s), rooms = Object.values(homeRooms(s)).reduce((a, b) => a + b, 0);
   return [
     { id: "hero", title: s.hero === "warlock" ? "Колдун" : "Ведьма", n: 100 },
     { id: "level", title: "Уровень " + level, n: 4 * level },
-    { id: "home", title: "Хозяйство: " + works, n: 3 * works },
-    { id: "lens", title: "Лунная линза", n: s.free?.expansion?.lens?.owned ? 8 : 0 },
-    { id: "gear", title: "Вещи", n: gear },
-    { id: "stars", title: "Звёзды фамильяров: " + stars, n: 3 * stars }
+    { id: "home", title: "Дом " + homeLevel(s) + ", все комнаты", n: 3 * rooms },
+    { id: "gear", title: "Вещи", n: Object.keys(GEAR).reduce((sum2, id) => sum2 + gearPower(id, w.gear[id]), 0) },
+    { id: "fams", title: "Трое сильнейших фамильяров", n: topFams(s).reduce((sum2, f) => sum2 + f.power, 0) },
+    { id: "lens", title: "Лунная линза", n: s.free?.expansion?.lens?.owned ? 8 : 0 }
   ];
 }
 var heroPower = (s) => powerParts(s).reduce((sum2, p) => sum2 + p.n, 0);
-var schoolBonus = (s, id, casts = wildsOf(s).casts[id]) => !s.magic[id] ? 0 : (s.magic[id] >= 2 ? 12 : 0) + 6 * (mastery(casts) - 1);
+var castsOf = (s, id, casts = wildsOf(s).casts[id]) => casts + (s.home?.casts?.[id] || 0);
+function schoolBonus(s, id, casts) {
+  if (!s.magic[id]) return 0;
+  const ranks = mastery(castsOf(s, id, casts)) - 1;
+  return (s.magic[id] >= 2 ? 12 : 0) + Math.max(6 * ranks, Math.floor(heroPower(s) * 2 * ranks / 100));
+}
 function famBonus(s, id) {
-  const f = wildFam(s, id), xp = s.free?.expansion?.pets?.entries?.[id]?.xp || 0;
-  const bond = [15, 75, 250, 700].filter((n) => xp >= n).length;
-  const grown = 10 * (f.stars - 1) + 14 * f.rank + 2 * f.charms.filter(Boolean).length + 4 * bond;
-  const spec = WILD_FAMS[id];
-  return spec.kinds ? 25 + grown : spec.all ? spec.all + (f.stars > 1 ? 10 : 0) + Math.floor(grown / 2) : 0;
+  const f = wildFam(s, id), xp = s.free?.expansion?.pets?.entries?.[id]?.xp || 0, spec = WILD_FAMS[id], power = famPower(s, id, f);
+  const bond = 4 * [15, 75, 250, 700].filter((n) => xp >= n).length;
+  return spec.kinds ? 15 + Math.floor(power / 2) + bond : spec.all ? spec.all + (f.stars > 1 ? 10 : 0) + Math.floor(power / 4) + bond : 0;
 }
 var perk = (s, team, key) => team.reduce((sum2, id) => sum2 + (WILD_FAMS[id][key] || 0) * (wildFam(s, id).stars > 1 ? 2 : 1), 0);
-var manaMax = (s, team) => 10 + 2 * houseStage(s) + perk(s, team, "mana");
-var rng = (seed) => {
+var manaMax = (s, team) => 10 + Math.floor(homeLevel(s) / 3) + perk(s, team, "mana");
+var rng2 = (seed) => {
   let a = seed >>> 0;
   return () => {
     a = a + 1831565813 | 0;
@@ -7375,7 +7720,7 @@ var helpers = (team, kind) => team.filter((id) => WILD_FAMS[id].kinds?.includes(
 var passable = (s, team, kind) => !!s.magic[KINDS[kind].school] || helpers(team, kind).length > 0;
 function wildTheme(s, run = wildsOf(s).runs) {
   if (run === 0) return ["fire", "telekinesis"];
-  const r = rng(seedFor(s, run)), list2 = Object.keys(SCHOOLS).filter((id) => s.magic[id]);
+  const r = rng2(seedFor(s, run)), list2 = Object.keys(SCHOOLS2).filter((id) => s.magic[id]);
   const a = list2.splice(Math.floor(r() * list2.length), 1)[0];
   return [a, list2[Math.floor(r() * list2.length)]].filter(Boolean);
 }
@@ -7383,18 +7728,19 @@ var NPCS = ["boot", "hungry", "glasses", "trader", "iva"];
 function rewardFor(r, s, run, k) {
   const n = run.n + 1, x = r(), biome = biomeAt(n), who = r(), sub = r();
   const herbs = { type: "items", item: sub < 0.5 ? biome.rare : biome.items[0], qty: Math.round((sub < 0.5 ? 1.3 : 2.6) * k) };
-  if (!run.rich) return x < 0.8 ? herbs : { type: "mana", qty: 3 };
+  if (!run.rich) return x < 0.4 ? { type: "treats", qty: Math.round((1 + n / 40) * k) } : x < 0.8 ? herbs : { type: "mana", qty: 3 };
   if (x < 0.42) {
     const own2 = ownedWildFams(s);
-    return { type: "shards", fam: who < 0.7 ? run.team[Math.floor(sub * run.team.length)] : own2[Math.floor(sub * own2.length)], qty: Math.round((3 + n / 6) * k) };
+    return { type: "shards", fam: who < 0.7 ? run.team[Math.floor(sub * run.team.length)] : own2[Math.floor(sub * own2.length)], qty: Math.round((2.4 + n / 40) * k) };
   }
-  if (x < 0.64) return { type: "coins", qty: Math.round((8 + n) * k) };
+  if (x < 0.64) return { type: "coins", qty: Math.round((16 + 2.2 * n) * k) };
   return x < 0.85 ? herbs : { type: "mana", qty: k > 1 ? 4 : 3 };
 }
 function wildGlade(s) {
-  const w = wildsOf(s), run = w.run, n = run.n, r = rng(run.seed + n * 7919 + run.pick * 131);
-  const pick = (a) => a[Math.floor(r() * a.length)], biome = biomeAt(n), camp = isCamp(n), first = w.runs === 0 && run.from === 0 && n <= 2;
+  const w = wildsOf(s), run = w.run, n = run.n, r = rng2(run.seed + n * 7919 + run.pick * 131);
+  const pick = (a) => a[Math.floor(r() * a.length)], biome = biomeAt(n), rules = rulesAt(n), camp = isCamp(n), first = w.runs === 0 && run.from === 0 && n <= 2;
   const errand = errandNow(s), exits = [];
+  let veiled = false;
   if (camp) exits.push({ slot: "E", kind: null, power: 0, reward: rewardFor(r, s, run, 1) });
   else {
     const many = first ? 2 : r() < 0.34 ? 3 : 2;
@@ -7420,6 +7766,21 @@ function wildGlade(s) {
       const at = (n + 1 - errand.at) % 2 || !open.includes(exits[hard].kind) ? Math.max(0, easy) : hard;
       exits[at].reward = { type: "errand", id: errand.id };
     }
+    if (rules.includes("veil") && many === 2) {
+      const reward = rewardFor(r, s, run, 2), kind = open[Math.floor(r() * open.length)], power = Math.round(strengthAt(n) * 0.95);
+      const slot = { AB: "D", AD: "B", CB: "A", CD: "E" }[slots.join("")];
+      if (run.team.includes("owl")) exits.push({ slot, kind, power, hard: false, veil: true, reward });
+      else veiled = true;
+    }
+    if (rules.includes("mirror") && !isCamp(n + 1)) {
+      const list2 = exits.filter((e) => open.includes(e.kind) && e.reward.type !== "errand" && !e.veil), fake = Math.floor(r() * 2);
+      if (list2.length > 1) {
+        const real = list2[1 - fake];
+        list2[fake].reward = { ...real.reward };
+        list2[fake].fake = true;
+        list2[fake].mirror = real.mirror = true;
+      }
+    }
   }
   const things = [], add2 = (type, data = {}) => things.push({ id: things.length, type, ...data });
   const bushes = camp ? 2 : 3 + Math.floor(r() * 3);
@@ -7430,23 +7791,23 @@ function wildGlade(s) {
     const pool = ["wilt", "lamp", "high", "hidden"], events2 = first ? [n === 1 ? "lamp" : "high"] : [pool.splice(Math.floor(r() * 4), 1)[0]];
     if (!first && r() < 0.45) events2.push(pick(pool));
     for (const e of events2) {
-      const gold = r() < 0.5, fam = pick(run.team), qty = 6 + Math.floor(n / 2) + Math.floor(r() * 5);
+      const gold = r() < 0.5, fam = pick(run.team), qty = 11 + Math.floor(1.6 * n) + Math.floor(r() * 5);
       add2(e, {
         school: { wilt: "life", lamp: "fire", high: "telekinesis", hidden: "astral" }[e],
-        gift: e === "wilt" ? { type: "items", item: biome.rare, qty: 2 } : !run.rich ? { type: "items", item: biome.items[1], qty: 2 } : gold ? { type: "coins", qty } : { type: "shards", fam, qty: 2 }
+        gift: e === "wilt" ? { type: "items", item: biome.rare, qty: 2 } : !run.rich ? gold ? { type: "treats", qty: 1 } : { type: "items", item: biome.items[1], qty: 2 } : gold ? { type: "coins", qty } : { type: "shards", fam, qty: 1 }
       });
     }
     if (first && n === 2) add2("npc", { who: "hungry" });
     else if (!first && r() < 0.38) add2("npc", { who: pick(NPCS) });
     else if (!first && n % CAMP <= 2 && r() < 0.16) add2("wisp");
   }
-  return { n, biome, camp, exits, things, seed: Math.floor(r() * 1e9) };
+  return { n, biome, rules, veiled, camp, exits, things, seed: Math.floor(r() * 1e9) };
 }
 function wildOdds(s, run, exit2, potion = null) {
   const { school } = KINDS[exit2.kind], w = wildsOf(s), base = heroPower(s), learned = schoolBonus(s, school, run.casts?.[school] ?? w.casts[school]);
   const famId = helpers(run.team, exit2.kind).sort((a, b) => famBonus(s, b) - famBonus(s, a))[0] || null;
   const fam = famId ? famBonus(s, famId) : 0, all = run.team.reduce((sum2, id) => sum2 + (WILD_FAMS[id].all ? famBonus(s, id) : 0), 0);
-  const drink = POTION_GAIN[potion] || 0, total2 = base + learned + fam + all + drink, ratio = total2 / exit2.power;
+  const drink = potion ? potionGain(s, potion) : 0, total2 = base + learned + fam + all + drink, ratio = total2 / exit2.power;
   const known = !!s.magic[school] || !!famId;
   let cost = ratio >= 1.5 ? 1 : ratio >= 1.2 ? 2 : ratio >= 1 ? 3 : ratio >= 0.82 ? 5 : 0;
   if (cost > 1 && famId && wildFam(s, famId).stars >= 2) cost--;
@@ -7472,24 +7833,26 @@ var put2 = (box, key, n) => {
   if (!box[key]) delete box[key];
 };
 var itemsIn = (l) => Object.values(l.items).reduce((a, b) => a + b, 0);
-var lootEmpty = (l) => !l.coins && !itemsIn(l) && !Object.keys(l.shards).length;
-var cloneLoot = (l) => ({ coins: l.coins, items: { ...l.items }, shards: { ...l.shards } });
+var lootEmpty = (l) => !l.coins && !l.treats && !itemsIn(l) && !Object.keys(l.shards).length;
+var cloneLoot = (l) => ({ coins: l.coins, treats: l.treats || 0, items: { ...l.items }, shards: { ...l.shards } });
 var merge = (a, b) => {
   a.coins += b.coins;
+  a.treats += b.treats || 0;
   for (const key of ["items", "shards"]) for (const [k, n] of Object.entries(b[key])) put2(a[key], k, n);
   return a;
 };
 var half = (l) => ({
   coins: Math.ceil(l.coins / 2),
+  treats: Math.ceil((l.treats || 0) / 2),
   items: Object.fromEntries(Object.entries(l.items).map(([k, n]) => [k, Math.ceil(n / 2)])),
   shards: Object.fromEntries(Object.entries(l.shards).map(([k, n]) => [k, Math.ceil(n / 2)]))
 });
 var NPC_DEALS = {
-  boot: [{ school: "life", gift: (n) => ({ type: "coins", qty: 12 + Math.floor(n / 2) }) }],
+  boot: [{ school: "life", gift: (n) => ({ type: "coins", qty: 14 + n }) }],
   hungry: [{ pay: ["mushroom", 2], gift: () => ({ type: "items", item: "tonic", qty: 1 }) }],
   glasses: [{ school: "astral", gift: () => ({ type: "items", item: "dust", qty: 2 }) }],
-  trader: [{ pay: ["resin", 3], gift: (n) => ({ type: "coins", qty: 20 + Math.floor(n / 2) }) }, { coins: 20, gift: () => ({ type: "items", item: "tonic", qty: 1 }) }],
-  iva: [{ gift: () => ({ type: "mana", qty: 3 }) }, { gift: (n, team) => ({ type: "shards", fam: team[0], qty: 3 }) }]
+  trader: [{ pay: ["resin", 3], gift: (n) => ({ type: "coins", qty: 20 + n }) }, { coins: 20, gift: () => ({ type: "items", item: "tonic", qty: 1 }) }],
+  iva: [{ gift: () => ({ type: "mana", qty: 3 }) }, { gift: (n, team) => ({ type: "shards", fam: team[0], qty: 2 }) }]
 };
 function dealState(s, v, thing, i) {
   const deal = NPC_DEALS[thing.who]?.[i];
@@ -7499,7 +7862,8 @@ function dealState(s, v, thing, i) {
   const can = deal.school && !helper && !s.magic[deal.school] ? false : cost > v.mana ? false : deal.pay && have < deal.pay[1] ? false : !(deal.coins && s.coins + v.coins < deal.coins);
   return { deal, helper, cost, have, can };
 }
-var exitReward = (run, v, exit2) => exit2.reward.type !== "errand" || !v.found ? exit2.reward : run.rich ? { type: "shards", fam: run.team[0], qty: 5 } : { type: "mana", qty: 3 };
+var exitReward = (run, v, exit2) => exit2.reward.type !== "errand" || !v.found ? exit2.reward : run.rich ? { type: "shards", fam: run.team[0], qty: 3 } : { type: "mana", qty: 3 };
+var mirage = (n) => ({ type: "items", item: biomeAt(n).items[2], qty: 1 });
 function playGlade(s, acts, glade = wildGlade(s)) {
   const run = wildsOf(s).run;
   const v = {
@@ -7518,7 +7882,8 @@ function playGlade(s, acts, glade = wildGlade(s)) {
     last: null
   };
   const max = manaMax(s, run.team);
-  const gain = (g) => {
+  const deeds = () => v.taken.filter((id) => glade.things[id].type !== "reward").length;
+  const gain = (g, road = false) => {
     if (g.type === "mana") {
       const had = v.mana;
       v.mana = Math.max(had, Math.min(max, had + g.qty));
@@ -7533,8 +7898,12 @@ function playGlade(s, acts, glade = wildGlade(s)) {
       v.loot.coins += qty;
       return { ...g, qty };
     }
+    if (g.type === "treats") {
+      v.loot.treats += g.qty;
+      return g;
+    }
     if (g.type === "shards") {
-      const qty = g.qty + perk(s, run.team, "shards");
+      const qty = g.qty + (road ? perk(s, run.team, "shards") : 0);
       put2(v.loot.shards, g.fam, qty);
       return { ...g, qty };
     }
@@ -7565,8 +7934,11 @@ function playGlade(s, acts, glade = wildGlade(s)) {
     }
     const thing = glade.things[parseInt(ch, 36)];
     if (!thing || v.taken.includes(thing.id) || thing.type === "fire") return null;
-    if (thing.type === "bush") v.last = { thing, gift: gain({ type: "items", item: thing.item, qty: thing.qty + perk(s, run.team, "bush") }) };
-    else if (thing.type === "reward") v.last = { thing, gift: gain(thing.gift) };
+    if (thing.type !== "reward" && glade.rules.includes("tide") && !glade.camp && deeds() >= TIDE) return null;
+    if (thing.type === "bush") {
+      const twice = glade.rules.includes("double") && !v.taken.some((id) => glade.things[id].type === "bush") ? 2 : 1;
+      v.last = { thing, gift: gain({ type: "items", item: thing.item, qty: (thing.qty + perk(s, run.team, "bush")) * twice }) };
+    } else if (thing.type === "reward") v.last = { thing, gift: gain(thing.gift, true) };
     else if (thing.type === "wisp") {
       v.wisp = true;
       v.last = { thing };
@@ -7596,8 +7968,9 @@ function playGlade(s, acts, glade = wildGlade(s)) {
   }
   return v;
 }
+var gladeWarm = (s, acts, v) => v.team.includes("salamander") || /[+*]/.test(acts) || v.casts.fire > wildsOf(s).casts.fire;
 function richLeft(s, now = s.now) {
-  const w = wildsOf(s), today = w.day === dayAt(now), used = today ? w.dayRuns : 0, extra = today ? w.extra : 0;
+  const w = wildsOf(s), today = w.day === dayAt2(now), used = today ? w.dayRuns : 0, extra = today ? w.extra : 0;
   return { left: Math.max(0, RICH_RUNS - used), extra, price: extra < EXTRA_RUNS ? extraPrice(extra) : null };
 }
 function applyWilds(s, a, ok, fail) {
@@ -7606,14 +7979,13 @@ function applyWilds(s, a, ok, fail) {
   if (!ACTIONS2.has(a.type)) return fail("Такого в чаще не бывает.");
   const w = wildsOf(s), run = w.run;
   const save = (patch2, message = "", extra = {}) => ok("free", message, { ...extra, wilds: { ...w, ...patch2 } });
-  const pay = (item, qty) => (s.inventory[item] || 0) >= qty ? { ...s.inventory, [item]: s.inventory[item] - qty } : null;
   if (a.type === "WILD_START") {
     if (run) return fail("Ты уже в чаще.");
     if (s.free.expansion.scene) return fail("Тропа в чащу начинается у деревни.");
     const team = String(a.id || "").split(",").filter(Boolean), own2 = ownedWildFams(s), from = Number(a.step || 0);
     if (!team.length || team.length > 3 || new Set(team).size !== team.length || team.some((id) => !own2.includes(id))) return fail("Выбери, кого взять с собой.");
     if (!Number.isSafeInteger(from) || from < 0 || from % CAMP || from > w.camp) return fail("До этого привала ты ещё не доходил.");
-    const today = dayAt(s.now), used = w.day === today ? w.dayRuns : 0, rows = richLeft(s), paid = a.choice === "sapphire";
+    const today = dayAt2(s.now), used = w.day === today ? w.dayRuns : 0, rows = richLeft(s), paid = a.choice === "sapphire";
     if (paid && (rows.left || rows.price === null || s.sapphires < rows.price)) return fail(rows.left ? "Сегодня ещё есть богатые вылазки." : "Не хватает сапфиров.");
     const rich = rows.left > 0 || paid, seed = seedFor(s, w.runs);
     return save(
@@ -7633,8 +8005,8 @@ function applyWilds(s, a, ok, fail) {
     if (a.step !== String(run.n) || !/^[0-9a-z!?A-E+*]{0,32}$/.test(a.id || "")) return fail("Эта поляна уже позади.");
     const glade = wildGlade(s), v = playGlade(s, a.id || "", glade);
     if (!v) return fail("Здесь так не пройти.");
-    const inventory3 = { ...s.inventory };
-    for (const [k, n] of Object.entries(v.used)) inventory3[k] -= n;
+    const inventory2 = { ...s.inventory };
+    for (const [k, n] of Object.entries(v.used)) inventory2[k] -= n;
     if (a.type === "WILD_GLADE") {
       const exit2 = glade.exits.find((e2) => e2.slot === a.choice);
       if (a.choice === "W" ? !v.wisp : !exit2 || !v.open.includes(a.choice)) return fail("Эта тропа ещё закрыта.");
@@ -7647,17 +8019,18 @@ function applyWilds(s, a, ok, fail) {
         found: v.found,
         loot: v.loot,
         safe: v.safe,
-        reward: a.choice === "W" ? { type: "mana", qty: 3 } : exitReward(run, v, exit2)
+        reward: a.choice === "W" ? { type: "mana", qty: 3 } : exit2.fake ? mirage(run.n) : exitReward(run, v, exit2)
       };
+      if (glade.rules.includes("cold") && !glade.camp && !gladeWarm(s, a.id || "", v)) next.mana = Math.max(0, next.mana - 1);
       if (camp2) {
         next.safe = merge(cloneLoot(v.safe), v.loot);
         next.loot = freshLoot();
-        next.mana = Math.max(v.mana, Math.min(max, v.mana + 4));
+        next.mana = Math.max(next.mana, Math.min(max, next.mana + 4));
       }
       const e = s.free.expansion, entries2 = { ...e.pets.entries };
       for (const id of run.team) if (id !== "robin") entries2[id] = { xp: 0, seen: {}, levels: {}, charges: 0, progress: {}, ...entries2[id], xp: (entries2[id]?.xp || 0) + 1 };
       return save({ casts: v.casts, best: Math.max(w.best, n), camp: newCamp ? n : w.camp, run: next }, "", {
-        inventory: inventory3,
+        inventory: inventory2,
         coins: s.coins + v.coins,
         xp: s.xp + (fresh ? 6 : 0),
         sapphires: s.sapphires + (newCamp ? 2 : 0),
@@ -7667,7 +8040,7 @@ function applyWilds(s, a, ok, fail) {
     const camp = isCamp(run.n), all = merge(cloneLoot(v.safe), camp ? v.loot : half(v.loot)), errand = v.found ? errandNow(s) : null;
     const fams = { ...w.fams }, known = { ...w.known };
     for (const [k, n] of Object.entries(all.items)) {
-      inventory3[k] = (inventory3[k] || 0) + n;
+      inventory2[k] = (inventory2[k] || 0) + n;
       known[k] = true;
     }
     for (const [id, n] of Object.entries(all.shards)) {
@@ -7686,7 +8059,8 @@ function applyWilds(s, a, ok, fail) {
       },
       errand ? errand.client + " ждёт с благодарностью" : "Ты дома",
       {
-        inventory: inventory3,
+        inventory: inventory2,
+        treats: (s.treats || 0) + all.treats,
         coins: s.coins + v.coins + all.coins + (errand?.coins || 0),
         sapphires: s.sapphires + (errand?.sapphires || 0),
         xp: s.xp + (errand?.xp || 0)
@@ -7696,10 +8070,11 @@ function applyWilds(s, a, ok, fail) {
   if (run) return fail("Сначала вернись домой.");
   if (a.type === "WILD_GEAR") {
     if (!Object.hasOwn(GEAR, a.id)) return fail("Такой вещи нет.");
-    const c2 = gearCost(a.id, w.gear[a.id]), inventory3 = pay(c2.item, c2.qty);
+    const now = w.gear[a.id], c2 = gearCost(a.id, now), spent2 = fromPantry(s, c2.item, c2.qty);
+    if (now >= gearCap(s)) return fail(homeRooms(s).craft ? "Сначала подними Мастерскую до уровня " + now + "." : "Сначала подними дом до уровня " + now + ".");
     if (s.coins < c2.coins) return fail("Не хватает монет: " + (c2.coins - s.coins) + ".");
-    if (!inventory3) return fail("Не хватает: " + freeItems[c2.item].title + ".");
-    return save({ gear: { ...w.gear, [a.id]: w.gear[a.id] + 1 } }, GEAR[a.id].title + ": Сила +" + GEAR[a.id].gain, { coins: s.coins - c2.coins, inventory: inventory3 });
+    if (!spent2) return fail("Не хватает: " + freeItems[c2.item].title + ".");
+    return save({ gear: { ...w.gear, [a.id]: now + 1 } }, GEAR[a.id].title + ": Сила +" + (gearPower(a.id, now + 1) - gearPower(a.id, now)), { coins: s.coins - c2.coins, ...spent2 });
   }
   if (!ownedWildFams(s).includes(a.id)) return fail("Этот фамильяр ещё не с тобой.");
   const f = wildFam(s, a.id), grow = (next, message, extra) => save({ fams: { ...w.fams, [a.id]: next } }, message, extra);
@@ -7708,15 +8083,24 @@ function applyWilds(s, a, ok, fail) {
     if (!c2 || f.shards < c2) return fail(c2 ? "Не хватает осколков: " + (c2 - f.shards) + "." : "Все звёзды уже горят.");
     return grow({ ...f, shards: f.shards - c2, stars: f.stars + 1 }, WILD_FAMS[a.id].title + ": " + "★".repeat(f.stars + 1));
   }
+  if (a.type === "WILD_FEED") {
+    if (a.step !== String(f.level + 1)) return fail("Фамильяр уже подрос.");
+    if (f.level >= famCap(s)) return fail("Сначала подними дом: три уровня фамильяра на каждый уровень дома.");
+    const c2 = feedCost(f.level), treats = s.treats || 0;
+    if (treats < c2) return fail("Не хватает лакомств: " + (c2 - treats) + ".");
+    return grow({ ...f, level: f.level + 1 }, WILD_FAMS[a.id].title + " · уровень " + (f.level + 1), { treats: treats - c2 });
+  }
+  if (f.rank >= RANKS.length - 1) return fail("Это высший ранг.");
+  if (rankLock(s, f.rank)) return fail("Дойди до поляны " + rankLock(s, f.rank) + ", там найдутся сильные обереги.");
   const i = Number(a.choice);
   if (!Number.isSafeInteger(i) || i < 0 || i > 5 || f.charms[i]) return fail("Этот оберег уже на месте.");
-  const c = charmCost(f.rank, i), inventory2 = pay(c.item, c.qty);
-  if (!inventory2) return fail("Не хватает: " + freeItems[c.item].title + ".");
-  const charms = f.charms.map((v, j) => j === i ? 1 : v), up = charms.every(Boolean) && f.rank < RANKS.length - 1;
+  const c = charmCost(f.rank, i), spent = fromPantry(s, c.item, c.qty);
+  if (!spent) return fail("Не хватает: " + freeItems[c.item].title + ".");
+  const charms = f.charms.map((v, j) => j === i ? 1 : v), up = charms.every(Boolean);
   return grow(
     { ...f, charms: up ? freshFam().charms : charms, rank: f.rank + Number(up) },
     up ? WILD_FAMS[a.id].title + ": ранг «" + RANKS[f.rank + 1] + "»" : "Оберег на месте",
-    { inventory: inventory2 }
+    spent
   );
 }
 
@@ -7813,7 +8197,7 @@ var TERMS = Object.freeze({
 });
 var dayMs = 864e5;
 var offset = TERMS.dayOffsetHours * 36e5;
-var dayAt2 = (now) => Math.floor((now + offset) / dayMs);
+var dayAt3 = (now) => Math.floor((now + offset) / dayMs);
 var validTime = (n) => Number.isSafeInteger(n) && n >= 0 && n < 864e13 - dayMs;
 var sec = (ms) => Math.max(0, Math.ceil(ms / 1e3));
 var timer = (ms) => `${Math.floor(sec(ms) / 60)}:${String(sec(ms) % 60).padStart(2, "0")}`;
@@ -8078,7 +8462,7 @@ function describe(s, request) {
   };
 }
 function extraOrders(s, now = s.now) {
-  const day2 = dayAt2(validTime(now) ? Math.max(now, s.now) : s.now);
+  const day2 = dayAt3(validTime(now) ? Math.max(now, s.now) : s.now);
   return repeat.map((job) => {
     const reason = s.stage !== "done" ? "Заверши текущее дело." : s.extraDays[job.kind] === day2 ? "Сегодня заказ уже выполнен." : "";
     const id = `extra-${job.kind}-${s.extraSold + 1}`;
@@ -8208,7 +8592,7 @@ function initialState(now = Date.now()) {
   };
 }
 function dailyStatus(s, now = s.now, rewards2 = s.free?.expansion ? TRADE_DAILY : daily) {
-  const day2 = dayAt2(validTime(now) ? Math.max(now, s.now) : s.now);
+  const day2 = dayAt3(validTime(now) ? Math.max(now, s.now) : s.now);
   const { lastDay } = s.daily;
   const streak = lastDay !== null && day2 - lastDay <= 1 ? s.daily.streak : 0;
   const next = streak % daily.length + 1;
@@ -8222,7 +8606,7 @@ function dailyStatus(s, now = s.now, rewards2 = s.free?.expansion ? TRADE_DAILY 
   };
 }
 function unavailable(nodes, now) {
-  return Object.entries(nodes).filter(([id, n]) => !nodeDelay[itemAt.get(id)] || n.readyAt > now || n.uses >= 4 && n.day === dayAt2(now)).map(([id]) => id);
+  return Object.entries(nodes).filter(([id, n]) => !nodeDelay[itemAt.get(id)] || n.readyAt > now || n.uses >= 4 && n.day === dayAt3(now)).map(([id]) => id);
 }
 function atTime(s, now) {
   if (s.now === now) return s;
@@ -8280,6 +8664,7 @@ function apply(s, a) {
   if (type.startsWith("PACK_")) return applyPackAction(s, a, ok, fail);
   if (type.startsWith("REGION_")) return applyRegion(s, a, ok, fail);
   if (isWildAction(type)) return applyWilds(s, a, ok, fail);
+  if (isHomeAction(type)) return applyHome(s, a, ok, fail);
   if (/^(ECON_|STORE_|PET_|TRADE_)/.test(type)) {
     if (!s.free?.expansion) return fail("Сначала открой свободную игру.");
     return applyExpansionEconomy(s, a, ok, fail);
@@ -8302,7 +8687,7 @@ function apply(s, a) {
     const unit = bonus.reward <= 4 ? "сапфира" : "сапфиров";
     return ok(stage, `+${bonus.reward} ${unit} за вход`, {
       sapphires: s.sapphires + bonus.reward,
-      daily: { streak: bonus.next, lastDay: dayAt2(now) }
+      daily: { streak: bonus.next, lastDay: dayAt3(now) }
     });
   }
   if (type === "CAT_TALK" || type === "CAT_PET") {
@@ -8406,7 +8791,7 @@ function apply(s, a) {
     if (id === "mushroom1" && !s.logMoved) return fail("Подними бревно Телекинезом.");
     if (item === "resin" && type !== "CAST") return fail("Прогрей смолу Огнём.");
     const amount = item === "resin" ? 2 : 1;
-    const day2 = dayAt2(now);
+    const day2 = dayAt3(now);
     const prev = s.nodes[id];
     const uses = prev?.day === day2 ? prev.uses + 1 : 1;
     const nodes = { ...s.nodes, [id]: { uses, day: day2, readyAt: now + (nodeDelay[item] || 0) } };
@@ -8547,7 +8932,7 @@ function apply(s, a) {
           return ok("done", message, {
             ...payment,
             extra: null,
-            extraDays: { ...s.extraDays, [s.extra]: dayAt2(now) },
+            extraDays: { ...s.extraDays, [s.extra]: dayAt3(now) },
             extraSold: s.extraSold + 1
           });
         }
@@ -8613,17 +8998,17 @@ function apply(s, a) {
   return fail(getGoal(s).detail);
 }
 var goal = (title, detail, target) => ({ title, detail, target });
-function sourceGoal(s, title, item, count3) {
+function sourceGoal(s, title, item, count2) {
   const available = points[item].find((id) => !s.gathered.includes(id) && (id !== "mushroom1" || s.logMoved));
-  const n = Math.min(s.inventory[item], count3);
+  const n = Math.min(s.inventory[item], count2);
   if (item === "herb" && s.bed && (!s.crop || s.crop.readyAt <= s.now)) {
     if (s.crop) return goal(title, "Собери урожай с грядки", "bed");
     if (!available) return goal(title, "Посади лунную траву", "bed");
   }
-  if (available) return goal(title, item === "resin" ? "Прогрей смолу Огнём" : `${names[item]} ${n}/${count3}`, available);
+  if (available) return goal(title, item === "resin" ? "Прогрей смолу Огнём" : `${names[item]} ${n}/${count2}`, available);
   if (item === "mushroom" && !s.logMoved) return goal(title, "Подними бревно Телекинезом", "log");
   if (item === "herb" && s.crop) return goal(title, `До урожая: ${timer(s.crop.readyAt - s.now)}`, "bed");
-  const day2 = dayAt2(s.now);
+  const day2 = dayAt3(s.now);
   const next = Math.min(...points[item].map((id) => {
     const node = s.nodes[id];
     return node?.uses >= 4 && node.day === day2 ? Math.max(node.readyAt, (day2 + 1) * dayMs - offset) : node?.readyAt ?? s.now;
@@ -8672,10 +9057,10 @@ function getGoal(s) {
         const hint = growthStatus(s).available ? "Ускорь рост на грядке" : "До урожая";
         return goal(r.title, crop.readyAt <= now ? "Собери урожай" : `${hint} · ${timer(crop.readyAt - now)}`, "bed");
       }
-      for (const [item, count3] of Object.entries(r.needs)) {
-        if (inventory2[item] >= count3) continue;
+      for (const [item, count2] of Object.entries(r.needs)) {
+        if (inventory2[item] >= count2) continue;
         if (item === "mushroom" && !s.logMoved) return goal(r.title, "Подними бревно Телекинезом", "log");
-        return sourceGoal(s, r.title, item, count3);
+        return sourceGoal(s, r.title, item, count2);
       }
       const next = r.steps[s.brew.length];
       return goal(r.title, next ? `В котёл: ${names[next]}` : "Приготовь заказ в котле", "cauldron");
@@ -8776,13 +9161,13 @@ var LEDGER_VERSION = VERSION;
 function replayLedger(data) {
   return restore(data);
 }
-function foldLedger(state, count3) {
-  const data = packLedger(state), done = data.base?.count ?? 0, fresh = count3 - done;
-  if (!Number.isSafeInteger(count3) || fresh < 1 || fresh > data.history.length) return null;
+function foldLedger(state, count2) {
+  const data = packLedger(state), done = data.base?.count ?? 0, fresh = count2 - done;
+  if (!Number.isSafeInteger(count2) || fresh < 1 || fresh > data.history.length) return null;
   const settled = replay(data.base ? { ...data.base.state, base: data.base } : initialState(0), data.history.slice(0, fresh), data.history[fresh - 1].now);
   if (!settled) return null;
   const { base: _, ...plain } = settled;
-  const base = { count: count3, state: JSON.parse(JSON.stringify({ ...plain, history: rememberLedger(settled) })) };
+  const base = { count: count2, state: JSON.parse(JSON.stringify({ ...plain, history: rememberLedger(settled) })) };
   return restore({ version: VERSION, now: state.now, base, history: data.history.slice(fresh) });
 }
 
@@ -8820,17 +9205,17 @@ function summarize(state, history, before = { events: 0, testBank: 0 }) {
 }
 function verifyProgress({ stored, request, serverNow }) {
   const limits = PROGRESS_LIMITS;
-  const known = stored?.history ?? [], base = stored?.base ?? void 0, before = base?.count ?? 0, count3 = before + known.length;
+  const known = stored?.history ?? [], base = stored?.base ?? void 0, before = base?.count ?? 0, count2 = before + known.length;
   if (!isRecord2(request) || !Number.isSafeInteger(request.from) || !Array.isArray(request.events)) return reject("bad_request");
-  if (request.from !== count3) return reject("stale_progress");
+  if (request.from !== count2) return reject("stale_progress");
   if (!request.events.length) return reject("bad_request");
   if (request.events.length > limits.maxBatch) return reject("progress_too_large");
-  const importing = !count3 || Number.isSafeInteger(stored.importUntil) && serverNow <= stored.importUntil;
+  const importing = !count2 || Number.isSafeInteger(stored.importUntil) && serverNow <= stored.importUntil;
   const first = importing ? serverNow - limits.importWindowMs : Math.max(known.at(-1)?.now ?? base.state.now, stored.committedAt - limits.inFlightMs);
   for (const [i, event] of request.events.entries()) {
-    if (!isRecord2(event) || !Number.isSafeInteger(event.now)) return reject("invalid_progress", count3 + i);
-    if (event.now > serverNow + limits.futureSkewMs) return reject("clock_ahead", count3 + i);
-    if (event.now < first) return reject("clock_behind", count3 + i);
+    if (!isRecord2(event) || !Number.isSafeInteger(event.now)) return reject("invalid_progress", count2 + i);
+    if (event.now > serverNow + limits.futureSkewMs) return reject("clock_ahead", count2 + i);
+    if (event.now < first) return reject("clock_behind", count2 + i);
   }
   const events2 = [...known, ...request.events], end = events2.at(-1).now;
   const settledAt = Math.max(end, Math.min(serverNow, end + limits.futureSkewMs));
@@ -8847,10 +9232,10 @@ function verifyProgress({ stored, request, serverNow }) {
   }
   let { history } = packLedger(state), folded = 0;
   const added = history.slice(known.length);
-  const summary = summarize(state, added, { events: count3, testBank: stored?.testBank ?? summarize(state, known).test_bank });
+  const summary = summarize(state, added, { events: count2, testBank: stored?.testBank ?? summarize(state, known).test_bank });
   if (history.length >= limits.foldAt) {
     const short = foldLedger(state, before + history.length - limits.foldKeep);
-    if (!short) return reject("invalid_progress", count3);
+    if (!short) return reject("invalid_progress", count2);
     folded = history.length - limits.foldKeep;
     state = short;
     history = packLedger(short).history;
@@ -8863,7 +9248,7 @@ function verifyProgress({ stored, request, serverNow }) {
     folded,
     state,
     summary,
-    importUntil: count3 ? stored.importUntil ?? null : serverNow + limits.importMs
+    importUntil: count2 ? stored.importUntil ?? null : serverNow + limits.importMs
   };
 }
 
@@ -8950,8 +9335,8 @@ function createEconomyProgressHandler({ url, serviceKey, publicKey, origin, fetc
       const record = loaded.data;
       if (!loaded.ok || !Number.isSafeInteger(record?.revision) || !Array.isArray(record.history)) return failure(503, "progress_unavailable");
       const base2 = typeof record.base === "string" ? { count: record.base_events, state: JSON.parse(record.base) } : null;
-      const count3 = (base2?.count ?? 0) + record.history.length;
-      if (body.revision !== record.revision) return failure(409, "stale_progress", { revision: record.revision, count: count3 });
+      const count2 = (base2?.count ?? 0) + record.history.length;
+      if (body.revision !== record.revision) return failure(409, "stale_progress", { revision: record.revision, count: count2 });
       const stored = record.revision ? {
         history: record.history,
         base: base2,
@@ -8965,7 +9350,7 @@ function createEconomyProgressHandler({ url, serviceKey, publicKey, origin, fetc
         const status = result.code === "stale_progress" ? 409 : result.code === "progress_too_large" ? 413 : 422;
         return failure(status, result.code, {
           revision: record.revision,
-          count: count3,
+          count: count2,
           ...result.at === void 0 ? {} : { at: result.at },
           server_now: serverNow
         });

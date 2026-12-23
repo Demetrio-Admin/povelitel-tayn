@@ -44,7 +44,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
   layer.setAttribute('aria-label', 'Дальняя чаща');
   layer.innerHTML = `<canvas aria-label="Поляна: коснись места, чтобы идти"></canvas>
     <header class="wild-hud"><div><b data-where></b><span class="wild-mana" data-mana></span></div>
-      <div class="wild-tools"><button type="button" data-action="wild:bag" aria-label="Находки">${img('./assets/ui/craft-bag.webp')}<i data-count>0</i></button>
+      <div class="wild-tools"><button type="button" data-action="wild:bag" aria-label="Находки"><img src="./assets/ui/craft-bag.webp" alt="" loading="lazy"><i data-count>0</i></button>
       <button type="button" data-action="wild:turn">Домой</button></div></header>
     <p class="wild-hint" role="status" hidden></p>
     <div class="wild-load"><b>Дальняя чаща</b><span data-load>Открываем тропу…</span><i><i data-bar></i></i></div>`;
@@ -119,7 +119,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
     const paid = !rich.left && rich.price !== null;
     return `${errandCard()}
       <h3>Кто пойдёт с тобой</h3><p>Сегодня в чаще больше всего <b>${theme.map(id => MANY[id]).join(', ').replace(/, ([^,]+)$/, ' и $1')}</b>.</p>
-      <div class="wild-pick">${own.map(id => `<button type="button" data-action="wild:pick:${id}" aria-pressed="${team.includes(id)}">${img(famArt(id))}<b>${WILD_FAMS[id].title}</b>
+      <div class="wild-pick" data-n="${own.length}">${own.map(id => `<button type="button" data-action="wild:pick:${id}" aria-pressed="${team.includes(id)}">${img(famArt(id))}<b>${WILD_FAMS[id].title}</b>
         <em>${wildFam(s(), id).stars}★ ур.&nbsp;${wildFam(s(), id).level}</em><span>${famLine(id)}</span></button>`).join('')}
         ${own.length < 3 ? `<div class="wild-free">${own.length === 1 ? 'Ещё двое могут пойти с тобой: Капель живёт у Спящего родника, Вереск в Старом лесу.' : 'Есть место ещё для одного фамильяра.'}</div>` : ''}</div>
       ${w.camp ? `<h3>Откуда начать</h3><div class="wild-from">${[0, ...Array.from({ length: w.camp / CAMP }, (_, i) => (i + 1) * CAMP).slice(-3)].map(n =>
@@ -130,15 +130,15 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
         : 'Осколки и сундуки на сегодня собраны, завтра появятся новые. Травы, лакомства и рекорд доступны всегда.'}</p>
       ${actions(btn(rich.left ? 'В путь' : 'В путь за травами', 'wild:go'), paid ? btn(`Ещё одна богатая вылазка · ${gems(rich.price)}`, 'wild:paid', { secondary: true, disabled: s().sapphires < rich.price }) : '')}`;
   }
-  const famLine = id => { const n = famBonus(s(), id); return (n ? '+' + n + ', ' : '') + WILD_FAMS[id].trait; };
+  const famLine = id => { const n = famBonus(s(), id); return WILD_FAMS[id].trait + (n ? ` (+${n})` : ''); };
   function powerTab() {
     const w = wildsOf(s()), cap = gearCap(s());
     return `<p>Сила помогает с любой преградой. Чем её больше, тем меньше чар уходит на каждую.</p>
       <div class="stat-list">${powerParts(s()).filter(p => p.n).map(p => `<div class="stat-row"><span>${p.title}</span><b>+${p.n}</b></div>`).join('')}
         <div class="stat-row"><span><b>Сила</b></span><b>${heroPower(s())}</b></div></div>
-      <h3>Вещи</h3><div class="wild-two">${Object.entries(GEAR).map(([id, g]) => { const l = w.gear[id], c = gearCost(id, l), full = l >= cap;
-        return `<article><h3>${g.title} · ${l}</h3>${full ? `<p>Сила +${gearPower(id, l)}</p>` : chips(chip(SPRITE + 'icon_coin.webp', c.coins, s().coins < c.coins ? 'low' : ''), priceChip(c.item, c.qty))}
-          ${full ? '' : btn('Сила +' + (gearPower(id, l + 1) - gearPower(id, l)), 'wild:gear:' + id, { disabled: s().coins < c.coins || have(c.item) < c.qty })}</article>`; }).join('')}</div>
+      <h3>Вещи</h3><div class="wild-rows">${Object.entries(GEAR).map(([id, g]) => { const l = w.gear[id], c = gearCost(id, l), full = l >= cap;
+        return `<article><div><b>${g.title} · ${l}</b><small>Сила +${gearPower(id, l)}</small></div>${full ? '<em>Предел</em>'
+          : chips(chip(SPRITE + 'icon_coin.webp', c.coins, s().coins < c.coins ? 'low' : ''), priceChip(c.item, c.qty)) + btn('+' + (gearPower(id, l + 1) - gearPower(id, l)), 'wild:gear:' + id, { disabled: s().coins < c.coins || have(c.item) < c.qty })}</article>`; }).join('')}</div>
       ${Object.values(w.gear).some(l => l >= cap) ? `<div class="wild-cap"><p>${homeLevel(s()) >= 4 ? `Вещи выше ${cap} откроет Мастерская ${cap}.` : `Вещи выше ${cap} откроет Дом ${cap}.`}</p>${btn('К дому', 'home', { secondary: true })}</div>` : ''}
       <h3>Магия растёт, когда колдуешь</h3><div class="wild-two">${Object.entries(SCHOOLS).map(([id, m]) => { const n = castsOf(s(), id), l = mastery(n), next = nextMastery(n), bonus = schoolBonus(s(), id);
         return `<article>${img(SPRITE + SCHOOL_ART[id] + '.webp')}<h3>${m.title} ${s().magic[id] ? ROMAN[s().magic[id]] : ''}</h3>${!s().magic[id] ? `<p>${m.teacher}</p>`
@@ -146,13 +146,13 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
             ${s().magic[id] < 2 && id !== 'astral' ? '<small>Ступень II даст ещё +12</small>' : ''}`}</article>`; }).join('')}</div>
       <p class="small">Чары на крыльце у дома считаются так же, как в чаще.</p>`;
   }
+  const grow = (title, action, art, now, need, can) => `<button type="button" class="${can ? 'can' : ''}" data-action="${action}" ${can ? '' : 'disabled'}><b>${title}</b><span>${img(art)}${Math.min(now, need)} из ${need}</span>${bar(now / need)}</button>`;
   function famTab() {
     const cap = famCap(s()), treats = s().treats || 0;
     return `<p>Лакомства даёт дом, осколки и травы для оберегов приносит чаща. В Силу идут трое сильнейших.</p>${ownedWildFams(s()).map(id => {
       const m = WILD_FAMS[id], f = wildFam(s(), id), c = STAR_COST[f.stars], top = f.level >= cap, food = feedCost(f.level), lock = rankLock(s(), f.rank), high = f.rank >= RANKS.length - 1;
-      return `<article class="wild-fam">${img(famArt(id))}<div><h3>${m.title} · ${f.level}</h3><p>Сила ${famPower(s(), id)} <em>· ${f.stars}★</em></p><small>${famLine(id)}${f.stars > 1 ? ', ' + m.solo : ''}</small>${f.stars > 1 ? '' : `<small>Две звезды: ${m.solo}</small>`}</div>
-        <div class="wild-star"><span><small>${top ? `Дальше нужен Дом ${homeLevel(s()) + 1}` : `Лакомства: ${Math.min(treats, food)} из ${food}`}</small>${bar(top ? 1 : treats / food)}</span>${btn('Накормить', 'wild:feed:' + id, { disabled: !canFeed(id) })}</div>
-        ${c ? `<div class="wild-star"><span><small>Осколки: ${f.shards} из ${c}</small>${bar(f.shards / c)}</span>${btn('Звезда', 'wild:star:' + id, { disabled: f.shards < c })}</div>` : ''}
+      return `<article class="wild-fam">${img(famArt(id))}<div><h3>${m.title} · ${f.level}</h3><p>Сила ${famPower(s(), id)} <em>· ${f.stars}★</em></p><small>${famLine(id)}</small><small>${f.stars > 1 ? '★★ ' : 'Две звезды: '}${m.solo}</small></div>
+        <div class="wild-grow">${top ? `<p>Выше ${f.level} откроет Дом ${homeLevel(s()) + 1}</p>` : grow('Накормить', 'wild:feed:' + id, TREAT, treats, food, canFeed(id))}${c ? grow('Звезда', 'wild:star:' + id, './assets/economy/wilds/shard.webp', f.shards, c, f.shards >= c) : '<p>Все звёзды собраны</p>'}</div>
         <small>${high ? 'Высший ранг' : lock ? `Ранг «${RANKS[f.rank + 1]}» откроется на поляне ${lock}` : `Шесть оберегов дадут ранг «${RANKS[f.rank + 1]}»`}</small>${high || lock ? '' : `<div class="wild-charms">${f.charms.map((on, i) => { const q = charmCost(f.rank, i), n = have(q.item);
           return on ? `<button type="button" class="on" disabled aria-label="Оберег вложен">${img(SPRITE + CHARM_ART[i] + '.webp')}</button>`
             : `<button type="button" class="${n >= q.qty ? 'can' : ''}" data-action="wild:charm:${id}:${i}" ${n >= q.qty ? '' : 'disabled'} aria-label="${name(q.item)}: ${n} из ${q.qty}">${img(itemIcon(q.item))}${Math.min(n, 99)}/${q.qty}</button>`; }).join('')}</div>`}</article>`; }).join('')}`;
@@ -190,7 +190,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
     drawHud();
     const n = run().n, first = !wildsOf(s()).runs && !run().from;
     if (glade.camp) setTimeout(() => { if (open && run()?.n === n) camp(); }, 1300);
-    else if (n === run().from + 1 || (n - 1) % CAMP === 0) toast(`${glade.biome.title}. ${glade.rules.map(id => RULES[id]).join(' ')}`);
+    else if (!(first && n === 1) && (n === run().from + 1 || (n - 1) % CAMP === 0)) toast(`${glade.biome.title}. ${glade.rules.map(id => RULES[id]).join(' ')}`);
     hint(first ? { 1: 'Коснись поляны, чтобы идти. Травы собираются сами.', 2: 'На табличках видно, что мешает и что ждёт дальше.', 3: 'Знак «?» это тайник. Открой его магией или с помощью фамильяра.' }[n] || '' : '');
     stuck();
   }
@@ -203,7 +203,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
   function drawHud() {
     const max = Math.max(manaMax(s(), run().team), v.mana);
     part('where').textContent = 'Поляна ' + run().n + (tide() ? ' · дел: ' + (TIDE - deeds()) : '');
-    part('mana').innerHTML = Array.from({ length: max }, (_, i) => `<i class="${i < v.mana ? '' : 'no'}"></i>`).join('') + `<b>${v.mana}</b>`;
+    part('mana').innerHTML = `<i></i><b>${v.mana}</b><u><s style="width:${Math.round(v.mana / max * 100)}%"></s></u>`;
     part('mana').setAttribute('aria-label', 'Чары: ' + v.mana + ' из ' + max);
     part('count').textContent = lootCount(v.loot) + lootCount(v.safe);
     if (world) world.top = hud.offsetHeight - 12;
@@ -295,7 +295,7 @@ export function createWildsUI({ app, read, dispatch, sheet, close, btn, actions,
       place();
       if (glade.camp) { play('coins'); const add = run().mana - was.mana; toast(add > 0 ? `Привал. Находки сохранены, чары +${add}` : 'Привал. Находки сохранены'); }
       else if (slot === 'W') toast('Огонёк вывел к роднику');
-      else if (n + 1 > record && record > 4 && n === record) toast('Так далеко ты ещё не заходил' + (s().hero === 'warlock' ? '' : 'а') + '!');
+      else if (n + 1 > record && record > 4 && n === record && n % CAMP) toast('Так далеко ты ещё не заходил' + (s().hero === 'warlock' ? '' : 'а') + '!');
     });
   }
   function meet(t) {

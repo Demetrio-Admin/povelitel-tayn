@@ -1,7 +1,7 @@
 /**
  * Слова помещаются в окнах. Открывает окна игры по очереди на ширине 320–430 и падает,
  * если текст обрезан, порван посреди слова, налезает на соседний или кнопка шире себя.
- * node tests/e2e/economy-window-fit.mjs [сохранение] [начальные действия через запятую]
+ * node tests/e2e/economy-window-fit.mjs [сохранение] [начальные действия через запятую, вложенные через >]
  * Запускать после prepare-preview.mjs. ECONOMY_DIST меняет папку сборки, FIT_SHOTS сохраняет снимки находок.
  */
 import fs from 'node:fs';
@@ -47,7 +47,7 @@ const measure=()=>page.evaluate(()=>{
 const isOpen=()=>page.evaluate(()=>{const e=[...document.querySelectorAll('.sheet')].find(e=>e.offsetParent!==null);return e?(e.dataset.kind||'?')+'|'+(e.querySelector('h1,h2')?.innerText||''):'';});
 const closeAll=async()=>{for(let i=0;i<6&&await isOpen();i++){await page.evaluate(()=>{const e=[...document.querySelectorAll('.sheet')].find(e=>e.offsetParent!==null);(e.querySelector('.sheet-close,[data-action=close]')||e.querySelector('button')).click();});await page.waitForTimeout(70);}};
 const press=a=>page.evaluate(a=>{const e=[...document.querySelectorAll(`[data-action="${CSS.escape?a.replace(/"/g,''):a}"]`)].filter(e=>e.offsetParent!==null&&!e.disabled).at(-1);if(!e)return false;e.click();return true;},a);
-const seen=new Set(),done=new Set(),report={},queue=roots.split(',').map(r=>[r]);let shots=0;
+const seen=new Set(),done=new Set(),report={},queue=roots.split(',').map(r=>r.split('>'));let shots=0;
 while(queue.length&&Date.now()-T0<LIMIT){const p=queue.shift();await closeAll();let ok=true;for(const a of p){if(!await press(a)){ok=false;break;}await page.waitForTimeout(110);}
  if(!ok)continue;const id=await isOpen();const sig=id+'|'+(await page.evaluate(()=>[...document.querySelectorAll('.sheet')].find(e=>e.offsetParent!==null)?.innerText.replace(/\d+/g,'#').slice(0,400)||''));if(!id||seen.has(sig))continue;seen.add(sig);
  const kids=await page.evaluate(()=>[...new Set([...document.querySelectorAll('.sheet')].filter(e=>e.offsetParent!==null).flatMap(s=>[...s.querySelectorAll('[data-action]')].map(e=>e.dataset.action)))]);
